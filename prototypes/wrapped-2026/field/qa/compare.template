@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en-AU"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>Herdsman Lake · Trail comparison</title>
+<style>
+@font-face{font-family:Display;src:local("Parkly-Regular"),local("Parkly Regular"),url(source/anton.woff2)}
+@font-face{font-family:Body;src:url(source/archivo.woff2);font-weight:100 900}
+@font-face{font-family:Mono;src:url(source/mono.woff2)}
+*{box-sizing:border-box}body{margin:0 auto;width:min(94%,1100px);background:#1c1713;color:#fbf1dd;font:17px/1.45 Body,sans-serif;padding:22px 0 48px}
+:root{--pink:#fa96ad;--edge:#55483f;--ice:#9ae0db}
+h1,h2{font:clamp(37px,6vw,70px)/1.04 Display,sans-serif;text-transform:uppercase;letter-spacing:.01em;margin:.24em 0}
+h2{font-size:clamp(24px,3vw,34px)}
+header,nav,form,footer,.tools,.caption{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+header,small,.cap{font:12px/1.5 Mono,monospace;text-transform:uppercase;letter-spacing:.03em;color:var(--pink)}
+a{color:var(--pink);text-underline-offset:4px}
+button,input,label{cursor:pointer}button{border:1px solid var(--edge);border-radius:2px;padding:9px 13px;color:inherit;background:none;font:inherit;font-size:14px}
+form{justify-content:start;gap:14px 20px;font-size:14px}label{display:flex;align-items:center;gap:6px;min-height:35px}
+input{accent-color:var(--pink);width:16px;height:16px;margin:0}
+.dash{width:22px;border-top:3px dashed #fff3ce}.line{width:22px;border-top:3px solid var(--pink)}
+.view{color:var(--ice)}.caption{font:13px Mono;margin:14px 0 8px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.panel{max-width:550px;width:100%;margin:0 auto}
+.plot{position:relative;width:100%;height:384px;overflow:hidden;background:#2b2822}
+iframe,.plot svg{display:block;position:absolute;inset:0;width:100%;height:100%;border:0}
+.plot svg{pointer-events:none;clip-path:inset(43px 0 60px)}
+#plan{width:600px;height:420px;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+small{color:#d6c6ad}#notes{margin:10px 0 0;max-width:64ch}
+.under{margin-top:18px;border-top:1px solid var(--edge);padding-top:17px;display:grid;grid-template-columns:1.12fr 1fr;gap:22px}
+#eye{width:100%;display:block}.go{background:var(--pink);color:#211916;display:inline-block;margin:14px 0;padding:11px 15px;font-weight:720;text-decoration:none}
+footer{border-top:1px solid var(--edge);margin-top:25px;padding-top:16px;font-size:13px;color:#dfcfbe}
+aside{margin:9px 0;font-size:14px;color:#dbccb9}
+:focus-visible{outline:3px solid var(--ice);outline-offset:2px}
+@media(max-width:810px){.pair,.under{grid-template-columns:1fr;gap:5px}.under{gap:15px}.plot{height:360px}nav span{display:block;margin:0 0 4px}nav a{padding:8px 1px;font-size:14px}form{gap:8px 13px}header{font-size:10px}body{padding-top:15px}h1{margin-top:15px}.tools{gap:6px}.panel{max-width:540px}}
+h1{font-size:clamp(32px,5.2vw,60px);letter-spacing:0}
+nav{flex-wrap:nowrap;gap:6px;margin:10px 0 12px}
+nav button{font-size:21px;padding:6px 11px;height:45px}
+select{font:650 18px Body,sans-serif;flex:1;min-width:0;width:100%;height:45px;background:#322421;color:#fff6e9;padding:0 10px;border:1px solid var(--edge);cursor:pointer}
+nav button:hover{background:#352626}
+#pick{font:12px Mono;color:var(--pink);margin-left:12px}
+.strip{position:relative;flex:1;cursor:pointer;height:45px}
+.strip canvas{width:100%;height:100%;display:block}
+.marks{display:flex;align-items:center;gap:11px;margin:10px 0}
+.marks small{display:grid;gap:5px}
+#pin{position:absolute;top:-3px;bottom:-3px;width:3px;background:var(--pink);box-shadow:0 0 0 1px #361719;pointer-events:none}
+#key{display:flex;gap:7px 16px;flex-wrap:wrap;margin:0 0 16px;font-size:13px;color:#e8d7c5}
+#key span:before{content:"";display:inline-block;width:10px;height:10px;background:var(--tone);margin-right:6px}
+#key a{margin-left:auto}
+header a{font:inherit}
+#caption{font-size:13px;color:#cebcac}
+@media(max-width:620px){#pick{display:none}select{font-size:16px;padding:0 4px}#key{gap:5px 9px;font-size:12px}#key a{margin-left:0}header a,header strong{font-size:10px}header{gap:4px}.tools{margin-bottom:0}}
+</style>
+<header><strong>FCTC · Wrapped 2026</strong><a href="review.html">Lap guide ↗</a></header>
+<h1>Herdsman Lake</h1>
+<nav aria-label="Choose a viewpoint"><button id="prev" aria-label="Previous viewpoint">←</button><select id="sites" aria-label="Viewpoint"></select><button id="next" aria-label="Next viewpoint">→</button><span id="pick"></span></nav>
+<div class="marks"><small><span>Left</span><span>Right</span></small><div class="strip"><canvas id="strip" width="1599" height="60" aria-label="Estimated cover on each side of the 7.99 km route"></canvas><i id="pin"></i></div></div>
+<div id="key"><span style="--tone:#29654d">Canopy</span><span style="--tone:#78bbcc">Water</span><span style="--tone:#a9b875">Low plants</span><span style="--tone:#d3ae81">Other</span><a id="walk">Stand here in 3D ↗</a></div>
+<div class="tools">
+ <form><label><input type="checkbox" id="gpx" checked><i class="line"></i>GPX</label><label><input type="checkbox" id="sim" checked><i class="dash"></i>3D path</label><label class="view"><input type="checkbox" id="facing" checked>Viewing angle</label></form>
+ <button id="reset">Realign map</button>
+</div>
+<div class="pair">
+ <div class="panel"><div class="caption">Google Maps · Satellite <small>North ↑</small></div>
+  <div class="plot" id="aerial"><iframe title="Google Maps satellite imagery of Herdsman Lake" referrerpolicy="no-referrer" allowfullscreen></iframe><svg></svg></div></div>
+ <div class="panel"><div class="caption">Three.js · Canopy <small>North ↑</small></div>
+  <div class="plot"><img id="plan" alt="Overhead view of the trees and trail in the scene"><svg></svg></div></div>
+</div>
+<aside id="guide">The arrow follows the runner. The blue fan shows the camera angle. Select Realign map after moving the satellite view.</aside>
+<div class="under">
+ <div><small id="chain"></small><h2 id="heading"></h2><p id="notes"></p><a class="go" id="go">Stand here in 3D ↗</a>
+ <aside>Both lines come from the supplied GPX. The model smooths turns and adjusts the crossing. The image can hide the path under the canopy.</aside></div>
+ <img id="eye" alt="Eye-level view from the marked location"></div>
+<footer><span>The strip shows estimates at 5 m intervals, from 5 to 30 m on each side. Tree heights come from Meta and WRI. Low cover and water use modified Copernicus Sentinel data from January 2026. The initial map alignment is approximate. Google loads the live satellite view. The model uses simplified lighting. Roads and footprints © OpenStreetMap contributors via Protomaps.</span><a id="open" target="_blank" rel="noreferrer">Open in Google Maps ↗</a><a href="https://www.openstreetmap.org/copyright">Map credits ↗</a></footer>
+<script>
+const data=POSITIONS
+const $=name=>document.getElementById(name)
+const map=document.querySelector('iframe')
+const menu=$('sites')
+const context=$('strip').getContext('2d')
+const colours=['#29654d','#78bbcc','#a9b875','#d3ae81']
+for(const [side,row] of data.strip.entries()){
+ for(let i=0;i<row.length;i++){
+  const y=side?32+4.66*(i%6):23.33-4.66*(i%6)
+  context.fillStyle=colours[+row[i]]
+  context.fillRect(Math.floor(i/6),Math.round(y),1,5)
+ }
+}
+for(const v of data.sites)menu.add(new Option((v.s/1000).toFixed(2)+' km  ·  '+v.title,v.id))
+menu.onchange=()=>location.hash=menu.value
+function shift(n){const a=data.sites;location.hash=a[(menu.selectedIndex+n+a.length)%a.length].id}
+$('prev').onclick=()=>shift(-1)
+$('next').onclick=()=>shift(1)
+$('strip').onclick=e=>{
+ const metres=7991.674*e.offsetX/e.target.clientWidth
+ location.hash=data.sites.reduce((a,b)=>Math.abs(a.s-metres)<Math.abs(b.s-metres)?a:b).id
+}
+let site,loose=false
+function plot(el){
+ const {c,ppm,run,eye,view}=site
+ const X=x=>el.clientWidth/2+(x-c[0])*ppm
+ const Y=z=>el.clientHeight/2+(z-c[1])*ppm
+ let markup=''
+ const line=(pts,style)=>'<polyline fill="none" stroke-linecap="round" stroke-linejoin="round" '+style+' points="'+pts.map(([,x,z])=>X(x)+','+Y(z)).join(' ')+'"/>'
+ if($('gpx').checked)markup+=line(data.raw,'stroke="#26161bd9" stroke-width="6"')+line(data.raw,'stroke="#fa96ad" stroke-width="3.5"')
+ if($('sim').checked)markup+=line(data.model,'stroke="#251b13" stroke-width="4" stroke-dasharray="5 8"')+line(data.model,'stroke="#fff5da" stroke-width="2.8" stroke-dasharray="5 8"')
+ const pos=[X(eye[0]),Y(eye[1])]
+ const angle=v=>Math.atan2(v[1],v[0])*180/Math.PI
+ if($('facing').checked){
+  markup+='<g transform="translate('+pos+') rotate('+angle(view)+')"><path d="M0 0L58 -35 A68 68 0 0 1 58 35Z" fill="#71ded845" stroke="#9ae0db" stroke-width="1.6"/><path d="M0 0H68" stroke="#9ae0db" stroke-dasharray="3 4"/></g>'
+  for(const k of [-1,1]){
+   const x=pos[0]+k*run[1]*53,y=pos[1]-k*run[0]*53
+   markup+='<g transform="translate('+x+','+y+')"><circle r="11" fill="#1c1713df"/><text y="4" text-anchor="middle" fill="#fff" style="font:12px Mono">'+(k===1?'L':'R')+'</text></g>'
+  }
+ }
+ markup+='<g transform="translate('+pos+') rotate('+angle(run)+')"><circle r="9" stroke="#1b1412" stroke-width="2" fill="#fbf1dd"/><path d="M14 0L-6 -6L-3 0L-6 6Z" fill="#b53356" stroke="#251617" stroke-width="1.4"/></g>'
+ el.innerHTML=markup
+}
+function draw(){document.querySelectorAll('.plot svg').forEach(plot)}
+function restore(){
+ loose=false
+ $('aerial').querySelector('svg').style.display=''
+ $('reset').textContent='Realign map'
+ map.src=site.url
+ draw()
+}
+function change(){
+ site=data.sites.find(v=>'#'+v.id===location.hash)||data.sites[0]
+ const id=site.id
+ menu.value=id
+ $('pick').textContent=(menu.selectedIndex+1)+' / '+data.sites.length
+ $('pin').style.left=(100*site.s/7991.674)+'%'
+ $('chain').textContent=(site.s/1000).toFixed(3)+' km · Runner’s view'
+ $('heading').textContent=site.title
+ $('notes').textContent=site.notes
+ $('eye').src='eye-'+id+'.jpg'
+ $('plan').src='plan-'+id+'.jpg'
+ $('walk').href=$('go').href='index.html#'+site.hash
+ $('open').href='https://www.google.com/maps/@?api=1&map_action=map&center='+site.lat+','+site.lon+'&zoom='+site.zoom+'&basemap=satellite'
+ restore()
+}
+function free(){
+ if(loose)return
+ loose=true
+ $('aerial').querySelector('svg').style.display='none'
+ $('reset').textContent='Restore GPX on map'
+}
+addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement===map)free()},0))
+map.addEventListener('focus',free)
+$('reset').onclick=restore
+document.querySelector('form').onchange=draw
+addEventListener('hashchange',change)
+addEventListener('resize',draw)
+change()
+</script>
+</html>

@@ -1,0 +1,195 @@
+Wrapped 2026   /   Filament Coffee
+
+Review build through 14 December 2026
+
+BUILD
+155 runs, 1283 visits, 46 guest visits, 13221.07 km, 31 runners, 29 markers
+Portable preview 11280907 bytes
+
+SHORE
+PASS 3,200 shoreline rays at the saved coordinates and bearings. Zero changed distances.
+
+GEOMETRY FULL
+full connector metres 188 228 GPX join 96
+Checks 832 eye segments, 24939 pose pairs. Max step (m), yaw and pitch (deg) [ 0.06660112995852602, 1.665358388745493, 0.3841940607247036 ]
+Approach 583 heights, max ground error (m) 0.0096 apron error (m) 0.0139
+Fast travel 321.63 s. 30 stops including finish.
+Intersections 0 [] discontinuities 0 [] raised terrain 0 []
+
+GEOMETRY BALANCED
+balanced connector metres 188 228 GPX join 96
+Checks 832 eye segments, 24939 pose pairs. Max step (m), yaw and pitch (deg) [ 0.06660112995852602, 1.665358388745493, 0.3841940607247036 ]
+Approach 583 heights, max ground error (m) 0.0096 apron error (m) 0.0139
+Fast travel 321.63 s. 30 stops including finish.
+Intersections 0 [] discontinuities 0 [] raised terrain 0 []
+
+GEOMETRY LIGHT
+light connector metres 188 228 GPX join 96
+Checks 832 eye segments, 24939 pose pairs. Max step (m), yaw and pitch (deg) [ 0.06660112995852602, 1.665358388745493, 0.3841940607247036 ]
+Approach 583 heights, max ground error (m) 0.0096 apron error (m) 0.0139
+Fast travel 321.63 s. 30 stops including finish.
+Intersections 0 [] discontinuities 0 [] raised terrain 0 []
+
+CAMERA FULL
+7992 eye-height segments. Tree intersections: 0 Nearby tree meshes checked: 23195
+79917 steps. Smoothed distance (m): 7903.21 Largest step (m): 0.121 Largest heading change (deg): 1.016 Marker spacing on GPX (m): 275.57
+320x568 PASS
+393x852 PASS
+568x320 PASS
+852x393 PASS
+768x1024 PASS
+1366x850 PASS
+
+CAMERA BALANCED
+7992 eye-height segments. Tree intersections: 0 Nearby tree meshes checked: 22991
+79917 steps. Smoothed distance (m): 7903.21 Largest step (m): 0.121 Largest heading change (deg): 1.016 Marker spacing on GPX (m): 275.57
+320x568 PASS
+393x852 PASS
+568x320 PASS
+852x393 PASS
+768x1024 PASS
+1366x850 PASS
+
+CAMERA LIGHT
+7992 eye-height segments. Tree intersections: 0 Nearby tree meshes checked: 22991
+79917 steps. Smoothed distance (m): 7903.21 Largest step (m): 0.121 Largest heading change (deg): 1.016 Marker spacing on GPX (m): 275.57
+320x568 PASS
+393x852 PASS
+568x320 PASS
+852x393 PASS
+768x1024 PASS
+1366x850 PASS
+
+LAP
+PASS full lap, every marker, monthly and Wednesday panels, reset, wrap {
+  markers: 29,
+  final: 8219.31679827567,
+  frames: 2399,
+  step: 6.811000000000604
+}
+
+GPX
+PASS full lap, every marker, monthly and Wednesday panels, reset, wrap { markers: 29, final: 7991.674, frames: 2122, step: 6.811000000000604 }
+
+REPEAT
+┌─────────┬─────────┬────────┬─────────────┬─────────┐
+│ (index) │ Texture │ Buffer │ Framebuffer │ Program │
+├─────────┼─────────┼────────┼─────────────┼─────────┤
+│ 0       │ 50      │ 11149  │ 48          │ 60      │
+│ 1       │ 50      │ 11151  │ 48          │ 60      │
+│ 2       │ 50      │ 11151  │ 48          │ 60      │
+│ 3       │ 50      │ 11151  │ 48          │ 60      │
+│ 4       │ 50      │ 11151  │ 48          │ 60      │
+│ 5       │ 50      │ 11151  │ 48          │ 60      │
+└─────────┴─────────┴────────┴─────────────┴─────────┘
+PASS 174 marker visits and six list cycles. WebGL object counts stay level after warm-up.
+
+SMOKE
+PASS at rest at the blue doors 0 frames
+PASS at rest in the warehouse 0 frames
+PASS Fast, pause, cross GPX join, cross back, stop in room
+PASS controls & dialog 320 568
+PASS controls & dialog 390 844
+PASS controls & dialog 568 320
+PASS controls & dialog 852 393
+PASS controls & dialog 768 1024
+PASS controls & dialog 1366 850
+PASS stray click and double click keep board
+PASS 3D picking on overhead board
+PASS five search letters, zero new draws
+PASS club, 31 rows, 29 marker links, search and selection
+PASS all 29 marker links and original GPX distances, then Club year
+PASS offline no browser errors
+
+REGRESS
+PASS End goes to the board
+PASS Home goes to the lane
+PASS PageUp advances 100 m
+PASS keyboard seek advances metres 5
+PASS right click never starts the lap
+PASS second finger cannot trigger a tap
+PASS cloud setting visible and announced
+PASS hide moves focus to restore
+PASS restore returns keyboard focus
+PASS same label crossing in both directions Jon Sanders Drive
+PASS Next reaches marker 1 from 12 cm away 134.38779827567
+PASS Next reaches marker 29 from 12 cm away 7850.48679827567
+PASS Next reaches board from 1 cm away 8219.31679827567
+PASS clearing a saved view returns to lane -91.7552017243301
+PASS expanded map clears at the board
+PASS single scroll region 390×460 [ 0, 179, 404, 0, 0 ]
+PASS single scroll region 320×460 [ 0, 162, 388, 0, 0 ]
+PASS single scroll region 390×320 [ 0, 172, 297, 0, 0 ]
+PASS single scroll region 568×320 [ 0, 177, 260, 0, 0 ]
+PASS single scroll region 844×390 [ 0, 244, 334, 0, 0 ]
+PASS single scroll region 390×844 [ 0, 330, 709, 0, 0 ]
+PASS visual keyboard 390 × 390 [ 4, 256, 43, 419, 0, true ]
+PASS visual keyboard 390 × 395 [ 4, 261, 43, 424, 0, true ]
+PASS visual keyboard 390 × 425 [ 5, 291, 43, 454, 0, true ]
+PASS visual keyboard 390 × 440 [ 5, 306, 43, 469, 0, true ]
+PASS visual keyboard 390 × 460 [ 6, 326, 43, 489, 0, true ]
+PASS visual keyboard 390 × 510 [ 6, 330, 43, 493, 0, true ]
+PASS keyboard dismissal restores totals at 390 px
+PASS visual keyboard 844 × 124 [ 1, 93, 43, 153, 0, true ]
+PASS visual keyboard 844 × 148 [ 1, 117, 43, 177, 0, true ]
+PASS visual keyboard 844 × 170 [ 2, 139, 43, 199, 0, true ]
+PASS visual keyboard 844 × 200 [ 2, 169, 43, 229, 0, true ]
+PASS visual keyboard 844 × 225 [ 3, 194, 43, 254, 0, true ]
+PASS keyboard dismissal restores totals at 844 px
+PASS visual keyboard 568 × 124 [ 1, 93, 43, 153, 0, true ]
+PASS visual keyboard 568 × 160 [ 2, 129, 43, 189, 0, true ]
+PASS visual keyboard 568 × 200 [ 2, 169, 43, 229, 0, true ]
+PASS keyboard dismissal restores totals at 568 px
+PASS 2× pinch, fixed window keeps totals and dialog height [ 65, 65, 661, 661, false ]
+PASS 3× pinch, fixed window keeps totals and dialog height [ 65, 65, 661, 661, false ]
+PASS 3× pinch, shrinking window keeps totals and dialog height [ 65, 65, 661, 661, false ]
+PASS dialog ignores route shortcuts
+PASS deep link closes stale result overlay
+PASS focus moves to marker
+PASS Wednesday grid has accessible role
+PASS close returns focus to next
+PASS tap overhead board on phone
+PASS dialog returns focus to All runners
+PASS WebGL loss pauses playback
+restoration 1101.03879827567 1101.03879827567 4910 5042
+PASS restored scene repaints without moving
+PASS no browser errors []
+
+STARTUP
+lane waited for late shrub texture true
+PASS first paint lane
+bridge waited for late shrub texture true
+PASS first paint bridge
+
+SIGNS
+Sign paint and pixel read, Chrome at 3x CPU slowdown, ms. Excludes scene and GPU upload. {
+  before: { samples: 29, median: 30.4, p95: 39.8 },
+  after: { samples: 29, median: 1.7, p95: 3.4 }
+}
+
+AUDIO
+sound enabled true timers 1 after mute 0 suspended
+PASS cancelled resume stays muted
+
+LINKS
+320 568 320 320 43 63
+393 852 393 393 43 63
+1000 1000 1000 1000 43 63
+1366 875 1220 1366 43 63
+PASS all images, links and viewport widths
+
+RENDERING WORK
+Chrome, 390 × 844 with touch at 2×. One cold start and 12 identical camera jumps.
+Counts include WebGL shadow and reflection passes. They do not measure phone frame rate.
+
+Draw calls                    4,593  to       3,764     -18.0%
+Submitted triangles      18,218,099  to  15,699,421     -13.8%
+Control mutations               188  to         113     -39.9%
+Dynamic buffer bytes      1,451,980  to   1,342,616     -7.5%
+Lane triangles              848,885  to     418,517     -50.7%
+Crossing triangles        1,885,787  to   1,025,906     -45.6%
+Board triangles             380,531  to     127,935     -66.4%
+
+Open checks
+Physical iPhone performance and visual position of the crossing and building.
+Update the figures and labels when the year ends.

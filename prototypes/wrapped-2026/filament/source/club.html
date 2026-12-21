@@ -1,0 +1,18 @@
+<div id="club-controls" hidden>
+ <button id="warehouse" type="button">Club year <span>↗︎</span></button>
+
+</div>
+<dialog id="results" aria-labelledby="annual">
+ <section>
+  <div class="mast"><div><small>FILAMENT COFFEE TRACK CLUB</small><h2 id="annual">THE CLUB YEAR</h2></div><button id="dismiss" aria-label="Close results" autofocus>×</button></div>
+  <p class="date">1 January to 14 December 2026</p>
+  <div id="summary"></div>
+  <p id="guest"></p>
+  <div class="find"><input id="search" type="search" placeholder="Find a runner" aria-label="Find a runner"><small id="count" role="status"></small></div>
+  <div id="scroll">
+   <table><thead><tr><th>Runner</th><th>Runs</th><th>km</th><th>Wed*</th></tr></thead><tbody id="rows"></tbody></table>
+   <p id="empty" hidden>No runner matches that name.</p>
+  </div>
+  <p class="key">* Wednesdays at Filament. <b>↗︎</b> opens a trail marker.</p>
+ </section>
+</dialog>

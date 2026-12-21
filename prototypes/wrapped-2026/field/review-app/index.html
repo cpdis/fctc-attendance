@@ -1,0 +1,67 @@
+<!doctype html><html lang="en-AU"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer"><link rel="icon" href="data:,">
+<title>Herdsman Lake · Field notes · FCTC</title><style>FIELD_STYLE</style>
+</head><body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+ <symbol id="pin" viewBox="0 0 24 24"><path d="M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
+ <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v6m0 8v6M2 12h6m8 0h6"/></symbol>
+ <symbol id="jump" viewBox="0 0 24 24"><path d="m3 10 18-7-7 18-3-8z"/></symbol>
+</svg>
+<header>
+ <div class="brand"><i></i><div><h1>Herdsman Lake</h1><small>Field notes · 2026</small></div></div>
+ <div class="where"><strong id="place">Lake entrance</strong> <output id="dist">0.00 km</output></div>
+ <div class="actions"><button id="list"><svg><use href="#pin"/></svg>Notes <b id="count">0</b></button><a id="run" href="WALK_URL" aria-label="Open lap"><span>Open </span>lap ↗</a></div>
+</header>
+<main>
+ <section id="walk">
+  <iframe id="view" title="3D walk" allow="autoplay" src="about:blank"></iframe>
+  <div class="view-tag" id="viewTag">Lake entrance</div>
+ </section>
+ <section id="map" aria-label="Overhead map">
+  <div class="bar">
+   <div class="seg" role="group" aria-label="Map view"><button id="sat">Satellite</button><button id="plan">Streets</button><button id="all">Full lap</button></div>
+   <button id="follow" title="Centre map on walker"><svg><use href="#target"/></svg><span>Follow</span></button>
+  </div>
+  <div id="board">
+   <canvas id="base"></canvas><div id="frames"></div>
+   <canvas id="layer" aria-label="Map of the route. Tap to leave a note or jump to the trail." tabindex="0"></canvas>
+   <div id="pins"></div>
+   <div id="scales"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button></div>
+   <div class="north">▲<br>N</div>
+   <span id="loading" hidden>Loading satellite…</span>
+   <span id="credit">© Overture Maps · © OpenStreetMap contributors</span>
+  </div>
+  <div class="bar foot">
+   <div class="seg" role="group" aria-label="Map action">
+    <button id="note" aria-pressed="true"><svg><use href="#pin"/></svg>Add note</button>
+    <button id="seek" aria-pressed="false"><svg><use href="#jump"/></svg>Jump</button>
+   </div>
+   <button id="gaps" aria-pressed="false" aria-controls="offsets" title="Show distances to the modelled road and water">Gaps</button>
+   <span id="hint" aria-live="polite">Click the map to drop a pin</span>
+   <div id="offsets" hidden><small>Model · <b>Road</b> / <i>Water</i> (m)</small><div id="reading"></div></div>
+  </div>
+ </section>
+</main>
+<aside id="panel" hidden aria-labelledby="title">
+ <div class="titlebar"><small id="tag"></small><button id="close" aria-label="Close panel">×</button></div>
+ <h2 id="title">Field notes</h2>
+ <div id="records" hidden>
+  <div id="entries"></div>
+  <div class="buttons"><button id="export">Export GeoJSON ↓</button><span id="status"></span></div>
+ </div>
+ <form id="editor" hidden>
+  <div id="kinds" role="group" aria-label="Type of change"></div>
+  <label for="text">What should change?</label>
+  <textarea id="text" rows="3" maxlength="1800" placeholder="More houses beyond the grass on the right…" required></textarea>
+  <div class="buttons">
+   <button id="archive" type="button">Remove</button>
+   <button id="cancel" type="button">Cancel</button>
+   <button id="save" type="submit">Save note</button>
+  </div>
+ </form>
+ <p id="info" role="status"></p>
+</aside>
+<div id="message" role="status" hidden><span></span><button hidden id="undo">Undo</button></div>
+<script type="module">FIELD_SCRIPT</script>
+</body></html>

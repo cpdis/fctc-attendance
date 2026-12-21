@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en-AU">
+<head><meta charset="utf-8"><link rel="icon" href="data:,"><title>Herdsman Lake · FCTC Wrapped 2026</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="lettering.css"><link rel="stylesheet" href="style.css"></head>
+<body>
+<canvas id="lake" aria-label="An eye-level 3D view of the full running trail at Herdsman Lake. Drag to look around."></canvas>
+<div id="load"><span class="club" role="img" aria-label="FCTC"></span><p id="status">Following the Herdsman trail…</p></div>
+<main hidden id="hud">
+<header>
+<div class="identity"><span class="club" role="img" aria-label="FCTC"></span><div><h1>Herdsman Lake</h1><span>WRAPPED 2026</span></div></div>
+<div class="top">
+<button id="sound" aria-label="Enable sound" aria-pressed="false" title="Enable sound">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9H7L12 5v14l-5-4H3Z"/><path class="rings" d="M15.5 8.7a5 5 0 0 1 0 6.6M18.3 5.7a9 9 0 0 1 0 12.6"/><path class="off" d="m16 10 5 5m0-5-5 5"/></svg></button>
+<button id="weather" aria-label="Switch simulated weather" title="Switch weather preview"><svg viewBox="0 0 24 24"><path d="M2 17h20M5 21h14M6 17a6 6 0 0 1 12 0M12 3v4M3 8l3 2M21 8l-3 2M2 13l1 1M22 13l-1 1"/></svg><span>Dawn</span></button>
+<button id="clean" aria-label="Hide controls" title="Hide controls (H)"><svg viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button>
+</div>
+</header>
+<div id="narration" hidden role="status"></div>
+<aside id="story" aria-labelledby="runner" hidden aria-live="polite">
+<button id="close" aria-label="Close story">×</button>
+<div class="who"><h2 id="runner"></h2><span id="stopNumber"></span></div>
+<div id="chapters" role="group" aria-label="Runner details"></div>
+<p id="numbers"></p>
+<div id="graph"></div>
+<p id="pageText"></p>
+<div id="overlap" hidden></div>
+<div id="clues" hidden><button id="firstRun">The first Wednesday</button><button id="apart">The missing week</button></div>
+<small>Year to 14 December 2026</small>
+</aside>
+<nav aria-label="Explore the trail">
+<div class="above"><strong id="loc">Western bridge</strong><span><b id="chain">1.85</b> / 7.99 km</span></div>
+<div class="line">
+<input aria-label="Position on the route in metres" type="range" id="scrub" min="0" max="7991.674" step=".001" value="0">
+<div id="jumps"></div>
+</div>
+<div class="row">
+<div class="move">
+<button id="play" aria-label="Play" title="Play or pause (Space)"><svg viewBox="0 0 24 24"><path d="M6 3v18l15-9z"/></svg></button>
+<div class="paces"><button data-rate="1.42">Walk</button><button class="on" data-rate="3.35">Run</button><button data-rate="55" title="Fast-forward">Fast <span>»</span></button></div>
+</div>
+<div class="shortcuts"><button id="reset" aria-label="Return to the start of the lap" title="Restart from the start"><svg viewBox="0 0 24 24"><path d="M6 4v5h5M6 9a8 8 0 1 1-1 7"/></svg><span>Start</span></button>
+<button id="next" title="Next marker">Next marker <span>→</span></button></div>
+</div>
+</nav>
+</main>
+<button id="restore" hidden aria-label="Show controls">Show controls</button>
+<script type="module" src="main.js"></script>
+</body></html>

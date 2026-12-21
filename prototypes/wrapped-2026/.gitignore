@@ -1,0 +1,16 @@
+# The build script writes to the repository's ignored review/ tree.
+# Also protect private inputs and outputs if a component runs in place.
+__pycache__/
+*.sqlite3*
+club-inputs/
+edition.json
+field/stories.json
+field/source/year.js
+field/source/fctc-logo.jpg
+field/index.html
+field/field.html
+field/compare.html
+filament/index.html
+filament/refs/
+filament/frames/
+filament/qa/fit.json
