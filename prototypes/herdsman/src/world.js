@@ -72,6 +72,9 @@ export const lawn = (x, z) => kind ? sample(k => kind[k * 4] / 255, x, z) : 0
 export const reeds = (x, z) => kind ? sample(k => kind[k * 4 + 1] / 8 - 16, x, z) : -16
 export const paving = (x, z) => kind ? sample(k => kind[k * 4 + 2] / 32 - 4, x, z) : 4
 
+/** Whether the paving here is concrete or pavers. Otherwise it is asphalt. */
+export const concrete = (x, z) => !!kind && kind[(clamp(Math.floor(z + HALF), 0, SIZE - 1) * SIZE + clamp(Math.floor(x + HALF), 0, SIZE - 1)) * 4 + 3] >= 96
+
 /** What the baker asks for, from 0 to 1 at each metre: long grass, low shrubs and leafy cover. */
 const sow = (c, x, z) => sown ? sample(k => sown[k * 4 + c] / 255, x, z) : 0
 export const grows = {
@@ -110,6 +113,8 @@ function on(d, x, z) {
 const near = (d, x, z) => { d.box ??= d.points.reduce((b, [p, q]) => [Math.min(b[0], p - 3), Math.min(b[1], q - 3), Math.max(b[2], p + 3), Math.max(b[3], q + 3)], [1e9, 1e9, -1e9, -1e9]); return x > d.box[0] && z > d.box[1] && x < d.box[2] && z < d.box[3] }
 /** The deck underfoot, if any. `more` widens it, for keeping plants off. */
 export const onDeck = (x, z, more = .15, end = 0) => decks.find(d => { if (!near(d, x, z)) return false; const {off, past} = on(d, x, z); return past <= end && off < d.width / 2 + more })
+/** How far somebody is over the side of a deck, or closer to its edge than `keep` metres. 0 is safely on it, or nowhere near one. */
+export const offDeck = (x, z, keep = 0) => { for (const d of decks) if (near(d, x, z)) { const {off, past} = on(d, x, z); if (past <= .6 && off < d.width / 2 + 1.2) return Math.max(0, off - d.width / 2 + keep) } return 0 }
 export function floor(x, z) {
   let y = height(x, z); for (const d of decks) if (near(d, x, z)) { const {off, past} = on(d, x, z); if (off <= d.width / 2 + .35) y = lerp(y, d.y, smooth(.35, 0, past)) }
   return y

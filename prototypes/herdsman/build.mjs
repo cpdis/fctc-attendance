@@ -1,25 +1,44 @@
 // Bundles the stretch into one HTML file. The result holds names and results, so dist/ stays out of git.
-import {build} from 'esbuild'
+import {build, transform} from 'esbuild'
 import {readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync} from 'node:fs'
-import {dirname, join} from 'node:path'
+import {basename, dirname, join} from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url)), at = (...p) => join(here, ...p)
 const outdir = at('dist'); mkdirSync(outdir, {recursive: true})
 await build({entryPoints: [at('tools/club.js')], bundle: true, platform: 'node', format: 'esm', outfile: at('dist/club.mjs'), nodePaths: [at('node_modules')], logLevel: 'warning'})
 const club = (await import(pathToFileURL(at('dist/club.mjs')))).club(at('../../public/data/2026.csv'), 2026, '2026-10-14', [[at('../../public/data/2025.csv'), 2025]])
+// What to call somebody in the page: src/story.js has the same rule.
+const callOf = n => n.replace(/[^\p{L}\p{N} .'’-]/gu, '').trim() || n
 // Club moments for Pop. They come from the group's own chat, so the file stays out of git.
 const asides = existsSync(at('private/story.json')) ? readFileSync(at('private/story.json'), 'utf8') : '{}'
 if (process.argv.includes('--club')) { console.log(JSON.stringify(club, null, 1)); process.exit() }
 // The narrator can be swapped by a private script with the same exports. --pop builds the made-up one that is in git.
 const teller = process.argv.includes('--pop') || !existsSync(at('private/story.js')) ? null : at('private/story.js')
+const dev = process.argv.includes('--dev'), entry = dev ? 'dev' : 'main'
+// Pictures and maps are most of the page. In the real one each goes in a script of its own, ahead of the program, so that the page
+// can count them in as they arrive. `loaded` in index.html shows the count.
+const parts = [], part = (name, text) => { parts.push([name, text]); return `loaded.part[${JSON.stringify(name)}]` }
 const embed = {name: 'embed', setup(b) {
+  if (!dev) {
+    b.onLoad({filter: /data\/\w+\.json$/}, a => ({contents: 'export default ' + part(basename(a.path), readFileSync(a.path, 'utf8'))}))
+    b.onLoad({filter: /data\/\w+\.bin$/}, a => ({contents: `export default Uint8Array.from(atob(${part(basename(a.path), readFileSync(a.path).toString('base64'))}),c=>c.charCodeAt(0))`}))
+    b.onLoad({filter: /src\/textures\.js$/}, () => ({contents: `export default {${readdirSync(at('textures')).map(f => `${JSON.stringify(f.replace('.webp', ''))}:${part(f, readFileSync(at('textures', f)).toString('base64'))}`).join()}}`}))
+  }
   if (teller) b.onResolve({filter: /^\.\/story\.js$/}, () => ({path: teller}))
   b.onLoad({filter: /src\/textures\.js$/}, () => ({contents: 'export default ' + JSON.stringify(Object.fromEntries(readdirSync(at('textures')).map(f => [f.replace('.webp', ''), readFileSync(at('textures', f)).toString('base64')])))}))
   b.onLoad({filter: /src\/club\.js$/}, () => ({contents: 'export default ' + JSON.stringify(club)}))
   b.onLoad({filter: /src\/asides\.js$/}, () => ({contents: 'export default ' + asides}))
 }}
-const dev = process.argv.includes('--dev'), entry = dev ? 'dev' : 'main'
 const js = (await build({entryPoints: [at('src', entry + '.js')], bundle: true, write: false, minify: !dev, format: dev ? 'iife' : 'esm', target: 'es2022', loader: {'.json': 'text', '.bin': 'binary', '.css': 'text', '.woff2': 'base64', '.svg': 'text'}, plugins: [embed], logLevel: 'warning'})).outputFiles[0].text.replaceAll('</script', '<\\/script')
-const page = dev ? '<!DOCTYPE html><meta charset="utf-8"><style>body{margin:0}canvas{display:block}</style><canvas></canvas>' : readFileSync(at('src/index.html'), 'utf8')
-writeFileSync(at('dist', dev ? 'dev.html' : 'index.html'), page.replace('<!-- script -->\n</body>\n</html>\n', '') + '\n<script' + (dev ? '' : ' type="module"') + '>' + js + '</script>\n' + (dev ? '' : '</body>\n</html>\n'))
-console.log(entry, (js.length / 1e6).toFixed(2), 'MB')
+if (dev) writeFileSync(at('dist/dev.html'), `<!DOCTYPE html><meta charset="utf-8"><style>body{margin:0}canvas{display:block}</style><canvas></canvas>\n<script>${js}</script>\n`)
+else {
+  const quote = t => "'" + t.replace(/[\\'\n\r]/g, c => ({'\n': '\\n', '\r': '\\r'}[c] ?? '\\' + c)).replaceAll('</script', '<\\/script').replaceAll('<!--', '<\\!--') + "'"
+  // The names go in as buttons, so there is something to choose from while the rest is still on its way. main.js takes the choice over.
+  const face = (family, weight, file) => `@font-face{font-family:"${family}";font-weight:${weight};font-display:block;src:url(data:font/woff2;base64,${readFileSync(at('node_modules/@fontsource', file)).toString('base64')}) format("woff2")}`
+  const fonts = face('National Park', 500, 'national-park/files/national-park-latin-500-normal.woff2') + face('National Park', 700, 'national-park/files/national-park-latin-700-normal.woff2') + face('Reenie Beanie', 400, 'reenie-beanie/files/reenie-beanie-latin-400-normal.woff2')
+  const names = club.people.map(p => `<button type="button" role="radio" aria-checked="false" onclick="loaded.pick=this.textContent;for(const b of this.parentNode.children)b.setAttribute('aria-checked',b===this)">${callOf(p.name)}</button>`).join('')
+  const css = (await transform(readFileSync(at('src/style.css'), 'utf8'), {loader: 'css', minify: true})).code, all = parts.reduce((s, p) => s + p[1].length, js.length); let sent = 0
+  const tags = parts.map(([name, text]) => { sent += text.length; return `<script>loaded.part[${JSON.stringify(name)}]=${quote(text)};loaded(${(sent / all).toFixed(3)},${(all / 1e6).toFixed(1)})</script>` }).join('\n')
+  writeFileSync(at('dist/index.html'), readFileSync(at('src/index.html'), 'utf8').replace('/* style */', () => fonts + css).replace('<!-- names -->', () => names).replace('<!-- script -->', () => `${tags}\n<script type="module">${js}</script>`))
+}
+console.log(entry, ((parts.reduce((s, p) => s + p[1].length, js.length)) / 1e6).toFixed(2), 'MB, of which the program', (js.length / 1e6).toFixed(2))

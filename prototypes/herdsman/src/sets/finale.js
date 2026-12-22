@@ -93,6 +93,7 @@ export default function finale({here, shade, tex, mirror, lane}) {
   // His own glass waits beside him while he talks, and a full one stands ready for you.
   serve().position.copy(spot(-1.42, .59, CRATE)); serve().position.copy(spot(-1.34, .49, CRATE)); serve().position.copy(spot(1.13, .02, CRATE * 2))
 
+  let met = 0, meeting = 0
   const crew = GUESTS.map(g => { const p = new Person(g.look, tex, here); p.p.copy(spot(...g.at)); p.g = g; p.cup = serve(); p.turn = p.yaw = toward(p.p, spot(0, .4)); return p }), host = new Person(MATE, tex, here), me = new Person({...LOOKS[0], style: {}}, tex, here, {arms: true}); me.show(false)
   let k = 0, time = 0, near = false
   const stage = spot(0, .02, CRATE), step = spot(0, .92), wait = spot(0, 3.3, 1.64), arms = .30 // where he stands, where he steps down to, where you wait, and the gap between two chests
@@ -128,9 +129,10 @@ export default function finale({here, shade, tex, mirror, lane}) {
       me.reach('Left', V(.33, 1.33, .52).lerp(V(-.17, 1.40, arms + .30), round).lerp(V(.3, .7, .1), glass), OUT(1), 1, 1.2); me.reach('Right', V(-.33, 1.29, .52).lerp(V(-.16, 1.12, arms + .28), round).lerp(V(-.17, 1.40 + Math.sin(t * 1.1) * .006, .50), glass), OUT(-1).lerp(LOW(-1), glass), 1, lerp(-1.2, 1.35, glass)); me.done(); if (mine.visible) hand(me, 'Right', mine)
     }
     // ------------------------------------------------ the others
+    met = lerp(met, meeting, 1 - Math.exp(-(dt || 9) * 2.2))
     crew.forEach((p, i) => {
-      const {g} = p, own = noise(t * .16 + i * 3.7, i), watch = toward(p.p, own > .62 && k < .05 ? crew[(i + 2) % crew.length].p : own > .52 && near || k > .3 ? you : host.p), want = clamp(Math.atan2(Math.sin(watch - p.yaw), Math.cos(watch - p.yaw)), -1, 1), cheer = seg(.44, .54) * (1 - seg(.74, .84)) + shared * .9
-      p.eyes = lerp(p.eyes ?? want, want, 1 - Math.exp(-(dt || 9) * 2.6)); const face = lerp(0, clamp(Math.atan2(Math.sin(toward(p.p, you) - p.turn), Math.cos(toward(p.p, you) - p.turn)), -.8, .8), seg(.30, .5) * .6); p.yaw = p.turn + face
+      const {g} = p, own = noise(t * .16 + i * 3.7, i), watch = toward(p.p, met < .2 && own > .62 && k < .05 ? crew[(i + 2) % crew.length].p : own > .52 && near || k > .3 || met > .2 ? you : host.p), want = clamp(Math.atan2(Math.sin(watch - p.yaw), Math.cos(watch - p.yaw)), -1, 1), cheer = seg(.44, .54) * (1 - seg(.74, .84)) + shared * .9
+      p.eyes = lerp(p.eyes ?? want, want, 1 - Math.exp(-(dt || 9) * 2.6)); const face = lerp(0, clamp(Math.atan2(Math.sin(toward(p.p, you) - p.turn), Math.cos(toward(p.p, you) - p.turn)), -.8, .8), Math.max(seg(.30, .5), met) * .6); p.yaw = p.turn + face
       p.stand({time: t + i * 2.3, look: p.eyes}); const s = g.hold, side = s === 'Left' ? 1 : -1, sip = smooth(.80, .92, noise(t * .21 + i * 5.3, 20 + i)) * (1 - cheer), up = Math.abs(Math.sin(t * 5.4 + i)) * .03 * cheer * (1 - shared)
       p.reach(s, V(side * .15, g.high, .30).lerp(V(side * .03, 1.42, .215), sip).lerp(V(side * .26, 1.60 + up, .34), cheer * [.9, .55, 1, .75, .85][i]), LOW(side), 1, side * -1.35)
       p.reach(s === 'Left' ? 'Right' : 'Left', i % 2 ? V(side * -.17, .93, .10) : V(side * -.21, .84, .08), V(-side, -.2, -.5), i % 2 ? .9 : .55); p.done(); hand(p, s, p.cup, sip * .75)
@@ -142,6 +144,8 @@ export default function finale({here, shade, tex, mirror, lane}) {
     /** Metres along the path where you stop, about three strides from the crates. */
     at: (() => { const w = spot(0, 3.3); let best = 1e9, s = 0; for (let i = W.trail.length * .7 | 0; i < W.trail.length; i += .5) { const [x, z] = W.trail.at(i), d = Math.hypot(x - w.x, z - w.z); if (d < best) { best = d; s = i } } return s })(),
     set(q) { k = clamp(q); pose() },
+    /** They look back at you when you look at them. */
+    meet(on) { meeting = +on },
     dress(name) { host.wear(hosted(name)) },
     update(t, dt, from) { time = t; near = from.distanceTo(C) < 190; /* the belt of trees hides them before that */ for (const p of [...crew, host]) p.show(near); for (const c of cups) if (c !== pour && c !== mine) c.visible = near; if (near) pose(dt); else { me.show(false); pour.visible = mine.visible = false } }
   }

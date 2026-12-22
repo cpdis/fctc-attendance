@@ -15,6 +15,7 @@ import {bridge} from './bridge.js'
 import {Sign, signSpot} from './sign.js'
 import {birdHide, lakeSide} from './hide.js'
 import {inPerson} from './story.js'
+import {SPARE} from './lap.js'
 import {Bunch} from './runners.js'
 import {Creatures} from './creatures.js'
 import {Steady} from './steady.js'
@@ -53,7 +54,7 @@ export async function createScene(canvas, {quality = 1, progress = () => {}} = {
   }
   async function show(name, told = () => {}) {
     tell = told; if (set) strike(); const here = new THREE.Group(), shade = new THREE.Group(); scene.add(here); shadow.scene.add(shade); set = {here, shade}
-    await step(.35, 'Reading the map'); await Promise.all([W.load(name), unfold()]); const {data, side, trail} = W, spots = data.signs.map(signSpot), hide = side?.kind === 'hide', nook = hide ? lakeSide() : null
+    await step(.35, 'Reading the map'); await Promise.all([W.load(name), unfold()]); const {data, side, trail} = W, boards = [...data.signs, ...SPARE[name] ?? []], spots = boards.map(signSpot), hide = side?.kind === 'hide', nook = hide ? lakeSide() : null
     const list = W.trees().filter(t => { // keep trunks out of signs, the hide and the view from it
       if (W.pathDistance(t.x, t.z) < 1.95) return false
       if (spots.some(p => Math.hypot(t.x - p.x, t.z - p.z) < 1.9)) return false
@@ -65,7 +66,7 @@ export async function createScene(canvas, {quality = 1, progress = () => {}} = {
     await step(.5, 'Laying the trail'); town({here, mirror: MIRROR, ground: (x, z) => lie(x, z) - drop(x, z)}); farLand(here, MIRROR); farCrowns(here, MIRROR); farHomes(here, MIRROR); city(here, MIRROR); poles(here, MIRROR); ground(tex, here, MIRROR)
     await step(.6, 'Planting the reeds'); reedBed(here, MIRROR); set.scatter = new Scatter(tex, here, MIRROR, shade)
     await step(.7, 'Building the bridge'); if (W.BRIDGE) bridge(tex, here, shade, forest)
-    set.hide = hide ? birdHide(tex, here, shade) : null; set.signs = data.signs.map(p => new Sign(p, tex, here, shade)); set.creatures = new Creatures(here, MIRROR, nook ?? data.swans ?? null); set.dress = SETS[name]?.({here, shade, tex, forest, mirror: MIRROR, step}) ?? null; bunch.learn(forest.limbs())
+    set.hide = hide ? birdHide(tex, here, shade) : null; set.signs = boards.map(p => new Sign(p, tex, here, shade)); set.creatures = new Creatures(here, MIRROR, nook ?? data.swans ?? null); set.dress = SETS[name]?.({here, shade, tex, forest, mirror: MIRROR, step}) ?? null; bunch.learn(forest.limbs(), here)
     set.lamps = new Lamps([...data.lamps ?? [], ...set.dress?.lamps ?? []], here)
     // The sun stands still for the whole stretch, so all its shadows are drawn now, a strip at a time.
     for (let i = 0; i < STRIPS; i++) { await step(.8 + i * .02, 'Letting the sun in'); shadow.draw(i, (a, b) => forest.cast(a, b)) }

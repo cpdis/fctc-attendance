@@ -131,6 +131,15 @@ export class Rig {
     // Planted feet touch the ground exactly. In the air the body follows the captured rise and fall.
     this.up = still > .98 ? -low : up - gap * (gap < 0 ? 1 : 1 - smooth(.012, .05, gap)); this.sway = sway; return this
   }
+  /** Hands together in front of the chest, `k` of the way, at `t` claps. */
+  clap(t, k) {
+    const apart = .035 + .10 * (.5 + .5 * Math.cos(t * Math.PI * 2)); this.place()
+    for (const [s, m] of [['Left', 1], ['Right', -1]]) {
+      const A = at[s + 'Arm'], F = at[s + 'ForeArm'], H = at[s + 'Hand'], from = this.pos[A], a = this.rest[A].distanceTo(this.rest[F]), b = this.rest[F].distanceTo(this.rest[H]), d = V(m * apart, this.height * .70, .30).applyQuaternion(this.flat(this.q[at.Hips])).sub(from), l = clamp(d.length(), .12, (a + b) * .99); d.normalize()
+      const c = clamp((a * a + l * l - b * b) / (2 * a * l), -1, 1), out = V(m * .5, -1, -.35).applyQuaternion(this.flat(this.q[at.Hips])); out.addScaledVector(d, -out.dot(d)).normalize(); const up = d.clone().multiplyScalar(c).addScaledVector(out, Math.sqrt(1 - c * c)), fore = d.multiplyScalar(l).addScaledVector(up, -a).normalize()
+      this.q[A].slerp(Q().setFromUnitVectors(this.dir[A], up), k); tmp1.setFromUnitVectors(this.dir[F], fore); this.q[F].slerp(tmp1, k); this.q[H].slerp(tmp1, k)
+    }
+  }
   flat(q) { return pose.c.set(0, q.y, 0, q.w).normalize() }
   place() { const {q, pos, rest} = this; for (const i of ORDER) { const p = parent[i]; if (p >= 0) pos[i].copy(rest[i]).sub(rest[p]).applyQuaternion(q[p]).add(pos[p]) } }
   /** Writes the skin matrices for a body standing at `root`. */

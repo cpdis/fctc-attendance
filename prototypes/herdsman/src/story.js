@@ -29,25 +29,27 @@ function early(me) {
   return [`Some mornings I count a few of you twice. ${cap(list(first(often)))} go for a run before the run. ${[...first(sometimes).map(n => cap(n) + ' sometimes.'), ...once.map(n => cap(as(n)) + ' once.')].join(' ')}`, `Not right in the head, any of ${[...often, ...sometimes, ...once].includes(me?.name) ? 'you' : '’em'}. ${got.join(' ')}`]
 }
 
-/** Lines tied to a place, stretch by stretch. `at` is metres into the stretch. */
+/** Lines tied to a place, stretch by stretch. `at` is metres into the stretch. `look` turns your head that way, in degrees to the right, or to the
+ *  sun; a list looks from one to the next. `rest` keeps the small talk off for so many seconds. */
 export function script(me) {
   const {day: d, first, big} = club, guest = !me
   return {
     door: [
       {at: 3, say: ['Testing. Testing. This thing on? Hang on, that’s the kettle.']},
       {at: 30, say: guest ? ['Righto. Don’t know you. You’re not in the book. Run anyway, I won’t tell.'] : [`Righto. ${me.call}, is it? Thought so. I’ve got you written down.`]},
-      {at: 70, say: ['Look both ways. There’s never anyone. Look anyway.']},
+      {at: 62, look: [58, -58], say: ['Look right. Look left. They don’t expect you at this hour.']},
       {at: 108, say: [`I’ve put you in the fourteenth of October. Lovely morning. Social, your sheet says. ${cap(word(d.count))} of you.`, 'I could hear how social from my kitchen.']},
-      {at: 200, say: ['There’s the water. You always go round the same way. I used to set the clock by it.']},
-      {at: 290, say: ['January, I rang the council. Half past five in the morning, I said, there’s a mob coming through like cattle.', 'They said, sir, put it in writing.']}
+      {at: 176, look: -45, say: ['There’s the water. You always go round the same way. I used to set the clock by it.']},
+      {at: 262, say: ['January, I rang the council. Half past five in the morning, I said, there’s a mob coming through like cattle.', 'They said, sir, put it in writing.']}
     ],
     drain: [
       {at: 12, say: [`So I did. Got a torch, got a thermos, got a book. ${day(first.date)}: ${word(first.count)} of ’em. Didn’t even say sorry to the ducks.`]},
       {at: 84, say: ['This drain’s a hundred years old. They dug it to dry the lake out and grow veggies.', 'Lake’s still here. Can’t say the same for the veggies.']},
-      {at: 160, ask: 'Be honest. You lot ever think about who lives round here?', replies: [
+      {at: 140, ask: 'Be honest. You lot ever think about who lives round here?', replies: [
         {text: 'Sorry, Pop. We’ll keep it down.', say: ['Don’t you dare. I’d sleep in.']},
         {text: 'It’s the best time of the day.', say: ['Yeah. Well. I know that now, don’t I.']}
-      ]}
+      ]},
+      {at: 208, look: 'sun', rest: 8, say: ['There’s your sun. I’ll shut up for a bit.']}
     ],
     hill: [
       {at: 210, say: [`Most I ever counted was ${word(big.count)}. ${day(big.date)}. Had to turn the page.`]},
@@ -63,17 +65,23 @@ export function script(me) {
     ],
     home: [
       {at: 8, say: ['Mind your head. Mind the mud. Best part of the lap, this.']},
-      {at: 132, say: ['Ponies on the right. Four legs each, and still in bed.']},
-      {at: 440, say: ['There they go. Every week. It’s not a race, and every week it’s a race.']},
-      {at: 585, say: ['Nearly there. I’ve put my good shoes on. You’ll see.']}
+      {at: 178, look: 48, say: ['Ponies on the right. Four legs each, and still in bed.']},
+      {at: 493, look: -25, say: ['See that one? That’s for whoever turns up next.']},
+      {at: 556, say: ['There they go. Every week. It’s not a race, and every week it’s a race.']},
+      {at: 632, say: ['Nearly there. I’ve put my good shoes on. You’ll see.']}
     ]
   }
 }
 /** Said just before the turn-off to somewhere, by what is there, and once you get there. */
 export const detour = {
   hide: () => ['Bird hide’s coming up on your left. That’s my office. Duck in, I left the book open.'],
-  mound: () => ['Dirt mound on the right. Only hill you’ll get. Up you go, I’ll wait.'],
+  mound: () => [{text: 'Dirt mound on the right. Only hill you’ll get. Up you go, I’ll wait.', look: 42}],
   boardwalk: () => ['There’s a boardwalk goes out over the water. Go on. It’s not a race.']
+}
+/** Called after you once you are on your way there. `at` is metres along the side path. */
+export const along = {
+  mound: () => [{at: 16, say: ['Walk it if you like. Nobody’s looking. I’m looking.']}],
+  boardwalk: () => [{at: 14, say: ['It’s past the car park. Everything good is past a car park.']}, {at: 188, say: ['Mind the boards. They talk.']}]
 }
 export const arrived = {
   hide: () => ['I’m not there. I’m never there. Thermos should still be warm, but.', 'Have a look in the book. End of July.'],
@@ -90,7 +98,7 @@ export function nearSign(p, me, mate) {
 export const finale = me => ({
   who: 'Pop',
   say: ['That’s me. On the crates. Shorter than I sound, I know.', 'I came down to lodge my complaint in person.', 'Then I stood here and watched you all come in. Every one of those signs set an alarm and turned up in the dark.',
-    me ? 'You’re not the noise outside my window any more. You’re Wednesday.' : 'You weren’t even in the book. You came anyway. That’s how it starts.', 'So have a look at who’s standing next to you. And then come here.'],
+    me ? 'You’re not the noise outside my window any more. You’re Wednesday.' : 'You weren’t even in the book. You came anyway. That’s how it starts.', {text: 'So have a look at who’s standing next to you.', look: [-38, 40]}, {text: 'And then come here.', look: 0}],
   hug: 'Give Pop a hug', after: ['Hm. Not bad. Do it properly next week and I’ll bring a cake.', 'Complaint withdrawn.']
 })
 /** Said while someone reads a sign. */
@@ -127,12 +135,11 @@ export const book = () => ({
 })
 /** For anything that may turn up on the lake, whoever is talking. */
 export const WILD = {
-  swamphen: 'Swamphen. Red beak, big feet, no manners.', coot: 'That’s a coot. As in bald as a.', egret: 'Egret. Stands still for an hour and calls it fishing.', heron: 'Heron. Up earlier than any of us.',
-  magpie: 'Magpie. It’s October, so be polite.', pelican: 'Pelican. Brings its own esky.', cormorant: 'Cormorant, hanging out the washing.', kookaburra: 'Kookaburra. I don’t know what’s so funny.', ibis: 'Ibis. Show some respect. It knows where the bins are.',
-  duck: 'Ducks. Not a morning person among them.', grebe: 'Grebe. Fancy hairdo for this time of day.', horse: 'Morning, horse. Four legs and still walking.', pony: 'Morning, pony. Four legs and still walking.', frog: 'Motorbike frog. That’s it changing up a gear.', harrier: 'Harrier, out looking for breakfast.',
-  galahs: 'Galahs. Pink, loud and up before the sun. Fits right in.', bike: 'Somebody rode here to go for a run. Have a think about that.', beeeater: 'Rainbow bee-eater. Does what it says.',
-  kite: 'Black-shouldered kite. Holds dead still up there. Good core.', muskduck: 'Musk duck. Blink and it’s under.', frogmouth: 'Tawny frogmouth. It thinks we think it’s a branch.',
-  crates: 'Milk crates. Best seats on the lake.', snake: 'That’s a tiger snake. Give it the whole path.'
+  magpie: 'Magpie, giving it everything. It’s October, so be polite.', bike: 'Somebody rode here to go for a run. Have a think about that.', galahs: 'Galahs. Pink, loud and up before the sun. They’d fit right in.',
+  beeeater: 'Bee-eaters. Flew all the way down from the north to live in a hole in our hill.', kite: 'Black-shouldered kite. Holds dead still up there. Great core.', swamphen: 'Swamphen. Red beak, big feet, no manners.',
+  ibis: 'Ibis. Show some respect. It knows where the bins are.', coot: 'That’s a coot. As in bald as a.', duck: 'Ducks. Not a morning person among them.', pelican: 'Pelican. Brings its own esky.',
+  egret: 'Egret. Stands still for an hour and calls it fishing.', muskduck: 'Musk duck. Blink and it’s under.', frogmouth: 'Tawny frogmouth. Thinks we think it’s a branch.',
+  pony: 'Morning, pony. No, we haven’t got any carrots.', kookaburra: 'Kookaburra. I don’t know what’s so funny.'
 }
 export const spotted = {
   wagtail: 'Willie wagtail. Weighs about as much as a Tim Tam and runs the whole lake.',
