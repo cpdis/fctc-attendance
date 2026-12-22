@@ -19,7 +19,7 @@ export const SPOTS = [{s: 252, side: -1}, {s: 370, side: -1}]
 async function loadTextures(gl) {
   const out = {}
   await Promise.all(Object.entries(textures).map(async ([k, url]) => {
-    const b = Uint8Array.from(atob(url), c => c.charCodeAt(0)), im = await createImageBitmap(new Blob([b], {type: 'image/webp'}), {colorSpaceConversion: 'none'})
+    const b = Uint8Array.from(atob(url), c => c.charCodeAt(0)), im = await createImageBitmap(new Blob([b], {type: 'image/webp'}), {colorSpaceConversion: 'none', premultiplyAlpha: 'none'})
     const t = out[k] = new THREE.Texture(im); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true
   }))
   return out
@@ -44,7 +44,7 @@ export async function createScene(canvas, {quality = 1, progress = () => {}} = {
   await step(.7, 'Laying the trail'); sky(scene, MIRROR); treeline(scene, MIRROR); town(scene); ground(tex, scene, MIRROR)
   await step(.8, 'Planting the reeds'); const scatter = new Scatter(tex, scene, MIRROR)
   await step(.9, 'Building the bridge'); bridge(tex, scene, shadow.scene, forest); const lake = water(scene)
-  const nest = birdHide(tex, scene, shadow.scene), signs = SPOTS.map(p => new Sign(p, tex, scene, shadow.scene)), creatures = new Creatures(scene, MIRROR, nook), bunch = new Bunch(scene, inPerson)
+  const nest = birdHide(tex, scene, shadow.scene), signs = SPOTS.map(p => new Sign(p, tex, scene, shadow.scene)), creatures = new Creatures(scene, MIRROR, nook), bunch = new Bunch(tex, scene, inPerson)
 
   const mirrorCam = new THREE.PerspectiveCamera(); mirrorCam.layers.set(MIRROR)
   const target = new THREE.WebGLRenderTarget(512, 320, {type: THREE.HalfFloatType, generateMipmaps: false})

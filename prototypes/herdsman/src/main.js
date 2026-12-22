@@ -67,7 +67,7 @@ function drawBook() { const c = world.hide.canvas, g = c.getContext('2d'), W = c
 const cam = {p: new THREE.Vector3(), yaw: 0, pitch: 0}
 const blendFrom = T => { run.blend = {p: world.camera.position.clone(), yaw: cam.yaw, pitch: cam.pitch, t: 0, T: calm ? .01 : T} }
 function go(on) { run.go = on; $('run').setAttribute('aria-pressed', on); $('run').firstChild.textContent = on ? 'Stop' : 'Run'; if (on) $('hint').textContent = run.hinted ? '' : touch ? 'Drag anywhere to look around.' : 'Drag to look around. Space stops and starts.', setTimeout(() => { run.hinted = true; $('hint').textContent = '' }, 6000) }
-const jump = s => { $('fade').classList.remove('off'); setTimeout(() => { leave(); run.route = 'trail'; run.mode = 'run'; run.s = s; run.v = 0; run.head = trail.heading(s + 3); run.look = run.tilt = 0; run.blend = null; world.bunch.place(s); go(false); for (const l of lines) if (l.at + START < s - 1) l.done = true; radio.queue.length = 0; prompts(); setTimeout(() => $('fade').classList.add('off'), 160) }, calm ? 10 : 460) }
+const jump = s => { $('fade').classList.remove('off'); setTimeout(() => { leave(); run.route = 'trail'; run.mode = 'run'; run.s = s; run.v = 0; run.head = trail.heading(s + 3); run.look = run.tilt = 0; run.blend = null; world.bunch.place(s, cam.p); go(false); for (const l of lines) if (l.at + START < s - 1) l.done = true; radio.queue.length = 0; prompts(); setTimeout(() => $('fade').classList.add('off'), 160) }, calm ? 10 : 460) }
 function leave() { $('book').hidden = true; $('log').hidden = true; $('end').hidden = true; run.sign = null; run.ending = 0 }
 function openSign(sign) { blendFrom(1.1); run.mode = 'sign'; run.sign = sign; go(false); const mine = sign.person === me, note = atSign(sign.person, mine, me); page(sign.person, note); $('book').hidden = false; $('book').scrollTop = 0; sound.page(); if (!run.read.has(sign)) { run.read.add(sign); radio.said.push(...note.map(t => [t, false])); crackle(true) } prompts() }
 function closeBook() { if (run.mode === 'sign') { blendFrom(.9); run.mode = 'run'; run.sign = null } $('book').hidden = true; sound.page(); if (run.mode === 'hide' && !run.book) { run.book = true; say(afterBook(me), {now: true}) } prompts(); canvas.focus({preventScroll: true}) }
@@ -123,7 +123,7 @@ function update(dt) {
   let p = cam.p, yaw = cam.yaw, pitch = cam.pitch
   if (run.blend) { const b = run.blend; b.t += dt / b.T; if (b.t >= 1) run.blend = null; else { const k = b.t * b.t * (3 - 2 * b.t); p = b.p.clone().lerp(cam.p, k); yaw = b.yaw + turn(b.yaw, cam.yaw) * k; pitch = lerp(b.pitch, cam.pitch, k); cam.yaw = yaw; cam.pitch = pitch } }
   camera.position.copy(p); world.aim(yaw, pitch, run.mode === 'run' ? camera.userData.roll ?? 0 : 0)
-  world.creatures.update(run.time, dt, p); if (run.mode !== 'title') world.bunch.update(dt, run.route === 'trail' ? run.s : junction, run.route === 'trail' ? run.v : 0, END + 24); else world.bunch.place(START + 14)
+  world.creatures.update(run.time, dt, p); if (run.mode !== 'title') world.bunch.update(dt, run.route === 'trail' ? run.s : junction, run.route === 'trail' ? run.v : 0, END + 24, p); else world.bunch.place(START + 14, p)
   if (run.mode !== 'title') {
     if (run.route === 'trail' && run.mode !== 'sign') for (const l of lines) if (!l.done && run.s - START >= l.at) { l.done = true; say(l.ask ? {text: l.ask, replies: l.replies} : l.say) }
     if (radio.asked && run.v > .5 && (radio.left -= dt) < 0) answer(null)
@@ -196,7 +196,7 @@ async function begin(p) {
   const friend = p?.with.map(w => club.people.find(q => q.name === w[0])).find(q => q && q !== p) ?? club.people.find(q => q.name === 'Aaron'); mate = friend
   world.signs[0].set(mate); world.signs[1].set(p ?? club.people.find(q => q !== mate && q.runs > 90) ?? club.people[0]); lines = script(p, mate).map(l => ({...l})); radio.queue.length = 0; radio.said.length = 0; radio.asked = null; radio.until = 1.2
   run.ended = false; run.moving = 0; run.seen.clear(); run.read.clear(); run.visited = run.book = false
-  leave(); run.route = 'trail'; run.mode = 'run'; run.s = START; run.v = 0; run.head = trail.heading(START + 3.5); run.look = 0; run.tilt = -.03; blendFrom(1.4); world.bunch.place(START); $('title').classList.add('gone'); $('hud').hidden = false; pace(); go(false); shown = ''; prompts(); $('hint').textContent = 'Press Run when you’re ready.'; canvas.focus({preventScroll: true})
+  leave(); run.route = 'trail'; run.mode = 'run'; run.s = START; run.v = 0; run.head = trail.heading(START + 3.5); run.look = 0; run.tilt = -.03; blendFrom(1.4); world.bunch.place(START, cam.p); $('title').classList.add('gone'); $('hud').hidden = false; pace(); go(false); shown = ''; prompts(); $('hint').textContent = 'Press Run when you’re ready.'; canvas.focus({preventScroll: true})
 }
 $('start').addEventListener('click', () => begin(me)); $('guest').addEventListener('click', () => { choose(null); begin(null) })
 
