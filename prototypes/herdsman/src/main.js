@@ -166,7 +166,7 @@ function update(dt) {
   else {
     const want = run.mode === 'run' && (run.go || run.held) ? (run.route === 'side' ? 2.5 : speedOf(run.pace)) : 0; run.v = lerp(run.v, want, 1 - Math.exp(-dt * (want ? 2.2 : 4.5))); if (run.v < .02) run.v = 0
     if (run.mode === 'run') {
-      const d = run.v * dt; if (run.v > .3) trip.moving += dt
+      const d = run.v * dt; if (run.v > .3 && run.route === 'trail') trip.moving += dt
       if (run.route === 'trail') {
         const was = run.s; run.s += d; if (d && !busy) remark(was)
         if (run.finale && !run.ended && run.s >= run.finale.at) lastScene()
@@ -200,6 +200,8 @@ function update(dt) {
     ring(p)
     if ((run.tick = (run.tick ?? 0) - dt) < 0 && !busy) { run.tick = .15; prompts(); const lap = here(); $('km').textContent = km(lap); $('time').textContent = clock(lap); if (run.v > .5 && run.route === 'trail') { const r = trip.ran.at(-1); if (r && lap >= r[0] && lap - r[1] < 12) r[1] = Math.max(r[1], Math.round(lap)); else trip.ran.push([Math.round(lap), Math.round(lap)]) } if ((run.save = (run.save ?? 0) - 1) < 0) { run.save = 14; save() } }
   }
+  world.bunch.light(p, run.mode === 'run' ? run.head : yaw)
+  for (const g of world.signs) g.shine(dt, run.sign === g ? 1 : 0, g.person === me && !!me)
   const w = Math.min(...[0, 8, 16].map(d => wet(p.x + Math.sin(yaw) * d, p.z - Math.cos(yaw) * d)), wet(p.x, p.z)); sound.update(dt, {water: smooth(9, 0, w), frogs: at.id === 'woods' ? smooth(26, 6, Math.hypot(p.x - 5, p.z - 4)) : smooth(12, 2, w) * .7, wind: .5 + .5 * Math.sin(run.time * .23), road: paving(p.x, p.z) < 4 ? 1 : .6, end: run.mode === 'finale' ? 1 : 0})
 }
 const beside = () => { const W = innerWidth, H = innerHeight, b = W >= 820 ? 464 : H <= 500 && W > H ? Math.min(430, W * .56) : 0; return b ? {cx: (W - b) / 2 / W, cy: .5, w: (W - b) / W} : {cx: .5, cy: .235, w: 1} }
@@ -267,8 +269,8 @@ addEventListener('visibilitychange', () => { if (document.hidden) save(); else i
 
 // ---------------------------------------------------------------- choosing a name
 function choose(p) {
-  me = p; for (const b of $('names').children) { const v = b.dataset.name === p?.name; b.setAttribute('aria-checked', v); b.tabIndex = v || !p && b === $('names').firstChild ? 0 : -1; if (v) b.scrollIntoView({block: 'nearest'}) }
-  const was = p && saved(p.name); $('start').disabled = !p; $('start').textContent = !p ? 'Pick a name' : was ? `Carry on from ${stop(was.stop).short}` : `Run as ${p.call}`; $('over').hidden = !was
+  me = p; for (const b of $('names').children) { const v = b.dataset.name === p?.name; b.setAttribute('aria-checked', v); b.tabIndex = v || !p && b === $('names').firstChild ? 0 : -1 }
+  const was = p && saved(p.name); $('start').disabled = !p; $('start').textContent = !p ? 'Pick a name' : was ? `Carry on from ${stop(was.stop).short}` : `Run as ${p.call}`; $('over').hidden = !was; $('names').querySelector('[aria-checked=true]')?.scrollIntoView({block: 'nearest'})
 }
 function names() { for (const p of club.people) { const b = press(p.call, () => choose(p)); b.dataset.name = p.name; b.setAttribute('role', 'radio'); $('names').append(b) } $('names').addEventListener('keydown', e => { const k = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[e.key]; if (!k) return; e.preventDefault(); const a = [...$('names').children], i = (a.indexOf(document.activeElement) + k + a.length) % a.length; a[i].focus(); a[i].click() }); choose(club.people.find(p => p.name === store.get('lap-runner')) ?? null) }
 const byName = n => club.people.find(q => q.name === n)

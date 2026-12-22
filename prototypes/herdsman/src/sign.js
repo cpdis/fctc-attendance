@@ -44,9 +44,12 @@ export class Sign {
     T.beam([-W / 2, 1.24, -.012], [W / 2, 1.24, -.012], .034, H, [0, 1, 0], .5)
     const wood = new THREE.Mesh(T.geometry(), timberMaterial(tex, [.80, .46, .35])); group.add(wood)
     this.face = new THREE.Mesh(new THREE.PlaneGeometry(W, H), pictureMaterial(this.canvas, .3)); this.face.position.set(0, 1.24, .0065); group.add(this.face)
+    // Your head torch: it comes up on the board you stop to read, and your own name catches the eye from further off.
+    const m = this.face.material; m.uniforms.lamp = {value: 0}; m.fragmentShader = m.fragmentShader.replace('uniform sampler2D map;', 'uniform sampler2D map;uniform float lamp;').replace('+a*.05', '+a*(.05+lamp*(1.15-1.1*dot(vUv-.5,vUv-.5)))')
     scene.add(group); const shade = new THREE.Group(); shade.position.copy(group.position); shade.rotation.copy(group.rotation); shade.add(new THREE.Mesh(wood.geometry, flatDepth())); shadowScene.add(shade)
   }
   set(person) { this.person = person; board(this.canvas.getContext('2d'), person); this.face.material.refresh() }
+  shine(dt, read, mine) { const l = this.face.material.uniforms.lamp; l.value += (Math.max(read * .5, mine ? .24 : 0) - l.value) * (1 - Math.exp(-dt * 4)) }
   /** Where to stand to read it. The free part of the screen is given as fractions: its centre and its width. */
   view(aspect, fov, {cx, cy, w}) {
     const k = 2 * Math.tan(fov * Math.PI / 360), d = Math.max(1.35, W / (.90 * w * k * aspect)), right = new THREE.Vector3(this.normal.z, 0, -this.normal.x), aim = this.centre.clone().addScaledVector(right, (.5 - cx) * k * aspect * d), p = aim.clone().addScaledVector(this.normal, d); p.y += .06
