@@ -62,7 +62,10 @@ def bake(name, refs, gpx):
         line = np.vstack([at(np.arange(a - LEAD, S[-1], 7.)), at(np.arange(8., JOIN - 6, 7.)), APPROACH[::-1]])
         b, lead[1] = S[-1] + JOIN + WALK, 0
     else:
-        line = at(np.arange(a - LEAD, b + LEAD, 6.))
+        q = np.arange(a - LEAD, b + LEAD, 6.)
+        line = at(q)
+        for s0, s1, new in C.get('mend', []):  # where the recording strays from the path
+            line, q = np.vstack([line[q < s0], new, line[q > s1]]), np.r_[q[q < s0], np.linspace(s0, s1, len(new)), q[q > s1]]
     path = even(line, C.get('ease', .22))
     lap0 = a - JOIN + WALK - lead[0]
     start, end = lead[0] or 4, len(path) - 1 - (lead[1] or 5)
@@ -99,6 +102,8 @@ def bake(name, refs, gpx):
         shift = C.get('shift', 0) if who == main else 0
         d = distance(e + [shift, 0], gx, gz, reach=w + 40, none=60.)
         wet = np.minimum(wet, d - w - .6 * np.sin(gx * .13) * np.sin(gz * .17))
+    for x, z, r in C.get('isles', []):  # a hump of roots and reeds in open water
+        wet = np.maximum(wet, np.minimum(1.6, (r - np.hypot(gx - x, gz - z) + wob * .25) * .8))
     marsh = wild & ~lake & (wet > -.4) & (dline > C.get('reed_gap', 3)) & ~poly(C.get('meadow', []))
     marsh = nd.binary_opening(marsh, iterations=2)
     bed = nd.gaussian_filter(nd.distance_transform_edt(marsh) - nd.distance_transform_edt(~marsh), 1.2) + wob * .12
@@ -241,7 +246,7 @@ def bake(name, refs, gpx):
     ok &= (dline[j, i] > 2.6) | (odds[:, 0] > .55)
     for (x, z), o, a_, b_ in zip(draws[ok], odds[ok], i[ok], j[ok]):
         p, h = dline[b_, a_], chm[b_, a_]
-        r = 2.3 if p < 14 else 3.1 if p < 36 else 4.6
+        r = (2.3 if p < 14 else 3.1 if p < 36 else 4.6) * C.get('space', 1)
         if not free(x + cx, z + cz, r):
             continue
         k = 1 if o[1] < gum * (2.2 if h > 11 else 1 if h > 7 else .3) else 0 if o[2] < paper / max(.01, 1 - gum) else 2
