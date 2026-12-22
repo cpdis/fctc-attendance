@@ -27,7 +27,7 @@ PLACE = dict(
     drain=(3.7, 'Flynn Street Branch Drain'), shift=3.7,
     decks=[dict(points=[(-721.9, 1653.5), (-712.9, 1653.8)], width=2.4, y=.92, kind='blue'),
            dict(points=WALK, width=1.8, y=.66, kind='boards'),
-           dict(points=[(-566.2, 1507.7), (-573.6, 1507.1)], width=1.8, y=.66, kind='boards')],
+           dict(points=[(-566.2, 1507.7), (-573.6, 1507.1)], width=1.8, y=.66, kind='boards', over=1)],  # over: no bank of earth at its ends
     side=TO_IT + WALK[:9] + [(-538.5, 1477.5)],
     at_side=dict(kind='boardwalk', ask='Take the boardwalk', back='Back to the trail', look=62),
     # Black water stands under the paperbarks from winter to summer, and opens into pools to the north.
@@ -41,7 +41,7 @@ PLACE = dict(
     wade=-99, mix=(.72, .24), space=1.15, straw=.35, mist=.75,
     own=[DISCOVERY, OFFICE],
     pave=[(ASPHALT, CAR_PARK), (ASPHALT, [(-655.1, 1601), (-653, 1594), (-650.3, 1577), (-650, 1563), (-649, 1553.6)], 2.3), (RED, RED_PATH, 2.7),
-          (RED, [(-615.5, 1633.5), (-610, 1648), (-607.5, 1660)], 1.8)],
+          (RED, [(-615.5, 1633.5), (-610, 1648), (-607.5, 1660)], 1.8), (RED, [(-611.6, 1648), (-610, 1652.8), (-614.4, 1654), (-616, 1649.2)])],
     clear=[[(-648.5, 1620), (-667, 1617.5), (-668.5, 1629), (-650, 1633)], [(-667.5, 1534), (-630, 1536), (-631, 1565), (-656, 1565), (-668, 1554)]],
     plant=[(-710.8, 1647.4, 8.6, PAPERBARK), (-663.4, 1560.2, 10.5, PAPERBARK), (-668.9, 1549, 8, ROUND), (-514, 1463.5, 4.4, ROUND), (-512.4, 1465.3, 3.2, ROUND),
            (-491.5, 1471, 4.2, ROUND), (-529, 1456.5, 3.6, ROUND), (-544.5, 1469, 3, ROUND), (-503, 1455.5, 3.6, ROUND), (-527.3, 1484.6, 3.7, ROUND), (-497, 1486, 3, ROUND)],

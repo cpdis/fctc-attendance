@@ -301,7 +301,7 @@ def bake(name, refs, gpx):
 
     move = lambda e: [[round(float(x - cx), 2), round(float(z - cz), 2)] for x, z in e]
     low, high = -2, max(4, math.ceil(ground.max()) + 1)
-    h16 = np.clip(np.rint((ground - low) / (high - low) * 65535), 0, 65535).astype(int)
+    h16 = np.clip(np.rint((ground - low) / (high - low) * 65535), 0, 65535).astype(int) & ~31  # to 3 mm, which packs far smaller than noise does
     out = dict(
         name=name, start=start, end=end, lap=round(lap0, 1), sun=[round(az, 2), round(alt, 2)], range=[low, high],
         path=move(path), signs=[dict(s=s, side=k) for s, k in C.get('signs', [])],
