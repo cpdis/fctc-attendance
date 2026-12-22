@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import {BRIDGE, HALF, data, maps, random, seasonSun} from './world.js'
 
-export const STRIPS = 8
+export const STRIPS = 8, TORCHES = 4
 const v = (x, y, z) => new THREE.Vector3(x, y, z)
 export const U = {
   sun: {value: v(0, 1, 0)}, sunCol: {value: v(9.0, 6.4, 4.0)},
@@ -11,16 +11,18 @@ export const U = {
   haze: {value: .0011}, mist: {value: .6}, sunMap: {value: 1}, reflecting: {value: 0}, exposure: {value: 1}, time: {value: 0}, clipY: {value: -99},
   tPlace: {value: null}, tLand: {value: null}, tSun: {value: null}, tCover: {value: null}, tKind: {value: null},
   deck: {value: new THREE.Vector3(9e3, 8e3, 9e3)}, // both ends and the middle line of the timber bridge
-  tLamp: {value: null}, lampOn: {value: 0}, // street lights, seen from above
+  // Street lamps: a map of their light on the ground, a map of which way it comes from, and how bright the brightest spot is. See lamps.js.
+  tLamp: {value: null}, tLampTo: {value: null}, lampOn: {value: 0},
+  torch: {value: Array.from({length: TORCHES}, () => v(0, -99, 0))}, torchWay: {value: Array.from({length: TORCHES}, () => v(0, 0, 1))}, torchOn: {value: 0}, torchPower: {value: .5},
   // The sun does not move, so every shadow on the stretch is drawn once, in strips side by side across the light.
   tShadow: {value: null}, shadowOn: {value: 0}, shRight: {value: v(1, 0, 0)}, shUp: {value: v(0, 1, 0)}, shRow: {value: Array.from({length: STRIPS}, () => new THREE.Vector4())}, shBox: {value: new THREE.Vector4()}, shDepth: {value: new THREE.Vector4()},
   tNoise: {value: null}, pix: {value: .001} // width of one pixel, seen from one metre
 }
 /** The colours of the morning by how high the sun is, in degrees: sun, overhead, horizon, glow, the band opposite, light off the ground, cloud, and how far the eye opens. */
 const MORNING = [
-  [-3.2, [0, 0, 0], [.034, .062, .165], [.135, .135, .215], [.62, .20, .085], [.050, .026, .045], [.013, .012, .013], [.24, .16, .19], 3.6],
-  [-1.2, [0, 0, 0], [.070, .125, .30], [.31, .28, .36], [1.35, .46, .16], [.15, .062, .085], [.032, .028, .026], [.66, .40, .38], 2.0],
-  [.6, [3.4, 1.62, .66], [.120, .225, .47], [.58, .555, .565], [1.85, .76, .28], [.21, .085, .10], [.070, .055, .040], [1.02, .72, .62], 1.32],
+  [-3.2, [0, 0, 0], [.026, .056, .155], [.105, .120, .205], [.62, .20, .070], [.070, .034, .050], [.012, .012, .013], [.20, .135, .17], 2.7],
+  [-1.2, [0, 0, 0], [.062, .122, .285], [.235, .255, .335], [1.20, .43, .135], [.17, .078, .088], [.030, .027, .025], [.56, .35, .33], 1.62],
+  [.6, [3.4, 1.62, .66], [.115, .215, .43], [.47, .475, .515], [1.55, .62, .20], [.19, .085, .09], [.064, .053, .040], [.95, .68, .57], 1.16],
   [2.8, [7.2, 4.1, 1.9], [.155, .295, .60], [.67, .70, .74], [1.75, .74, .27], [.21, .09, .105], [.092, .076, .050], [1.05, .88, .80], 1.1],
   [6.14, [9.0, 6.4, 4.0], [.17, .33, .66], [.72, .80, .86], [1.5, .72, .30], [.20, .09, .11], [.105, .088, .058], [1.02, .93, .90], 1]
 ]
@@ -38,7 +40,7 @@ export function bindMaps() {
 export const COMMON = /* glsl */`
 precision highp float; precision highp sampler2DShadow;
 uniform vec3 sun,sunCol,zenith,horizon,glow,belt,bounce,cloud; uniform float straw,bare,turf,wetness,haze,mist,exposure,time,clipY,sunMap,reflecting;
-uniform sampler2D tPlace,tLand,tSun,tCover,tNoise,tKind,tLamp; uniform vec3 deck; uniform float lampOn; uniform sampler2DShadow tShadow; uniform float shadowOn,pix; uniform vec3 shRight,shUp; uniform vec4 shRow[${STRIPS}],shBox,shDepth;
+uniform sampler2D tPlace,tLand,tSun,tCover,tNoise,tKind,tLamp,tLampTo; uniform vec3 deck,torch[${TORCHES}],torchWay[${TORCHES}]; uniform float lampOn,torchOn,torchPower; uniform sampler2DShadow tShadow; uniform float shadowOn,pix; uniform vec3 shRight,shUp; uniform vec4 shRow[${STRIPS}],shBox,shDepth;
 #define HALF ${HALF.toFixed(1)}
 float hash1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash1(i),hash1(i+vec2(1,0)),f.x),mix(hash1(i+vec2(0,1)),hash1(i+1.),f.x),f.y);}
@@ -57,7 +59,9 @@ vec3 skyBase(vec3 d){
   float h=max(d.y,0.),mu=dot(d,sun);float az=dot(normalize(d.xz+1e-5),normalize(sun.xz));
   vec3 c=mix(horizon,zenith,1.-exp(-h*3.1));
   c+=glow*exp(-h*6.5)*pow(max(az*.5+.5,0.),4.)*.85;
-  c+=belt*exp(-h*7.)*smoothstep(.1,-1.,az);
+  // Opposite the sun a rose band stands over the blue shadow of the earth. It sinks as the sun comes up.
+  float dawn=smoothstep(.02,-.012,sun.y),up=max(0.,-sun.y)*1.15,q=(h-.07*dawn-up)/.08,back=smoothstep(.1,-1.,az);
+  c+=belt*exp(-q*q)*back;c*=1.-.26*dawn*back*smoothstep(up+.045,up*.3,h);
   c+=sunCol*(.05*pow(max(mu,0.),22.)+.012*pow(max(mu,0.),4.));
   return c;
 }
@@ -115,10 +119,20 @@ vec3 lightOn(vec3 n,vec3 v,float sv,float ao,float s,float thru){
 vec2 opening(vec3 p){vec2 uv=mapUV(p);float g0=texture(tLand,uv).b;return vec2(texture(tLand,uv+vec2(7./(2.*HALF),0.)).b-g0,texture(tLand,uv+vec2(0.,7./(2.*HALF))).b-g0);}
 float openSide(vec3 p,vec3 n){return clamp(1.+dot(n.xz,opening(p))*5.,.45,1.7);} // light under trees comes in from the side that is more open
 float skyShare(vec3 p,vec3 n,float ao,float thru){return pow(mix(skyVis(p),1.,thru*.3),.72)*ao*openSide(p,n);}
+// Lamps and head torches. thru is how much of the light goes round or through, for leaves.
+vec3 lamps(vec3 p,vec3 n,float thru){
+  vec3 c=vec3(0.);
+  if(lampOn>0.){vec2 uv=mapUV(p);vec3 a=texture(tLamp,uv).rgb;vec4 to=texture(tLampTo,uv);c+=a*a*lampOn*(1.-beyond(p))*mix(max(dot(n,normalize(to.xyz*2.-1.)),0.)*1.15+.06,.7,thru)*smoothstep(to.a*16.+2.2,to.a*16.+.4,p.y);}
+  if(torchOn>0.)for(int i=0;i<${TORCHES};i++){if(float(i)>=torchOn)break;vec3 q=torch[i]-p;float l=length(q);if(l>24.)continue;q/=l;
+    c+=vec3(1.,.96,.88)*torchPower*(smoothstep(.86,.99,dot(-q,torchWay[i]))+.05)*mix(max(dot(n,q),0.)*1.6,.8,thru)*smoothstep(24.,4.,l)*3./(1.4+l*.55);}
+  return c;
+}
 vec3 shade(vec3 alb,vec3 n,vec3 p,float ao,float thru,float gloss){
   vec3 v=normalize(cameraPosition-p);float sv=skyShare(p,n,ao,thru),s=sunlight(p,n);
-  vec3 c=alb*lightOn(n,v,sv,ao,s,thru);
+  vec3 c=alb*(lightOn(n,v,sv,ao,s,thru)+lamps(p,n,thru*.5));
   vec3 hv=normalize(v+sun);c+=sunCol*s*max(dot(n,sun),0.)*gloss*pow(max(dot(n,hv),0.),mix(8.,60.,gloss))*.22;
+  // Against a low sun every edge turned toward it is lined with light.
+  float edge=1.-max(dot(n,v),0.);c+=alb*sunCol*s*edge*edge*edge*pow(max(dot(-v,sun),0.),3.)*.30;
   float fr=pow(1.-max(dot(n,v),0.),5.);if(fr*gloss>.002)c+=skyBase(reflect(-v,n))*fr*gloss*sv*.6;
   return c;
 }
@@ -136,7 +150,7 @@ export const CORNER = /* glsl */`out float vSky,vBase;out vec2 vOpen;out vec4 vH
 export const PIXEL = /* glsl */`in float vSky,vBase;in vec2 vOpen;in vec4 vHaze;
 vec3 shadeFast(vec3 alb,vec3 n,vec3 p,float ao,float s,float gloss){
   vec3 v=normalize(cameraPosition-p);float sv=vSky*ao*clamp(1.+dot(n.xz,vOpen)*5.,.45,1.7);
-  vec3 c=alb*lightOn(n,v,sv,ao,s,0.),hv=normalize(v+sun);c+=sunCol*s*max(dot(n,sun),0.)*gloss*pow(max(dot(n,hv),0.),mix(8.,60.,gloss))*.22;
+  vec3 c=alb*(lightOn(n,v,sv,ao,s,0.)+lamps(p,n,0.)),hv=normalize(v+sun);c+=sunCol*s*max(dot(n,sun),0.)*gloss*pow(max(dot(n,hv),0.),mix(8.,60.,gloss))*.22;
   return mix(c,vHaze.rgb,vHaze.a);
 }`
 export const FINISH = 'outColor=vec4(film(col)+(hash1(gl_FragCoord.xy)-.5)*.004,1.);'

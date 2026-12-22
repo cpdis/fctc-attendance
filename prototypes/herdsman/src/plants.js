@@ -18,7 +18,7 @@ in vec3 mid;in float rank;out vec3 vL,vG;out vec4 vH;out float vD;
 void main(){float d=distance(iA.xz,cameraPosition.xz),fat=max(1.,d*pix*.8/${wide.toFixed(4)}),keep=min(1.,${LEAN_ON.toFixed(2)}/fat)*smoothstep(${b.toFixed(1)},${a.toFixed(1)},d+(iB.y-.5)*${((b - a) * .7).toFixed(1)});
  vec3 p=(mid+(position-mid)*min(fat,${most.toFixed(1)}))*iB.x;p.y*=(.75+.5*fract(iB.y*7.3))*smoothstep(rank,rank+.16,keep*1.16);stand(p);vD=iB.z;
  vec3 n=normalize(vN),v=normalize(cameraPosition-vP),hv=normalize(v+sun);float t=min(tone,1.),ao=.35+.65*t,sv=skyShare(vP,n,ao,.85*t),s=sunlight1(vP)${dense?'*standing(v,t)':''};
- vL=lightOn(n,v,sv,ao,s,.85*t);vG=sunCol*s*max(dot(n,sun),0.)*pow(max(dot(n,hv),0.),17.)*.04;vH=hazeAt(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`
+ vL=lightOn(n,v,sv,ao,s,.85*t)+lamps(vP,n,.6)*ao;vG=sunCol*s*max(dot(n,sun),0.)*pow(max(dot(n,hv),0.),17.)*.04;vH=hazeAt(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`
 /** A tuft. Blades come in the order they stay, so a tuft far away can be cut short. `heads` adds that many bulrush heads on stalks. */
 function clump(blades, tall, spread, wide, seed, lean, {steps = 3, droop = .12, heads = 0} = {}) {
   const R = random(seed), m = new Mesh(), rank = []
@@ -54,14 +54,14 @@ const litterMaterial = () => material({
 const bedMaterial = map => material({
   lit: true, uniforms: {map: {value: map}}, side: THREE.DoubleSide, alphaToCoverage: true,
   vertex: `${PLANT}out vec2 vUv;out vec3 vL;out vec4 vH;out float vD;void main(){float d=distance(iA.xz,cameraPosition.xz),k=reflecting>.5?1.:smoothstep(12.,18.,d);
-    stand(position*iB.x*vec3(1.,k,1.));vUv=uv;vD=iB.z;vec3 n=normalize(vN);vec3 v=normalize(cameraPosition-vP);vL=lightOn(n,v,skyShare(vP,n,vS,.75),vS,sunlight1(vP)*standing(v,vS*.9),.75);vH=hazeAt(vP);gl_Position=k<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+    stand(position*iB.x*vec3(1.,k,1.));vUv=uv;vD=iB.z;vec3 n=normalize(vN);vec3 v=normalize(cameraPosition-vP);vL=lightOn(n,v,skyShare(vP,n,vS,.75),vS,sunlight1(vP)*standing(v,vS*.9),.75)+lamps(vP,n,.4)*vS;vH=hazeAt(vP);gl_Position=k<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vP,1.);}`,
   fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vD;uniform sampler2D map;void main(){if(vP.y<clipY)discard;vec4 t=texture(map,vUv);float a=clamp((t.a-.40)/max(fwidth(t.a),.12)+.5,0.,1.);if(a<.12)discard;
     vec3 alb=t.rgb*2.7*reedTone(vD+(vT-.5)*.35);outColor=vec4(film(mix(alb*vL,vH.rgb,vH.a)),a);}`
 })
 /** Low shrubs of the shore: saltbush, silver or green (iB.z). */
 const shrubMaterial = map => material({
   lit: true, uniforms: {map: {value: map}}, side: THREE.DoubleSide, alphaToCoverage: true,
-  vertex: `${PLANT}out vec2 vUv;out vec3 vL;out vec4 vH;out float vD;void main(){stand(position*iB.x*vec3(1.,.8+.4*fract(iB.y*5.1),1.));vUv=uv;vD=iB.z;vec3 n=normalize(vN);vL=lightOn(n,normalize(cameraPosition-vP),skyShare(vP,n,vS,.3),vS,sunlight1(vP)*smoothstep(.1,.8,vS),.3);vH=hazeAt(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+  vertex: `${PLANT}out vec2 vUv;out vec3 vL;out vec4 vH;out float vD;void main(){stand(position*iB.x*vec3(1.,.8+.4*fract(iB.y*5.1),1.));vUv=uv;vD=iB.z;vec3 n=normalize(vN);vL=lightOn(n,normalize(cameraPosition-vP),skyShare(vP,n,vS,.3),vS,sunlight1(vP)*smoothstep(.1,.8,vS),.3)+lamps(vP,n,.3)*vS;vH=hazeAt(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
   fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vD;uniform sampler2D map;void main(){if(vP.y<clipY)discard;vec4 t=texture(map,vUv);float a=clamp((t.a-.45)/max(fwidth(t.a),.14)+.5,0.,1.);if(a<.12)discard;
     float l=dot(t.rgb,vec3(.3,.6,.1));vec3 alb=l*mix(mix(vec3(.62,.86,.34),vec3(1.05,1.16,.52),vT),mix(vec3(1.35,1.48,1.22),vec3(1.95,2.0,1.72),vT),vD);outColor=vec4(film(mix(alb*vL,vH.rgb,vH.a)),a);}`
 })

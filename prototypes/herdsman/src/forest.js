@@ -50,7 +50,7 @@ export const leafMaterial = map => material({
   void main(){float d=away();vec3 p=card(d,iB.z>.5?0.:smoothstep(FLAT.z,FLAT.w,d));place(p,normal,1.);
     vP+=vec3(sin(time*2.3+position.x*3.+iA.z),sin(time*2.9+position.z*4.),cos(time*2.1+position.y*3.))*.012;
     // Light and haze change slowly across a card, so its corners are enough.
-    vec3 v=normalize(cameraPosition-vP),n=normalize(vN);float thru=uv.x<.5&&uv.y>.5?.15:.75;vL=lightOn(n,v,skyShare(vP,n,vS,thru),vS,sunlight1(vP),thru);vH=hazeAt(vP);
+    vec3 v=normalize(cameraPosition-vP),n=normalize(vN);float thru=uv.x<.5&&uv.y>.5?.15:.75;vL=lightOn(n,v,skyShare(vP,n,vS,thru),vS,sunlight1(vP),thru)+lamps(vP,n,thru);vH=hazeAt(vP);
     // Nothing hangs in the runner's face: the trail is kept trimmed to head height.
     vF=smoothstep(.7,1.9,length(vP-cameraPosition))*mix(1.,smoothstep(1.2,2.2,texture(tPlace,mapUV(vP)).r*12.75),smoothstep(3.6,2.7,vP.y));
     gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
@@ -127,7 +127,7 @@ function portraits(renderer, geos, tex, barks) {
 }
 const flatMaterial = ([A, B], edge, K) => material({
   lit: true, uniforms: {A: {value: A}, B: {value: B}, edge: {value: edge}}, side: THREE.DoubleSide, alphaToCoverage: true,
-  vertex: /* glsl */`in vec4 iA;in vec3 iB;uniform sampler2D edge;out vec3 vP;out vec4 vUv;out vec4 vH;flat out vec3 vSun,vE;out vec3 vW;out float vSv,vSl;flat out float vT,vSee;
+  vertex: /* glsl */`in vec4 iA;in vec3 iB;uniform sampler2D edge;out vec3 vP;out vec4 vUv;out vec4 vH;flat out vec3 vSun,vE;out vec3 vW,vLm;out float vSv,vSl;flat out float vT,vSee;
   ${HOLD}
   void main(){
     vec2 to=cameraPosition.xz-iA.xz;float d=length(to);to/=max(d,.01);
@@ -138,9 +138,9 @@ const flatMaterial = ([A, B], edge, K) => material({
     vec3 p=vec3(to.y*x,0.,-to.x*x)*${BOX.r.toFixed(2)};p.y=position.y;vP=iA.xyz+p*iB.x;
     vec2 c=vec2(clamp(x*.5+.5,.004,.996),(iB.z+uv.y)/${K}.);vUv=vec4((mod(k,${VIEWS}.)+c.x)/${VIEWS}.,(mod(k+1.,${VIEWS}.)+c.x)/${VIEWS}.,c.y,smoothstep(.32,.68,f));
     float q=cos(iA.w),s=sin(iA.w);vSun=vec3(sun.x*q-sun.z*s,sun.y,sun.x*s+sun.z*q);vec3 e=normalize(vec3(sun.x,0.,sun.z));vE=vec3(e.x*q-e.z*s,0.,e.x*s+e.z*q);
-    vW=normalize(cameraPosition-vP);vec3 out_=normalize(vec3(p.x,1.2,p.z));vSv=pow(skyVis(vP),.72)*openSide(vP,out_);vSl=sunlight1(vP);vH=hazeAt(vP);vT=iB.y;vSee=see;
+    vW=normalize(cameraPosition-vP);vec3 out_=normalize(vec3(p.x,1.2,p.z));vSv=pow(skyVis(vP),.72)*openSide(vP,out_);vSl=sunlight1(vP);vH=hazeAt(vP);vLm=lamps(vP,out_,.6);vT=iB.y;vSee=see;
     gl_Position=see<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-  fragment: /* glsl */`in vec3 vP;in vec4 vUv,vH;flat in vec3 vSun,vE;in vec3 vW;in float vSv,vSl;flat in float vT,vSee;uniform sampler2D A,B;
+  fragment: /* glsl */`in vec3 vP;in vec4 vUv,vH;flat in vec3 vSun,vE;in vec3 vW,vLm;in float vSv,vSl;flat in float vT,vSee;uniform sampler2D A,B;
   void main(){if(vP.y<clipY)discard;
     // Most of the time one picture is enough. Two are mixed only while the angle passes from one to the next.
     vec4 a=vUv.w<=0.?texture(A,vUv.xz):vUv.w>=1.?texture(A,vUv.yz):mix(texture(A,vUv.xz),texture(A,vUv.yz),vUv.w);float cut=mix(1.05,.42,vSee),al=clamp((a.a-cut)/max(fwidth(a.a),.16)+.5,0.,1.);if(al<.12)discard;
@@ -148,7 +148,7 @@ const flatMaterial = ([A, B], edge, K) => material({
     vec3 n=normalize(vec3(b.x,sqrt(max(0.,1.-dot(b.xy,b.xy)))*b.z,b.y));float thru=b.z*.75;
     c*=mix(vec3(.74+.52*vT),mix(vec3(.52,.62,.42),vec3(.86,.90,.56),vT),smoothstep(.1,.5,b.z));
     float sv=vSv,nl=max(dot(n,vSun),0.);vec3 sky=mix(horizon*.55,zenith*.9+horizon*.35,n.y*.5+.5)+glow*warm()*pow(max(dot(n,vE)*.6+.4,0.),2.);sky*=mix(vec3(1.10,1.02,.88),vec3(1.),sv*sv);
-    vec3 col=c*((sky*sv+bounce*(1.-n.y*.6)*(.35+.65*sv))*1.05+sunCol*vSl*nl*.34+vec3(.92,1.2,.55)*sunCol*vSl*thru*(.065+.26*pow(max(dot(-vW,sun),0.),5.)));
+    vec3 col=c*((sky*sv+bounce*(1.-n.y*.6)*(.35+.65*sv))*1.05+vLm+sunCol*vSl*nl*.34+vec3(.92,1.2,.55)*sunCol*vSl*thru*(.065+.26*pow(max(dot(-vW,sun),0.),5.)));
     outColor=vec4(film(mix(col,vH.rgb,vH.a)),al);}`
 })
 
