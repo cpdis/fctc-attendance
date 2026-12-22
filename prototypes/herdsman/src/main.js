@@ -181,7 +181,7 @@ function places() {
 function update(dt) {
   run.time += dt; const {camera} = world
   world.U.time.value = run.time
-  if (run.mode === 'title') { const t = run.time * .05; cam.p.set(...eye(START + .7 + Math.sin(t) * .6, 0)); cam.yaw = trail.heading(START + 6) + Math.sin(t * 1.3) * .10; cam.pitch = innerWidth < 820 && innerHeight > 500 ? -.22 : .03 } // on a phone the names cover the lower part, so the trail goes above them
+  if (run.mode === 'title') { const t = run.time * .05; cam.p.set(...eye(START + .7 + Math.sin(t) * .6, 0)); cam.yaw = trail.heading(START + 6) + Math.sin(t * 1.3) * .10 - (innerWidth < 820 ? 0 : .34); cam.pitch = innerWidth < 820 && innerHeight > 500 ? -.22 : .03 } // the names cover the lower part of a phone and the left half of anything wider, so those who wait go above them or beside them
   else {
     const want = run.mode === 'run' && (run.go || run.held) ? (run.route === 'side' ? sideSpeed() : speedOf(run.pace)) : 0; run.v = lerp(run.v, want, 1 - Math.exp(-dt * (want ? 2.2 : 4.5))); if (run.v < .02) run.v = 0
     if (run.mode === 'run') {

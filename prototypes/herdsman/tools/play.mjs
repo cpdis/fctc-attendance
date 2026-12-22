@@ -102,7 +102,7 @@ async function ending() {
   } else await run(() => { const {set} = lap.run.finale; lap.run.finale.set = k => { window.hugged = k; set?.(k) } })
   await run(async () => { if (!lap.run.go) document.querySelector('#run').click(); await T.till(() => lap.run.mode === 'finale', 'the last scene'); await T.nap(900); for (let k = 0; k < 30; k++) lap.update(.05) }); await look('last scene')
   const hug = await run(async () => { const words = lap.finale(lap.me); await T.till(() => T.prompt(words.hug), 'the hug', 90); T.prompt(words.hug).click(); return [words.hug, lap.radio.said.length] }); await run(async () => { await T.till(() => window.hugged === 1, 'the end of the hug', 14) }); await look('hug')
-  await run(() => T.till(() => T.seen(T.$('#end')), 'the end card', 40)); await look('end card'); check(await run(() => T.$('#end-facts').textContent.includes(`${lap.trip.passed.length} of ${lap.plan.length}`)), 'the end card does not count the signs'); notes.push(`“${hug[0]}”`)
+  await run(() => T.till(() => T.seen(T.$('#end')), 'the end card', 40)); await look('end card'); check(await run(() => T.$('#end-facts').textContent.includes(lap.trip.passed.length === lap.plan.length ? `All ${lap.plan.length}` : `${lap.trip.passed.length} of ${lap.plan.length}`)), 'the end card does not count the signs'); notes.push(`“${hug[0]}”`)
   await p.click('#end-look'); await run(() => lap.update(.05)); check(await run(() => !!T.prompt('Finish')), 'no way back to the end card'); await run(() => T.prompt('Finish').click()); await p.click('#again'); await run(async () => { await T.nap(50); await T.free() }); check(await run(() => lap.at === lap.stops[0] && !lap.trip.passed.length), 'running it again does not start afresh')
 }
 
