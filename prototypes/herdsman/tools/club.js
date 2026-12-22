@@ -1,0 +1,31 @@
+// Each person's year, worked out with the dashboard's own code so the numbers always agree with it.
+import {readFileSync} from 'node:fs'
+import {parseRunData} from '../../../src/utils/dataParser.js'
+import {calculateMemberStats} from '../../../src/utils/calculations.js'
+import {buildClubDays, memberClubDays} from '../../../src/utils/clubDays.js'
+
+export function club(csv, year, morning) {
+  const data = parseRunData(readFileSync(csv, 'utf8'), year), days = buildClubDays(data.runs)
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const lake = data.runs.filter(r => r.dayOfWeek === 'Wed' && r.meet === 'Filament')
+  const people = Object.keys(data.memberTotals).map(name => {
+    const s = calculateMemberStats(data, name), c = memberClubDays(days, name), runs = data.runs.filter(r => r.attendance[name])
+    if (!runs.length) return null
+    const months = Array(12).fill(0); for (const r of runs) months[r.parsedDate.getMonth()]++
+    const top = Math.max(...months)
+    // Consecutive Wednesdays at the lake, for people who only come on Wednesdays.
+    let run = 0, wed = 0, end = 0; lake.forEach((r, i) => { run = r.attendance[name] ? run + 1 : 0; if (run > wed) { wed = run; end = i } })
+    return {
+      name, runs: s.totalRuns, km: Math.round(s.totalKm), lake: lake.filter(r => r.attendance[name]).length,
+      wed, wedFrom: wed ? iso(lake[end - wed + 1].parsedDate) : null, wedTo: wed ? iso(lake[end].parsedDate) : null, streak: c.best, from: c.bestFrom, to: c.bestTo, months, best: months.flatMap((n, m) => n === top ? [m] : []),
+      type: s.favoriteRunType.type, typeRuns: s.favoriteRunType.count, with: s.topCoRunners.slice(0, 3), met: s.uniqueCoRunners,
+      first: iso(runs[0].parsedDate), last: iso(runs.at(-1).parsedDate), here: lake.some(r => iso(r.parsedDate) === morning && r.attendance[name])
+    }
+  }).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name))
+  const day = lake.find(r => iso(r.parsedDate) === morning), big = [...lake].sort((a, b) => b.totalAttendance - a.totalAttendance)[0]
+  return {
+    people, morning, to: iso(data.runs.at(-1).parsedDate), runs: data.runs.length, km: Math.round(data.totalClubKm), wednesdays: lake.length,
+    day: {type: day.runType, km: day.actualKm, count: day.totalAttendance, names: day.attendees},
+    big: {date: iso(big.parsedDate), count: big.totalAttendance, type: big.runType}, first: {date: iso(lake[0].parsedDate), count: lake[0].totalAttendance}
+  }
+}
