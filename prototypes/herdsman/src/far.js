@@ -1,6 +1,7 @@
 // What stands beyond the map of a stretch: the rest of the lake and its reeds, the real hills, trees, houses, power poles and city.
 import * as THREE from 'three'
-import {HALF, noise, random} from './world.js'
+import {HALF, noise, random, trees} from './world.js'
+import {gardens} from './town.js'
 import {CORNER, FINISH, PIXEL, material, OUT} from './light.js'
 import {B, atlas, drop, known, lie, middle, records, tones} from './beyond.js'
 
@@ -16,6 +17,12 @@ function sortTrees() {
     if (d > CLOSE) { crowns.push([x, z, h, w, lush, R()]); return }
     const u = R(), kind = h > 10.5 ? u < .55 ? 1 : 0 : u < .5 ? 0 : 2; close.push({x, z, y: lie(x, z) - .1, h: Math.min(h, 17), k: kind === 1 ? 8 + Math.floor(R() * 3) : kind === 2 ? 11 + Math.floor(R() * 4) : Math.floor(R() * 8), rot: R() * 6.283, s: Math.min(h, 17) / 9.6, tint: R() * (kind === 2 ? .45 : 1), near: true})
   })
+  // Shrubs and trees between the houses. Inside the map the forest already has the tall ones, and past it the list above does.
+  const have = trees(); for (const [x, z, h, kind] of gardens()) {
+    const inside = Math.max(Math.abs(x), Math.abs(z)) < HALF - 2, u = R(), k = kind === 1 ? 8 + Math.floor(u * 3) : kind === 2 ? Math.floor(u * 8) : h > 5 && u < .4 ? 8 + Math.floor(u * 7.4) : 11 + Math.floor(u * 4)
+    if (inside ? have.some(t => Math.hypot(t.x - x, t.z - z) < 2.4) : h > 3.4 && !kind) continue
+    close.push({x, z, y: lie(x, z) - .08, h, k, rot: R() * 6.283, s: h / 9.6, tint: R() * .6, near: false})
+  }
   return close
 }
 /** Trees just past the edge of the map, for the forest to draw with the rest. */

@@ -66,5 +66,6 @@ def clock(metres):
 
 
 ASPHALT, RED, CONCRETE, SAND, BARK = 0, 64, 128, 192, 255
+BROWN = 72  # a street of red-brown bitumen, with a kerb
 # A dome of leaves stands down to the grass (ROUND) or on a trunk you can see (CLEAR).
 PAPERBARK, GUM, ROUND, CLEAR = 0, 1, 2, 3

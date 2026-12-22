@@ -55,55 +55,80 @@ METAL = 'SWP'
 WALL_TONES = dict(white=(.530, .515, .480), cream=(.470, .410, .305), grey=(.290, .290, .285), beige=(.420, .350, .255), tan=(.340, .235, .155),
                   red=(.200, .088, .062), stone=(.480, .385, .245), dark=(.085, .085, .090), pale=(.450, .458, .458), silver=(.390, .405, .415),
                   timber=(.110, .075, .052), ochre=(.440, .230, .100), black=(.030, .031, .034), blue=(.120, .170, .240), orange=(.500, .170, .040),
-                  paling=(.140, .110, .085), iron=(.020, .020, .022), louvre=(.500, .500, .480), brown=(.170, .117, .085))
+                  paling=(.140, .110, .085), iron=(.020, .020, .022), louvre=(.500, .500, .480), brown=(.170, .117, .085),
+                  clinker=(.175, .085, .060), facebrick=(.330, .215, .125), butter=(.430, .330, .185), creambrick=(.450, .385, .280), pink=(.470, .370, .290), concrete=(.385, .380, .350), zinc=(.150, .160, .170),
+                  teal=(.090, .190, .200), hedge=(.030, .046, .018), pine=(.330, .165, .070), sage=(.120, .150, .125))
+# Colours that are face brick wherever they are a wall, and not paint or render.
+BRICKS = 'red', 'clinker', 'facebrick', 'creambrick', 'butter', 'tan', 'brown'
 
 # Houses whose walls were seen: middle, walls, floors, and a balcony or porch.
 WALLS = {
     (-1167, -86): ('red', 2, ''), (-1208, -80): ('red', 2, ''), (-1259, 8): ('cream', 2, 'posts'), (-1261, 59): ('beige', 2, ''),
     (-1259, 87): ('white', 2, 'balcony'), (-1233, 95): ('white', 2, 'balcony'), (-1274, 156): ('beige', 2, ''), (-1342, 194): ('beige', 2, ''),
-    (-1231, -9): ('white', 2, ''), (-1224, -22): ('white', 2, ''), (-1639, 446): ('stone', 1, 'posts'), (-698, -537): ('brown', 1, 'posts')}
+    (-1231, -9): ('white', 2, ''), (-1224, -22): ('white', 2, ''), (-1639, 446): ('stone', 1, 'posts'), (-698, -537): ('brown', 1, 'posts'),
+    # South of the Wildlife Centre, from the path in front of them.
+    (-535, 1646): ('clinker', 2, 'balcony'), (-555, 1655): ('beige', 2, 'posts'), (-569, 1662): ('cream', 2, 'posts'), (-593, 1671): ('cream', 2, ''), (-606, 1685): ('stone', 2, ''),
+    (-681, 1683): ('butter', 2, ''), (-682, 1700): ('pink', 2, ''), (-683, 1732): ('butter', 2, ''), (-646, 1695): ('stone', 2, ''),
+    # By the western bridge.
+    (-1585, 570): ('white', 2, ''), (-1582, 522): ('brown', 2, ''), (-1604, 582): ('facebrick', 2, ''), (-1618, 593): ('cream', 2, ''), (-1559, 526): ('tan', 1, ''), (-1603, 519): ('cream', 1, '')}
 # Areas where the houses are alike: x from, x to, z from, z to, walls or None, and the least outline in m2 that has a second floor.
-ESTATES = [(-1470, -1160, -350, 262, None, 215), (-700, -520, 1640, 1790, 'stone', 120), (-1700, -1480, 420, 700, None, 330)]
+ESTATES = [(-1470, -1160, -350, 262, None, 215), (-700, -520, 1640, 1790, None, 120), (-1700, -1480, 420, 700, None, 330)]
+# Houses with solar panels on them.
+SOLAR = [(-535, 1646), (-555, 1655), (-593, 1671), (-681, 1683), (-606, 1685)]
 # Rows of townhouses: middle, roof, walls.
-TERRACES = {(-1470, -208): ('K', 'white'), (-1510, -167): ('K', 'white'), (-862, 1614): ('S', 'white'), (-814, 1613): ('S', 'white'), (-763, 1624): ('S', 'white'),
+TERRACES = {(-1470, -208): ('K', 'white'), (-1510, -167): ('K', 'white'), (-862, 1614): ('S', 'white'), (-814, 1613): ('S', 'white'), 
             (-833, 1765): ('S', 'white'), (-804, 1760): ('S', 'white'), (-807, 1744): ('S', 'white'), (-807, 1732): ('S', 'white'), (-830, 1716): ('S', 'white'),
             (-871, 1643): ('S', 'white'), (-899, 1610): ('S', 'white'), (-760, 1767): ('S', 'white'), (-788, 1730): ('S', 'white')}
 
 # Offices, sheds and public buildings. Each is a stack of parts from the ground up:
 #   (how far in from the outline, height at the foot, height at the top, front, walls, second colour, metres per floor, metres per bay)
-# Fronts: bands of glass, fins over glass, louvres over glass, grid of windows, shed with ribs, blank panels, rows of small windows.
+# and then, if one side is different, which way it looks in degrees from north and its own front.
+# Fronts: blank panels, bands of glass, fins over glass, louvres over glass, grid of windows, shed with ribs, open parking decks with blades,
+# large pale screens, slats that lean across the glass, shops, an awning (it stands OUT by the first number), an open storey, a thin ribbon
+# of glass between panels, a wall of glass, and framed windows.
 BIG = {
-    # 2 Hasler Road: a plain podium with an orange stripe at its foot, then six bands of blue glass and silver.
-    (-630, -685): [(0, 0, 1.6, 'blank', 'pale', 'orange', 1.6, 9), (0, 1.6, 2.6, 'blank', 'orange', 'orange', 1, 9), (0, 2.6, 24.5, 'blank', 'pale', 'silver', 5.5, 7), (0, 24.5, 49, 'bands', 'silver', 'blue', 4.08, 3.2)],
-    # The tower to the east of it: black below, blue glass behind white uprights above, dark panels on the roof.
-    (-328, -606): [(0, 0, 17, 'bands', 'black', 'black', 4.25, 4), (2.5, 17, 50, 'fins', 'louvre', 'blue', 4.1, 1.6), (9, 50, 52.5, 'blank', 'dark', 'dark', 2.5, 5)],
-    (-683, -766): [(0, 0, 4.2, 'bands', 'grey', 'black', 4.2, 5), (0, 4.2, 25.5, 'louvres', 'louvre', 'black', 3.55, 1.5), (8, 25.5, 28, 'blank', 'grey', 'grey', 2.5, 5)],
-    (-656, -650): [(0, 0, 5.2, 'bands', 'pale', 'black', 5.2, 4)],
-    (-681, -719): [(0, 0, 13.8, 'bands', 'grey', 'black', 3.45, 3.4)],
-    (-690, -677): [(0, 0, 5.4, 'bands', 'pale', 'black', 5.4, 4)],
-    (-639, -719): [(0, 0, 6.2, 'bands', 'pale', 'black', 3.1, 4)],
-    (-547, -662): [(0, 0, 9.5, 'bands', 'pale', 'black', 4.75, 3.6)],
-    (-494, -608): [(0, 0, 8.5, 'bands', 'white', 'black', 4.25, 3.6)],
-    (-433, -558): [(0, 0, 7.6, 'shed', 'pale', 'grey', 7.6, 9)],
-    (-394, -537): [(0, 0, 7, 'shed', 'white', 'grey', 7, 8)],
+    # 2 Hasler Road: shops, then parking decks behind blades in a concrete frame with pale screens on its long south-eastern side, an open
+    # storey, and a tower of white panels with five ribbons of blue glass.
+    (-630, -685): [(0, 0, 4.4, 'shops', 'concrete', 'black', 4.4, 6.2), (0, 4.4, 22.6, 'decks', 'concrete', 'zinc', 4.55, 7.4, 140, 'screens'), (1.4, 22.6, 24.2, 'open', 'zinc', 'black', 1.6, 6),
+                   (0, 24.2, 45, 'ribbon', 'white', 'blue', 4.16, 3.2), (0, 45, 48.2, 'blank', 'white', 'grey', 3.2, 6.4), (9, 48.2, 50.4, 'blank', 'grey', 'grey', 2.2, 5)],
+    # The tower to the east of it: black below, blue glass behind silver slats above, dark panels on the roof.
+    (-328, -606): [(0, 0, 17, 'bands', 'black', 'black', 4.25, 4), (2.5, 17, 50, 'slats', 'louvre', 'blue', 4.1, 1.6), (9, 50, 52.5, 'blank', 'dark', 'dark', 2.5, 5)],
+    (-683, -766): [(0, 0, 4.2, 'shops', 'grey', 'black', 4.2, 5), (0, 4.2, 25.5, 'louvres', 'louvre', 'black', 3.55, 1.5), (8, 25.5, 28, 'blank', 'grey', 'grey', 2.5, 5)],
+    # Two floors in white and grey with an orange awning, in front of the tower.
+    (-656, -650): [(0, 0, 3.7, 'shops', 'grey', 'black', 3.7, 4.6), (0, 3.7, 7.7, 'ribbon', 'white', 'black', 4, 3.4), (1.5, 3.0, 3.5, 'awning', 'orange', 'orange', 1, 1)],
+    (-681, -719): [(0, 0, 3.6, 'shops', 'grey', 'black', 3.6, 4.4), (0, 3.6, 13.8, 'bands', 'grey', 'black', 3.4, 3.4)],
+    # Charcoal showrooms, white windows upstairs.
+    (-690, -677): [(0, 0, 3.6, 'shops', 'dark', 'black', 3.6, 4.4), (0, 3.6, 7.1, 'rooms', 'dark', 'white', 3.5, 4.4), (1.6, 2.9, 3.15, 'awning', 'white', 'white', 1, 1)],
+    (-639, -719): [(0, 0, 3.3, 'shops', 'pale', 'black', 3.3, 4.2), (0, 3.3, 6.6, 'rooms', 'pale', 'black', 3.3, 4.2)],
+    (-547, -662): [(0, 0, 4.4, 'shops', 'pale', 'black', 4.4, 5), (0, 4.4, 8.5, 'rooms', 'pale', 'dark', 4.1, 7), (1.8, 3.3, 3.6, 'awning', 'white', 'white', 1, 1)],
+    (-494, -608): [(0, 0, 4.2, 'shops', 'white', 'black', 4.2, 4.4), (0, 4.2, 8.3, 'ribbon', 'white', 'black', 4.1, 3.6)],
+    (-433, -558): [(0, 0, 6.6, 'blank', 'creambrick', 'grey', 6.6, 9, 200, 'shops')],
+    # Two floors of dark silver metal with ribbons of dark glass.
+    (-394, -537): [(0, 0, 4.4, 'shops', 'zinc', 'black', 4.4, 4.2), (0, 4.4, 9, 'ribbon', 'silver', 'black', 4.6, 2.4), (1.2, 4.1, 4.4, 'awning', 'grey', 'grey', 1, 1)],
+    (-371, -532): [(0, 0, 4.4, 'shops', 'zinc', 'black', 4.4, 4.2), (0, 4.4, 9, 'ribbon', 'silver', 'black', 4.6, 2.4), (1.2, 4.1, 4.4, 'awning', 'grey', 'grey', 1, 1)],
     # Six floors behind the eastern trees.
     (395, 210): [(0, 0, 3.8, 'bands', 'grey', 'black', 3.8, 5), (0, 3.8, 22.5, 'bands', 'white', 'blue', 3.74, 3), (12, 22.5, 25.3, 'blank', 'blue', 'grey', 2.8, 6)],
     (417, 154): [(0, 0, 22.5, 'grid', 'pale', 'blue', 3.75, 3.2)],
     (390, 331): [(0, 0, 26, 'grid', 'cream', 'black', 3.7, 3)],
     (620, -30): [(0, 0, 25, 'bands', 'white', 'black', 3.6, 3), (9, 25, 28, 'blank', 'pale', 'grey', 3, 6)],
     # Metal sheds and offices round the edge of the industrial area.
-    (-1019, -723): [(0, 0, 12, 'grid', 'white', 'black', 4, 4)],
     (-979, -765): [(0, 0, 7.4, 'shed', 'silver', 'grey', 7.4, 10)],
     (-874, -834): [(0, 0, 7, 'shed', 'white', 'dark', 7, 9)], (-878, -777): [(0, 0, 7.2, 'shed', 'white', 'dark', 7.2, 9)],
     (-862, -792): [(0, 0, 7.3, 'shed', 'brown', 'dark', 7.3, 9)],
     (-782, -707): [(0, 0, 6.4, 'bands', 'pale', 'dark', 6.4, 5)], (-796, -785): [(0, 0, 7, 'shed', 'white', 'grey', 7, 10)], (-796, -872): [(0, 0, 7, 'shed', 'white', 'grey', 7, 10)],
     (-232, -632): [(0, 0, 13.5, 'bands', 'pale', 'blue', 3.4, 3.6)], (-267, -462): [(0, 0, 9.5, 'bands', 'pale', 'black', 3.2, 3.6)],
+    # The television building: white panels and sea-green glass under a wide white roof.
+    (27, -301): [(0, 0, 4.2, 'shops', 'white', 'teal', 4.2, 4.8), (0, 4.2, 11.4, 'bands', 'white', 'teal', 3.6, 4.2), (2.6, 11.4, 12.1, 'awning', 'white', 'white', 1, 1), (0, 11.4, 12.1, 'blank', 'white', 'grey', .7, 6)],
     (-64, -324): [(0, 0, 9.4, 'bands', 'pale', 'black', 3.15, 3.6)], (-211, -514): [(0, 0, 7.6, 'shed', 'pale', 'grey', 7.6, 9)],
     (-299, -562): [(0, 0, 8, 'bands', 'pale', 'black', 4, 3.6)], (-313, -509): [(0, 0, 7, 'shed', 'pale', 'grey', 7, 9)],
     (-581, -487): [(0, 0, 3.1, 'shed', 'pale', 'grey', 3.1, 11)],
     (-942, -788): [(0, 0, 5.8, 'shed', 'blue', 'grey', 5.8, 10)], (-912, -781): [(0, 0, 6.2, 'shed', 'tan', 'grey', 6.2, 10)]}
 # Blocks that the map draws as one outline and are really two: a point on the cut, which way the second part lies, and the parts of each.
 SPLITS = {
+    # Three storeys of dark blue glass with thin white floors, sunshades along the top, and a blank panelled tower at its east end.
+    (-1019, -723): ((-1009, -722), (.97, .24), [(0, 0, 3.9, 'shops', 'white', 'blue', 3.9, 4), (0, 3.9, 11.6, 'glass', 'white', 'blue', 3.85, 2), (1.3, 11.3, 11.6, 'awning', 'white', 'white', 1, 1), (2.4, 3.7, 4.05, 'awning', 'white', 'white', 1, 1)], [(0, 0, 13.4, 'blank', 'zinc', 'grey', 4.4, 3)]),
+    # A hall of cream brick with no windows toward the path, and a lower wing on its south side.
+    (-763, 1624): ((-763, 1624), (0, 1), [(0, 0, 5.2, 'blank', 'creambrick', 'grey', 5.2, 50)], [(0, 0, 3.5, 'blank', 'creambrick', 'grey', 3.5, 50)]),
     # A long low shed with a white-roofed pair of offices at its west end.
     (-573, -760): ((-571, -760), (-1, 0), [(0, 0, 7.2, 'shed', 'pale', 'grey', 7.2, 10)], [(0, 0, 25, 'bands', 'white', 'black', 3.55, 3.2), (10, 25, 27, 'blank', 'white', 'grey', 2, 6)]),
     # A low shed with a white block at its east end: three blank levels, and five floors of dark windows above them.
@@ -113,14 +138,32 @@ LOW = {(-646, 1544): ('P', 'timber'), (-623, 1588): ('P', 'timber')}
 # Stretches that model a building themselves, close up. It is left out there, and drawn as below from everywhere else.
 OWN = dict(door=[(-942, -788), (-912, -781)], home=[(-942, -788), (-912, -781)], centre=list(LOW))
 
-# Fences and walls: kind, height, and the points along it. A kind is a wall with or without pillars, boards, or iron between pillars.
+# Things seen from the path that the map does not have: outline or (middle, radius), parts, roof.
+MADE = [
+    (((-26, -276), 6.8), [(0, 0, 13.8, 'shed', 'grey', 'zinc', 13.8, 1)], 'G'), (((-37, -286), 4.6), [(0, 0, 11.2, 'shed', 'grey', 'zinc', 11.2, 1)], 'G'),
+]
+# Fences and walls: kind, height, and the points along it. The kinds are in town.js.
 FENCES = [
     ('brick', 1.9, [(-1256, 122), (-1256, 165)]), ('paling', 1.8, [(-1256, 165), (-1256, 190), (-1301, 210)]),
     ('low', .95, [(-1240, 70), (-1213, 70), (-1213, 109)]),
-    ('ochre', 2.0, [(-633, 1683), (-549, 1637), (-533, 1637)]),
-    ('pillars', 1.8, [(-1552, 540), (-1552, 506), (-1612, 506), (-1660, 520)]), ('pillars', 1.8, [(-1570, 556), (-1574, 580), (-1590, 598)])]
+    ('redbrick', 2.2, [(-533, 1636), (-554, 1643)]), ('hedge', .55, [(-534, 1635), (-553, 1641.5)]), ('pine', 1.8, [(-671, 1685), (-671, 1670), (-689, 1670), (-689, 1692)]),
+    ('limestone', 1.0, [(-668, 1687), (-676, 1683)]), ('pickets', 1.1, [(-736, 1636), (-738, 1602), (-756, 1602)]),
+    ('pillars', 1.8, [(-1552, 540), (-1552, 506), (-1612, 506), (-1660, 520)]), ('pillars', 1.8, [(-1570, 556), (-1574.5, 575)]),
+    ('tanbrick', 1.9, [(-1574.5, 575), (-1590, 598), (-1612, 622), (-1638, 634)]),
+    # In front of the offices across the paddock.
+    ('hedge', .9, [(-700, -664), (-678, -663)]), ('hedge', .8, [(-404, -520), (-382, -512)])]
 # Street lights about 8 m high: foot, and which way the arm points in degrees from north.
-LIGHTS = [(-1200, 194, 270), (-1200, 142, 270), (-1200, 17, 270)]
+LIGHTS = [(-1200, 194, 270), (-1200, 142, 270), (-1200, 17, 270), (-575.6, 1649, 330), (-667, 1685, 60)]
+# Plants that no tree of the forest looks like: kind, x, z, height.
+PLANTS = [
+    ('pencil', -572.5, 1652, 8), ('pencil', -587.6, 1661, 9), ('pencil', -606, 1670, 9), *[('pencil', -52 + i * 3.1, -301 + i * 1.1, 6.5 + i % 2) for i in range(5)],
+    ('fan', -1577, 588, 16), ('fan', -1580, 590, 12.7), ('cocos', -1592, 575, 12.5), ('cocos', -1590, 570.5, 12), ('cocos', -1594, 579, 11.5), ('cocos', -1576, 567, 14.5),
+    ('cocos', -556, -648, 9), ('cocos', -549, -646.5, 8.4), ('cocos', -541, -645, 9.3)]
+# Trees seen in Street View that the survey of tree heights misses or is too old for: x, z, height, kind (0 round, 1 gum, 2 paperbark).
+GROWN = [(-547.6, 1636.5, 7, 1), (-557, 1640, 8, 1), (-521, 1640, 9, 1), (-672, 1676, 4.5, 0), (-692, 1675, 5, 0),
+         (-1571, 547, 12, 0), (-1568, 533, 8.3, 0), (-1560, 541, 9, 1), (-1563, 536, 7.5, 0)]
+# Rows of parked cars: middle, which way the row runs in degrees from east, how many places, metres between them.
+CARS = [(-1016, -696, 0, 8, 2.8), (-637, -645, 12, 7, 2.8), (-545, -640, 8, 9, 2.9), (-388, -511, 24, 8, 2.8), (-70, -272, 10, 12, 2.7), (-66, -258, 10, 11, 2.7), (-36, -244, 10, 8, 2.7)]
 
 def near(table, x, z, reach=4.5):
     """The entry whose middle is nearest, if it is near enough. Outlines shift by a metre or two between map releases."""
