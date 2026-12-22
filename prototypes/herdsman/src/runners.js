@@ -51,19 +51,25 @@ class Runner {
     this.blot.position.set(X, ground + .02, Z); this.blot.rotation.y = this.yaw; this.blot.scale.set(.75, 1, lerp(.7, 1.15, run))
   }
 }
+const RACE = 330 // metres from the end where they start to race
 export class Bunch {
+  home = 1e9
   constructor(tex, scene, mate) { this.list = LOOKS.map((l, i) => new Runner(l, tex, scene, i * .37, [-.55, .5, -.15][i], [15, 17.5, 23][i])); if (mate) this.list.push(new Runner(MATE, tex, scene, .2, .72, 5)) }
   /** They step out of the picture for the last scene. */
-  show(on) { for (const r of this.list) r.mesh.visible = r.blot.visible = on; this.off = !on }
+  show(on) { for (const r of this.list) this.see(r, on); this.off = !on }
+  see(r, on) { if (r.mesh.visible !== on) r.mesh.visible = r.blot.visible = on }
   /** Each of them picks a line past the branches of this stretch. */
   learn(limbs) { const b = new Branches(limbs); this.mine = b.line(0, 1.78); for (const r of this.list) r.way = b.line(r.lane, r.rig.tall) }
-  /** They hold a gap ahead of you, slow down when you stop, and never vanish round every bend. */
+  /** They hold a gap ahead of you, slow down when you stop, and never vanish round every bend. Where there is a last scene, they race
+   *  each other to it: once `home` is a few hundred metres off they are away, and by the time you get there they are waiting for you. */
   update(dt, me, speed, limit, eye) {
     if (this.off) return
     this.list.forEach((r, i) => {
-      const gap = this.s[i] - me, want = this.s[i] >= limit ? 0 : gap < r.gap * .55 ? Math.max(speed + 1.1, 3) : gap > r.gap * 1.9 ? 0 : speed > .3 ? Math.max(0, speed + (r.gap - gap) * .12) : gap < r.gap * 1.5 ? 2.6 : r.way.drop(this.s[i]) > .01 ? 1.6 : 0 // nobody stops halfway under a branch
+      const gap = this.s[i] - me, race = me > this.home - RACE, want = race ? Math.max(speed, 2.6) + 2.7 + r.pace * .8 : this.s[i] >= limit ? 0 : gap < r.gap * .55 ? Math.max(speed + 1.1, 3) : gap > r.gap * 1.9 ? 0 : speed > .3 ? Math.max(0, speed + (r.gap - gap) * .12) : gap < r.gap * 1.5 ? 2.6 : r.way.drop(this.s[i]) > .01 ? 1.6 : 0 // nobody stops halfway under a branch
+      if (race) this.see(r, r.mesh.visible && gap < 95 && this.s[i] < this.home - 30)
       r.v = lerp(r.v, want, 1 - Math.exp(-dt * 1.6)); if (r.v < .15 && !want) r.v = 0; this.s[i] += r.v * dt; r.pose(dt, this.s[i], eye)
     })
   }
-  place(me, eye) { this.s = this.list.map(r => { let s = me + r.gap; while (r.way.drop(s) > .01 && s < me + r.gap + 12) s += .5; return s }); this.list.forEach((r, i) => { r.v = 0; r.yaw = null; r.up = null; r.pose(.001, this.s[i], eye) }) }
+  place(me, eye) { if (!this.off) for (const r of this.list) this.see(r, me < this.home - RACE + 60)
+    this.s = this.list.map(r => { let s = me + r.gap; while (r.way.drop(s) > .01 && s < me + r.gap + 12) s += .5; return s }); this.list.forEach((r, i) => { r.v = 0; r.yaw = null; r.up = null; r.pose(.001, this.s[i], eye) }) }
 }

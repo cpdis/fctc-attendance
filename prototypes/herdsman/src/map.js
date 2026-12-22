@@ -13,7 +13,7 @@ export const onLap = m => { const t = clamp(m / map.stride, 0, LAP.length - 1.00
 const PAPER = '#f1e8d4', INK = '#3b332b', BLUE = '#33566b', PINK = '#d75b77'
 // What the card must always show: the whole lap with a little room round it.
 const FRAME = LAP.reduce((b, [x, z]) => [Math.min(b[0], x), Math.min(b[1], z), Math.max(b[2], x), Math.max(b[3], z)], [1e9, 1e9, -1e9, -1e9])
-const NOTES = [['the warehouse', -985, -778, 'right'], ['first water', -935, -330, 'center'], ['Floreat Lake', -1190, 60, 'center'], ['the main drain', -925, 190, 'left'], ['dirt mound', -1440, 352, 'center'], ['open water', -640, 640, 'center'], ['reeds', -620, 30, 'center'], ['reeds', -480, 1010, 'center'], ['Wildlife Centre', -640, 1712, 'center'], ['timber bridge', -70, 34, 'right'], ['bird hide', -150, -130, 'right'], ['pony club', -640, -395, 'center']]
+const NOTES = [['the warehouse', -985, -778, 'right'], ['first water', -935, -330, 'center'], ['Floreat Lake', -1190, 60, 'center'], ['the main drain', -925, 190, 'left'], ['dirt mound', -1440, 352, 'center'], ['open water', -640, 640, 'center'], ['reeds', -800, -90, 'center'], ['reeds', -480, 1010, 'center'], ['Wildlife Centre', -640, 1712, 'center'], ['timber bridge', -70, 34, 'right'], ['bird hide', -150, -130, 'right'], ['pony club', -640, -395, 'center']]
 
 /** Draws the country. `at` turns metres into dots on the canvas, `u` is one screen dot. */
 function country(g, w, h, at, scale, u) {
@@ -43,9 +43,11 @@ function country(g, w, h, at, scale, u) {
   // The trail itself: dashes in brown ink.
   pen(LAP, .35); g.strokeStyle = 'rgba(241,232,212,.9)'; g.lineWidth = 5 * u; g.stroke(); g.setLineDash([5.500 * u, 4.500 * u]); g.strokeStyle = 'rgba(96,58,34,.85)'; g.lineWidth = 1.8 * u; g.stroke(); g.setLineDash([])
   // The drawing gives out towards the edge of the sheet.
+  g.fillStyle = PAPER; for (const [x, y, a, b] of [[0, 0, bx0, h], [bx1, 0, w - bx1, h], [0, 0, w, by0], [0, by1, w, h - by1]]) if (a > 0 && b > 0) g.fillRect(x, y, a, b)
   { const soft = 150 * scale; for (const [x, y, a, b] of [[bx0, by0, 1, 0], [bx1, by1, -1, 0], [bx0, by0, 0, 1], [bx1, by1, 0, -1]]) { const c = g.createLinearGradient(x, y, x + a * soft, y + b * soft); c.addColorStop(0, PAPER); c.addColorStop(1, 'rgba(241,232,212,0)'); g.fillStyle = c; g.fillRect(a < 0 ? x - soft : a ? x - 2 * u : bx0 - 2 * u, b < 0 ? y - soft : b ? y - 2 * u : by0 - 2 * u, a ? soft + 4 * u : bx1 - bx0 + 4 * u, b ? soft + 4 * u : by1 - by0 + 4 * u) } }
   const size = clamp(118 * scale / u, 15, 25) * u; g.font = `${size}px "Reenie Beanie"`; g.textBaseline = 'middle'
-  for (const [t, x, z, side] of NOTES) { let [a, b] = at(x, z); const wide = g.measureText(t).width, l = side === 'left' ? 0 : side === 'right' ? wide : wide / 2; a = clamp(a, l + 6 * u, w - (wide - l) - 6 * u); g.textAlign = side; g.lineWidth = 4.500 * u; g.strokeStyle = 'rgba(241,232,212,.82)'; g.strokeText(t, a, b); g.fillStyle = /water|Lake|drain/.test(t) ? BLUE : INK; g.fillText(t, a, b) }
+  for (const [t, x, z, side] of NOTES) { if (scale / u < .1 && /reeds|first|hide|Floreat|drain/.test(t)) continue // a small map keeps only the places you would ask for
+     let [a, b] = at(x, z); const wide = g.measureText(t).width, l = side === 'left' ? 0 : side === 'right' ? wide : wide / 2; a = clamp(a, l + 6 * u, w - (wide - l) - 6 * u); g.textAlign = side; g.lineWidth = 4.500 * u; g.strokeStyle = 'rgba(241,232,212,.82)'; g.strokeText(t, a, b); g.fillStyle = /water|Lake|drain/.test(t) ? BLUE : INK; g.fillText(t, a, b) }
   g.textAlign = 'left'
 }
 
@@ -66,7 +68,7 @@ export class Chart {
     for (const [list, dash] of [[skipped, true], [run, false]]) for (const [a, b] of list) { g.beginPath(); for (let m = a; ; m = Math.min(b, m + 12)) { const [x, y] = this.at(...onLap(m)); m === a ? g.moveTo(x * u, y * u) : g.lineTo(x * u, y * u); if (m >= b) break } g.setLineDash(dash ? [.1, 7.500 * u] : []); g.strokeStyle = PINK; g.lineWidth = (dash ? 3.6 : 5) * u; g.stroke() } g.setLineDash([])
   }
   /** Puts something on the trail, or `off` dots to the outside of it. */
-  pin(metres, node, off = 0) { let [x, y] = this.at(...onLap(metres)); if (off) { const [a, b] = this.at(...onLap(metres - 40)), [c, d] = this.at(...onLap(metres + 40)), l = Math.hypot(c - a, d - b) || 1; x += (d - b) / l * off; y -= (c - a) / l * off } node.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; this.top.append(node); return node }
+  pin(metres, node, off = 0) { let [x, y] = this.at(...onLap(metres)); if (off) { const [a, b] = this.at(...onLap(metres - 40)), [c, d] = this.at(...onLap(metres + 40)), l = Math.hypot(c - a, d - b) || 1; x -= (d - b) / l * off; y += (c - a) / l * off } node.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; this.top.append(node); return node }
 }
 
 const OUT = 21 // how far off the trail the numbers stand
@@ -74,7 +76,7 @@ const ease = t => t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2, undo = v => v <
 export class Card {
   constructor(root, calm) { this.root = root; this.calm = calm; this.chart = new Chart(root.querySelector('.chart')); this.parts = []; const $ = c => root.querySelector(c); this.name = $('h2'); this.line = $('.line'); this.km = $('.far'); this.time = $('.when'); this.dot = el('dot'); root.addEventListener('click', () => this.hurry()) }
   /** Lays the map out for this screen: a heading above it and the distance below, or both to its left when the screen is wide. */
-  lay() { const wide = innerWidth > innerHeight * 1.05, tight = innerHeight < 700; this.root.classList.toggle('wide', wide); const pad = this.root.querySelector('.head').offsetHeight, foot = this.root.querySelector('.foot').offsetHeight; this.chart.fit(wide ? [Math.min(innerWidth * .46, 460), 22, 26, 22] : [30, pad + (tight ? 4 : 14), 30, foot + (tight ? 4 : 12)]) }
+  lay() { const wide = innerWidth > innerHeight * 1.05, tight = innerHeight < 700; this.root.classList.toggle('wide', wide); const pad = this.root.querySelector('.head').offsetHeight, foot = this.root.querySelector('.foot').offsetHeight; this.chart.fit(wide ? [Math.min(innerWidth * .46, 460), 30, 34, tight ? 26 : 44] : [30, pad + (tight ? 4 : 14), 30, foot + (tight ? 20 : 22)]) }
   async open({name, line, from, to, run, skipped}) {
     this.name.textContent = name; this.line.textContent = line; this.from = from; this.to = to; this.root.hidden = false; this.root.classList.remove('off'); this.lay(); this.chart.mark(run, skipped); this.chart.top.textContent = ''
     for (const s of stops) { const p = el('post'); p.textContent = s.i + 1; if (s.name === name) p.classList.add('on'); this.chart.pin(s.lap + s.start + (s.end - s.start) * .5, p, OUT) }
