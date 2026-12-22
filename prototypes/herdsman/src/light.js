@@ -27,11 +27,12 @@ const MORNING = [
 export let opened = 1
 function morning(alt) {
   const j = Math.max(1, Math.min(MORNING.length - 1, MORNING.findIndex(m => m[0] >= alt) < 0 ? 9 : MORNING.findIndex(m => m[0] >= alt))), a = MORNING[j - 1], b = MORNING[j], t = Math.min(1, Math.max(0, (alt - a[0]) / (b[0] - a[0])))
-  ;['sunCol', 'zenith', 'horizon', 'glow', 'belt', 'bounce', 'cloud'].forEach((k, i) => U[k].value.set(...a[i + 1].map((v, n) => v + (b[i + 1][n] - v) * t))); opened = a[8] + (b[8] - a[8]) * t
+  ;['sunCol', 'zenith', 'horizon', 'glow', 'belt', 'bounce', 'cloud'].forEach((k, i) => U[k].value.set(...a[i + 1].map((v, n) => v + (b[i + 1][n] - v) * t))); opened = (a[8] + (b[8] - a[8]) * t) * (data.dim ?? 1)
 }
 export function bindMaps() {
   for (const [k, t] of [['tPlace', 'place'], ['tLand', 'land'], ['tSun', 'sun'], ['tCover', 'cover'], ['tKind', 'kind']]) U[k].value = maps[t]
   U.sun.value.copy(seasonSun); morning(data.sun[1]); U.mist.value = data.mist ?? .6; U.haze.value = data.haze ?? .0011; U.straw.value = data.straw ?? 0; U.bare.value = data.bare ?? 0
+  for (const k in data.light ?? {}) U[k].value.set(...data.light[k]) // a stretch may have a light of its own
   BRIDGE ? U.deck.value.set(BRIDGE.x0, BRIDGE.x1, BRIDGE.z) : U.deck.value.set(9e3, 8e3, 9e3)
 }
 

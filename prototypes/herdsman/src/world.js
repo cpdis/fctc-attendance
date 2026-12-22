@@ -1,9 +1,10 @@
 // Place data for one stretch at a time, in metres. +x is east, +z is south, y = 0 is the lake, and the middle of the square is 0, 0.
 import * as THREE from 'three'
+import home from '../data/home.json'
 import drain from '../data/drain.json'
 import woods from '../data/woods.json'
 
-const FILES = {drain, woods}
+const FILES = {drain, woods, home}
 export const NAMES = Object.keys(FILES)
 export const HALF = 260, SIZE = HALF * 2
 export const DECK = .74 // height of the boards of the timber bridge above the lake

@@ -229,7 +229,7 @@ def bake(name, refs, gpx):
     for x, z, h, kind in C.get('plant', []):
         add(x, z, h, kind, 3.2)
     paper, gum = C.get('mix', (.7, .2))
-    keepoff = poly(C.get('bare', []))
+    keepoff = poly(C.get('treeless', []))
     on_deck = np.zeros((N, N), bool)
     for d in decks:
         on_deck |= distance(np.array(d['points'], float), gx, gz) < d['width'] / 2 + .35
@@ -302,7 +302,7 @@ def bake(name, refs, gpx):
         path=move(path), signs=[dict(s=s, side=k) for s, k in C.get('signs', [])],
         decks=[{**d, 'points': move(d['points'])} for d in decks],
         green=C.get('green', 0), long=C.get('long', 0), rough=C.get('rough', 0), eye=[round(float(v), 1) for v in eye - [cx, cz]], centre=[cx, cz],
-        **{k: C[k] for k in ('straw', 'mist', 'haze', 'bare', 'swans') if k in C},
+        **{k: C[k] for k in ('straw', 'mist', 'haze', 'bare', 'swans', 'light', 'dim') if k in C},
         roads=[[k, move(e)] for k, _, _, e in roads if k in ('primary', 'secondary', 'tertiary', 'residential', 'unclassified')],
         blocks=[[h, move(q.exterior.coords)] for h, q in blocks], props=C.get('props', []), horizon=horizon,
         trees=whole(trees * [50, 50, 100, 1]), far=dict(trees=whole(outside), blocks=whole(np.array(far_blocks)), kind=png(cells(kind * 100)), tone=png(tone)),
