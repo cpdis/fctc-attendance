@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 from scipy import ndimage as nd
 from scipy.interpolate import splev, splprep
+import shapely
 from shapely.geometry import Polygon
 from lake import (DATA, cup, features, heights, lifted, paint, png, satellite, smooth, sun, whole)
 from stretches import APPROACH, ASPHALT, CONCRETE, JOIN, RED, STRETCHES, WALK, clock
@@ -160,11 +161,10 @@ def bake(name, refs, gpx):
         if w:
             lay(distance(np.array(shape, float), gx, gz) - w[0] / 2, c)
         else:
-            m = poly([shape])
-            lay(distance(np.array([*shape, shape[0]], float), gx, gz) * np.where(m, -1, 1), c)
+            lay(distance(np.array([*shape, shape[0]], float), gx, gz) * np.where(shapely.contains_xy(Polygon(shape), gx, gz), -1, 1), c)
     for q in C.get('islands', []):  # beds and kerbed islands left out of the paving
         q = np.array([*q, q[0]], float)
-        pave = np.maximum(pave, distance(q, gx, gz) * np.where(poly([q]), 1, -1))
+        pave = np.maximum(pave, distance(q, gx, gz) * np.where(shapely.contains_xy(Polygon(q), gx, gz), 1, -1))
     flat = smooth(1.2, -.4, pave)
     ground = ground * (1 - flat) + nd.gaussian_filter(base, 4) * flat
     ground = nd.gaussian_filter(ground, .7) + C.get('kerb', 0) * smooth(-.3, .7, pave)

@@ -4,7 +4,7 @@ import {data, height, random} from '../world.js'
 import {OUT, material} from '../light.js'
 
 // What a surface is made of. The shader draws the pattern in real metres and lets it fade before it gets finer than the pixels.
-export const PLAIN = 0, RIBS = 1, BRICK = 2, SLATS = 3, PAINTED = 4, GLASS = 5, LIT = 6, LITRIBS = 7, LEAF = 8, PAINT = 9, STONE = 10, SHINY = 11
+export const PLAIN = 0, RIBS = 1, BRICK = 2, SLATS = 3, PAINTED = 4, GLASS = 5, LIT = 6, LITRIBS = 7, LEAF = 8, PAINT = 9, STONE = 10, SHINY = 11, SPRAY = 12
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 const unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
@@ -93,8 +93,8 @@ export class Kit {
     const R = random(seed), core = Array.from({length: 7}, (_, k) => { const t = k / 6 * .93; return Array.from({length: 9}, (_, j) => { const a = j / 9 * 6.283, r = shape(t) * .74 * (.85 + R() * .25); return [x + Math.cos(a) * r, y + t * tall, z + Math.sin(a) * r] }) })
     this.sheet(core, () => [tone.map(v => v * dark), LEAF], {ring: true})
     for (let k = 0; k < sprays; k++) {
-      const t = R(), a = R() * 6.283, r = shape(t) * (.62 + R() * .42), c = Math.cos(a), s = Math.sin(a), p = [x + c * r, y + t * tall, z + s * r], d = unit([c * (1 - up) + (R() - .5) * .7, up + (R() - .3) * .5, s * (1 - up) + (R() - .5) * .7]), w = unit(cross(d, [R() - .5, R() - .5, R() - .5])), L = leaf * (.6 + R() * .8), b = L * .2, n = unit([c + (R() - .5) * .5, .45 + t * .5, s + (R() - .5) * .5]), q = tone.map(v => v * (.62 + R() * .75) * (.55 + .5 * t)), o = this.p.length / 3
-      for (const [f, g] of [[0, 0], [.45, 1], [1, 0], [.45, -1]]) this.put([p[0] + d[0] * L * f + w[0] * b * g, p[1] + d[1] * L * f + w[1] * b * g, p[2] + d[2] * L * f + w[2] * b * g], n, q, 0, f, LEAF); this.i.push(o, o + 1, o + 2, o, o + 2, o + 3)
+      const t = R(), a = R() * 6.283, r = shape(t) * (.60 + R() * .34), c = Math.cos(a), s = Math.sin(a), p = [x + c * r, y + t * tall, z + s * r], d = unit([c * (1 - up) + (R() - .5) * .6, up * (.35 + t) + (R() - .4) * .5, s * (1 - up) + (R() - .5) * .6]), w = unit(cross(d, [c + (R() - .5) * .9, .5 + (R() - .5) * .6, s + (R() - .5) * .9])), L = leaf * (.7 + R() * .6), b = L * .34, n = unit([c * .75, .55 + t * .6, s * .75]), q = tone.map(v => v * (.84 + R() * .32) * (.6 + .5 * t)), o = this.p.length / 3
+      for (const [f, g] of [[0, -1], [0, 1], [1, 1], [1, -1]]) this.put([p[0] + d[0] * L * f + w[0] * b * g, p[1] + d[1] * L * f + w[1] * b * g, p[2] + d[2] * L * f + w[2] * b * g], n, q, g, f, SPRAY); this.i.push(o, o + 1, o + 2, o, o + 2, o + 3)
     }
     return this
   }
@@ -117,7 +117,7 @@ export const kitMaterial = (more = {}, own = LAMP) => material({
   float fine(float x,float pitch){return smoothstep(.45,.18,fwidth(x)/pitch);}
   void main(){if(vP.y<clipY||vA<.08)discard;
     vec3 X=dFdx(vP),Y=dFdy(vP),g=normalize(cross(X,Y)),v=normalize(cameraPosition-vP);if(dot(g,v)<0.)g=-g;vec3 n=normalize(vN);if(dot(n,g)<0.)n=-n;
-    float d=distance(vP,cameraPosition),near=smoothstep(22.,5.,d),k=vK,gloss=.05,ao=1.,thru=0.;vec3 a=vC;
+    float d=distance(vP,cameraPosition),near=smoothstep(22.,5.,d),k=vK,gloss=.05,ao=1.,thru=0.,cover=1.;vec3 a=vC;
     // Which way u and v run across the surface.
     vec2 ux=dFdx(vU),uy=dFdy(vU);vec3 T=X*uy.y-Y*ux.y,B=Y*ux.x-X*uy.x;T/=max(length(T),1e-6);B/=max(length(B),1e-6);
     float big=texture(tNoise,(vU+vP.xz*.13)*.11).a,small=texture(tNoise,vU*.9+vP.xz*.21).r;
@@ -131,12 +131,15 @@ export const kitMaterial = (more = {}, own = LAMP) => material({
     else if(k>7.5&&k<8.5){thru=.55;ao=.55+.45*clamp(vU.y,0.,1.);a*=.8+.4*small;}
     else if(k>8.5&&k<9.5){float wear=smoothstep(.30,.62,texture(tNoise,vP.xz*.83).r*.6+texture(tNoise,vP.xz*.21).g*.5);a=mix(vec3(.115,.115,.12),a,.42+.58*wear);}
     else if(k>9.5&&k<10.5){a*=.78+.26*small+.20*big;}
-    else if(k>10.5)gloss=.8;
+    else if(k>10.5&&k<11.5)gloss=.8;
+    else if(k>11.5){ // a twig with leaves on both sides, cut out of a flat card; from far off it closes up
+      vec2 q=vec2(abs(vU.x),vU.y);float s=(q.y-q.x*.42)*7.,f=fwidth(s),e=.92*sqrt(max(0.,sin(3.0*min(1.,q.y*.94+.08)))),w=abs(fract(s)-.5)*2.,leaf=smoothstep(.12,-.12,w-1.02*sqrt(max(0.,1.-q.x/max(e,.01))));
+      cover=mix(max(leaf,smoothstep(.10,.05,q.x)*step(q.y,.9)),step(q.x,e*.8),smoothstep(.35,.9,f));if(cover<.3)discard;thru=.5;a*=.72+.5*q.x+.25*q.y;ao=.8;}
     vec3 col;
-    if(k>5.5&&k<7.5)col=a;
+    if(k>5.5&&k<7.5)col=a*mix(1.,.86+.3*texture(tNoise,vP.xz*.23+vP.y*.2).a,step(max(a.r,a.g),1.2));
     else{col=shade(a,n,vP,ao,thru,gloss)+a*lampLight(vP,n);
-      if(k>4.5&&k<5.5||k>10.5){vec3 r=reflect(-v,n);r.y=abs(r.y)*.9+.04;float fr=(k<6.?.06:.03)+.8*pow(1.-max(dot(n,v),0.),4.);col+=skyBase(normalize(r))*fr*mix(.25,1.,skyVis(vP+vec3(0.,1.5,0.)));}}
-    ${OUT}outColor.a=min(1.,vA*1.05);}`, ...more
+      if(k>4.5&&k<5.5||k>10.5&&k<11.5){vec3 r=reflect(-v,n);r.y=abs(r.y)*.9+.04;float fr=(k<6.?.06:.03)+.8*pow(1.-max(dot(n,v),0.),4.);col+=skyBase(normalize(r))*fr*mix(.25,1.,skyVis(vP+vec3(0.,1.5,0.)));}}
+    ${OUT}outColor.a=min(1.,vA*1.05)*cover;}`, ...more
 })
 /** Paint and patches lie on the road, so they are drawn a touch nearer than it. */
 export const paintMaterial = () => kitMaterial({polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6, alphaToCoverage: false}, 'vec3 lampLight(vec3 p,vec3 n){return vec3(0.);}') // pools of light lie over it
@@ -156,8 +159,8 @@ export function glows(list) {
   const p = [], c = [], s = [], i = []; list.forEach(([x, y, z, r, g, b, size], k) => { for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { p.push(x, y, z); c.push(r, g, b); s.push(u, v, size) } i.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3) })
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.map(() => 0), 3)); g.setAttribute('tone', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('corner', new THREE.Float32BufferAttribute(s, 3)); g.setIndex(i)
   const m = new THREE.Mesh(g, material({
-    transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor, side: THREE.DoubleSide,
-    vertex: `in vec3 tone,corner;out vec3 vC;out vec2 vQ;void main(){vec4 c=viewMatrix*modelMatrix*vec4(position,1.);float d=length(c.xyz),w=max(corner.z,d*pix*3.);c.xyz*=1.-min(.35,d*.02)/d;c.xy+=corner.xy*w;vC=tone*(corner.z/w);vQ=corner.xy;gl_Position=projectionMatrix*c;}`,
+    uniforms: {power: {value: 1}}, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor, side: THREE.DoubleSide,
+    vertex: `in vec3 tone,corner;uniform float power;out vec3 vC;out vec2 vQ;void main(){vec4 c=viewMatrix*modelMatrix*vec4(position,1.);float d=length(c.xyz),w=max(corner.z,d*pix*3.);c.xyz*=1.-min(.35,d*.02)/d;c.xy+=corner.xy*w;vC=tone*(corner.z/w)*power;vQ=corner.xy;gl_Position=projectionMatrix*c;}`,
     fragment: `in vec3 vC;in vec2 vQ;void main(){float r=length(vQ);if(r>1.||reflecting>.5)discard;float g=pow(1.-r,3.)*.55+exp(-r*r*70.);outColor=vec4(1.-exp(-vC*g*exposure*.5),1.);}`
   })); m.renderOrder = 5; return m
 }

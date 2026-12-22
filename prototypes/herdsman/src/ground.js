@@ -51,7 +51,7 @@ function groundMaterial(tex) {
       // The painted litter is laid twice, turned, so its repeat does not show.
       vec2 q=mat2(.79,.61,-.61,.79)*p*.71;vec3 lit=sq(mix(texture(floor_,p/2.6).rgb,texture(floor_,q/2.6+.31).rgb,smoothstep(.40,.60,M.r)));lit=mix(lit,lit*vec3(1.08,.96,.86),big)*(.67+.73*n);
       vec3 g=sq(texture(grass,p*.55).rgb)*mix(vec3(.42,.50,.42),vec3(.66,.72,.50),n);
-      if(lawn>0.)g=mix(g,sq(texture(grass,p*.83).rgb)*mix(vec3(.62,.80,.46),vec3(1.02,1.10,.62),clamp(n*.55+big*.6,0.,1.))*(.72+.56*n2),lawn);if(lawn>0.)g=mix(g,dot(g,vec3(.40,.52,.08))*vec3(1.30,1.06,.56),min(1.,straw*1.9)*lawn);
+      if(lawn>0.)g=mix(g,sq(texture(grass,p*.83).rgb)*mix(vec3(.62,.80,.46),vec3(1.02,1.10,.62),clamp(n*.55+big*.6,0.,1.))*(.72+.56*n2),lawn);if(lawn>0.)g=mix(g,dot(g,vec3(.40,.52,.08))*vec3(1.30,1.06,.56),min(1.,straw*1.3)*lawn);
       float fall=smoothstep(.62,.80,N.b*.55+M.g*.55)*.55;
       vec3 a=mix(mix(lit,g*.8,max(smoothstep(.25,.75,cov.r+(n2-.5)*.45),lawn)),mix(s,lit,fall*(1.-worn*.75)),path);
       float mud=cov.g*(1.-path);a=mix(a,vec3(.055,.044,.032)*(.7+.6*n2),mud*.85);

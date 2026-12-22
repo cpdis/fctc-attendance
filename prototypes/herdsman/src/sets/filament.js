@@ -5,13 +5,13 @@ import {data, height, random} from '../world.js'
 import {flatDepth} from '../bridge.js'
 import {BRICK, GLASS, Kit, LIT, LITRIBS, PAINT, PAINTED, PLAIN, RIBS, SHINY, STONE, kitMaterial, land, paintMaterial} from './kit.js'
 
-const STEEL = [.100, .205, .262], NAVY = [.026, .046, .074], GREY = [.27, .285, .295], RED = [.30, .088, .052], CREAM = [.50, .43, .32], DARK = [.105, .052, .040], TERRA = [.35, .135, .078], WHITE = [.70, .70, .68], BLACK = [.022, .022, .024], ZINC = [.34, .35, .36], YELLOW = [.72, .47, .035]
+const STEEL = [.100, .205, .262], NAVY = [.026, .046, .074], GREY = [.27, .285, .295], RED = [.225, .078, .052], CREAM = [.50, .43, .32], DARK = [.105, .052, .040], TERRA = [.33, .138, .084], WHITE = [.70, .70, .68], BLACK = [.022, .022, .024], ZINC = [.34, .35, .36], YELLOW = [.72, .47, .035]
 // The shed runs north from the street. Its long side is the west wall of the lane, the neighbour's is the east wall.
 const FACE = -943.1, WEST = -954.2, FRONT = -744.4, BACK = -849, OPEN = [-766.4, -761.5], NEXT = -938.5
 export const FLOOR_AT = [-941.3, -762]
 
 /** Light inside the shed, worked out once at the corners: two bay lamps over a pale concrete floor. */
-const inside = (x, y, z) => { let l = .05; for (const [a, b, c, k] of [[-948.5, 4.7, -768, .75], [-948, 4.7, -761, .6]]) l += k / (1 + .16 * ((x - a) ** 2 + (y - b) ** 2 + (z - c) ** 2)) * 1.0; return [l * 1.0, l * .80, l * .57] }
+const inside = (x, y, z) => { let l = .05; for (const [a, b, c, k] of [[-948.5, 4.7, -768, .75], [-948, 4.7, -761, .6]]) l += k * 2.2 / (1 + .34 * ((x - a) ** 2 + (y - b) ** 2 + (z - c) ** 2)) * 1.0; return [l * 1.0, l * .82, l * .60] }
 /** A flat panel lit from inside, as a grid from a corner along two edges. */
 function lit(K, [x, y, z], u, v, tone, kind = LIT, step = 1.6) {
   const n = Math.max(1, Math.round(Math.hypot(...u) / step)), m = Math.max(1, Math.round(Math.hypot(...v) / step)), L = Math.hypot(...u), o = K.p.length / 3
@@ -20,11 +20,11 @@ function lit(K, [x, y, z], u, v, tone, kind = LIT, step = 1.6) {
 }
 function room(K) {
   const x0 = -953.7, x1 = -943.35, z0 = -777, z1 = -757.4, D = [x1 - x0, 0, 0], N = [0, 0, z1 - z0], UP = [0, 3.7, 0], W = [.80, .80, .78], R = random(5)
-  lit(K, [x0, .012, z0], D, N, [.40, .39, .36]); lit(K, [x0, 0, z0], N, [0, 4.6, 0], W, LITRIBS); lit(K, [x0, 0, z0], D, [0, 5.2, 0], W, LITRIBS); lit(K, [x0, 0, z1], D, [0, 5.2, 0], W, LITRIBS)
+  lit(K, [x0, .012, z0], D, N, [.40, .39, .36]); lit(K, [x0, 0, z0], N, [0, 4.6, 0], W, LITRIBS); for (const z of [z0, z1]) { lit(K, [x0, 0, z], [8.1, 0, 0], [0, 6.2, 0], W, LITRIBS); lit(K, [-945.6, 0, z], [x1 + 945.6, 0, 0], [0, 3.75, 0], W, LITRIBS) }
   // Foil under the roof, on black steel. The wall over the lane has the high windows in it.
-  lit(K, [x0, 4.5, z0], [6.2, 1.8, 0], N, [.34, .33, .31]); lit(K, [x1, 5.1, z0], [-4.2, 1.2, 0], N, [.34, .33, .31]); lit(K, [x1, 3.7, z0], N, [0, 1.5, 0], [.1, .1, .1])
+  const foil = [.36, .355, .34]; lit(K, [x0, 4.5, z0], [4.1, 1.75, 0], N, foil); lit(K, [-945.6, 5.2, z0], [-4, 1.05, 0], N, foil); lit(K, [x1, 3.7, z0], [-2.25, .6, 0], N, foil); lit(K, [-945.6, 4.3, z0], N, [0, .9, 0], [.05, .06, .08])
   for (const [x, y, z] of [[-948.5, 5.0, -768], [-948, 5.0, -761], [-951.5, 4.75, -764.5]]) K.tube([[x, y, z], [x, y - .16, z]], .2, [5, 4.6, 3.8], {sides: 14, kind: LIT})
-  for (let z = z0 + 1; z < z1; z += 3) { const l = inside(-948, 4.5, z).map(v => v * .05); K.box(x0, 4.35, z, x1, 4.55, z + .12, l, LIT) }
+  for (let z = z0 + 1; z < z1; z += 3) { const l = inside(-948, 4.5, z).map(v => v * .05); K.box(x0, 4.45, z, -945.7, 4.62, z + .12, l, LIT); K.box(-949.7, 4.6, z + .03, -949.6, 6.1, z + .09, l, LIT); K.box(-945.7, 3.7, z, x1, 3.8, z + .1, l, LIT) }
   // Steel tanks along the far wall, each a barrel on legs with a domed top and a lid.
   const lump = (x, z, y0, y1, r, tone, sides = 26) => { const rows = Array.from({length: 6}, (_, j) => { const t = j / 5, y = y0 + (y1 - y0) * [0, .06, .35, .75, .92, 1][j], q = r * [.55, 1, 1, 1, .8, .2][j]; return Array.from({length: sides}, (_, i) => { const a = i / sides * 6.283; return [x + Math.cos(a) * q, y, z + Math.sin(a) * q] }) }); K.sheet(rows, (i, j) => { const a = (j + .5) / sides * 6.283, s = .35 + .65 * Math.max(0, Math.cos(a - .5)) ** 2 + (j % 5 === 1 ? .5 : 0), l = inside(x + Math.cos(a) * r, (y0 + y1) / 2, z + Math.sin(a) * r); return [tone.map((t, k) => t * l[k] * s), LIT] }, {ring: true}) }
   for (const [z, r, h] of [[-775, .55, 2.2], [-773.4, .55, 2.2], [-771.6, .75, 2.6], [-769.5, .8, 2.8], [-767.2, .8, 2.8]]) { lump(-952.6, z, .55, h, r, [.62, .62, .62]); for (const a of [.6, 2.2, 3.8, 5.4]) K.box(-952.6 + Math.cos(a) * r * .8 - .03, 0, z + Math.sin(a) * r * .8 - .03, -952.6 + Math.cos(a) * r * .8 + .03, .65, z + Math.sin(a) * r * .8 + .03, [.12, .1, .08], LIT) }
@@ -107,14 +107,14 @@ function yard(K) {
   for (const [a, b] of [[-927.9, -924.5], [-924.4, -921]]) { for (const y of [.35, 1.5]) K.box(a, y, -738.85, b, y + .05, -738.8, BLACK); for (let x = a; x <= b; x += .125) K.tube([[x, .1, -738.82], [x, 1.62, -738.82]], .010, BLACK, {sides: 3, caps: false}) }
   // The thin cypress inside the wall, clipped bushes at its foot.
   const y = K.o[1], C = [.050, .105, .040], G = [.075, .150, .040]; K.post(-937.2, -744.1, 0, 1, .09, [.13, .10, .08])
-  K.bush(-937.2, -744.1, 6.7, t => .10 + .56 * Math.pow(Math.sin(Math.min(1, t * 1.05 + .06) * 3.0), .62) * (1 - t * .35), C, {seed: 4, sprays: 1500, leaf: .30, up: .86, y: .35, dark: .35})
-  for (const [x, z, r, h, k] of [[-937.4, -741.6, .7, 1.1, 1], [-937.3, -746.4, .75, 1.3, 2], [-936.9, -739.4, .6, .9, 3], [-933.5, -740.2, .7, .85, 5], [-930.6, -740, .8, 1, 6], [-937.3, -748.7, .6, 1.2, 7]]) K.bush(x, z, h, t => r * Math.sqrt(Math.max(.02, 1 - (t * 1.15 - .25) ** 2)), G, {seed: k, sprays: 420, leaf: .17, up: .55, y: .05})
+  K.bush(-937.2, -744.1, 6.7, t => .10 + .56 * Math.pow(Math.sin(Math.min(1, t * 1.05 + .06) * 3.0), .62) * (1 - t * .35), C, {seed: 4, sprays: 2400, leaf: .21, up: .86, y: .35, dark: .35})
+  for (const [x, z, r, h, k] of [[-937.4, -741.6, .7, 1.1, 1], [-937.3, -746.4, .75, 1.3, 2], [-936.9, -739.4, .6, .9, 3], [-933.5, -740.2, .7, .85, 5], [-930.6, -740, .8, 1, 6], [-937.3, -748.7, .6, 1.2, 7]]) K.bush(x, z, h, t => r * Math.sqrt(Math.max(.02, 1 - (t * 1.15 - .25) ** 2)), G, {seed: k, sprays: 640, leaf: .13, up: .55, y: .05})
 }
 /** What lies flat on the lane: patches, tar, the gutter, a grate and a steel plate. */
 function flat(F) {
   const lie = (x0, z0, x1, z1, tone, kind = STONE, lift = .006) => { F.map(0); const nx = Math.max(1, Math.round((x1 - x0) / 1)), nz = Math.max(1, Math.round((z1 - z0) / 1)), o = F.p.length / 3; for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = x0 + (x1 - x0) * i / nx, z = z0 + (z1 - z0) * j / nz; F.put([x, land(x, z) + lift, z], [0, 1, 0], tone, x, z, kind) } for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = o + j * (nx + 1) + i; F.i.push(a, a + 1, a + nx + 2, a, a + nx + 2, a + nx + 1) } }
   lie(-939.75, -800, -939.15, -755, [.235, .23, .215]); lie(FACE, -800, -942.75, OPEN[0], [.20, .195, .185]); lie(FACE, OPEN[1], -942.75, -745, [.20, .195, .185]); lie(FACE - .3, OPEN[0], -942.7, OPEN[1], [.33, .32, .30])
-  for (const [a, b, c, d, t] of [[-942.3, -760.6, -940.5, -757.4, .055], [-941.4, -757.4, -940.3, -754.6, .07], [-942.4, -753.2, -941.1, -749.9, .062], [-941.9, -772.8, -940.2, -770.6, .06], [-942.6, -742, -939.8, -739.6, .07], [-941.6, -738, -937.4, -737, .05]]) lie(a, b, c, d, [t, t, t * 1.03])
+  for (const [a, b, c, d, t] of [[-942.3, -760.6, -940.5, -757.4, .078], [-941.4, -757.4, -940.3, -754.6, .098], [-942.4, -753.2, -941.1, -749.9, .086], [-941.9, -772.8, -940.2, -770.6, .084], [-942.6, -742, -940.4, -739.6, .098], [-944.6, -735.4, -941.9, -734.1, .09]]) lie(a, b, c, d, [t, t, t * 1.03])
   lie(-941.6, -767.6, -940.5, -766.9, [.045, .044, .042], PLAIN, .01); for (let k = 0; k < 12; k++) lie(-941.55 + k * .088, -767.55, -941.51 + k * .088, -766.95, [.075, .072, .068], PLAIN, .014)
   lie(-942.3, -775.4, -939.9, -773.5, [.13, .125, .12], PLAIN, .012); for (let j = 0; j < 14; j++) for (let i = 0; i < 17; i++) { const x = -942.2 + i * .14, z = -775.3 + j * .135; lie(x, z, x + ((i + j) % 2 ? .075 : .02), z + ((i + j) % 2 ? .02 : .075), [.24, .23, .22], PLAIN, .016) }
 }
