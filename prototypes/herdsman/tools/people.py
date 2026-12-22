@@ -162,9 +162,9 @@ def shade(parts):  # soft shade in creases, under hems and between the legs: how
 SMILE = {'expression/units/caucasian/mouth-corner-puller': .45, 'expression/units/caucasian/eyebrows-left-up': .3, 'expression/units/caucasian/eyebrows-right-up': .3}
 CAST = [  # height, shape, skin, hair, hair picture, outfit, triangles for skin, tee, shorts, shoes, hair
     ('lead', 1.80, macro('male', .2, .1, -.5) | SMILE, 'him', 'hair_short04', 'crop', 'outfit_male_casualsuit04', (4600, 1500, 900, 900, 900)),
-    ('one', 1.77, macro('male', .1, 0, -.6), 'him', 'hair_short02', 'mop', 'outfit_male_casualsuit04', (2100, 800, 500, 420, 1100)),
-    ('two', 1.67, macro('female', .12, .2, -.4), 'her', 'hair_ponytail01', 'tail', 'outfit_male_casualsuit04', (2100, 800, 500, 420, 1500)),
-    ('three', 1.75, macro('male', .32, .1, -.05), 'him', 'hair_short04', 'crop', 'outfit_male_casualsuit04', (2100, 800, 500, 420, 700)),
+    ('one', 1.77, macro('male', .1, 0, -.6) | SMILE, 'him', 'hair_short02', 'mop', 'outfit_male_casualsuit04', (2100, 800, 500, 420, 1100)),
+    ('two', 1.67, macro('female', .12, .2, -.4) | SMILE, 'her', 'hair_ponytail01', 'tail', 'outfit_male_casualsuit04', (2100, 800, 500, 420, 1500)),
+    ('three', 1.75, macro('male', .32, .1, -.05) | SMILE, 'him', 'hair_short04', 'crop', 'outfit_male_casualsuit04', (2100, 800, 500, 420, 700)),
 ]
 def bake():
     blobs, meta, at = [], {'bones': BONES, 'people': {}}, 0

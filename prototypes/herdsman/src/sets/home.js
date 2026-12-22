@@ -37,21 +37,27 @@ function old(seed, stems, size = .46) {
   for (const t of sk.tips) for (let i = 0; i < 3; i++) sk.centre[i] += t.p[i] / sk.tips.length
   return sk
 }
+/** Trees of one shape, standing where the list says. */
+function batch(g, mat, home, list, share) {
+  const b = new Batch(g, mat, list.length, share), box = new THREE.Box3(); for (const t of list) { b.push(t.x, t.y, t.z, t.rot, t.s, t.tint, 2); box.expandByPoint(new THREE.Vector3(t.x, t.y + 4, t.z)) }
+  b.flush(); b.geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); b.geo.boundingSphere.radius += 9; b.mesh.frustumCulled = true; home.add(b.mesh)
+}
 function veterans(tex, here, shade, forest) {
-  const {trail, height} = W, R = W.random(64), spots = SHAPES.map(() => []), mats = forest.materials
-  const put = (s, off, k, scale, tint) => { const h = trail.heading(s), [px, pz] = trail.at(s), x = px + Math.cos(h) * off, z = pz + Math.sin(h) * off, a = -Math.sign(off); spots[k].push({x, z, y: height(x, z) - .1, rot: Math.atan2(-Math.sin(h) * a, Math.cos(h) * a) + (R() - .5) * .4, s: scale, tint}) }
+  const {trail, height} = W, R = W.random(64), spots = SHAPES.map(() => []), mats = forest.materials, late = s => s > TUNNEL[1] + 20 ? 1 : 0
+  const put = (s, off, k, scale, tint) => { const h = trail.heading(s), [px, pz] = trail.at(s), x = px + Math.cos(h) * off, z = pz + Math.sin(h) * off, a = -Math.sign(off); spots[k].push({x, z, late: late(s), y: height(x, z) - .1, rot: Math.atan2(-Math.sin(h) * a, Math.cos(h) * a) + (R() - .5) * .4, s: scale, tint}) }
   let k = 0; for (let s = TUNNEL[0], side = -1; s < TUNNEL[1]; s += 3.6 + R() * 1.5, side = -side) put(s, side * (2.9 + R() * .9), k++ % SHAPES.length, 1.0 + R() * .24, .3 + R() * .6)
   // Past the car park three more stand between the trail and the lake.
   for (const [s, off] of [[463, -4.6], [476, -3.9], [489, -4.8]]) put(s, off, k++ % SHAPES.length, 1.1 + R() * .2, R())
   SHAPES.forEach((stems, i) => {
-    const sk = old(31 + i, stems), m = meshes(sk, tex.atlas.userData.cut), wood = geometry(m.near), leaf = geometry(m.leaf), n = spots[i].length
-    const make = (g, mat, home, share) => { const b = new Batch(g, mat, n, share); for (const t of spots[i]) b.push(t.x, t.y, t.z, t.rot, t.s, t.tint, 2); b.flush(); home.add(b.mesh) }
+    const sk = old(31 + i, stems), m = meshes(sk, tex.atlas.userData.cut), wood = geometry(m.near), leaf = geometry(m.leaf)
+    // The tunnel and the three by the lake are drawn apart, so each is left out when you look the other way.
+    const make = (g, mat, home, share) => { for (const part of [0, 1]) { const list = spots[i].filter(t => t.late === part); if (list.length) batch(g, mat, home, list, share) } }
     make(wood, mats.bark[0], here); make(leaf, mats.leaves, here); make(geometry(m.far), mats.dw, shade); make(leaf, mats.dl, shade, .5)
     for (const t of spots[i]) { const c = Math.cos(t.rot), z = Math.sin(t.rot); forest.extra.push(...sk.wood.map(w => w.pts.map(({p, r}) => [(p[0] * c + p[2] * z) * t.s + t.x, p[1] * t.s + t.y, (-p[0] * z + p[2] * c) * t.s + t.z, r * t.s]))) }
   })
   // One stands by itself on the grass, its trunk peeled nearly white.
   const [x, z] = beside(332, -4.6), sk = old(77, [{line: [[0, -.35, 0], [.1, 1.3, .1], [-.1, 3.0, .2], [.3, 5.0, .1], [.2, 7.2, -.2]], r: [.25, .08], kids: 5, from: .45}, {line: [[0, 1.0, 0], [.6, 2.2, -.3], [1.0, 3.9, -.5], [1.1, 5.6, -.4]], r: [.15, .06], kids: 3, from: .5}, {line: [[0, 1.9, .1], [-.7, 3.0, .4], [-1.3, 4.4, .6]], r: [.11, .05], kids: 3, from: .5}], .52), m = meshes(sk, tex.atlas.userData.cut), leaf = geometry(m.leaf), pale = barkMaterial(tex.paperbark, tex.bark_n, [1.75, 1.7, 1.6], .16)
-  for (const [g, mat, home] of [[geometry(m.near), pale, here], [leaf, mats.leaves, here], [geometry(m.far), mats.dw, shade], [leaf, mats.dl, shade]]) { const b = new Batch(g, mat, 1); b.push(x, height(x, z) - .1, z, 1.2, 1.0, .8, 2); b.flush(); home.add(b.mesh) }
+  for (const [g, mat, home] of [[geometry(m.near), pale, here], [leaf, mats.leaves, here], [geometry(m.far), mats.dw, shade], [leaf, mats.dl, shade]]) batch(g, mat, home, [{x, y: height(x, z) - .1, z, rot: 1.2, s: 1, tint: .8}])
 }
 /** A point beside the trail: metres along it, and metres to the right. */
 const beside = (s, off) => { const h = W.trail.heading(s), [x, z] = W.trail.at(s); return [x + Math.cos(h) * off, z + Math.sin(h) * off] }

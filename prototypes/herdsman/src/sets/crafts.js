@@ -25,9 +25,9 @@ export class Rails {
 }
 export const railMaterial = (gloss = .08, grain = 1) => material({
   side: THREE.DoubleSide, alphaToCoverage: true,
-  vertex: `in vec3 off,tone;in float along;out vec3 vP,vN,vC;out float vA,vL;
-    void main(){vec3 c=(modelMatrix*vec4(position,1.)).xyz,o=mat3(modelMatrix)*off;float k=max(1.,distance(c,cameraPosition)*pix*.62/max(length(o),1e-4));vP=c+o*k;vA=1./k;vN=mat3(modelMatrix)*normal;vC=tone;vL=along;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-  fragment: `in vec3 vP,vN,vC;in float vA,vL;void main(){if(vP.y<clipY||vA<.07)discard;float d=distance(vP,cameraPosition),near=smoothstep(16.,4.,d);vec3 n=normalize(vN);
-    float g=mix(.5,vnoise(vec2(dot(vP,vec3(61.,53.,57.)),vL*3.)),near*${grain.toFixed(2)}),b=vnoise(vec2(vL*1.3,floor(vL)*.7));vec3 a=vC*(.72+.34*b+.26*g);
+  vertex: `in vec3 off,tone;in float along;out vec3 vP,vN,vC,vO;out float vA,vL;
+    void main(){vec3 c=(modelMatrix*vec4(position,1.)).xyz,o=mat3(modelMatrix)*off;float k=max(1.,distance(c,cameraPosition)*pix*.62/max(length(o),1e-4));vP=c+o*k;vA=1./k;vN=mat3(modelMatrix)*normal;vC=tone;vO=off;vL=along;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+  fragment: `in vec3 vP,vN,vC,vO;in float vA,vL;void main(){if(vP.y<clipY||vA<.07)discard;float d=distance(vP,cameraPosition),near=smoothstep(16.,4.,d);vec3 n=normalize(vN);
+    float g=mix(.5,vnoise(vec2(dot(vO,vec3(121.,103.,117.)),vL*3.)),near*${grain.toFixed(2)}),b=vnoise(vec2(vL*1.3,floor(vL)*.7));vec3 a=vC*(.72+.34*b+.26*g);
     vec3 col=shade(a,normalize(n+(g-.5)*.25*n.zxy*near),vP,1.,0.,${gloss.toFixed(2)});${OUT}outColor.a=min(1.,vA*1.05);}`
 })
