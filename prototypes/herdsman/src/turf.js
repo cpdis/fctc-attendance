@@ -56,9 +56,9 @@ function strip(w, h, long, seed, root, paint) {
 /** Height of the picture in metres, for each kind. */
 export const STRIP = {lawn: [1, .11], rough: [1.5, .375], long: [2, 1]}
 export const strips = () => ({
-  lawn: strip(1024, 112, 1, 411, .34, (blade, R) => { for (let i = 0; i < 620; i++) { const b = i / 620; blade(R(), .026 + R() * .040 * (1.1 - .4 * b) + (R() < .05 ? .022 : 0), (R() - .5) * 1.5, .0030 + R() * .0022, .35 + b * .6 + R() * .25, R(), R() * .12) } }),
-  rough: strip(1024, 256, 1.5, 412, .30, (blade, R) => { for (let i = 0; i < 560; i++) { const b = i / 560, t = .10 + R() * .22 * (1.15 - .5 * b); blade(R(), t, (R() - .5) * 1.5, .0036 + R() * .003, .3 + b * .65 + R() * .25, R(), R() * .25, R() < .05 ? 7 : 0) } }),
-  long: strip(1024, 512, 2, 413, .26, (blade, R) => { for (let i = 0; i < 620; i++) { const b = i / 620, tall = R() < .3, t = tall ? .60 + R() * .32 : (.28 + R() * .42) * (1.15 - .4 * b); blade(R(), t, (R() - .5) * (tall ? .8 : 1.35), .0036 + R() * .0034, .3 + b * .65 + R() * .25, R(), tall ? R() * .10 : R() * .28, tall ? 12 : 0) } for (let i = 0; i < 330; i++) blade(R(), .05 + R() * R() * .30, (R() - .5) * 2.4, .0038 + R() * .003, .55 + R() * .5, R(), R() * .4) })
+  lawn: strip(1024, 112, 1, 411, .55, (blade, R) => { for (let i = 0; i < 620; i++) { const b = i / 620; blade(R(), .026 + R() * .040 * (1.1 - .4 * b) + (R() < .05 ? .022 : 0), (R() - .5) * 1.5, .0030 + R() * .0022, .35 + b * .6 + R() * .25, R(), R() * .12) } }),
+  rough: strip(1024, 256, 1.5, 412, .48, (blade, R) => { for (let i = 0; i < 560; i++) { const b = i / 560, t = .10 + R() * .22 * (1.15 - .5 * b); blade(R(), t, (R() - .5) * 1.5, .0036 + R() * .003, .3 + b * .65 + R() * .25, R(), R() * .25, R() < .05 ? 7 : 0) } }),
+  long: strip(1024, 512, 2, 413, .30, (blade, R) => { for (let i = 0; i < 620; i++) { const b = i / 620, tall = R() < .3, t = tall ? .60 + R() * .32 : (.28 + R() * .42) * (1.15 - .4 * b); blade(R(), t, (R() - .5) * (tall ? .8 : 1.35), .0036 + R() * .0034, .3 + b * .65 + R() * .25, R(), tall ? R() * .10 : R() * .28, tall ? 12 : 0) } for (let i = 0; i < 330; i++) blade(R(), .05 + R() * R() * .30, (R() - .5) * 2.4, .0038 + R() * .003, .55 + R() * .5, R(), R() * .4) })
 })
 
 const CARD = /* glsl */`in vec4 iA,iB;out vec3 vP,vL;out vec4 vH;out vec3 vUv;flat out float vDry,vK;

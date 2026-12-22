@@ -128,9 +128,9 @@ export class Scatter {
     const some = (x0, z0, n, f) => { for (let k = Math.floor(n + R()); k > 0; k--) { const x = x0 + R() * Q, z = z0 + R() * Q; if (Math.abs(x) < HALF - 1 && Math.abs(z) < HALF - 1) f(x, z) } }
     // Grass stands on edge as cards that mostly face along the path, the way a runner looks. Each is sheared to lie along the slope it stands on.
     const facing = (x, z) => -along[clamp(Math.floor((z + HALF) / Q), 0, K - 1) * K + clamp(Math.floor((x + HALF) / Q), 0, K - 1)] + (R() < .2 ? R() * 6.283 : (R() - .5) * 1.7 + (R() < .5 ? 0 : Math.PI))
-    const card = (list, x, z, size, dry = 0) => { const a = facing(x, z), c = Math.cos(a) * .3, s = Math.sin(a) * .3; list.push([x, height(x, z) - .012, z, a, size, R(), dry, (height(x + c, z - s) - height(x - c, z + s)) / .6]) }
+    const card = (list, x, z, size, dry = 0) => { const a = facing(x, z), c = Math.cos(a) * .3, s = Math.sin(a) * .3; list.push([x, height(x, z) - .012 - size * .03, z, a, size, R(), dry, (height(x + c, z - s) - height(x - c, z + s)) / .6]) }
     near(24, (x0, z0, d) => some(x0, z0, Q * Q * (d < 9 ? 7 : 3), (x, z) => { if (lawn(x, z) < .5 || paving(x, z) < .05 || pathDistance(x, z) < 1.12 + R() * .35 || wet(x, z) < .05 || onDeck(x, z)) return; card(pts.lawn, x, z, .62 + R() * .5) }))
-    near(26, (x0, z0, d) => some(x0, z0, Q * Q * (d < 9 ? 7 : 3.5), (x, z) => {
+    near(26, (x0, z0, d) => some(x0, z0, Q * Q * (d < 9 ? 10 : 4.5), (x, z) => {
       const p = pathDistance(x, z), g = grass(x, z); if (g < .30 + R() * .45 || lawn(x, z) > .5 || grows.long(x, z) > .62 || p < 1.05 + R() * .5 || paving(x, z) < .02 || wet(x, z) < .05 || this.covered(x, z) || onDeck(x, z) || data.bare && height(x, z) > 1.5 && R() < .75) return
       // Where many feet pass it stays short. In the woods it stands in clumps with litter between.
       const tuft = noise(x * .8, z * .8); if (!open && R() > smooth(.25, .6, tuft)) return; card(pts.rough, x, z, (.32 + .75 * tuft) * lerp(.55, 1, smooth(1.2, 3, p)) * (open ? .85 : 1.05))
@@ -158,8 +158,8 @@ export class Scatter {
     const cut = (blades, from) => { const g = new THREE.BufferGeometry(); for (const k in from.attributes) g.setAttribute(k, from.attributes[k]); g.setIndex(from.index); g.setIndex(Array.from(from.index.array.slice(0, Math.ceil(from.index.count * blades)))); return g }
     const tuft = clump(16, .80, .27, .0030, 50, .62, {steps: 3, droop: .26}), reeds_ = clump(26, 2.05, .42, .0070, 9, .12, {heads: 2}), reedLook = blades(REED, .0070, 18, 29, FATTEST.broad, true), leaves = leafy(), leafLook = blades(LEAFY, .026, 10, 21)
     this.swarms = [
-      stand(pts.lawn, T.lawn, STRIP.lawn, {from: 5, reach: 25, wind: .10, wide: .50, lawn: 1, foot: .7, thru: .12}),
-      stand(pts.rough, T.rough, STRIP.rough, {from: 7, reach: 30, wind: .16, wide: .66, lawn: 0, foot: .5, thru: .22}),
+      stand(pts.lawn, T.lawn, STRIP.lawn, {from: 5, reach: 25, wind: .10, wide: .42, lawn: 1, foot: .9, thru: .14}),
+      stand(pts.rough, T.rough, STRIP.rough, {from: 7, reach: 30, wind: .16, wide: .52, lawn: 0, foot: .8, thru: .30}),
       stand(pts.long, T.long, STRIP.long, {from: 13, reach: 62, wind: .13, wide: 1.25, lawn: null, foot: .42, thru: .6}),
       new Swarm(pts.tuft, [{geo: tuft, mat: blades(LONG, .0030, 7, 15, FATTEST.fine), to: 18}], scene, {tall: 1}),
       new Swarm(pts.leaf, [{geo: geometry(m), mat: litterMaterial(), to: 13}], scene, {tall: .2}),

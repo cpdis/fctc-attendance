@@ -95,7 +95,7 @@ function dome(kind, seed) {
 const FAR = {sides: [5, 4, 3], skip: 2}
 /** Two sets of limbs, near and far, and one set of leaf cards sorted so that any first part of the list is a fair thinning of the whole. */
 export function meshes(sk, cut, solid) {
-  const R = random(sk.seed * 31), near = new Mesh(), far = new Mesh(), leaf = new Mesh(), gum = sk.kind === 1, cards = []; near.r = []; far.r = []
+  const R = random(sk.seed * 31), near = new Mesh(), far = new Mesh(), leaf = new Mesh(), thin = new Mesh(), gum = sk.kind === 1, cards = []; near.r = []; far.r = []
   for (const w of sk.wood) {
     const lump = w.level ? .06 : gum ? .07 : .17, simple = {sides: FAR.sides[w.level], skip: FAR.skip, lump: w.level ? .06 : .08, gone: w.level > 1 && R() < .5}
     tube(near, w.pts, [8, 5, 3][w.level], lump, w.seed, simple)
@@ -110,7 +110,8 @@ export function meshes(sk, cut, solid) {
   const card = (p, d, size, cell, shade, face) => {
     const spin = R() * 6.283, x = turn(d, Math.PI / 2, spin), out = face ?? norm(add(p, sk.centre, -1)), n = norm(add(add(out, [0, .45, 0]), cross(d, x), .35)), u = cell % 2 * .5, v = (cell >> 1) * .5
     const c = add(p, d, size * .2), h = size * .5, o = (a, b) => add([0, 0, 0].map((_, i) => d[i] * a * h), x, b * h)
-    cards.push(cut[cell].flatMap(q => [q.a, q.b].map(x => [c, n, u + x * .5, v + q.v * .5, shade * lerp(1, .72, q.v), o(1 - 2 * q.v, 2 * x - 1)])))
+    const fit = rows => rows.flatMap(q => [q.a, q.b].map(x => [c, n, u + x * .5, v + q.v * .5, shade * lerp(1, .72, q.v), o(1 - 2 * q.v, 2 * x - 1)])), rows = cut[cell], lo = Math.min(...rows.map(q => q.a)), hi = Math.max(...rows.map(q => q.b))
+    cards.push([fit(rows), fit([{v: rows[0].v, a: lo, b: hi}, {v: rows.at(-1).v, a: cell ? lo : Math.max(lo, .15), b: hi}])])
   }
   const size = .86
   for (const t of sk.tips) {
@@ -129,12 +130,14 @@ export function meshes(sk, cut, solid) {
     }
   }
   for (let i = cards.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [cards[i], cards[j]] = [cards[j], cards[i]] }
-  leaf.r = []
-  if (!gum) for (const l of sk.lobes ?? []) { // first in the list, so they are drawn however thin the leaves get
-    const m = 9, n = 6, at = [], [u0, v0, w] = solid; for (let j = 0; j <= n; j++) for (let i = 0; i <= m; i++) { const e = Math.PI * (j / n - .5), a = i / m * 6.283, d = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)], k = l.r * (.60 + .09 * Math.sin(a * 3 + l.r * 40) * Math.cos(e * 4) + (l.core ? .22 : 0)), p = add(l.p, d, k); at.push(leaf.vertex(p, norm(add(d, [0, .3, 0])), u0 + i / m * w, v0 + j / n * w, lerp(.34, .95, j / n), [0, 0, 0])); leaf.r.push(0) }
-    for (let j = 0; j < n; j++) for (let i = 0; i < m; i++) leaf.quad(at[j * (m + 1) + i], at[j * (m + 1) + i + 1], at[(j + 1) * (m + 1) + i + 1], at[(j + 1) * (m + 1) + i])
+  for (const [out, way] of [[leaf, 0], [thin, 1]]) {
+    out.r = []
+    if (!gum) for (const l of sk.lobes ?? []) { // first in the list, so they are drawn however thin the leaves get
+      const m = 7, n = 5, at = [], [u0, v0, w] = solid; for (let j = 0; j <= n; j++) for (let i = 0; i <= m; i++) { const e = Math.PI * (j / n - .5), a = i / m * 6.283, d = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)], k = l.r * (.61 + .08 * Math.sin(a * 3 + l.r * 40) * Math.cos(e * 4) + (l.core ? .22 : 0)), p = add(l.p, d, k); at.push(out.vertex(p, norm(add(d, [0, .3, 0])), u0 + i / m * w, v0 + j / n * w, lerp(.34, .95, j / n), [0, 0, 0])); out.r.push(0) }
+      for (let j = 0; j < n; j++) for (let i = 0; i < m; i++) { const [a, b, c, d] = [at[j * (m + 1) + i], at[j * (m + 1) + i + 1], at[(j + 1) * (m + 1) + i + 1], at[(j + 1) * (m + 1) + i]]; if (j === 0) out.i.push(a, c, d); else if (j === n - 1) out.i.push(a, b, c); else out.quad(a, b, c, d) }
+    }
+    out.first = out.i.length
+    cards.forEach((c, i) => { const v = c[way].map(q => out.vertex(...q)); for (let k = 0; k + 3 < v.length; k += 2) out.quad(v[k], v[k + 1], v[k + 3], v[k + 2]); for (const _ of v) out.r.push(i / cards.length) })
   }
-  leaf.first = leaf.i.length
-  cards.forEach((c, i) => { const v = c.map(q => leaf.vertex(...q)); for (let k = 0; k + 3 < v.length; k += 2) leaf.quad(v[k], v[k + 1], v[k + 3], v[k + 2]); for (const _ of v) leaf.r.push(i / cards.length) })
-  return {near, far, leaf}
+  return {near, far, leaf, thin}
 }

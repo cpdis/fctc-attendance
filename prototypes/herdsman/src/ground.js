@@ -23,12 +23,14 @@ export function floorTexture(photo, size = 1024) {
   for (let i = 0; i < 1500; i++) { const old = R() < .55, t = R(); if (old) strip(R() * size, R() * size, R() * 6.283, m * (.05 + R() * R() * .22), m * (.006 + R() * .012), (R() - .5) * m * .04, mix3([.26, .22, .17], [.50, .45, .38], t), true); else strip(R() * size, R() * size, R() * 6.283, m * (.05 + R() * .08), m * (.004 + R() * .005), (R() - .5) * m * .03, mix3([.13, .085, .055], [.32, .23, .15], t), false) }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; return t
 }
-/** The crushed limestone of the trail: a coarse and a fine copy of the same photograph laid together. */
+/** The crushed limestone of the trail: a coarse and a fine copy of the same photograph laid together, with the clouds taken out of it, so that only the grain is left. */
 export function trackTexture(photo, size = 1024) {
-  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), N = 4; g.drawImage(photo, 0, 0, size, size); g.globalAlpha = .45; g.translate(size * .3, size * .3)
+  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d', {willReadFrequently: true}), N = 4; g.drawImage(photo, 0, 0, size, size); g.globalAlpha = .45; g.translate(size * .3, size * .3)
   for (let j = -2; j < N; j++) for (let i = -2; i < N; i++) { g.save(); g.translate(i * size / N, j * size / N); g.transform(0, 1, 1, 0, 0, 0); g.drawImage(photo, 0, 0, size / N, size / N); g.restore() }
-  const im = c.getContext('2d').getImageData(0, 0, size, size), d = im.data; for (let k = 0; k < d.length; k += 4) { const q = [0, 1, 2].map(i => (d[k + i] / 255) ** 2), l = (q[0] + q[1] + q[2]) * .33; for (let i = 0; i < 3; i++) d[k + i] = Math.sqrt(lerp(l, q[i], .55)) * 255 } g.putImageData(im, 0, 0)
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; return t
+  const im = g.getImageData(0, 0, size, size), d = im.data, B = 32, W = size / B, low = new Float32Array(W * W); for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) low[(y / B | 0) * W + (x / B | 0)] += d[(y * size + x) * 4 + 1] / (B * B); const mean = low.reduce((s, v) => s + v) / low.length
+  const soft = (x, y) => { const u = x / B - .5, v = y / B - .5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, at = (i, j) => low[(j + W) % W * W + (i + W) % W]; return lerp(lerp(at(i, j), at(i + 1, j), a), lerp(at(i, j + 1), at(i + 1, j + 1), a), b) }
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const k = (y * size + x) * 4, f = lerp(1, mean / soft(x, y), .85), q = [0, 1, 2].map(i => (d[k + i] * f / 255) ** 2), l = (q[0] + q[1] + q[2]) * .33; for (let i = 0; i < 3; i++) d[k + i] = Math.min(255, Math.sqrt(lerp(l, q[i], .4)) * 255) } g.putImageData(im, 0, 0)
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 6; return t
 }
 function groundMaterial(tex) {
   const u = {sand: {value: tex.track}, sand_n: {value: tex.sand_n}, floor_: {value: tex.floor}, litter_n: {value: tex.litter_n}, above: {value: tex.above}}
@@ -52,8 +54,9 @@ function groundMaterial(tex) {
       float edge=d+(n-.5)*.50+(n2-.5)*.24,path=smoothstep(-.10,.42,(1.36-edge)/.5+(stone-.45)*.35*near-high*.75);if(vP.x<deck.x-.35&&vP.x>deck.y+.35&&abs(vP.z-deck.z)<2.2)path=0.;path*=(1.-laid)*(1.-lawn);
       float worn=smoothstep(1.05,.25,abs(d-.12)+(n-.5)*.5);
       // Two wheel-wide lines are worn paler by feet and bikes. Litter collects between and beside them.
-      vec3 s0=sq(texture(sand,p*.41).rgb),s=mix(s0,dot(s0,vec3(.35,.45,.2))*vec3(1.62,1.40,1.02),turf*.85)*mix(mix(vec3(.90,.80,.70),vec3(1.02,.98,.90),turf),vec3(1.22,1.18,1.06),worn)*mix(.82+.36*big,.93+.14*big,turf);
-      s*=1.+(stone-.42)*.55*near*(1.-worn*.6);
+      vec3 s0=sq(texture(sand,p*.41).rgb),s=mix(s0,dot(s0,vec3(.35,.45,.2))*vec3(1.66,1.42,1.00),turf*.92)*mix(mix(vec3(.90,.80,.70),vec3(1.02,.98,.90),turf),vec3(1.22,1.18,1.06),worn)*mix(.82+.36*big,.93+.14*big,turf);
+      // Loose grit, and here and there a bigger stone.
+      s*=(1.+(stone-.42)*mix(.75,.35,worn)*near)*(1.+(T2.a-.42)*.30*near)*(.90+.20*n2);
       // The painted litter is laid twice, turned, so its repeat does not show.
       vec2 q=mat2(.79,.61,-.61,.79)*p*.71;vec3 lit=sq(mix(texture(floor_,p/2.6).rgb,texture(floor_,q/2.6+.31).rgb,smoothstep(.40,.60,M.r)));lit=mix(lit,lit*vec3(1.08,.96,.86),big)*(.67+.73*n);
       // The shoulder: trodden earth and flattened grass, with stones kicked out of the path. Litter lies only where there are trees to drop it.
