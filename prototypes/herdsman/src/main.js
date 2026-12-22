@@ -62,8 +62,9 @@ let lock = null
 async function awake(on) { try { if (on && !lock) lock = await navigator.wakeLock?.request('screen') ?? null; else if (!on) { await lock?.release(); lock = null } } catch { lock = null } }
 function hint(text, ms = 5000) { $('hint').textContent = text; clearTimeout(hint.t); if (ms) hint.t = setTimeout(() => { $('hint').textContent = '' }, ms) }
 function go(on) { run.go = on; $('run').setAttribute('aria-pressed', on); $('run').firstChild.textContent = on ? 'Stop' : 'Run'; awake(on); if (on) hint(''); if (on && !run.hinted) { run.hinted = true; hint(touch ? 'Drag anywhere to look around.' : 'Drag to look around. Space stops and starts.', 6000) } }
+const tell = () => { const lap = here(); $('km').textContent = km(lap); $('time').textContent = clock(lap); return lap }
 /** Puts you somewhere on the stretch that is loaded. */
-function put(s) { leave(); run.route = 'trail'; run.mode = 'run'; run.s = clamp(s, START, END - .5); run.v = 0; run.head = trail.heading(run.s + 3); run.look = 0; run.tilt = -.03; run.blend = null; world.bunch.show(true); world.bunch.place(run.s, cam.p); hush(); shown = ''; prompts() }
+function put(s) { leave(); run.route = 'trail'; run.mode = 'run'; run.s = clamp(s, START, END - .5); run.v = 0; run.head = trail.heading(run.s + 3); run.look = 0; run.tilt = -.03; run.blend = null; world.bunch.show(true); world.bunch.place(run.s, cam.p); hush(); shown = ''; prompts(); tell() }
 function leave() { for (const id of ['book', 'log', 'end']) $(id).hidden = true; run.sign = null; run.ending = 0; run.resume = false }
 const black = async act => { $('fade').classList.remove('off'); await pause(calm ? 10 : 460); act(); await pause(160); $('fade').classList.add('off') }
 const jump = s => black(() => { go(false); put(s) })
@@ -96,7 +97,7 @@ function openSign(g) {
   if (!g.person || busy) return; const running = run.go || run.v > 1; blendFrom(1.1); run.mode = 'sign'; run.sign = g; go(false); run.resume = running; const mine = g.person === me, note = atSign(g.person, mine, me); page(g.person, note); showBook(running ? 'Keep running' : 'Close')
   mark(trip.passed, g.person.name); if (mark(trip.read, g.person.name)) { radio.said.push(...note.map(t => [t, false])); crackle(true) } prompts()
 }
-function showBook(close) { $('book').querySelector('.close').textContent = close; $('book').hidden = false; $('book').scrollTop = 0; sound.page() }
+function showBook(close) { $('book').querySelector('.close').textContent = close; $('book').hidden = false; $('book').scrollTop = 0; $('book').querySelector('.close').focus({preventScroll: true}); sound.page() }
 function closeBook() {
   const on = run.resume; if (run.mode === 'sign') { blendFrom(.9); run.mode = 'run'; run.sign = null } $('book').hidden = true; run.resume = false; sound.page()
   if (run.mode === 'there' && side.kind === 'hide' && !trip.book) { trip.book = true; say(afterBook(me), {now: true}) } prompts(); canvas.focus({preventScroll: true}); if (on) go(true)
@@ -198,7 +199,7 @@ function update(dt) {
     $('pop').classList.toggle('wait', !$('book').hidden); if (!run.shooting && $('book').hidden && !busy) speak(dt)
     if (run.ending && !run.shooting && ((run.ending -= dt) <= 0 || quiet())) { run.ending = 0; if (!run.ended) { run.ended = true; keep(null) } endCard() }
     ring(p)
-    if ((run.tick = (run.tick ?? 0) - dt) < 0 && !busy) { run.tick = .15; prompts(); const lap = here(); $('km').textContent = km(lap); $('time').textContent = clock(lap); if (run.v > .5 && run.route === 'trail') { const r = trip.ran.at(-1); if (r && lap >= r[0] && lap - r[1] < 12) r[1] = Math.max(r[1], Math.round(lap)); else trip.ran.push([Math.round(lap), Math.round(lap)]) } if ((run.save = (run.save ?? 0) - 1) < 0) { run.save = 14; save() } }
+    if ((run.tick = (run.tick ?? 0) - dt) < 0 && !busy) { run.tick = .15; prompts(); const lap = tell(); if (run.v > .5 && run.route === 'trail') { const r = trip.ran.at(-1); if (r && lap >= r[0] && lap - r[1] < 12) r[1] = Math.max(r[1], Math.round(lap)); else trip.ran.push([Math.round(lap), Math.round(lap)]) } if ((run.save = (run.save ?? 0) - 1) < 0) { run.save = 14; save() } }
   }
   world.bunch.light(p, run.mode === 'run' ? run.head : yaw)
   for (const g of world.signs) g.shine(dt, run.sign === g ? 1 : 0, g.person === me && !!me)
@@ -251,7 +252,7 @@ function tap(x, y) {
 const pace = () => { $('pace').firstChild.textContent = PACES[run.pace][0]; $('pace').lastChild.textContent = PACES[run.pace][1] + ' /km' }, on = (id, f) => $(id).addEventListener('click', f)
 on('run', () => { if (run.mode === 'run') go(!run.go) }); on('pace', () => { run.pace = (run.pace + 1) % 3; pace() }); on('skip', skip)
 on('b-sound', () => { const v = $('b-sound').getAttribute('aria-pressed') !== 'true'; $('b-sound').setAttribute('aria-pressed', v); sound.mute(!v) })
-on('b-log', () => { if (busy) return; if (!$('log').hidden) { $('log').hidden = true; return } if (!$('book').hidden) closeBook(); go(false); places() }); on('b-photo', () => { if (!busy) photo(true) }); on('ring', spot)
+on('b-log', () => { if (busy) return; if (!$('log').hidden) { $('log').hidden = true; return } if (!$('book').hidden) closeBook(); go(false); places(); $('log').scrollTop = 0; $('log').querySelector('.close').focus({preventScroll: true}) }); on('b-photo', () => { if (!busy) photo(true) }); on('ring', spot)
 $('book').querySelector('.close').addEventListener('click', closeBook); $('log').querySelector('.close').addEventListener('click', () => { $('log').hidden = true })
 on('change', () => { if (busy) return; leave(); go(false); hush(); $('pop').hidden = true; radio.open = false; save(); run.mode = 'title'; run.finale?.set?.(0); world.bunch.show(true); $('hud').hidden = true; $('title').classList.remove('gone'); choose(me) })
 on('c-close', () => photo(false)); on('shutter', shutter); $('zoom').querySelector('input').addEventListener('input', e => zoom(+e.target.value)); on('p-close', () => { $('print').hidden = true }); on('p-save', keepPhoto)

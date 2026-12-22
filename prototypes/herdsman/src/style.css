@@ -84,6 +84,8 @@ aside{position:fixed;overflow-y:auto;transition:transform .38s cubic-bezier(.2,.
 .sheet{position:absolute;inset:0;width:100%;height:100%}.over{position:absolute;inset:0;pointer-events:none}.over>*{position:absolute;left:0;top:0}
 .dash{height:5px;margin-top:-2.500px;border-radius:3px;background:var(--pink);transform-origin:0 50%;will-change:transform}
 .dot{width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--pink);border:3px solid var(--paper);box-shadow:0 0 0 2px var(--ink);will-change:transform}
+#card .dot:after{content:"";position:absolute;inset:-3px;border-radius:50%;border:2px solid var(--pink);animation:ping 1.500s ease-out infinite}
+@keyframes ping{from{transform:scale(1);opacity:.9}80%,to{transform:scale(2.700);opacity:0}}
 .post{width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;background:var(--paper);border:2px solid var(--ink);color:var(--ink);font:700 15px/24px "National Park",sans-serif;text-align:center}.post.on{background:var(--ink);color:var(--paper)}
 .post.tap{pointer-events:auto;width:44px;height:44px;margin:-22px 0 0 -22px;background:none;border:0;display:grid;place-items:center;padding:0;line-height:1}.post.tap:before{content:"";position:absolute;inset:7px;border-radius:50%;background:var(--paper);border:2px solid var(--ink);z-index:-1}.post.tap.on:before{background:var(--ink)}.post.tap:hover:before{border-color:var(--pink)}
 #card{position:fixed;inset:0;background:var(--paper);color:var(--ink);animation:deal .28s ease-out;transition:opacity .45s;cursor:default;user-select:none;-webkit-user-select:none}
