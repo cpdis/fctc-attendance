@@ -135,7 +135,8 @@ function update(dt) {
   const w = Math.min(...[0, 8, 16].map(d => wet(p.x + Math.sin(yaw) * d, p.z - Math.cos(yaw) * d)), wet(p.x, p.z)); sound.update(dt, {water: smooth(9, 0, w), frogs: smooth(26, 6, Math.hypot(p.x - 5, p.z - 4)), wind: .5 + .5 * Math.sin(run.time * .23)})
 }
 const beside = () => { const W = innerWidth, H = innerHeight, b = W >= 820 ? 464 : H <= 500 && W > H ? Math.min(430, W * .56) : 0; return b ? {cx: (W - b) / 2 / W, cy: .5, w: (W - b) / W} : {cx: .5, cy: .235, w: 1} }
-const eye = (s, sway) => { const h = trail.heading(s), [x, z] = trail.at(s); return [x + Math.cos(h) * sway, floor(x, z) + 1.64, z + Math.sin(h) * sway] }
+// You take the easy line past the branches too, and duck where the others would.
+const eye = (s, sway) => { const h = trail.heading(s), [x, z] = trail.at(s), way = world.bunch.mine, u = sway + way.side(s); return [x + Math.cos(h) * u, floor(x, z) + 1.64 - way.drop(s), z + Math.sin(h) * u] }
 
 const v3 = new THREE.Vector3()
 function ring(p) { // a circle appears round an animal you have not spotted yet

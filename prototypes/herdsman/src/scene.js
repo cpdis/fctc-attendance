@@ -47,7 +47,7 @@ export async function createScene(canvas, {quality = 1, progress = () => {}} = {
   await step(.55, 'Laying the trail'); sky(scene, MIRROR); treeline(scene, MIRROR); town(scene); ground(tex, scene, MIRROR)
   await step(.65, 'Planting the reeds'); const scatter = new Scatter(tex, scene, MIRROR)
   await step(.75, 'Building the bridge'); bridge(tex, scene, shadow.scene, forest); const lake = water(scene)
-  const nest = birdHide(tex, scene, shadow.scene), signs = SPOTS.map(p => new Sign(p, tex, scene, shadow.scene)), creatures = new Creatures(scene, MIRROR, nook), bunch = new Bunch(tex, scene, inPerson)
+  const nest = birdHide(tex, scene, shadow.scene), signs = SPOTS.map(p => new Sign(p, tex, scene, shadow.scene)), creatures = new Creatures(scene, MIRROR, nook), bunch = new Bunch(tex, scene, inPerson, forest.limbs())
 
   // The sun stands still for the whole run, so all its shadows are drawn now, a strip at a time.
   for (let i = 0; i < STRIPS; i++) { await step(.8 + i * .02, 'Letting the sun in'); shadow.draw(i, (a, b) => forest.cast(a, b)) }

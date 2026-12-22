@@ -34,7 +34,9 @@ The narrator is a swappable script. `private/story.js` holds the one told by a r
 | `src/ground.js` | Ground, trail, grass, reeds and water |
 | `src/scene.js`, `steady.js` | What is drawn each frame, and the smoothing that stops fine twigs from sparkling |
 | `src/bridge.js`, `sign.js`, `hide.js` | Timber bridge, signs, bird hide |
-| `src/creatures.js`, `people.js`, `runners.js`, `sound.js` | Birds and turtle, human models, the group ahead, all sound |
+| `src/people.js`, `runners.js` | Human models and how each one runs (`STYLE`), the group ahead |
+| `src/branches.js` | Where limbs hang over the trail, and the line each runner and you take past them |
+| `src/creatures.js`, `sound.js` | Birds and turtle, all sound |
 | `src/story.js` | Everything the narrator says, with club moments filled in through `src/asides.js` |
 | `src/main.js` | Running, looking, radio, signs, photo mode |
 
@@ -77,5 +79,5 @@ node build.mjs
 - Textures: Poly Haven, CC0 (`bark_willow_02`, `ground_grey`, `wood_chips`, `leafy_grass`, `weathered_planks`), recoloured.
 - Fonts: National Park and Reenie Beanie, SIL Open Font License.
 - People: MakeHuman body, clothes and hair, CC0 1.0 (Data Collection AB, Joel Palmius, Jonas Hauquier and the MakeHuman community), by way of ara3d-data 1.4.0, CC0. Prepared with ara3d and meshoptimizer, MIT.
-- Running stride: the data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+- Running stride: the data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. The trunk, arms and width of the track are then adjusted in `src/people.js`.
 - three.js, MIT.

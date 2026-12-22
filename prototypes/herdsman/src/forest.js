@@ -160,7 +160,7 @@ function sightings(n, sum) {
 const PAPER = 8, GUM = 3
 export class Forest {
   constructor(renderer, list, tex, scene, shadow, mirror) {
-    const R = random(5); this.shadow = shadow; this.reach = 9
+    const R = random(5); this.shadow = shadow; this.reach = 9; this.extra = []
     this.trees = list.map((t, i) => {
       const k = t.kind ? PAPER + Math.floor(R() * GUM) : Math.floor(R() * PAPER)
       // Trees a few metres back lean over the trail and close above it. The nearest ones lean away, clear of runners.
@@ -172,7 +172,7 @@ export class Forest {
     this.sum = this.trees.reduce((s, t) => (s * 31 + Math.round(t.x * 100) * 7 + Math.round(t.z * 100)) >>> 0, 7); this.known = sightings(this.trees.length, this.sum)
     const look = [{map: tex.paperbark, tint: [1.28, 1.26, 1.20], sat: .28}, {map: tex.gumbark, tint: [4.3, 3.9, 3.5], sat: .20}]
     const bark = look.map(b => barkMaterial(b.map, tex.bark_n, b.tint, b.sat)), thin = look.map(b => barkMaterial(b.map, tex.bark_n, b.tint, b.sat, .05, true)), leaves = leafMaterial(tex.atlas), dw = depthMaterial(), dl = depthMaterial(tex.atlas)
-    const geos = this.geos = Array.from({length: PAPER + GUM}, (_, k) => { const kind = k < PAPER ? 0 : 1, m = meshes(skeleton(kind, k + 1), tex.atlas.userData.cut); return {kind, near: geometry(m.near), far: geometry(m.far), leaf: geometry(m.leaf)} })
+    const geos = this.geos = Array.from({length: PAPER + GUM}, (_, k) => { const kind = k < PAPER ? 0 : 1, sk = skeleton(kind, k + 1), m = meshes(sk, tex.atlas.userData.cut); return {kind, wood: sk.wood, near: geometry(m.near), far: geometry(m.far), leaf: geometry(m.leaf)} })
     this.kinds = geos.map(g => {
       const o = {near: new Batch(g.near, bark[g.kind], 80), full: new Batch(g.leaf, leaves, 80), far: new Batch(g.far, thin[g.kind], 160), some: new Batch(g.leaf, leaves, 90, .74), few: new Batch(g.leaf, leaves, 120, .44), sw: new Batch(g.far, dw, 700), sl: new Batch(g.leaf, dl, 700, .35)}
       scene.add(o.near.mesh, o.far.mesh, o.full.mesh, o.some.mesh, o.few.mesh); shadow.scene.add(o.sw.mesh, o.sl.mesh); return o
@@ -184,6 +184,10 @@ export class Forest {
     // The lake mirrors pictures only, near trees included, so it has a list of its own.
     this.still = new Batch(g, this.flat.mesh.material, this.trees.length); this.still.mesh.layers.set(mirror); scene.add(this.still.mesh)
     this.materials = {bark, leaves, dw, dl}; this.pale = barkMaterial(tex.sand, tex.sand_n, [.74, .72, .70], .8, .1)
+  }
+  /** Every limb of the trees near the trail, as points in the world. The bridge adds its own trees to `extra`. */
+  limbs() {
+    return this.trees.filter(t => t.path < 9).flatMap(t => { const c = Math.cos(t.rot), z = Math.sin(t.rot), k = t.s; return this.geos[t.k].wood.map(w => w.pts.map(({p, r}) => [(p[0] * c + p[2] * z) * k + t.x, p[1] * k + t.y, (-p[0] * z + p[2] * c) * k + t.z, r * k])) }).concat(this.extra)
   }
   here(x, z) { return this.known?.filter(p => Math.hypot(p.x - x, p.z - z) < 7) ?? [] }
   /** Whether water shows in some direction between two headings, or null where that was not worked out. */
