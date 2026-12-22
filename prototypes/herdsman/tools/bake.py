@@ -63,17 +63,23 @@ def bake(name, refs, gpx):
         line = np.vstack([at(np.arange(a - LEAD, S[-1], 7.)), at(np.arange(8., JOIN - 6, 7.)), APPROACH[::-1]])
         b, lead[1] = S[-1] + JOIN + WALK, 0
     else:
-        line = at(np.arange(a - LEAD, b + LEAD, 6.))
+        # Where the recorded track strays off the path it followed, the map's own line for that path is used instead.
+        steps, bits = np.arange(a - LEAD, b + LEAD, 6.), []
+        for s0, s1, way in C.get('follow', []):
+            bits += [at(steps[steps < s0]), np.array(way, float)]; steps = steps[steps > s1]
+        line = np.vstack(bits + [at(steps)])
     path = even(line, C.get('ease', .22))
     lap0 = a - JOIN + WALK - lead[0]
     start, end = lead[0] or 4, len(path) - 1 - (lead[1] or 5)
     if 'path' in C:  # worked out elsewhere, one point per metre
         path, (start, end) = np.asarray(C['path'], float), C['ends']
-    dline = distance(path, gx, gz)
+    dline = dmain = distance(path, gx, gz)
     side = even(C['side'], .05) if 'side' in C else None
     if side is not None:
         side = np.vstack([path[np.hypot(*(path - side[0]).T).argmin()], side[1:]])
         dline = np.minimum(dline, distance(side, gx, gz) + C.get('side_narrow', .45))
+    for way in C.get('trods', []):  # worn by feet, about as wide as a foot is long
+        dline = np.minimum(dline, distance(np.array(way, float), gx, gz) + 1.35 + C.get('wide', 1.25) - 1.25)
     dpath = np.maximum(0, dline - (C.get('wide', 1.25) - 1.25))
 
     # ------------------------------------------------------------ water and reeds
@@ -87,7 +93,7 @@ def bake(name, refs, gpx):
             lakes.append(e)
         elif named(p) == 'Herdsman Lake' and np.ptp(e[:, 0]) > 1000:
             wetland.append(e)
-        elif k == 'drain' and inside(e):
+        elif k == 'drain' and inside(e) and (named(p) or not C.get('only_named')):
             drains.append((named(p), e))
     nir, red = satellite(refs, gx, gz)
     lake, wild = poly(lakes), poly(wetland)
@@ -114,7 +120,7 @@ def bake(name, refs, gpx):
     marsh = nd.binary_opening(marsh, iterations=2)
     bed = nd.gaussian_filter(nd.distance_transform_edt(marsh) - nd.distance_transform_edt(~marsh), 1.2) + wob * .12
     bed = np.where(wet < -.3, np.minimum(bed, -.5), bed)
-    wet = np.where(bed > 0, np.minimum(wet, .3), wet)
+    wet = np.where(bed > 0, np.minimum(wet, .3), np.where(poly(C.get('meadow', [])), np.minimum(wet, 1.15), wet))
     # The trail itself always has dry ground beside it.
     decks = []
     for d in C.get('decks', []):
@@ -148,9 +154,7 @@ def bake(name, refs, gpx):
         m = C['mound']
         d = distance(np.array(m['line'], float), gx, gz, reach=m['wide'] + 14, none=99.)
         rough = nd.gaussian_filter(rng.normal(size=(N, N)), 9) * 26
-        base = base + m['high'] * (1 - smooth(0, m['wide'], d + rough * smooth(3, 14, d) * .5)) * smooth(3, 9, dline + (gx * 0))
-        if side is not None:  # a worn way up
-            pass
+        base = base + m['high'] * (1 - smooth(0, m['wide'], d + rough * smooth(3, 14, d) * .5)) * smooth(3, 9, dmain)
     keep = smooth(1.5, 5.5, dline - (C.get('wide', 1.25) - 1.25))
     level = np.where(under, base, np.maximum(base, .56) - .05 * smooth(0, 1.4, dpath))
     ground = level * (1 - keep) + (base + bumps * smooth(0, 6, wet) * smooth(1, -1, bed) * .8 * C.get('bumps', 1)) * keep
@@ -165,7 +169,7 @@ def bake(name, refs, gpx):
         cloth = np.where((d < pave) & (d < 3.9) & ((d < .2) | (pave > .2)) | (d < 0), c, cloth).astype('uint8')
         pave = np.minimum(pave, d)
     for k, who, surface, e in roads:
-        if k in WIDTH and (k != 'cycleway' or 'paved' in str(surface)) and 'unpaved' not in str(surface):
+        if k in WIDTH and k not in C.get('no_roads', ()) and (k != 'cycleway' or 'paved' in str(surface)) and 'unpaved' not in str(surface):
             lay(distance(e, gx, gz) - WIDTH[k] / 2, RED if k == 'cycleway' else ASPHALT)
     for c, shape, *w in C.get('pave', []):
         if w:
@@ -173,6 +177,8 @@ def bake(name, refs, gpx):
         else:
             m = poly([shape])
             lay(np.where(m, -nd.distance_transform_edt(m) + .5, nd.distance_transform_edt(~m) - .5), c)
+    # Sand does not run on beside a sealed path.
+    dpath = np.where((pave > -.8) & (pave < 2.4), np.maximum(dpath, 1.9), dpath)
     flat = smooth(1.2, -.4, pave)
     ground = ground * (1 - flat) + nd.gaussian_filter(base, 4) * flat
     ground = nd.gaussian_filter(ground, .7)
@@ -240,7 +246,7 @@ def bake(name, refs, gpx):
     for x, z, h, kind in C.get('plant', []):
         add(x, z, h, kind, 3.2)
     paper, gum = C.get('mix', (.7, .2))
-    keepoff = poly(C.get('keep', []))
+    keepoff = poly(C.get('treeless', []))
     apart, domes = C.get('apart', (2.3, 3.1, 4.6)), C.get('domes', 45)
     on_deck = np.zeros((N, N), bool)
     for d in decks:
@@ -264,6 +270,8 @@ def bake(name, refs, gpx):
             k = 2
         if k == 2 and h > 5.5 and o[2] > .62:
             k = 3
+        if k > 1 and p < 5.5:  # their low limbs would lie across the trail
+            k = 0
         add(x + cx, z + cz, min(17, max(2.6, h * rng.uniform(.82, 1.08))), k, r)
     # Farther off each tree is only a picture of itself.
     far = heights(-3200, 3200, -3200, 3200, 'canopy-far10.npy', step=5., how='max').astype(float) / 10
@@ -348,9 +356,9 @@ def bake(name, refs, gpx):
         blocks=[[h, move(q.exterior.coords)] for h, q in blocks], props=C.get('props', []), horizon=horizon,
         trees=whole(trees * [50, 50, 100, 1]), far=dict(trees=whole(outside), blocks=whole(np.array(far_blocks)), kind=png(cells(kind * 100)), tone=png(tone)),
         maps=dict(place=png(cells(dpath * 20), cells(chm * 10), cells(wet * 10 + 127.5)),
-                  ground=png((h16 >> 8).astype('uint8'), (h16 & 255).astype('uint8'), coarse(sky, 4)),
+                  ground=png((h16 >> 8).astype('uint8'), (h16 & 240).astype('uint8'), coarse(sky, 4)),  # steps of a millimetre or two, which pack far smaller
                   sun=png(*[coarse(t, 5) for t in sun_t]),
-                  kind=png(cells(lawn * 255), cells(bed * 8 + 128), cells(np.minimum(pave, 3.9) * 32 + 128)), cloth=png(cloth), sown=png(cells(long * 255), cells(shrub * 255), cells(cover * 255)), **(dict(pools=png(cells(pools * 255))) if pools.any() else {})))
+                  kind=png(cells(lawn * 255), cells(bed * 8 + 128), cells(np.minimum(pave, 3.9) * 32 + 128)), cloth=png(cloth), sown=png(cells(long * 255), cells(shrub * 255), cells(cover * 255)), **(dict(pools=png(cells(pools * 255))) if pools.any() else {}))
     if side is not None:
         out['side'] = {**C.get('at_side', {}), 'path': move(side)}
     f = DATA / f'{name}.json'

@@ -21,7 +21,7 @@ void main(){float d=distance(iA.xz,cameraPosition.xz),fat=max(1.,d*pix*.8/${wide
  vec3 n=normalize(vN),v=normalize(cameraPosition-vP),hv=normalize(v+sun);float t=min(tone,1.),ao=.35+.65*t,sv=skyShare(vP,n,ao,.85*t),s=sunlight1(vP)${dense?'*standing(v,t)':''};
  vL=lightOn(n,v,sv,ao,s,.85*t)+lamps(vP,n,.6)*ao;vG=sunCol*s*max(dot(n,sun),0.)*pow(max(dot(n,hv),0.),17.)*.04;vH=hazeAt(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`
 /** A tuft. Blades come in the order they stay, so a tuft far away can be cut short. `heads` adds that many bulrush heads on stalks. */
-function clump(blades, tall, spread, wide, seed, lean, {steps = 3, droop = .12, heads = 0} = {}) {
+export function clump(blades, tall, spread, wide, seed, lean, {steps = 3, droop = .12, heads = 0} = {}) {
   const R = random(seed), m = new Mesh(), rank = []
   for (let i = 0; i < blades; i++) {
     const head = i % Math.max(1, Math.round(blades / Math.max(1, heads))) === 1 && heads, a = R() * 6.283, r = Math.sqrt(R()) * spread, x = Math.cos(a) * r, z = Math.sin(a) * r, h = head ? tall * (.86 + R() * .22) : tall * (.45 + R() * .6), f = R() * 6.283, cx = Math.cos(f), cz = Math.sin(f), w = wide * (.6 + R() * .7), b = head ? .05 : lean * (.3 + R()) * h, d = a + (R() - .5) * 1.5, rows = []
@@ -36,11 +36,13 @@ function clump(blades, tall, spread, wide, seed, lean, {steps = 3, droop = .12, 
 }
 const three = q => ({value: new THREE.Vector3(...q)})
 /** `alb` turns height up the blade (t), a number for the tuft (k) and how dry it is (dry) into a colour. */
-const blades = (alb, wide, a, b, most = FATTEST.broad, dense = false) => {
+export const blades = (alb, wide, a, b, most = FATTEST.broad, dense = false) => {
   const m = material({lit: true, vertex: bladeVertex(a, b, wide, most, dense), side: THREE.DoubleSide,
     fragment: `in vec3 vP,vL,vG;in vec4 vH;in float vS,vT,vD;vec3 blade(float t,float k,float dry){${alb}}void main(){if(vP.y<clipY)discard;vec3 col=mix(blade(vS,vT,vD)*vL+vG,vH.rgb,vH.a);${FINISH}}`})
   m.userData = {a, b}; return m
 }
+/** The simplest colouring: dark at the foot, light above, and some tufts going to the colour of their tips. */
+export const shades = (...q) => { const [dark, light, tip] = q.map(c => `vec3(${c.map(v => v.toFixed(4)).join()})`); return `return mix(${dark},mix(${light},${tip},k*k),smoothstep(0.,1.,t));` }
 const GRASS = 'return mix(vec3(.030,.050,.012),mix(vec3(.105,.170,.032),vec3(.235,.265,.085),k*k),smoothstep(0.,1.,t));'
 // Fringe grass is bright and soft where it stands by water and goes to gold where it is dry.
 const LONG = 'vec3 c=mix(vec3(.030,.052,.012),mix(vec3(.085,.155,.024),vec3(.190,.245,.060),k*k),smoothstep(0.,.85,t));return mix(c,mix(vec3(.105,.100,.045),vec3(.36,.325,.180),smoothstep(.1,1.,t))*(.75+.5*k),dry);'
@@ -99,7 +101,7 @@ function deadLimb(seed) {
 }
 
 /** Everything of one sort in one square of ground. */
-class Beds {
+export class Beds {
   constructor(geo, mat, points, scene, reach, tall, layer, BED = 16) {
     this.reach = reach; this.list = []; this.cut = geo.userData.blades && mat.userData.b ? {...geo.userData, ...mat.userData, index: geo.index.count} : null; const sort = new Map()
     for (const p of points) { const k = Math.floor(p[0] / BED) + ',' + Math.floor(p[2] / BED); sort.get(k)?.push(p) ?? sort.set(k, [p]) }
@@ -124,7 +126,7 @@ export class Scatter {
     const Q = 4, K = HALF * 2 / Q, off = new Float32Array(K * K).fill(999); const ways = side ? [trail, side] : [trail]; for (const way of ways) for (let s = 0; s <= way.length; s += 3) { const [x, z] = way.at(s), i0 = Math.floor((x + HALF) / Q), j0 = Math.floor((z + HALF) / Q); for (let j = Math.max(0, j0 - 24); j <= Math.min(K - 1, j0 + 24); j++) for (let i = Math.max(0, i0 - 24); i <= Math.min(K - 1, i0 + 24); i++) off[j * K + i] = Math.min(off[j * K + i], Math.hypot((i + .5) * Q - HALF - x, (j + .5) * Q - HALF - z)) }
     const away = (x, z) => off[clamp(Math.floor((z + HALF) / Q), 0, K - 1) * K + clamp(Math.floor((x + HALF) / Q), 0, K - 1)], near = (reach, each) => { for (let j = 0; j < K; j++) for (let i = 0; i < K; i++) if (off[j * K + i] < reach) each(i * Q - HALF, j * Q - HALF, off[j * K + i]) }
     const some = (x0, z0, n, f) => { for (let k = Math.floor(n + R()); k > 0; k--) { const x = x0 + R() * Q, z = z0 + R() * Q; if (Math.abs(x) < HALF - 1 && Math.abs(z) < HALF - 1) f(x, z) } }
-    for (const way of ways) for (let s = 0; s < way.length; s += open ? .05 : .034) { const [x0, z0] = way.at(s), hand = R() < .5 ? -1 : 1, x = x0 + hand * (1 + R() * R() * 13) * Math.cos(way.heading(s)), z = z0 + hand * (1 + R() * R() * 13) * Math.sin(way.heading(s)), g = grass(x, z), cut = lawn(x, z) > .5; if ((cut ? pathDistance(x, z) > 1.3 : g > .35 + R() * .3) && grows.long(x, z) < .3 && wet(x, z) > .05 && !this.covered(x, z) && !onDeck(x, z)) pts.grass.push([x, height(x, z) - .02, z, R() * 6.283, cut ? .16 + R() * .14 : .7 + R() * .75, R()]) }
+    for (const way of ways) for (let s = 0; s < way.length; s += open ? .05 : .034) { const [x0, z0] = way.at(s), hand = R() < .5 ? -1 : 1, x = x0 + hand * (1 + R() * R() * 13) * Math.cos(way.heading(s)), z = z0 + hand * (1 + R() * R() * 13) * Math.sin(way.heading(s)), g = grass(x, z), cut = lawn(x, z) > .5; if ((cut ? pathDistance(x, z) > 1.3 : g > .35 + R() * .3) && grows.long(x, z) < .3 && wet(x, z) > .05 && !this.covered(x, z) && !onDeck(x, z) && !(data.bare && height(x, z) > 1.5)) pts.grass.push([x, height(x, z) - .02, z, R() * 6.283, cut ? .16 + R() * .14 : .7 + R() * .75, R()]) }
     near(46, (x0, z0, d) => some(x0, z0, Q * Q * (d < 10 ? 8.5 : d < 20 ? 5.5 : 3.5), (x, z) => { const t = grows.long(x, z); if (t < .24 + R() * .4 || onDeck(x, z, .2) || pathDistance(x, z) < 1.45) return; const n = noise(x * .06 + 3, z * .06), dry = clamp((data.gold ?? 0) * (.4 + n) * smooth(0, 2.5, wet(x, z)) + (R() - .5) * .3); pts.long.push([x, height(x, z) - .03, z, R() * 6.283, (.30 + .78 * t) * (.75 + .6 * noise(x * .3, z * .3)) * (d < 10 ? 1 : 1.15), R(), dry]) }))
     for (let i = 0; i < 26000; i++) { const s = R() * trail.length, o = (R() + R() + R() - 1.5) * 9, h = trail.heading(s), [x0, z0] = trail.at(s), x = x0 + o * Math.cos(h), z = z0 + o * Math.sin(h); if (R() < noise(x * .7, z * .7) * (Math.abs(o) < 1 ? .5 : 1.2) * (open ? smooth(1, 4, canopy(x, z)) + .04 : 1) && wet(x, z) > .1) pts.leaf.push([x, floor(x, z) + (onDeck(x, z) ? .012 : .006), z, R() * 6.283, .7 + R() * .8, R()]) }
     // Gum leaves gather along the edges of the deck.

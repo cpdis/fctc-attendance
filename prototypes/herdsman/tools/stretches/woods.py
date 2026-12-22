@@ -21,7 +21,7 @@ PLACE = dict(
     # A bare sandy bank runs out across the lake to the south of the woods.
     pave=[(SAND, [(-330, 61), (-150, 61), (-24, 60)], 8)], meadow=[[(-262, 50), (-22, 50), (-22, 71), (-262, 71)]],
     # A trunk stands right beside the deck at each of these, put there by hand in bridge.js.
-    keep=[[(-8, .9), (21, .9), (21, 6.9), (-8, 6.9)]] + [[(x - 2.3, z - 2.3), (x + 2.3, z - 2.3), (x + 2.3, z + 2.3), (x - 2.3, z + 2.3)]
-                                                          for x, z in ((15.6, 6.1), (11, 7.6), (10.9, .1), (9.9, -.7), (-7.6, .7))],
+    treeless=[[(-8, .9), (21, .9), (21, 6.9), (-8, 6.9)]] + [[(x - 2.3, z - 2.3), (x + 2.3, z - 2.3), (x + 2.3, z + 2.3), (x - 2.3, z + 2.3)]
+                                                              for x, z in ((15.6, 6.1), (11, 7.6), (10.9, .1), (9.9, -.7), (-7.6, .7))],
     birds=[('swamphen', 344, 5.2, 2)],
     signs=[(112, 1), (178, -1), (252, -1), (370, -1), (468, 1)])

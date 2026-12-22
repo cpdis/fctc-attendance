@@ -58,7 +58,10 @@ function groundMaterial(tex) {
       vec3 a=mix(mix(lit,g*.8,max(smoothstep(.25,.75,cov.r*(1.-(1.-turf)*.62*smoothstep(.44,.66,M.g*.45+N.g*.55))+(n2-.5)*.45),lawn)),mix(s,lit,fall*(1.-worn*.75)),path);
       float mud=cov.g*(1.-path);a=mix(a,vec3(.055,.044,.032)*(.7+.6*n2),mud*.85);
       a*=1.-.62*cov.b*(1.-path*.6);
-      if(bare>0.){float steep=smoothstep(.86,.70,normalize(vN).y+(n-.5)*.16)*bare*(1.-path);a=mix(a,s*vec3(1.05,1.,.92),steep*smoothstep(.36,.62,M.r*.6+n*.4));}
+      // Open, sandy land dries off in patches as summer comes, and where it is steep the sand slides through.
+      if(bare>0.){float high=smoothstep(1.,3.,vP.y)*bare*(1.-lawn),steep=smoothstep(.90,.74,normalize(vN).y+(n-.5)*.12),t=M.r*.55+n*.3+N.g*.15;vec3 grit=vec3(dot(s,vec3(.33)))*vec3(1.30,1.08,.76)*1.15;
+        vec3 straw_=dot(lit,vec3(.33))*vec3(1.75,1.42,.80)*(.75+.5*n2);a=mix(a,straw_,high*(1.-path)*(1.-cov.b*.6)*smoothstep(.30,.62,big*.5+N.r*.25+M.g*.25)*.85);
+        a=mix(a,grit*mix(.72,1.,n2),high*max(path,smoothstep(.50,.66,t+steep*.10)*(.35+.55*steep)));}
       a=mix(a,vec3(.050,.045,.028)*(.6+.8*n2),smoothstep(-.8,.5,bed));
       if(cov.a>.02){vec3 q=mix(vec3(.045,.080,.016),vec3(.135,.175,.045),clamp(n2*.7+N.b*.5,0.,1.))*(.62+.76*mix(M.g,N.g,.4))*(.5+texture(tNoise,p*1.13).b*.6+texture(tNoise,p*.47+.2).g*.4);a=mix(a,mix(q*.55,q,smoothstep(8.,26.,l)),smoothstep(.1,.7,cov.a)*(1.-path));}
       float seal=0.;if(laid>0.){float c=floor(texelFetch(tKind,ivec2(mapUV(vP)*vec2(textureSize(tKind,0))),0).a*255./64.+.5);vec3 q;
