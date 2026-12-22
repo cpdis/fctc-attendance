@@ -166,7 +166,7 @@ def bake(name, refs, gpx):
             lay(distance(np.array(shape, float), gx, gz) - w[0] / 2, c)
         else:
             m = poly([shape])
-            lay(np.where(m, -nd.distance_transform_edt(m) + .5, nd.distance_transform_edt(~m) - .5), c)
+            lay(np.where(m, -1, 1) * distance(np.array([*shape, shape[0]], float), gx, gz), c)  # measured to the outline itself, so kerbs run smooth
     flat = smooth(1.2, -.4, pave)
     ground = ground * (1 - flat) + nd.gaussian_filter(base, 4) * flat
     ground = nd.gaussian_filter(ground, .7)

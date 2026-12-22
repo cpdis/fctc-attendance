@@ -1,10 +1,12 @@
 // The branch drain with its blue footbridge, the Wildlife Centre, its car park and shelter, and the boardwalk through the flooded paperbarks.
 // Shapes, sizes and colours are read by eye from the club's photographs and from the street. Places come from the map.
 import * as THREE from 'three'
-import {data, decks, height, lerp, noise, random, side, smooth, trees, wet} from '../world.js'
+import {data, decks, height, lerp, noise, random, side, smooth, trail, trees, wet} from '../world.js'
 import {material, OUT} from '../light.js'
 import {Timber, flatDepth, timberMaterial} from '../bridge.js'
 import {Solid, solidMaterial} from '../solid.js'
+import {Batch, geometry} from '../forest.js'
+import {meshes} from '../grow.js'
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), rad = Math.PI / 180
 const PLAIN = 0, BOARDS = 1, IRON = 2, GLASS = 3, PAINT = 4, STONE = 5
@@ -58,8 +60,9 @@ const builtMaterial = () => material({
       a*=.85+.3*mix(.5,texture(tNoise,vec2(vUv.x*2.1,vUv.y*.11)).b,fine);gloss=.05;}
     else if(vK<2.5){ // ribbed iron: square ribs, streaked by rain
       float u=vUv.x/.19,f=fract(u),fine=smoothstep(.55,.2,w/.19),rise=smoothstep(.0,.10,f)-smoothstep(.26,.36,f),slope=(smoothstep(.0,.05,f)*smoothstep(.12,.07,f)-smoothstep(.26,.31,f)*smoothstep(.38,.33,f));
-      a*=mix(1.,.90+.18*rise,fine)*(.78+.44*grime);n=normalize(n-X*slope*.75*fine);gloss=.22;}
-    else if(vK<3.5){vec3 d=normalize(-v),r=reflect(d,n);float fr=.05+.95*pow(1.-abs(dot(d,n)),5.);vec3 col=mix(a*(.35+.65*skyVis(vP)),skyBase(vec3(r.x,abs(r.y),r.z))*mix(.35,1.,skyVis(vP+n*3.)),clamp(fr+.10,0.,1.));${OUT}return;}
+      a*=mix(1.,.90+.18*rise,fine)*(.78+.44*grime);n=normalize(n-X*slope*.75*fine);gloss=.06;}
+    else if(vK<3.5){vec3 d=normalize(-v),r=reflect(d,n);float fr=.05+.95*pow(1.-abs(dot(d,n)),5.);float lawn=smoothstep(.0,-.12,r.y),sky=smoothstep(.10,.26,r.y+(texture(tNoise,r.xz*.7+r.y).a-.5)*.3); // it shows the trees across the lawn, and sky only above them
+      vec3 seen=mix(mix(vec3(.030,.038,.024),vec3(.07,.09,.03),lawn)*(horizon+.4),skyBase(vec3(r.x,abs(r.y),r.z)),sky),col=mix(a*(.35+.65*skyVis(vP)),seen,clamp(fr+.22,0.,1.));${OUT}return;}
     else if(vK<4.5){float worn=texture(tNoise,vP.xz*.9).b*.6+texture(tNoise,vP.xz*.23).r*.4;a=mix(vec3(.075),a,smoothstep(.22,.42,worn));}
     else a*=.72+.5*texture(tNoise,vP.xz*.31+vP.y*.4).g*1.1;
     vec3 col=shade(a,n,vP,1.,0.,gloss);${OUT}}`
@@ -106,6 +109,14 @@ function boards(T, P, width, y, skip = 0) {
     for (const E of [A, P, B]) T.beam([E[i][0], y - .14, E[i][1]], [E[i + 1][0], y - .14, E[i + 1][1]], .07, .19, [0, 1, 0], .5)
     const m = Math.max(1, Math.round(l / 3.6)); for (let j = 0; j < m; j++) { const t = (j + .5) / m, a = mix(A, t), b = mix(B, t); T.beam([lerp(a[0], b[0], -.14), y - .3, lerp(a[1], b[1], -.14)], [lerp(a[0], b[0], 1.14), y - .3, lerp(a[1], b[1], 1.14)], .09, .14, [0, 1, 0], .5); for (const [x, z] of [a, b]) if (height(x, z) < y - .3) T.post(x, z, -1.1, y - .28, .085, .55) }
   }
+}
+
+/** A clipped hedge between the trail and the drive: the leaves of the trees, packed into a low bank. */
+function hedge(forest, tex, here, shade, from, to, off) {
+  const R = random(77), sk = {kind: 2, seed: 77, wood: [], dead: [], centre: [0, -.4, 0], tips: Array.from({length: 120}, () => { const a = R() * Math.PI, y = Math.sin(a) * (1.0 + R() * .35), z = Math.cos(a) * 1.05, k = .82 + R() * .2; return {p: [(R() - .5) * 3.4, .25 + y * k, z * k], d: [(R() - .5) * .6, Math.sin(a) * .8 + .15, Math.cos(a)]} })}
+  const g = geometry(meshes(sk, tex.atlas.userData.cut).leaf), n = Math.ceil((to - from) / 1.35), sets = [forest.materials.leaves, forest.materials.dl].map(m => new Batch(g, m, n))
+  for (let i = 0; i < n; i++) { const s = from + i * 1.35, [x, z] = trail.at(s), h = trail.heading(s), X = x + Math.cos(h) * off, Z = z + Math.sin(h) * off; for (const b of sets) b.push(X, height(X, Z) - .12, Z, Math.PI / 2 - h + (i % 2) * Math.PI, .70 + R() * .10, .45 + R() * .5, 1) }
+  sets.forEach((b, k) => { b.flush(); (k ? shade : here).add(b.mesh) })
 }
 
 // ---------------------------------------------------------------- things to spot
@@ -170,10 +181,10 @@ export default function dress({here, shade, tex, forest, mirror}) {
   boards(T, P, walk.width, walk.y); boards(T, spur.points, spur.width, spur.y, half)
   railing(T, P, 1, walk.y, half); railing(T, P.slice(0, J + 1), -1, walk.y, half, [0, half + .1]); railing(T, P.slice(J), -1, walk.y, half, [half + .1, 0])
   for (const s of [-1, 1]) railing(T, spur.points, s, spur.y, half, [half + .12, 0]); { const E = spur.points[1], F = spur.points[0], l = Math.hypot(E[0] - F[0], E[1] - F[1]), n = [-(E[1] - F[1]) / l, (E[0] - F[0]) / l]; railing(T, [[E[0] - n[0] * half, E[1] - n[1] * half], [E[0] + n[0] * half, E[1] + n[1] * half]], -1, spur.y, 0) }
-  add(T.geometry(), wood([.70, .69, .68]))
+  add(T.geometry(), wood([.63, .65, .67]))
 
   // ------------------------------------------------ the blue footbridge
-  const blue = decks.find(d => d.kind === 'blue'), [P0, P1] = blue.points, len = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]), navy = [.016, .036, .115], C = new Timber(), way = Math.atan2(P1[1] - P0[1], P1[0] - P0[0]) / rad, over = frame(P0[0] + cx, P0[1] + cz, way, blue.y), e = blue.width / 2 + .03
+  const blue = decks.find(d => d.kind === 'blue'), [P0, P1] = blue.points, len = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]), navy = [.012, .020, .046], C = new Timber(), way = Math.atan2(P1[1] - P0[1], P1[0] - P0[0]) / rad, over = frame(P0[0] + cx, P0[1] + cz, way, blue.y), e = blue.width / 2 + .03
   for (let a = .07, R = random(4); a < len; a += .145) { const h = -.02 + (R() - .5) * .004; C.beam(over(a, h, -e + .02), over(a, h, e - .02), .138, .04) } add(C.geometry(), wood([1.0, 1.06, 1.10]))
   for (const s of [-1, 1]) {
     const b = s * (e + .05); B.box(over, -.35, len + .35, -.36, -.03, b - .05, b + .05, navy).box(over, 0, len, .07, .11, b - .02, b + .02, navy).bar(over(-.05, 1.19, b), over(len + .05, 1.19, b), .032, .032, navy)
@@ -183,12 +194,12 @@ export default function dress({here, shade, tex, forest, mirror}) {
   // Three round posts keep cars off the bridge, and a tilted board tells you about the lake.
   const pine = new Timber(), stub = (x, z, h = .75, r = .085, tone = 1) => { const [X, Z] = w(x, z), y = height(X, Z); pine.post(X, Z, y - .3, y + h, r, tone * (.9 + .2 * noise(X * 3, Z * 3))) }
   for (const x of [-711.6, -710.1, -708.6]) stub(x, 1651.9)
-  { const f = frame(-706.6, 1651.3, 8); for (const a of [-.42, .42]) B.box(f, a - .03, a + .03, 0, .82, -.03, .03, [.10, .12, .09]); const q = (a0, a1, t0, t1, tone, o = 0) => { const r = (a, t) => f(a, lerp(.76, 1.12, t) + o, lerp(.27, -.27, t)); B.face([r(a0, t0), r(a1, t0), r(a1, t1), r(a0, t1)], tone) }; q(-.55, .55, 0, 1, [.09, .13, .10]); q(-.51, .51, .06, .78, [.46, .47, .38], .006); q(-.51, .51, .80, .95, [.05, .10, .075], .006); q(-.47, -.08, .12, .72, [.13, .22, .24], .010); q(-.40, -.2, .3, .56, [.10, .17, .07], .013); for (let i = 0; i < 5; i++) q(-.02, .45 - (i % 2) * .08, .64 - i * .11, .67 - i * .11, [.13, .13, .12], .010) }
+  { const f = frame(-707.0, 1651.0, 8); for (const a of [-.42, .42]) B.box(f, a - .03, a + .03, 0, .82, -.03, .03, [.10, .12, .09]); const q = (a0, a1, t0, t1, tone, o = 0) => { const r = (a, t) => f(a, lerp(.76, 1.12, t) + o, lerp(.27, -.27, t)); B.face([r(a0, t0), r(a1, t0), r(a1, t1), r(a0, t1)], tone) }; q(-.55, .55, 0, 1, [.09, .13, .10]); q(-.51, .51, .06, .78, [.46, .47, .38], .006); q(-.51, .51, .80, .95, [.05, .10, .075], .006); q(-.47, -.08, .12, .72, [.13, .22, .24], .010); q(-.40, -.2, .3, .56, [.10, .17, .07], .013); for (let i = 0; i < 5; i++) q(-.02, .45 - (i % 2) * .08, .64 - i * .11, .67 - i * .11, [.13, .13, .12], .010) }
   const bin = (x, z, turn, lid) => { const f = frame(x, z, turn), g = [.022, .055, .030]; B.box(f, -.27, .27, .08, .98, -.30, .30, g).box(f, -.30, .30, .98, 1.06, -.35, .33, lid).box(f, -.22, .22, 0, .1, .16, .3, [.02, .02, .02]) }
   bin(-726.6, 1651, 60, [.022, .055, .030])
 
   // ------------------------------------------------ the Discovery Centre
-  const olive = [.200, .225, .150], trim = [.045, .062, .045], wall = [.052, .029, .022], post = [.15, .18, .145]
+  const olive = [.285, .262, .160], trim = [.045, .062, .045], wall = [.052, .029, .022], post = [.15, .18, .145]
   { const f = frame(-649.1, 1545.1, 2.4, height(...w(-649.1, 1553)) + .08), H = 7.4, W1 = 9.35, deck = [.16, .135, .11]
     B.hip(f, -17.1, -.6, -6.9, 6.9, 3.0, 5.9, olive, trim).hip(f, -2.4, 17.1, -H, H, 3.25, 6.85, olive, trim)
     B.box(f, -17, 17, -.6, .06, -6.6, 7.2, deck) // the floor runs out under the veranda
@@ -212,7 +223,7 @@ export default function dress({here, shade, tex, forest, mirror}) {
     for (const a of [-8.6, -4.2, 0, 4]) B.glass(f, a, a + 1.8, 1, 2.15, b0 + .7, -1, trim, 2); B.glass(f, -3.8, -1.6, 1, 2.1, 10.5, 1, trim, 2, true); for (const [b, d] of [[-3.6, -1.6], [.2, 2.4]]) B.glass(f, b, d, 1, 2.15, a0 + .8, -1, trim, 2, true) }
 
   // ------------------------------------------------ the shelter on the lawn, south of the trail
-  { const f = frame(-613, 1651, 12), cream = [.56, .49, .36], h = 2.3, k = 2.05, iron = [.105, .092, .080], steel = [.07, .062, .055]
+  { const f = frame(-613, 1651, 12), cream = [.58, .47, .32], h = 2.3, k = 2.05, iron = [.225, .146, .090], steel = [.085, .064, .050]
     B.hip(f, -2.75, 2.75, -2.75, 2.75, h, 3.95, iron, steel).box(f, -2.45, 2.45, -.5, .05, -2.45, 2.45, [.19, .085, .06])
     for (const a of [-k, k]) for (const b of [-k, k]) B.box(f, a - .22, a + .22, 0, .98, b - .22, b + .22, cream).box(f, a - .26, a + .26, .98, 1.04, b - .26, b + .26, cream.map(v => v * 1.08)).box(f, a - .05, a + .05, 1.04, h, b - .05, b + .05, steel)
     B.box(f, -k - .1, -k + .1, 0, .80, -k, k, cream).box(f, -k, k, 0, .80, k - .1, k + .1, cream).box(f, -k - .14, -k + .14, .80, .86, -k, k, cream.map(v => v * 1.08)).box(f, -k, k, .80, .86, k - .14, k + .14, cream.map(v => v * 1.08))
@@ -239,15 +250,16 @@ export default function dress({here, shade, tex, forest, mirror}) {
   add(pine.geometry(), wood([.72, .66, .56]))
 
   // ------------------------------------------------ the phone mast on the island
-  { const grey = [.36, .37, .38], pale = [.50, .51, .51], m = frame(-653.9, 1627.5, 15); B.box(m, -.9, .9, -.2, .22, -.9, .9, [.50, .49, .46], STONE, STONE).bar(m(0, .2, 0), m(0, 13, 0), .36, .29, grey, 14).bar(m(0, 13, 0), m(0, 25.4, 0), .29, .20, grey, 14)
-    for (const [y, r, n, h] of [[24, .62, 6, 2.3], [21.2, .55, 6, 1.9], [18.8, .5, 3, 1.4]]) for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + y, c = Math.cos(a), s = Math.sin(a), q = (x, u, z) => m(c * (r + z) - s * x, y + u, s * (r + z) + c * x); B.box(q, -.15, .15, -h / 2, h / 2, 0, .12, pale).bar(m(0, y + h * .3, 0), q(0, h * .3, 0), .03, .03, grey, 5).bar(m(0, y - h * .3, 0), q(0, -h * .3, 0), .03, .03, grey, 5) }
-    B.box(m, -.16, .16, .3, 23, .30, .40, [.12, .12, .12])
+  { const grey = [.40, .385, .36], pale = [.54, .53, .50], m = frame(-653, 1631, 15); B.box(m, -.9, .9, -.2, .22, -.9, .9, [.50, .49, .46], STONE, STONE).bar(m(0, .2, 0), m(0, 9, 0), .34, .28, grey, 14).bar(m(0, 9, 0), m(0, 18.4, 0), .28, .20, grey, 14)
+    for (const [y, r, n, h] of [[17.1, .62, 6, 2.3], [14.4, .55, 6, 1.9], [12, .5, 3, 1.4]]) for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + y, c = Math.cos(a), s = Math.sin(a), q = (x, u, z) => m(c * (r + z) - s * x, y + u, s * (r + z) + c * x); B.box(q, -.15, .15, -h / 2, h / 2, 0, .12, pale).bar(m(0, y + h * .3, 0), q(0, h * .3, 0), .03, .03, grey, 5).bar(m(0, y - h * .3, 0), q(0, -h * .3, 0), .03, .03, grey, 5) }
+    B.box(m, -.16, .16, .3, 16, .30, .40, [.12, .12, .12])
     const hut = frame(-658.2, 1629.2, 20), tan = [.185, .175, .115]; B.box(hut, -3.35, 3.35, -.1, 2.95, -1.5, 1.5, tan, IRON).hip(hut, -3.5, 3.5, -1.65, 1.65, 2.95, 3.3, tan.map(v => v * .95), trim).box(hut, 1.2, 2.2, .1, 2.15, -1.55, -1.5, tan.map(v => v * .7)).box(frame(-662.2, 1624.1, 20), -.55, .55, 0, 2.1, -.5, .5, [.27, .32, .25])
     const F = [[-651.5, 1621.5], [-661.5, 1620.5], [-669, 1626.5], [-667, 1633], [-652, 1634], [-649.5, 1630], [-651.5, 1621.5]]; F.slice(1).forEach((q, i) => { const p = F[i], [ax, az] = w(...p), [bx, bz] = w(...q), l = Math.hypot(bx - ax, bz - az), n = Math.round(l / 2.7), y0 = height(ax, az), y1 = height(bx, bz), z = [.34, .35, .36]
       for (let j = 0; j < n; j++) { const t = j / n, x = lerp(ax, bx, t), Z = lerp(az, bz, t), y = lerp(y0, y1, t); B.bar([x, y - .1, Z], [x, y + 2.12, Z], .028, .028, z, 6) } B.bar([ax, y0 + 2.08, az], [bx, y1 + 2.08, bz], .02, .02, z, 5); D.face([[ax, y0 + .04, az], [bx, y1 + .04, bz], [bx, y1 + 2.08, bz], [ax, y0 + 2.08, az]], z, 1) }) }
-  // The yellow diamond before the road.
-  { const f = frame(-637.6, 1651.1, 62), z = [.34, .35, .36], q = (r, tone, o) => B.face([[0, 2.2 - r, o], [r, 2.2, o], [0, 2.2 + r, o], [-r, 2.2, o]].map(v => f(...v)), tone); B.bar(f(0, -.2, -.04), f(0, 2.5, -.04), .03, .03, z, 8); q(.46, [.03, .03, .03], 0); q(.43, [.62, .42, .02], .004); q(.46, z, -.008); const K = [.02, .02, .02], s = (a, b, c, d) => B.face([[a, c, .008], [b, c, .008], [b, d, .008], [a, d, .008]].map(v => f(...v)), K); s(-.045, .045, 2.30, 2.39); s(-.06, .06, 2.12, 2.28); s(-.07, -.02, 1.95, 2.12); s(.02, .07, 1.95, 2.12) }
+  // Red and white hoops keep cars off the path where it crosses the drive.
+  for (const [x, z, turn] of [[-697.9, 1657.7, 82], [-705.6, 1651.9, 82]]) { const f = frame(x, z, turn), p = [[-.22, 0], [-.22, .22], [-.22, .44], [-.22, .66], [-.12, .82], [.12, .82], [.22, .66], [.22, .44], [.22, .22], [.22, 0]]; p.slice(1).forEach(([a, y], i) => B.bar(f(p[i][0], p[i][1], 0), f(a, y, 0), .032, .032, i % 2 ? [.55, .54, .52] : [.42, .03, .025], 8)) }
 
+  hedge(forest, tex, here, shade, 142, 190, -3.05)
   add(B.geometry(), builtMaterial()); add(D.geometry(), barsMaterial(), false)
   const weed = new THREE.PlaneGeometry(150, 125, 1, 1); weed.rotateX(-Math.PI / 2); const W = add(weed, weedMaterial(), false, false); W.position.set(85, .012, -98)
 
