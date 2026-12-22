@@ -1,8 +1,8 @@
 # The Wednesday Lap
 
-A 3D run along the eastern trail at Herdsman Lake, Perth, on the morning of 14 October 2026. You pick
-your name, set your own pace and run past a timber sign for each person, with someone to talk to on the way.
-This folder holds the first 500 m: the paperbark woods, the timber bridge and the bird hide.
+A 3D run round Herdsman Lake, Perth, on the morning of 14 October 2026: from the warehouse door, anticlockwise, and back
+for coffee. You pick your name, set your own pace and run past a timber sign for each person, with someone to talk to on
+the way. The lap is told in stretches (`data/<name>.json`), and a hand-drawn map covers the hop from one to the next.
 
 ## Build
 
@@ -40,12 +40,33 @@ The narrator is a swappable script. `private/story.js` holds the one told by a r
 | `src/branches.js` | Where limbs hang over the trail, and the line each runner and you take past them |
 | `src/creatures.js`, `sound.js` | Birds and turtle, all sound |
 | `src/story.js` | Everything the narrator says, with club moments filled in through `src/asides.js` |
-| `src/main.js` | Running, looking, radio, signs, photo mode |
+| `src/main.js` | Running, looking, radio, signs, side paths, photo mode, the last scene, and going from stretch to stretch |
+| `src/lap.js` | The list of stretches, distance and time of morning, who has which sign, where you left off |
+| `src/map.js`, `tools/map.py` | The map card and the map under Places, drawn from `data/map.json` |
+| `src/page.js`, `dom.js` | The page for each runner, the logbook, and small helpers for the page |
+| `tools/play.mjs` | Plays the whole lap in fast time and checks it |
 
 Units are metres. The origin is the timber bridge (-31.914825, 115.811812), +x is east, +z is south and y = 0 is
 the lake surface. The sun is placed from the date and time.
 
 `tools/bake.py <maps dir> <cup gpx>` needs the map layers and the recorded Cup track, which are not in this folder.
+
+## The lap
+
+`ORDER` in `src/world.js` is the running order. A stretch that has no data file is left out, and everything else follows: the map, the
+list of places, the signs and the test. One stretch is loaded at a time, always behind the map card, so nothing is ever seen loading.
+Everybody on the list needs a sign: `signs` in the stretch files has to add up to at least as many as `node build.mjs --club` counts.
+Give each stretch about five, 35 m apart or more. Your own is the first one past the paperbark tunnel, and whoever tells the story has the last.
+
+A lap in progress is kept in the browser (`lap-progress`) and offered again next time. Nothing leaves the page.
+
+```bash
+node tools/play.mjs                 # a member, the narrator and a guest, on a phone and on a desk, and every line at 320 dots wide
+node tools/play.mjs phone member --shots=/tmp/shots
+```
+
+It needs Playwright with Chromium, reads every sign, takes every side path, carries on after a reload, and plays the last scene. Any
+warning or error in the console fails it.
 
 ## Drawing it
 

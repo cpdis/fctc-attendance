@@ -1,8 +1,8 @@
 // The rest of Wednesday's bunch. Real body shapes, moving on a captured stride.
 import * as THREE from 'three'
-import {clamp, floor, lerp, smooth, trail} from './world.js'
+import {clamp, data, floor, lerp, smooth, trail} from './world.js'
 import {material, OUT} from './light.js'
-import {NB, Rig, geometry} from './people.js'
+import {NB, Rig, at as bone, geometry} from './people.js'
 import {Branches} from './branches.js'
 
 // Each has their own way of running (see STYLE in people.js), and `pace` is how quick their steps are.
@@ -29,6 +29,29 @@ export const runnerMaterial = (bones, look, tex) => material({uniforms: {bones: 
 // Soft shade under the feet.
 const BLOT = {}, blot = () => material({transparent: true, depthWrite: false, vertex: 'out vec2 vUv;void main(){vUv=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragment: 'in vec2 vUv;void main(){float r=length(vUv)*2.;outColor=vec4(0.,0.,0.,.5*pow(max(0.,1.-r),1.5));}'})
 
+/**
+ * A head torch, for the part of the lap that is run before the sun is up. It is a spark you see when they look your way, and a pool of
+ * light that goes along the ground ahead of them. The pool makes what is already there brighter, so the path shows through it.
+ */
+class Torch {
+  constructor(scene, strength = 1) {
+    const quad = Torch.geo ??= new THREE.PlaneGeometry(1, 1); this.at = new THREE.Vector3(); this.way = new THREE.Vector3(0, 0, 1); this.power = {value: 0}
+    this.spark = new THREE.Mesh(quad, material({uniforms: {at: {value: this.at}, power: this.power}, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+      vertex: 'uniform vec3 at;out vec2 vUv;void main(){vUv=uv*2.-1.;vec4 p=viewMatrix*vec4(at,1.);p.xy+=vUv*(.05+.022*-p.z);p.z+=.08;gl_Position=projectionMatrix*p;}',
+      fragment: 'in vec2 vUv;uniform float power;void main(){float r=length(vUv);if(r>1.)discard;float a=exp(-r*r*60.)*1.3+pow(1.-r,3.)*.28;outColor=vec4(vec3(1.,.97,.90)*a*power,0.);}'}))
+    this.pool = new THREE.Mesh(Torch.flat ??= new THREE.PlaneGeometry(1, 1, 1, 6).rotateX(-Math.PI / 2), material({uniforms: {power: {value: strength}}, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+      vertex: 'out vec2 vUv;void main(){vUv=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragment: 'in vec2 vUv;uniform float power;void main(){float r=length(vUv);if(r>1.)discard;float a=1.-r*r;outColor=vec4(vec3(1.,.96,.86)*(a*a*.42+exp(-r*r*7.)*.16)*power,0.);}'}))
+    for (const m of [this.spark, this.pool]) { m.frustumCulled = false; m.renderOrder = 6; scene.add(m) }
+  }
+  /** `at` is the lamp, `yaw` which way it points along the ground, and `eye` whoever is looking. */
+  shine(at, yaw, eye) {
+    this.at.copy(at); this.way.set(Math.sin(yaw), 0, Math.cos(yaw)); const d = 3.6, x = at.x + this.way.x * d, z = at.z + this.way.z * d, y = floor(x, z), near = floor(at.x + this.way.x * 1.6, at.z + this.way.z * 1.6), far = floor(at.x + this.way.x * 5.6, at.z + this.way.z * 5.6)
+    this.pool.position.set(x, y + .035, z); this.pool.rotation.set(Math.atan2(near - far, 4), yaw, 0, 'YXZ'); this.pool.scale.set(2.3, 1, 5)
+    const look = eye ? eye.clone().sub(at).normalize().dot(this.way) : 0; this.power.value = smooth(.05, .95, look)
+  }
+  see(on) { this.pool.visible = on; this.spark.visible = on && this.power.value > .01 }
+}
 class Runner {
   constructor(look, tex, scene, phase, lane, gap) {
     this.phase = phase; this.lane = lane; this.gap = gap; this.v = 0; this.yaw = null; this.look = 0; this.time = phase * 7; this.root = new THREE.Matrix4(); this.up = null
@@ -51,16 +74,33 @@ class Runner {
     this.blot.position.set(X, ground + .02, Z); this.blot.rotation.y = this.yaw; this.blot.scale.set(.75, 1, lerp(.7, 1.15, run))
   }
 }
+const LAMP = new THREE.Vector3()
+const RACE = 240 // metres from the end where they start to race
 export class Bunch {
-  constructor(tex, scene, mate) { this.list = LOOKS.map((l, i) => new Runner(l, tex, scene, i * .37, [-.55, .5, -.15][i], [15, 17.5, 23][i])); if (mate) this.list.push(new Runner(MATE, tex, scene, .2, .72, 5)) }
+  home = 1e9
+  constructor(tex, scene, mate) { this.list = LOOKS.map((l, i) => new Runner(l, tex, scene, i * .37, [-.55, .5, -.15][i], [15, 17.5, 23][i])); if (mate) this.list.push(new Runner(MATE, tex, scene, .2, .72, 5))
+    for (const i of [0, 2, 3]) if (this.list[i]) this.list[i].torch = new Torch(scene); this.torch = new Torch(scene, .6) }
+  /** They step out of the picture for the last scene. */
+  show(on) { for (const r of this.list) this.see(r, on); this.off = !on }
+  see(r, on) { if (r.mesh.visible !== on) r.mesh.visible = r.blot.visible = on }
+  /** Lights the torches while the sun is below the horizon. You carry one too: `me` is where your eyes are and `yaw` where you run. */
+  light(me, yaw) {
+    const dark = data.sun[1] < -.4 && !this.off
+    for (const {torch, mesh, rig, yaw: way} of this.list) if (torch) { if (dark && mesh.visible) torch.shine(LAMP.set(0, .115, .115).add(rig.rest[bone.Head]).applyMatrix4(rig.mats[bone.Head]), way, me); torch.see(dark && mesh.visible) }
+    if (dark) this.torch.shine(me, Math.PI - yaw); this.torch.power.value = 0; this.torch.see(dark)
+  }
   /** Each of them picks a line past the branches of this stretch. */
   learn(limbs) { const b = new Branches(limbs); this.mine = b.line(0, 1.78); for (const r of this.list) r.way = b.line(r.lane, r.rig.tall) }
-  /** They hold a gap ahead of you, slow down when you stop, and never vanish round every bend. */
+  /** They hold a gap ahead of you, slow down when you stop, and never vanish round every bend. Where there is a last scene, they race
+   *  each other to it: once `home` is a few hundred metres off they are away, and by the time you get there they are waiting for you. */
   update(dt, me, speed, limit, eye) {
+    if (this.off) return
     this.list.forEach((r, i) => {
-      const gap = this.s[i] - me, want = this.s[i] >= limit ? 0 : gap < r.gap * .55 ? Math.max(speed + 1.1, 3) : gap > r.gap * 1.9 ? 0 : speed > .3 ? Math.max(0, speed + (r.gap - gap) * .12) : gap < r.gap * 1.5 ? 2.6 : r.way.drop(this.s[i]) > .01 ? 1.6 : 0 // nobody stops halfway under a branch
+      const gap = this.s[i] - me, race = me > this.home - RACE, want = race ? Math.max(speed, 2.6) + 2.7 + r.pace * .8 : this.s[i] >= limit ? 0 : gap < r.gap * .55 ? Math.max(speed + 1.1, 3) : gap > r.gap * 1.9 ? 0 : speed > .3 ? Math.max(0, speed + (r.gap - gap) * .12) : gap < r.gap * 1.5 ? 2.6 : r.way.drop(this.s[i]) > .01 ? 1.6 : 0 // nobody stops halfway under a branch
+      if (race) this.see(r, r.mesh.visible && gap < 95 && this.s[i] < this.home - 30)
       r.v = lerp(r.v, want, 1 - Math.exp(-dt * 1.6)); if (r.v < .15 && !want) r.v = 0; this.s[i] += r.v * dt; r.pose(dt, this.s[i], eye)
     })
   }
-  place(me, eye) { this.s = this.list.map(r => { let s = me + r.gap; while (r.way.drop(s) > .01 && s < me + r.gap + 12) s += .5; return s }); this.list.forEach((r, i) => { r.v = 0; r.yaw = null; r.up = null; r.pose(.001, this.s[i], eye) }) }
+  place(me, eye) { if (!this.off) for (const r of this.list) this.see(r, me < this.home - RACE + 60)
+    this.s = this.list.map(r => { let s = me + r.gap; while (r.way.drop(s) > .01 && s < me + r.gap + 12) s += .5; return s }); this.list.forEach((r, i) => { r.v = 0; r.yaw = null; r.up = null; r.pose(.001, this.s[i], eye) }) }
 }

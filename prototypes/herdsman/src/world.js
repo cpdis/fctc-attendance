@@ -8,7 +8,9 @@ import hill from '../data/hill.json'
 import woods from '../data/woods.json'
 
 const FILES = {door, drain, hill, centre, woods, home}
-export const NAMES = Object.keys(FILES)
+export const NAMES = Object.keys(FILES), ORDER = ['door', 'drain', 'hill', 'centre', 'woods', 'home'].filter(n => FILES[n])
+/** What has to be known about a stretch before it is loaded: where it is, how far round the lap it starts, and its signs. */
+export const glance = name => { const d = JSON.parse(FILES[name]); return {start: d.start, end: d.end, lap: d.lap, signs: d.signs, centre: d.centre} }
 export const HALF = 260, SIZE = HALF * 2
 export const DECK = .74 // height of the boards of the timber bridge above the lake
 /** These change when another stretch is loaded. */
