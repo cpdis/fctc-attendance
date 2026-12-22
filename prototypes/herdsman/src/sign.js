@@ -7,8 +7,9 @@ import {pictureMaterial} from './solid.js'
 export const PINK = '#f0809a' // the club's pink, a shade lighter so it reads on dark timber
 const W = 1.16, H = .66, PX = 1200, PY = Math.round(PX * H / W)
 
+/** Routes a name into the board. With nobody to name, it waits for whoever joins next. */
 function board(g, person) {
-  const R = random(person.name.length * 97 + person.runs), grain = (n, lo, hi, a) => { for (let i = 0; i < n; i++) { const y = R() * PY, h = 1 + R() * R() * 5; g.strokeStyle = `rgba(${lo.map((v, k) => Math.round(v + (hi[k] - v) * R())).join()},${a * (.4 + R())})`; g.lineWidth = h; g.beginPath(); g.moveTo(-10, y); const b = (R() - .5) * 26; for (let x = 0; x <= PX; x += PX / 6) g.lineTo(x, y + Math.sin(x * .004 + i) * 5 + b * x / PX); g.stroke() } }
+  const R = random(person ? person.name.length * 97 + person.runs : 7), grain = (n, lo, hi, a) => { for (let i = 0; i < n; i++) { const y = R() * PY, h = 1 + R() * R() * 5; g.strokeStyle = `rgba(${lo.map((v, k) => Math.round(v + (hi[k] - v) * R())).join()},${a * (.4 + R())})`; g.lineWidth = h; g.beginPath(); g.moveTo(-10, y); const b = (R() - .5) * 26; for (let x = 0; x <= PX; x += PX / 6) g.lineTo(x, y + Math.sin(x * .004 + i) * 5 + b * x / PX); g.stroke() } }
   g.fillStyle = '#573629'; g.fillRect(0, 0, PX, PY)
   // Three boards, edge to edge.
   for (let k = 0; k < 3; k++) { g.fillStyle = `rgba(${[[122, 80, 62], [78, 46, 35], [104, 66, 50]][k].join()},.5)`; g.fillRect(0, k * PY / 3, PX, PY / 3) }
@@ -19,12 +20,14 @@ function board(g, person) {
     g.lineJoin = 'round'; g.strokeStyle = 'rgba(20,6,3,.9)'; g.lineWidth = 9; g.strokeText(text, x - 1.5, y - 4, max); g.strokeStyle = 'rgba(214,140,102,.5)'; g.lineWidth = 6; g.strokeText(text, x + 1.5, y + 4, max)
     g.fillStyle = fill; g.fillText(text, x, y, max)
   }
+  if (!person) { cut('Room for', PX / 2, PY * .46, '700 180px "National Park"', '#f0e6d0', 'center'); cut('one more', PX / 2, PY * .80, '700 180px "National Park"', PINK, 'center') } else {
   let size = 250; g.font = `700 ${size}px "National Park"`; while (g.measureText(person.call).width > PX - 200) { size -= 6; g.font = `700 ${size}px "National Park"` }
   cut(person.call, 92, PY * .50, `700 ${size}px "National Park"`, '#f0e6d0')
   cut(String(person.runs), 92, PY * .845, '700 190px "National Park"', PINK); g.font = '700 190px "National Park"'; const w = g.measureText(String(person.runs)).width
   cut(person.runs === 1 ? 'run' : 'runs', 92 + w + 26, PY * .845, '700 78px "National Park"', '#f0e6d0')
   cut(person.km.toLocaleString('en-AU') + ' km', PX - 92, PY * .845, '700 78px "National Park"', '#f0e6d0', 'right')
   cut('2026', PX - 92, PY * .175, '700 54px "National Park"', '#d9c6a6', 'right')
+  }
   for (const [x, y] of [[40, 46], [PX - 40, 46], [40, PY - 46], [PX - 40, PY - 46]]) { const q = g.createRadialGradient(x - 4, y - 4, 2, x, y, 16); q.addColorStop(0, '#cfcac0'); q.addColorStop(.7, '#7c766c'); q.addColorStop(1, '#1c0c07'); g.fillStyle = q; g.beginPath(); g.arc(x, y, 15, 0, 7); g.fill() }
   g.strokeStyle = 'rgba(20,7,4,.8)'; g.lineWidth = 12; g.strokeRect(0, 0, PX, PY)
 }

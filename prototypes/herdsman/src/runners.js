@@ -53,10 +53,13 @@ class Runner {
 }
 export class Bunch {
   constructor(tex, scene, mate) { this.list = LOOKS.map((l, i) => new Runner(l, tex, scene, i * .37, [-.55, .5, -.15][i], [15, 17.5, 23][i])); if (mate) this.list.push(new Runner(MATE, tex, scene, .2, .72, 5)) }
+  /** They step out of the picture for the last scene. */
+  show(on) { for (const r of this.list) r.mesh.visible = r.blot.visible = on; this.off = !on }
   /** Each of them picks a line past the branches of this stretch. */
   learn(limbs) { const b = new Branches(limbs); this.mine = b.line(0, 1.78); for (const r of this.list) r.way = b.line(r.lane, r.rig.tall) }
   /** They hold a gap ahead of you, slow down when you stop, and never vanish round every bend. */
   update(dt, me, speed, limit, eye) {
+    if (this.off) return
     this.list.forEach((r, i) => {
       const gap = this.s[i] - me, want = this.s[i] >= limit ? 0 : gap < r.gap * .55 ? Math.max(speed + 1.1, 3) : gap > r.gap * 1.9 ? 0 : speed > .3 ? Math.max(0, speed + (r.gap - gap) * .12) : gap < r.gap * 1.5 ? 2.6 : r.way.drop(this.s[i]) > .01 ? 1.6 : 0 // nobody stops halfway under a branch
       r.v = lerp(r.v, want, 1 - Math.exp(-dt * 1.6)); if (r.v < .15 && !want) r.v = 0; this.s[i] += r.v * dt; r.pose(dt, this.s[i], eye)

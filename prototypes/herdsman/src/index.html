@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>The Wednesday Lap</title>
-<meta name="claude:search" content="FCTC Herdsman Lake 3D run, first 500 metres past the timber bridge, runner signs and the logbook">
+<meta name="claude:search" content="FCTC Herdsman Lake 3D run, the whole Wednesday lap from the warehouse and back, with a sign for every runner">
 <meta name="theme-color" content="#11140f">
 </head>
 <body>
@@ -14,12 +14,12 @@
 <section id="title" aria-labelledby="name">
   <div class="mast">
     <h1 id="name">The Wednesday Lap</h1>
-    <p>Herdsman Lake, 14 October 2026, ten past six in the morning. The first 500 metres to try.</p>
+    <p>Herdsman Lake, half past five in the morning. Eight kilometres, then coffee.</p>
   </div>
   <div class="pick">
     <h2 id="who">Who’s running?</h2>
     <div id="names" role="radiogroup" aria-labelledby="who"></div>
-    <div class="go"><button id="start" class="main" disabled>Getting the trail ready</button><button id="guest" class="plain" disabled>I’m not on the list</button></div>
+    <div class="go"><button id="start" class="main" disabled>Pick a name</button><button id="over" class="plain" hidden>Start again</button><button id="guest" class="plain">I’m not on the list</button></div>
   </div>
 </section>
 
@@ -27,7 +27,7 @@
   <header>
     <div id="where"><b id="km"></b><span id="time"></span></div>
     <nav>
-      <button id="b-log" class="tool" aria-label="Places and radio"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.900-6.500 11-6.500 11z"/><circle cx="12" cy="10" r="2.300"/></svg></button>
+      <button id="b-log" class="tool" aria-label="Places"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.900-6.500 11-6.500 11z"/><circle cx="12" cy="10" r="2.300"/></svg></button>
       <button id="b-photo" class="tool" aria-label="Take a photo"><svg viewBox="0 0 24 24"><path d="M4 8h3.500l1.600-2.500h5.800L16.500 8H20v11H4z"/><circle cx="12" cy="13.200" r="3.400"/></svg></button>
       <button id="b-sound" class="tool" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 10v4h3.500L12 18V6L7.500 10z"/><path class="wave" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/><path class="cross" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
     </nav>
@@ -36,13 +36,17 @@
   <div id="low">
     <div id="pop" hidden><b id="teller"></b><p id="line" aria-live="polite"></p><div id="replies"></div></div>
     <div id="prompts"></div>
-    <div id="drive"><button id="pace" aria-label="Change pace"><b></b><span></span></button><button id="run" class="main"><span>Run</span></button></div>
+    <div id="drive"><button id="pace" aria-label="Change pace"><b></b><span></span></button><button id="run" class="main"><span>Run</span></button><button id="skip"><b>Skip</b><span></span></button></div>
     <p id="hint"></p>
   </div>
 </div>
 
 <aside id="book" hidden role="dialog" aria-modal="false" aria-labelledby="book-name"><button class="close" aria-label="Close">Close</button><div id="page"></div></aside>
-<aside id="log" hidden role="dialog" aria-labelledby="log-name"><button class="close" aria-label="Close">Close</button><h2 id="log-name">Places</h2><div id="places"></div><h2>On the radio</h2><div id="said"></div></aside>
+<aside id="log" hidden role="dialog" aria-labelledby="log-name"><div class="top"><h2 id="log-name">Places</h2><button class="close" aria-label="Close">Close</button></div>
+  <div id="chart" class="chart"></div>
+  <p id="tally"></p><div id="places"></div>
+  <h2>What you’ve heard</h2><div id="said"></div>
+  <button id="change" class="plain">Change runner</button></aside>
 
 <div id="camera" hidden>
   <div class="frame" aria-hidden="true"></div>
@@ -50,7 +54,9 @@
 </div>
 <div id="print" hidden role="dialog" aria-label="Your photo"><img alt=""><div class="row"><button id="p-save" class="main">Save photo</button><button id="p-close" class="plain">Close</button></div><p id="p-note"></p></div>
 
-<section id="end" hidden aria-labelledby="end-name"><h2 id="end-name">That’s the first 500 metres</h2><p id="end-text"></p><div class="row"><button id="again" class="main">Run it again</button><button id="end-hide" class="plain">Go to the bird hide</button><button id="end-look" class="plain">Stay and look around</button></div></section>
+<section id="end" hidden aria-labelledby="end-name"><h2 id="end-name">That’s the lap</h2><dl id="end-facts"></dl><div class="row"><button id="again" class="main">Run it again</button><button id="end-photo" class="plain">Take a photo</button><button id="end-look" class="plain">Stay a while</button></div></section>
+
+<div id="card" hidden role="status"><div class="chart"></div><div class="head"><h2></h2><p class="line"></p></div><div class="foot"><b class="far"></b><span class="when"></span></div></div>
 <p id="fail" hidden></p>
 <!-- script -->
 </body>

@@ -1,6 +1,18 @@
-// Every sound is made here as it plays: feet on sand and timber, wind, water, birds, frogs and the radio.
+// Every sound is made here as it plays: feet on sand, road and timber, wind, water, traffic, birds, frogs, coffee and the radio.
+// What you hear round the lap. `road` is the hum of the main roads, `cars` seconds between cars going past, `birds` how often each
+// one sings, `frogs` how loud the motorbike frogs are, `coffee` the machine and the crates at the end.
+const PLACES = {
+  door: {road: .9, cars: 9, birds: {magpie: 5, wagtail: 2, warbler: 0, coot: 0}, frogs: .1, pause: 3.4},
+  drain: {road: .30, cars: 26, birds: {warbler: 5, magpie: 2, wagtail: 2, coot: 2}, frogs: 1, pause: 1.2},
+  hill: {road: .42, cars: 18, birds: {magpie: 3, warbler: 3, wagtail: 3, coot: 1}, frogs: .7, pause: 1.6},
+  centre: {road: .22, cars: 34, birds: {coot: 4, warbler: 4, wagtail: 2, magpie: 2}, frogs: 1, pause: 1.3},
+  woods: {road: .12, cars: 60, birds: {warbler: 4, magpie: 3, wagtail: 3, coot: 2}, frogs: 1, pause: 1.2},
+  home: {road: .55, cars: 14, birds: {magpie: 4, wagtail: 3, warbler: 2, coot: 0}, frogs: .5, pause: 2, coffee: 1}
+}
 export class Sound {
-  constructor() { this.on = true; this.next = {bird: 2, frog: 5} }
+  constructor() { this.on = true; this.next = {bird: 2, frog: 5, car: 6, cup: 3}; this.here = PLACES.woods }
+  /** Which part of the lap you are on. */
+  place(id) { this.here = PLACES[id] ?? PLACES.woods; this.next.car = 3 + Math.random() * this.here.cars }
   start() {
     if (this.c) { this.c.resume?.(); return }
     const A = window.AudioContext || window.webkitAudioContext; if (!A) return
@@ -8,7 +20,7 @@ export class Sound {
     this.out = c.createGain(); this.out.gain.value = this.on ? .9 : 0; const k = c.createDynamicsCompressor(); this.out.connect(k).connect(c.destination)
     const ir = c.createBuffer(2, c.sampleRate * 1.1, c.sampleRate); for (let q = 0; q < 2; q++) { const a = ir.getChannelData(q); for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / a.length, 3.2) * (i < 900 ? i / 900 : 1) }
     this.wood = c.createConvolver(); this.wood.buffer = ir; const wet = c.createGain(); wet.gain.value = .5; this.wood.connect(wet).connect(this.out)
-    this.wind = this.bed(420, .5, 'lowpass'); this.leaves = this.bed(3600, .4, 'bandpass'); this.lap = this.bed(260, 1.2, 'bandpass'); this.wind.gain.value = .05; this.leaves.gain.value = .008
+    this.wind = this.bed(420, .5, 'lowpass'); this.leaves = this.bed(3600, .4, 'bandpass'); this.lap = this.bed(260, 1.2, 'bandpass'); this.road = this.bed(130, .4, 'lowpass'); this.tyres = this.bed(760, .5, 'bandpass'); this.steam = this.bed(5200, .7, 'highpass'); this.wind.gain.value = .05; this.leaves.gain.value = .008
   }
   bed(f, q, type) { const c = this.c, s = c.createBufferSource(), h = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; s.loop = true; h.type = type; h.frequency.value = f; h.Q.value = q; g.gain.value = 0; s.connect(h).connect(g).connect(this.out); s.start(0, Math.random() * 1.8); return g }
   mute(m) { this.on = !m; if (this.c) this.out.gain.setTargetAtTime(m ? 0 : .9, this.c.currentTime, .05) }
@@ -23,7 +35,8 @@ export class Sound {
   }
   step(kind, foot, speed) {
     if (!this.c || !this.on) return; const t = this.c.currentTime + .005, v = .5 + Math.min(1, speed / 5) * .5, pan = foot ? .16 : -.16, r = () => .88 + Math.random() * .24
-    if (kind === 'deck') { this.tone(t, .13, 118 * r(), 62, .34 * v, {pan, send: .35}); this.tone(t, .05, 290 * r(), 190, .13 * v, {type: 'triangle', pan, send: .3}); this.burst(t, .05, 1500 * r(), .7, .10 * v, 'bandpass', pan, .2) }
+    if (kind === 'road') { this.burst(t, .055, 900 * r(), .7, .22 * v, 'lowpass', pan); this.tone(t, .05, 150 * r(), 90, .10 * v, {pan, send: .1}); this.burst(t + .03, .04, 3200 * r(), .9, .035 * v, 'bandpass', pan) }
+    else if (kind === 'deck') { this.tone(t, .13, 118 * r(), 62, .34 * v, {pan, send: .35}); this.tone(t, .05, 290 * r(), 190, .13 * v, {type: 'triangle', pan, send: .3}); this.burst(t, .05, 1500 * r(), .7, .10 * v, 'bandpass', pan, .2) }
     else { this.burst(t, .10, 520 * r(), .6, .30 * v, 'lowpass', pan); this.burst(t + .012, .085, 2500 * r(), .8, .085 * v, 'bandpass', pan); this.burst(t + .05, .07, 4200 * r(), 1, .028 * v, 'bandpass', pan) }
   }
   radio(open = true) {
@@ -33,19 +46,37 @@ export class Sound {
   click() { if (this.c && this.on) { const t = this.c.currentTime; this.burst(t, .02, 3200, 2, .16); this.burst(t + .06, .03, 2100, 2, .13) } }
   page() { if (this.c && this.on) { const t = this.c.currentTime; this.burst(t, .22, 3400, .6, .05); this.burst(t + .09, .16, 5200, .7, .04) } }
   splash() { if (this.c && this.on) this.burst(this.c.currentTime, .3, 900, .6, .06) }
-  bird(near) {
-    const t = this.c.currentTime + .05, pan = Math.random() * 1.8 - .9, g = .012 + Math.random() * .016, k = Math.random(), o = {pan, send: 1.2, dry: .35}
-    if (k < .34) { let a = t; for (let i = 0; i < 4 + Math.random() * 4; i++) { const f = 2300 + Math.random() * 1500; this.tone(a, .07, f, f * (Math.random() < .5 ? 1.25 : .78), g, o); a += .09 + Math.random() * .05 } } // reed warbler, busy and close to the water
-    else if (k < .6) { let a = t; for (const [f, h, l] of [[1500, 1980, .16], [1980, 1700, .12], [1250, 2100, .22], [1720, 1320, .2]]) { this.tone(a, l, f, h, g * .9, {...o, mod: 31, depth: 70}); a += l * .8 } } // magpie, a slow warble
-    else if (k < .85) for (let i = 0; i < 3; i++) this.tone(t + i * .17, .06, 3600, 3100, g * .8, o) // wagtail chatter
-    else for (let i = 0; i < 2; i++) this.tone(t + i * .42, .24, 620, 540, g * .8, {...o, type: 'triangle', mod: 14, depth: 40}) // a coot or a swan, far off
+  bird(kind) {
+    const t = this.c.currentTime + .05, pan = Math.random() * 1.8 - .9, g = .012 + Math.random() * .016, o = {pan, send: 1.2, dry: .35}; let a = t
+    if (kind === 'warbler') for (let i = 0; i < 4 + Math.random() * 4; i++) { const f = 2300 + Math.random() * 1500; this.tone(a, .07, f, f * (Math.random() < .5 ? 1.25 : .78), g, o); a += .09 + Math.random() * .05 } // busy, and close to the water
+    else if (kind === 'magpie') for (const [f, h, l] of [[1500, 1980, .16], [1980, 1700, .12], [1250, 2100, .22], [1720, 1320, .2]]) { this.tone(a, l, f, h, g * .9, {...o, mod: 31, depth: 70}); a += l * .8 } // a slow warble
+    else if (kind === 'wagtail') for (let i = 0; i < 3; i++) this.tone(t + i * .17, .06, 3600, 3100, g * .8, o)
+    else for (let i = 0; i < 2; i++) this.tone(t + i * .42, .24, 620, 540, g * .8, {...o, type: 'triangle', mod: 14, depth: 40}) // a coot, far off
   }
+  /** Somebody else on their way to work. */
+  car(loud) {
+    const c = this.c, t = c.currentTime + .05, len = 5 + Math.random() * 2, s = c.createBufferSource(), h = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(), way = Math.random() < .5 ? 1 : -1; s.buffer = this.noise; s.loop = true; h.type = 'bandpass'; h.Q.value = .6
+    h.frequency.setValueAtTime(640, t); h.frequency.linearRampToValueAtTime(980, t + len * .48); h.frequency.linearRampToValueAtTime(520, t + len * .62); h.frequency.linearRampToValueAtTime(400, t + len); p.pan.setValueAtTime(-way * .8, t); p.pan.linearRampToValueAtTime(way * .8, t + len)
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.05 * loud, t + len * .5); g.gain.exponentialRampToValueAtTime(.0001, t + len); s.connect(h).connect(g).connect(p).connect(this.out); s.start(t, Math.random()); s.stop(t + len + .1)
+  }
+  /** Milk crates knocking together, a spoon in a cup, and now and then the steam wand. */
+  cup(near) {
+    const t = this.c.currentTime + .05, pan = Math.random() * 1.2 - .6, k = Math.random()
+    if (k < .4) for (let i = 0; i < 2 + Math.random() * 2; i++) { const a = t + i * (.09 + Math.random() * .1), f = 900 + Math.random() * 700; this.burst(a, .06, f, 6, .10 * near, 'bandpass', pan, .3); this.tone(a, .05, f * .5, f * .42, .03 * near, {type: 'triangle', pan, send: .2}) }
+    else if (k < .8) for (let i = 0; i < 3; i++) this.tone(t + i * .16, .22, 2900 + Math.random() * 60, 2880, .010 * near, {pan, send: .6})
+    else { this.steam.gain.setTargetAtTime(.022 * near, t, .12); this.steam.gain.setTargetAtTime(0, t + 1.6, .2) }
+  }
+  /** Two people in wet running shirts, slapping each other on the back. */
+  hug() { if (!this.c || !this.on) return; const t = this.c.currentTime + 2.6; this.burst(t - .5, .5, 700, .5, .06, 'lowpass'); for (const d of [0, .24, .48]) { this.burst(t + d, .09, 380, .8, .34, 'lowpass'); this.burst(t + d, .05, 1500, .8, .07) } }
   frog(near) { const t = this.c.currentTime + .05, pan = Math.random() * .8 - .4; for (let i = 0; i < 9; i++) { const f = 96 + i * 7; this.tone(t + i * .085, .06, f, f * 1.1, .05 * near, {type: 'sawtooth', pan, send: .5, dry: .5}) } } // motorbike frog, changing up a gear
-  update(dt, {water, frogs, wind}) {
-    if (!this.c) return; const t = this.c.currentTime
+  update(dt, {water, frogs, wind, road = 1, end = 0}) {
+    if (!this.c) return; const t = this.c.currentTime, {here, next} = this
     this.wind.gain.setTargetAtTime(.035 + wind * .05, t, .8); this.leaves.gain.setTargetAtTime(.004 + wind * .010, t, .6); this.lap.gain.setTargetAtTime(water * (.05 + .03 * Math.sin(t * 1.7)), t, .4)
+    this.road.gain.setTargetAtTime(here.road * road * .16, t, 1.2); this.tyres.gain.setTargetAtTime(here.road * road * .012, t, 1.2)
     if (!this.on) return
-    if ((this.next.bird -= dt) < 0) { this.next.bird = 1.2 + Math.random() * 4.5; this.bird() }
-    if ((this.next.frog -= dt) < 0) { this.next.frog = 3 + Math.random() * 6; if (frogs > .05) this.frog(frogs) }
+    if ((next.bird -= dt) < 0) { next.bird = here.pause * (.7 + Math.random() * 2.6); let k = Math.random() * Object.values(here.birds).reduce((s, v) => s + v); this.bird(Object.keys(here.birds).find(b => (k -= here.birds[b]) < 0)) }
+    if ((next.frog -= dt) < 0) { next.frog = 3 + Math.random() * 6; if (frogs * here.frogs > .05) this.frog(frogs * here.frogs) }
+    if ((next.car -= dt) < 0) { next.car = here.cars * (.5 + Math.random()); this.car(Math.min(1, here.road + .2) * road) }
+    if (end && (next.cup -= dt) < 0) { next.cup = 1.5 + Math.random() * 3; this.cup(end) }
   }
 }
