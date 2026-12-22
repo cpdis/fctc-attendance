@@ -116,9 +116,9 @@ const longWay = () => side.length > 40, sideSpeed = () => side.kind === 'hide' ?
 function turnOff() { run.route = 'side'; run.h = 0; run.dir = 1; run.mode = 'run'; blendFrom(.8); run.look = 0; go(true); prompts() }
 function arrive() { run.mode = 'there'; blendFrom(1.5); go(false); run.v = 0; run.look = 0; run.tilt = 0; if (mark(trip.been, side.kind)) say(arrived[side.kind]?.(me) ?? [], {now: true}); prompts() }
 function backToTrail() {
-  if (side.kind === 'hide' && !trip.book) { trip.book = true; say(leftBook(me), {now: true}) }
-  if (longWay()) { const v = speedOf(run.pace); black(() => { hush(); put(junction + 1, true); go(true); run.v = v }); return } // nobody wants to run the same boards twice
-  run.mode = 'run'; run.route = 'side'; run.dir = -1; run.h = side.length - 1; blendFrom(1.2); run.look = 0; go(true); prompts() }
+  const missed = side.kind === 'hide' && !trip.book ? leftBook(me) : []; if (missed.length) trip.book = true
+  if (longWay()) { const v = speedOf(run.pace); black(() => { hush(); put(junction + 1, true); go(true); run.v = v; say(missed) }); return } // nobody wants to run the same boards twice
+  say(missed, {now: missed.length > 0}); run.mode = 'run'; run.route = 'side'; run.dir = -1; run.h = side.length - 1; blendFrom(1.2); run.look = 0; go(true); prompts() }
 
 // ---------------------------------------------------------------- the last scene, and the end
 function lastScene() {

@@ -79,7 +79,7 @@ export const detour = {
 /** Called after you once you are on your way there. `at` is metres along the side path. */
 export const along = {
   mound: () => [{at: 16, say: ['Walk it if you like. Nobody’s looking. I’m looking.']}],
-  boardwalk: () => [{at: 14, say: ['Mind the boards. They talk.']}]
+  boardwalk: () => [{at: 14, say: ['It’s past the car park. Everything good is past a car park.']}, {at: 188, say: ['Mind the boards. They talk.']}]
 }
 export const arrived = {
   hide: () => ['I’m not there. I’m never there. Thermos should still be warm, but.', 'Have a look in the book. End of July.'],
