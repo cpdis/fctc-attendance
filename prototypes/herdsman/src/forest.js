@@ -54,8 +54,8 @@ export const leafMaterial = map => material({
     vec3 v=normalize(cameraPosition-vP),n=normalize(vN);float thru=uv.x<.5&&uv.y>.5?.15:.75;vL=lightOn(n,v,skyShare(vP,n,vS,thru),vS,sunlight1(vP),thru)+lamps(vP,n,thru);vH=hazeAt(vP);
     // Nothing hangs in the runner's face: the trail is kept trimmed to head height.
     vF=smoothstep(.7,1.9,length(vP-cameraPosition))*mix(1.,smoothstep(1.2,2.2,texture(tPlace,mapUV(vP)).r*12.75),smoothstep(3.6,2.7,vP.y));
-    // The dark inside of a billow goes before the leaves that hide it do.
-    vIn=dot(far,far)<1e-6?1.:0.;if(vIn>.5)vF=smoothstep(1.6,3.4,length(vP-cameraPosition))*mix(1.,smoothstep(1.9,3.4,texture(tPlace,mapUV(vP)).r*12.75),smoothstep(4.6,3.2,vP.y));
+    // The dark inside of a billow goes before the leaves that hide it do, up close and again where the picture takes over.
+    vIn=dot(far,far)<1e-6?1.:0.;if(vIn>.5)vF=smoothstep(1.6,3.4,length(vP-cameraPosition))*mix(1.,smoothstep(1.9,3.4,texture(tPlace,mapUV(vP)).r*12.75),smoothstep(4.6,3.2,vP.y))*(iB.z>.5?1.:smoothstep(FLAT.y+2.,FLAT.y,d));
     gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
   fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vF;flat in float vIn;uniform sampler2D map;
   void main(){if(vP.y<clipY)discard;
