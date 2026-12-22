@@ -25,6 +25,8 @@ The narrator is a swappable script. `private/story.js` holds the one told by a r
 | --- | --- |
 | `tools/club.js` | Each person's year, from `public/data/2026.csv` with the dashboard's own functions; 2025 counts towards milestones |
 | `tools/bake.py` | Ground, lake, path, trees, light and skyline, written to `data/stretch.json` |
+| `tools/looks.py` | What the buildings round the lake look like, read by eye: roofs, walls, heights, fences |
+| `tools/town.py` | The real buildings that show from each stretch, written to `data/town.json` |
 | `tools/textures.py` | Tints the source textures |
 | `tools/people.py`, `simplify.mjs` | The runners' bodies, clothes, hair and stride, written to `data/people.bin` |
 | `tools/seen.mjs` | Which distant trees can be seen from where, written to `data/seen.bin` |

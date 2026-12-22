@@ -9,6 +9,7 @@ import numpy as np
 from scipy import ndimage as nd
 from scipy.interpolate import splev, splprep
 from shapely.geometry import Polygon
+import looks
 from lake import (DATA, cup, features, heights, lifted, paint, png, satellite, smooth, sun, whole)
 from stretches import APPROACH, ASPHALT, CONCRETE, JOIN, RED, STRETCHES, WALK, clock
 
@@ -180,7 +181,7 @@ def bake(name, refs, gpx):
         c = e.mean(0) - [cx, cz]
         if len(e) < 4 or np.hypot(*c) > 800 or not Polygon(e).is_valid or Polygon(e).area < 24:
             continue
-        h = float(p.get('height') or 4.6 + (abs(int(c[0] * 7)) % 3) + (2.5 if Polygon(e).area > 500 else 0))
+        h = looks.top(*e.mean(0), Polygon(e).area, p.get('height'))
         if (np.abs(c) < HALF + 45).all():
             if not any(Polygon(e).intersects(Polygon(q)) for q in C.get('own', [])):
                 blocks.append((round(h, 1), Polygon(e).simplify(.4)))
