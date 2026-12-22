@@ -17,12 +17,12 @@ export class Lamps {
       const i0 = Math.floor((x - reach + HALF) / cell), j0 = Math.floor((z - reach + HALF) / cell), n = Math.ceil(reach * 2 / cell) + 1, tall = Math.max(1, y - height(clamp(x, -HALF, HALF), clamp(z, -HALF, HALF)))
       for (let j = Math.max(0, j0); j < Math.min(N, j0 + n); j++) for (let i = Math.max(0, i0); i < Math.min(N, i0 + n); i++) {
         const X = (i + .5) * cell - HALF, Z = (j + .5) * cell - HALF, dx = x - X, dz = z - Z, r2 = dx * dx + dz * dz, e = Math.pow(tall * tall / (r2 + tall * tall), 1.15) * smooth(reach, reach * .5, Math.sqrt(r2)), k = j * N + i, l = Math.hypot(dx, dz, tall), w = e * (col[0] + col[1] + col[2]); if (w <= 0) continue
-        for (let q = 0; q < 3; q++) c[k * 3 + q] += col[q] * e; way[k * 4] += dx / l * w; way[k * 4 + 1] += tall / l * w; way[k * 4 + 2] += dz / l * w; way[k * 4 + 3] = Math.max(way[k * 4 + 3], tall)
+        for (let q = 0; q < 3; q++) c[k * 3 + q] += col[q] * e; way[k * 4] += dx / l * w; way[k * 4 + 1] += tall / l * w; way[k * 4 + 2] += dz / l * w; way[k * 4 + 3] = Math.max(way[k * 4 + 3], y) // how high the lamp hangs: nothing above it is lit
       }
     }
     let most = 1e-4; for (const v of c) most = Math.max(most, v)
     const a = new Uint8Array(N * N * 4), b = new Uint8Array(N * N * 4)
-    for (let k = 0; k < N * N; k++) { const l = Math.hypot(way[k * 4], way[k * 4 + 1], way[k * 4 + 2]) || 1; for (let q = 0; q < 3; q++) { a[k * 4 + q] = Math.sqrt(c[k * 3 + q] / most) * 255; b[k * 4 + q] = (way[k * 4 + q] / l * .5 + .5) * 255 } a[k * 4 + 3] = 255; b[k * 4 + 3] = clamp(way[k * 4 + 3] / 16, 0, 1) * 255 }
+    for (let k = 0; k < N * N; k++) { const l = Math.hypot(way[k * 4], way[k * 4 + 1], way[k * 4 + 2]) || 1; for (let q = 0; q < 3; q++) { a[k * 4 + q] = Math.sqrt(c[k * 3 + q] / most) * 255; b[k * 4 + q] = (way[k * 4 + q] / l * .5 + .5) * 255 } a[k * 4 + 3] = 255; b[k * 4 + 3] = clamp(way[k * 4 + 3] / 24, 0, 1) * 255 }
     const sheet = px => { const t = new THREE.DataTexture(px, N, N, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t }
     this.sheets = list.length ? [sheet(a), sheet(b)] : []; U.lampOn.value = list.length ? most * this.on : 0; U.tLamp.value = this.sheets[0] ?? null; U.tLampTo.value = this.sheets[1] ?? null; U.torchOn.value = 0
     // The lamps themselves: a bright middle and a soft ring of light in the damp air. Never smaller than a pixel or so, so they do not blink.

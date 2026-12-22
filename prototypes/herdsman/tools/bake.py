@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 from scipy import ndimage as nd
 from scipy.interpolate import splev, splprep
+import shapely
 from shapely.geometry import Polygon
 import looks
 from lake import (DATA, cup, features, heights, lifted, paint, png, satellite, smooth, sun, whole)
@@ -171,19 +172,21 @@ def bake(name, refs, gpx):
         cloth = np.where((d < pave) & (d < 3.9) & ((d < .2) | (pave > .2)) | (d < 0), c, cloth).astype('uint8')
         pave = np.minimum(pave, d)
     for k, who, surface, e in roads:
-        if k in WIDTH and k not in C.get('no_roads', ()) and (k != 'cycleway' or 'paved' in str(surface)) and 'unpaved' not in str(surface):
+        if not C.get('drawn_roads') and k in WIDTH and k not in C.get('no_roads', ()) and (k != 'cycleway' or 'paved' in str(surface)) and 'unpaved' not in str(surface):
             lay(distance(e, gx, gz) - WIDTH[k] / 2, RED if k == 'cycleway' else ASPHALT)
     for c, shape, *w in C.get('pave', []):
         if w:
             lay(distance(np.array(shape, float), gx, gz) - w[0] / 2, c)
         else:
-            m = poly([shape])
-            lay(np.where(m, -1, 1) * distance(np.array([*shape, shape[0]], float), gx, gz), c)  # measured to the outline itself, so kerbs run smooth
+            lay(distance(np.array([*shape, shape[0]], float), gx, gz) * np.where(shapely.contains_xy(Polygon(shape), gx, gz), -1, 1), c)
+    for q in C.get('islands', []):  # beds and kerbed islands left out of the paving
+        q = np.array([*q, q[0]], float)
+        pave = np.maximum(pave, distance(q, gx, gz) * np.where(shapely.contains_xy(Polygon(q), gx, gz), 1, -1))
     # Sand does not run on beside a sealed path.
     dpath = np.where((pave > -.8) & (pave < 2.4), np.maximum(dpath, 1.9), dpath)
     flat = smooth(1.2, -.4, pave)
     ground = ground * (1 - flat) + nd.gaussian_filter(base, 4) * flat
-    ground = nd.gaussian_filter(ground, .7)
+    ground = nd.gaussian_filter(ground, .7) + C.get('kerb', 0) * smooth(-.3, .7, pave)
     blocks, far_blocks = [], []
     for p, e in features(maps, 'footprints.geojson'):
         c = e.mean(0) - [cx, cz]
@@ -191,7 +194,7 @@ def bake(name, refs, gpx):
             continue
         h = looks.top(*e.mean(0), Polygon(e).area, p.get('height'))
         if (np.abs(c) < HALF + 45).all():
-            if not any(Polygon(e).intersects(Polygon(q)) for q in C.get('own', [])):
+            if not any(Polygon(e).intersects(Polygon(q)) for _, q in C.get('own', [])):
                 blocks.append((round(h, 1), Polygon(e).simplify(.4)))
         elif Polygon(e).area > 60:
             r = np.array(Polygon(e).minimum_rotated_rectangle.exterior.coords)
@@ -199,7 +202,7 @@ def bake(name, refs, gpx):
             m = r[:4].mean(0) - [cx, cz]
             far_blocks.append((np.hypot(*c), [m[0] * 10, m[1] * 10, np.hypot(*u) * 10, np.hypot(*v) * 10, math.atan2(u[1], u[0]) * 1000, h * 10]))
     far_blocks = [r for _, r in sorted(far_blocks, key=lambda q: q[0])][:C.get('far_blocks', 700)]
-    solid = paint(N, 1, (cx, cz), [(list(q.exterior.coords), h) for h, q in blocks] + [(q, 7.) for q in C.get('own', [])], mode='F')
+    solid = paint(N, 1, (cx, cz), [(list(q.exterior.coords), h) for h, q in blocks] + [(q, h) for h, q in C.get('own', [])], mode='F')
 
     # ------------------------------------------------------------ light
     az, alt = C.get('sun') or (lambda q: (q[0], lifted(q[1])))(sun(clock(lap0 + (start + end) / 2)))
@@ -234,6 +237,9 @@ def bake(name, refs, gpx):
             w = v[1] * math.cos(math.radians(e)) * (1 if e < 60 else 1.2)
             sky += w * march(.4, v, int(17 / v[1] / 1.4) + 1, 1.4); weight += w
     sky /= weight
+    if solid.any():  # the outside of a wall sees what the ground in front of it sees
+        j_, i_ = nd.distance_transform_edt(solid > 0, return_distances=False, return_indices=True)
+        sky = sky[j_, i_]
 
     # ------------------------------------------------------------ trees
     trees, seen = [], {}
@@ -272,9 +278,12 @@ def bake(name, refs, gpx):
             k = 2
         if k == 2 and h > 5.5 and o[2] > .62:
             k = 3
-        if k > 1 and p < 5.5:  # their low limbs would lie across the trail
-            k = 0
-        add(x + cx, z + cz, min(17, max(2.6, h * rng.uniform(.82, 1.08))), k, r)
+        h = min(17, max(2.6, h * rng.uniform(.82, 1.08)))
+        if k > 1 and h * .48 + 1.2 > p:  # a dome is about as wide as it is tall: beside the path stands a tree with its crown up, or nothing
+            if h < 4.2:
+                continue
+            k = 1
+        add(x + cx, z + cz, h, k, r)
     # Farther off each tree is only a picture of itself.
     far = heights(-3200, 3200, -3200, 3200, 'canopy-far10.npy', step=5., how='max').astype(float) / 10
     fz, fx = np.where((far > 4.5) & (far == nd.maximum_filter(far, 3)))
@@ -340,7 +349,7 @@ def bake(name, refs, gpx):
         for v, ps in C.get('grass', []):
             lawn = np.where(poly(ps), v, lawn)
     lawn = lawn * (1 - long) * smooth(.6, -.6, bed)
-    lawn = lawn * smooth(3.4, 1.4, nd.gaussian_filter(chm, 1.5)) * smooth(.2, 1, wet) * smooth(1.2, 1.7, dpath)
+    lawn = lawn * smooth(3.4, 1.4, nd.gaussian_filter(chm, 1.5)) * smooth(.2, 1, wet) * np.maximum(smooth(1.2, 1.7, dpath), poly(C.get('unworn', [])))
     lawn = nd.gaussian_filter(lawn, 1)
 
     move = lambda e: [[round(float(x - cx), 2), round(float(z - cz), 2)] for x, z in e]
@@ -354,6 +363,8 @@ def bake(name, refs, gpx):
         decks=[{**d, 'points': move(d['points'])} for d in decks],
         green=C.get('green', 0), rough=C.get('rough', 0), eye=[round(float(v), 1) for v in eye - [cx, cz]], centre=[cx, cz],
         **{k: C[k] for k in ('straw', 'mist', 'haze', 'bare', 'swans', 'birds', 'gold', 'turf', 'limbs', 'edge', 'puddles', 'light', 'dim') if k in C},
+        # Buildings that a set draws by hand.
+        own=[move(q) for _, q in C.get('own', [])],
         roads=[[k, move(e)] for k, _, _, e in roads if k in ('primary', 'secondary', 'tertiary', 'residential', 'unclassified')],
         blocks=[[h, move(q.exterior.coords)] for h, q in blocks], props=C.get('props', []), horizon=horizon,
         trees=whole(trees * [50, 50, 100, 1]), far=dict(trees=whole(outside), blocks=whole(np.array(far_blocks)), kind=png(cells(kind * 100)), tone=png(tone)),

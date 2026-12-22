@@ -1,3 +1,4 @@
+import door from './door.js'
 import hill from './hill.js'
 import centre from './centre.js'
 import home from './home.js'
@@ -6,5 +7,4 @@ import home from './home.js'
 //   dress({here, shade, tex, forest, mirror, step}) → {targets: [{id, name, at, range, live}], update(t, dt, eye), nothing else}
 // `here` holds what is seen, `shade` holds simple shapes that throw shadows, both in metres from the middle of the stretch.
 
-
-export const SETS = {hill, centre, home}
+export const SETS = {door, hill, centre, home}

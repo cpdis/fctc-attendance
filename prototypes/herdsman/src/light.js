@@ -124,7 +124,7 @@ float skyShare(vec3 p,vec3 n,float ao,float thru){return pow(mix(skyVis(p),1.,th
 // Lamps and head torches. thru is how much of the light goes round or through, for leaves.
 vec3 lamps(vec3 p,vec3 n,float thru){
   vec3 c=vec3(0.);
-  if(lampOn>0.){vec2 uv=mapUV(p);vec3 a=texture(tLamp,uv).rgb;vec4 to=texture(tLampTo,uv);c+=a*a*lampOn*(1.-beyond(p))*mix(max(dot(n,normalize(to.xyz*2.-1.)),0.)*1.15+.06,.7,thru)*smoothstep(to.a*16.+2.2,to.a*16.+.4,p.y);}
+  if(lampOn>0.){vec2 uv=mapUV(p);vec3 a=texture(tLamp,uv).rgb;vec4 to=texture(tLampTo,uv);c+=a*a*lampOn*(1.-beyond(p))*mix(max(dot(n,normalize(to.xyz*2.-1.)),0.)*1.15+.06,.7,thru)*smoothstep(to.a*24.+2.2,to.a*24.+.4,p.y);}
   if(torchOn>0.)for(int i=0;i<${TORCHES};i++){if(float(i)>=torchOn)break;vec3 q=torch[i]-p;float l=length(q);if(l>24.)continue;q/=l;
     c+=vec3(1.,.96,.88)*torchPower*(smoothstep(.86,.99,dot(-q,torchWay[i]))+.05)*mix(max(dot(n,q),0.)*1.6,.8,thru)*smoothstep(24.,4.,l)*3./(1.4+l*.55);}
   return c;

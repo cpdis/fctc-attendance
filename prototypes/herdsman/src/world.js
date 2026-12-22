@@ -1,12 +1,13 @@
 // Place data for one stretch at a time, in metres. +x is east, +z is south, y = 0 is the lake, and the middle of the square is 0, 0.
 import * as THREE from 'three'
 import centre from '../data/centre.json'
+import door from '../data/door.json'
 import home from '../data/home.json'
 import drain from '../data/drain.json'
 import hill from '../data/hill.json'
 import woods from '../data/woods.json'
 
-const FILES = {drain, hill, centre, woods, home}
+const FILES = {door, drain, hill, centre, woods, home}
 export const NAMES = Object.keys(FILES)
 export const HALF = 260, SIZE = HALF * 2
 export const DECK = .74 // height of the boards of the timber bridge above the lake
@@ -46,8 +47,8 @@ export async function load(name) {
   data = JSON.parse(FILES[name]); const m = data.maps, [low, high] = data.range ?? [-2, 4], [p, l, s, k, c, g, q] = await Promise.all([m.place, m.ground, m.sun, m.kind, m.cloth, m.sown, m.pools].map(v => v && pixels(v)))
   START = data.start; END = data.end; BRIDGE = data.bridge ?? null; trail = track(data.path); side = data.side ? {...track(data.side.path), ...data.side, path: undefined} : null; seasonSun = compass(...data.sun)
   decks = (BRIDGE ? [{points: [[BRIDGE.x0, BRIDGE.z], [BRIDGE.x1, BRIDGE.z]], width: BRIDGE.width, y: DECK}] : []).concat(data.decks ?? [])
-  place = p; kind = k; sown = g; if (k) for (let i = 0; i < k.length; i += 4) k[i + 3] = c[i]
-  for (let i = 0; i < p.length; i += 4) p[i + 3] = q ? q[i] : 0 // where water stands after rain
+  place = p; kind = k; sown = g; for (let i = 0; i < p.length; i += 4) p[i + 3] = q ? q[i] : 0 // where water stands after rain
+  if (k) for (let i = 0; i < k.length; i += 4) k[i + 3] = c[i] // what the paving is made of
   land = new Float32Array(SIZE * SIZE)
   for (let i = 0; i < land.length; i++) land[i] = (l[i * 4] * 256 + l[i * 4 + 1]) / 65535 * (high - low) + low
   embank(); for (const t of Object.values(maps)) t.dispose()
