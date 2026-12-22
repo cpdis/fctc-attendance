@@ -77,7 +77,7 @@ const barsMaterial = () => material({
       vec3 up=vec3(0.,1.,0.),along=normalize(cross(up,n));float side=max(.12,sqrt(1.-pow(dot(d,along),2.)/max(1e-4,1.-d.y*d.y)));
       if(vK<.5){a=bars(vUv.x,.108,.0085,side,o);n=normalize(n*sqrt(max(.0,1.-o*o))+along*o);}
       else{float b;a=bars(vUv.x+vUv.y,.075,.0019,.75,o);b=bars(vUv.x-vUv.y,.075,.0019,.75,p);a=a+b-a*b;}
-      a+=(hash1(gl_FragCoord.xy+fract(time)*61.)-.5)*.16*step(.02,a);if(a<.06)discard;vec3 col=shade(vC,n,vP,1.,0.,.3);col=hazed(col,vP);outColor=vec4(film(col),clamp(a,0.,1.));}`
+      a+=(hash1(gl_FragCoord.xy)-.5)*.16*step(.02,a);if(a<.06)discard;vec3 col=shade(vC,n,vP,1.,0.,.3);col=hazed(col,vP);outColor=vec4(film(col),clamp(a,0.,1.));}`
 })
 /** Green weed that floats in from the edges and gathers along the boards. */
 const weedMaterial = () => material({
@@ -210,10 +210,10 @@ export default function dress({here, shade, tex, forest, mirror}) {
   const blue = decks.find(d => d.kind === 'blue'), [P0, P1] = blue.points, len = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]), navy = [.012, .020, .046], C = new Timber(), way = Math.atan2(P1[1] - P0[1], P1[0] - P0[0]) / rad, over = frame(P0[0] + cx, P0[1] + cz, way, blue.y), e = blue.width / 2 + .03
   for (let a = .07, R = random(4); a < len; a += .145) { const h = -.02 + (R() - .5) * .004; C.beam(over(a, h, -e + .02), over(a, h, e - .02), .138, .04) } add(C.geometry(), wood([1.0, 1.06, 1.10]))
   for (const s of [-1, 1]) {
-    const b = s * (e + .05); B.box(over, -.35, len + .35, -.36, -.03, b - .05, b + .05, navy).box(over, 0, len, .07, .11, b - .02, b + .02, navy).bar(over(-.05, 1.19, b), over(len + .05, 1.19, b), .032, .032, navy)
+    const b = s * (e + .05); B.box(over, -.12, len + .12, -.36, -.03, b - .05, b + .05, navy).box(over, 0, len, .07, .11, b - .02, b + .02, navy).bar(over(-.05, 1.19, b), over(len + .05, 1.19, b), .032, .032, navy)
     const n = 6; for (let i = 0; i <= n; i++) { const a = lerp(.03, len - .03, i / n); B.box(over, a - .027, a + .027, -.2, 1.17, b - .027, b + .027, navy) } D.face([over(0, .11, b), over(len, .11, b), over(len, 1.17, b), over(0, 1.17, b)], navy, 0)
   }
-  for (const a of [-.2, len + .2]) B.box(over, a - .28, a + .28, -1.5, -.06, -e - .25, e + .25, [.30, .29, .26], STONE)
+  for (const a of [-.16, len + .16]) B.box(over, a - .28, a + .28, -1.5, -.14, -e - .12, e + .12, [.30, .29, .26], STONE)
   // Three round posts keep cars off the bridge, and a tilted board tells you about the lake.
   const pine = new Timber(), stub = (x, z, h = .75, r = .085, tone = 1) => { const [X, Z] = w(x, z), y = height(X, Z); pine.post(X, Z, y - .3, y + h, r, tone * (.9 + .2 * noise(X * 3, Z * 3))) }
   for (const x of [-711.6, -710.1, -708.6]) stub(x, 1651.9)
@@ -254,7 +254,7 @@ export default function dress({here, shade, tex, forest, mirror}) {
 
   // ------------------------------------------------ the car park
   const white = [.52, .52, .50], yellow = [.55, .38, .06], line = (x0, z0, x1, z1, wide = .09, tone = white) => { // paint follows the ground, a metre at a time
-    const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(l)), a = -(z1 - z0) / l * wide / 2, b = (x1 - x0) / l * wide / 2, q = (t, s) => { const [X, Z] = w(lerp(x0, x1, t) + a * s, lerp(z0, z1, t) + b * s); return [X, height(X, Z) + .016, Z] }
+    const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(l)), a = -(z1 - z0) / l * wide / 2, b = (x1 - x0) / l * wide / 2, q = (t, s) => { const [X, Z] = w(lerp(x0, x1, t) + a * s, lerp(z0, z1, t) + b * s); return [X, height(X, Z) + .03, Z] }
     for (let i = 0; i < n; i++) B.face([q(i / n, 1), q((i + 1) / n, 1), q((i + 1) / n, -1), q(i / n, -1)], tone, PAINT) }
   const bays = (x0, z0, x1, z1, deep, gap = () => false) => { // along the outer kerb, with the stops set in from it
     const l = Math.hypot(x1 - x0, z1 - z0), n = Math.round(l / 2.65), ux = (x1 - x0) / l, uz = (z1 - z0) / l, nx = -uz * deep, nz = ux * deep, s = l / n
@@ -263,7 +263,7 @@ export default function dress({here, shade, tex, forest, mirror}) {
   const across = (x, z) => { const [X, Z] = w(x, z); for (let i = 0; i < 60; i++) { const [a, b] = side.at(i); if (Math.hypot(a - X, b - Z) < 1.9) return true } return false }
   bays(-667.4, 1604.2, -655.6, 1599.2, 5, across); bays(-654.2, 1599, -641, 1600.8, 5, across); bays(-677, 1613.6, -668.4, 1604.3, 5, across); bays(-638.4, 1602.6, -633.2, 1610.4, 5, across)
   // The bay by the path is painted blue, for whoever needs the shortest way in.
-  { const f = frame(-651.1, 1602.2, 8), q = (a0, a1, b0, b1, t) => B.face([[a0, .018, b1], [a1, .018, b1], [a1, .018, b0], [a0, .018, b0]].map(v => { const p = f(...v), y = height(p[0], p[2]); return [p[0], y + v[1], p[2]] }), t, PAINT); q(-.75, .75, -.75, .75, [.02, .09, .30]) }
+  { const f = frame(-651.1, 1602.2, 8), q = (a0, a1, b0, b1, t) => B.face([[a0, .032, b1], [a1, .032, b1], [a1, .032, b0], [a0, .032, b0]].map(v => { const p = f(...v), y = height(p[0], p[2]); return [p[0], y + v[1], p[2]] }), t, PAINT); q(-.75, .75, -.75, .75, [.02, .09, .30]) }
   const arrow = (x, z, turn) => { const c = Math.cos(turn * rad), s = Math.sin(turn * rad), p = (a, b) => [x + a * c - b * s, z + a * s + b * c]; line(...p(-1.2, 0), ...p(.4, 0), .14); for (const k of [-1, 1]) line(...p(1.0, 0), ...p(.25, .42 * k), .15) }
   arrow(-646.5, 1609.6, 184); arrow(-663.5, 1611.6, 148); arrow(-674.5, 1622.6, 128); arrow(-635.4, 1617.6, 252); { const t = [[-642.4, 1610.4], [-637.2, 1609.4], [-638.4, 1614.6]]; t.forEach((p, i) => line(...p, ...t[(i + 1) % 3], .1)); for (const k of [.25, .5, .75]) line(lerp(t[0][0], t[1][0], k), lerp(t[0][1], t[1][1], k), lerp(t[0][0], t[2][0], k), lerp(t[0][1], t[2][1], k), .1) }
   for (let i = 0; i < 7; i++) line(-688.4 + i * 1.0, 1634.6 - i * 1.78, -687.2 + i * 1.0, 1636.4 - i * 1.78, .1, yellow); line(-688.6, 1634.2, -681.6, 1621.7, .1, yellow)
@@ -291,11 +291,11 @@ export default function dress({here, shade, tex, forest, mirror}) {
   const float = {uniforms: {clipY: {value: 0}}}, feather = solidMaterial(.1, float), targets = []
   const [eb, en] = egretShape(), wade = shallows(222, side.length - 6) ?? {p: V(40, 0, -80), turn: 0}, egret = new THREE.Group(), neck = new THREE.Mesh(en, feather); egret.add(new THREE.Mesh(eb, feather), neck); neck.position.set(0, .595, .15); egret.position.copy(wade.p).setY(-.10); for (const m of egret.children) m.layers.enable(mirror); here.add(egret)
   targets.push({id: 'egret', name: 'Great egret', at: () => egret.position.clone().setY(.6), range: 16, live: () => true})
-  const duck = new THREE.Mesh(muskDuckShape(), solidMaterial(.2, float)); duck.layers.enable(mirror); here.add(duck); let under = false
+  const duck = new THREE.Mesh(muskDuckShape(), solidMaterial(.2, float)); duck.layers.enable(mirror); here.add(duck); let under = false, gaze = null
   targets.push({id: 'muskduck', name: 'Musk duck', at: () => duck.position, range: 26, live: () => !under})
   const roost = perch(forest); if (roost) {
     const bird = new THREE.Mesh(frogmouthShape(), barky()); bird.position.copy(roost.p); bird.rotation.set(-.10, roost.turn, .06, 'YXZ'); bird.scale.setScalar(1.12); here.add(bird)
-    const eyes = new Solid(); for (const s of [-1, 1]) eyes.ball(s * .044, .362, .072, .010, .007, .008, [.85, .42, .04], 5, 8).ball(s * .046, .362, .078, .0045, .0055, .004, [.01, .01, .01], 4, 6); const eye = new THREE.Mesh(eyes.geometry(), solidMaterial(.7)); bird.add(eye); dress.eye = eye
+    const eyes = new Solid(); for (const s of [-1, 1]) eyes.ball(s * .044, .362, .072, .010, .007, .008, [.85, .42, .04], 5, 8).ball(s * .046, .362, .078, .0045, .0055, .004, [.01, .01, .01], 4, 6); gaze = new THREE.Mesh(eyes.geometry(), solidMaterial(.7)); bird.add(gaze)
     targets.push({id: 'frogmouth', name: 'Tawny frogmouth', at: () => roost.p, range: 11, live: () => true})
   }
   let alert = 0, lid = 0
@@ -308,7 +308,7 @@ export default function dress({here, shade, tex, forest, mirror}) {
       // The musk duck idles round the open pool. It slips under without a splash and comes up somewhere else.
       const c = t % 34, dive = smooth(20, 21.2, c) - smooth(27, 28, c), a = t * .055 + Math.floor((t + 10) / 34) * 1.9, x = 71.2 + Math.cos(a) * 4.6, z = -131.4 + Math.sin(a) * 2.1; under = dive > .5
       duck.position.set(x, -.018 + Math.sin(t * 1.7) * .005 - dive * .42, z); duck.rotation.set(dive * .8, Math.atan2(-Math.sin(a) * 4.6, Math.cos(a) * 2.1), 0, 'YXZ'); duck.visible = dive < .98
-      if (dress.eye && roost) { const n = from.distanceTo(roost.p); lid += (smooth(7, 4.5, n) * smooth(.35, .5, noise(t * .4, 2)) - lid) * (1 - Math.exp(-dt * 5)); dress.eye.scale.set(1, 1, 1); dress.eye.visible = lid > .06; dress.eye.scale.y = Math.max(.05, lid); dress.eye.position.y = .362 * (1 - dress.eye.scale.y) }
+      if (gaze) { const n = from.distanceTo(roost.p); lid += (smooth(7, 4.5, n) * smooth(.35, .5, noise(t * .4, 2)) - lid) * (1 - Math.exp(-dt * 5)); gaze.visible = lid > .06; gaze.scale.y = Math.max(.05, lid); gaze.position.y = .362 * (1 - gaze.scale.y) }
     }
   }
 }
