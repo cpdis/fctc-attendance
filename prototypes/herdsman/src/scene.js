@@ -6,8 +6,9 @@ import {Lamps} from './lamps.js'
 import {Forest} from './forest.js'
 import {floorTexture, ground, reedBed, trackTexture, water} from './ground.js'
 import {Scatter} from './plants.js'
-import {sky, town, treeline} from './scenery.js'
-import {city, farLand, farTown, farTrees} from './far.js'
+import {sky, town} from './scenery.js'
+import {unfold} from './beyond.js'
+import {city, farCrowns, farHomes, farLand, farTrees, poles} from './far.js'
 import {bridge} from './bridge.js'
 import {Sign, signSpot} from './sign.js'
 import {birdHide, lakeSide} from './hide.js'
@@ -50,7 +51,7 @@ export async function createScene(canvas, {quality = 1, progress = () => {}} = {
   }
   async function show(name, told = () => {}) {
     tell = told; if (set) strike(); const here = new THREE.Group(), shade = new THREE.Group(); scene.add(here); shadow.scene.add(shade); set = {here, shade}
-    await step(.35, 'Reading the map'); await W.load(name); const {data, side, trail} = W, spots = data.signs.map(signSpot), hide = side?.kind === 'hide', nook = hide ? lakeSide() : null
+    await step(.35, 'Reading the map'); await Promise.all([W.load(name), unfold()]); const {data, side, trail} = W, spots = data.signs.map(signSpot), hide = side?.kind === 'hide', nook = hide ? lakeSide() : null
     const list = W.trees().filter(t => { // keep trunks out of signs, the hide and the view from it
       if (W.pathDistance(t.x, t.z) < 1.95) return false
       if (spots.some(p => Math.hypot(t.x - p.x, t.z - p.z) < 1.9)) return false
@@ -58,8 +59,8 @@ export async function createScene(canvas, {quality = 1, progress = () => {}} = {
       if (side) for (let i = 0; i < side.length; i += 2) { const [x, z] = side.at(i); if (Math.hypot(t.x - x, t.z - z) < 1.9) return false } return true
     }); W.buildCover(list); bindMaps()
     const along = []; for (const line of side ? [trail, side] : [trail]) for (let i = 0; i <= line.length; i += 2) along.push(line.at(i))
-    shadow.fit(along); forest.plant(list, data.far ? farTrees() : [])
-    await step(.5, 'Laying the trail'); treeline(here, MIRROR); town(here); if (data.far) { await farLand(here, MIRROR); farTown(here); city(here, MIRROR) } ground(tex, here, MIRROR)
+    shadow.fit(along); forest.plant(list, farTrees())
+    await step(.5, 'Laying the trail'); town(here); farLand(here, MIRROR); farCrowns(here, MIRROR); farHomes(here, MIRROR); city(here, MIRROR); poles(here, MIRROR); ground(tex, here, MIRROR)
     await step(.6, 'Planting the reeds'); reedBed(here, MIRROR); set.scatter = new Scatter(tex, here, MIRROR, shade)
     await step(.7, 'Building the bridge'); if (W.BRIDGE) bridge(tex, here, shade, forest)
     set.hide = hide ? birdHide(tex, here, shade) : null; set.signs = data.signs.map(p => new Sign(p, tex, here, shade)); set.creatures = new Creatures(here, MIRROR, nook ?? data.swans ?? null); set.dress = SETS[name]?.({here, shade, tex, forest, mirror: MIRROR, step}) ?? null; bunch.learn(forest.limbs())

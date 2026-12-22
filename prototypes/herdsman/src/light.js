@@ -102,9 +102,10 @@ float sunlight1(vec3 p){
 vec4 hazeAt(vec3 p){
   vec3 d=p-cameraPosition;float l=length(d);d/=max(l,.001);
   // A thin layer of morning mist sits on the water and the reed beds, and clears within the trees.
-  float open=1.-.75*smoothstep(3.,9.,texture(tPlace,mapUV(p)).g*25.5);
+  float open=max(beyond(p),1.-.75*smoothstep(3.,9.,texture(tPlace,mapUV(p)).g*25.5));
   float low=exp(-max(p.y,0.)*.28)*mist*open;
-  float f=1.-exp(-l*(haze+low*haze*1.9)*(l/(l+22.)));
+  // The damp air of the morning lies over the lake. Past a few hundred metres the air is as clear as it is in spring, so the hills and the city show.
+  float damp=320.*(1.-exp(-l/320.))*(l/(l+22.));float f=1.-exp(-damp*(haze+low*haze*1.9)-l*.00006);
   return vec4(skyBase(normalize(vec3(d.x,max(d.y,.015),d.z)))*mix(.30,.92,open),f);
 }
 vec3 hazed(vec3 c,vec3 p){vec4 h=hazeAt(p);return mix(c,h.rgb,h.a);}
