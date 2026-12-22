@@ -1,4 +1,4 @@
-// The Wednesday Lap, first stretch: controls, prompts, signs, Pop's radio, the logbook and the camera.
+// The Wednesday Lap, first stretch: controls, prompts, signs, the narrator, the logbook and the camera.
 import * as THREE from 'three'
 import css from './style.css'
 import np500 from '@fontsource/national-park/files/national-park-latin-500-normal.woff2'
@@ -7,7 +7,7 @@ import hand from '@fontsource/reenie-beanie/files/reenie-beanie-latin-400-normal
 import {createScene} from './scene.js'
 import {BRIDGE_S, END, START, canopy, clamp, data, floor, height, hide, lerp, onDeck, random, smooth, trail, wet} from './world.js'
 import {Sound} from './sound.js'
-import {CALLS, afterBook, atSign, callOf, club, day, inHide, leftBook, list, month, results, script, spotted} from './story.js'
+import {CALLS, afterBook, atSign, book, callOf, club, day, inHide, inPerson, leftBook, list, month, results, script, spotted, who} from './story.js'
 
 const face = (f, w, d) => `@font-face{font-family:"${f}";font-weight:${w};font-display:block;src:url(data:font/woff2;base64,${d}) format("woff2")}`
 document.head.append(Object.assign(document.createElement('style'), {textContent: face('National Park', 500, np500) + face('National Park', 700, np700) + face('Reenie Beanie', 400, hand) + css}))
@@ -23,19 +23,20 @@ let world, me = null, mate, lines = [], ready = false
 const run = {mode: 'title', s: START, v: 0, go: false, held: false, pace: 1, route: 'trail', h: 0, dir: 1, phase: 0, foot: 0, head: 0, look: 0, tilt: 0, touched: -9, blend: null, time: 0, moving: 0, clock: 0, seen: new Set(), read: new Set(), visited: false, book: false}
 const junction = (() => { let best = 1e9, s = 0; const [x, z] = hide.at(0); for (let i = START; i < END; i++) { const p = trail.at(i), d = Math.hypot(p[0] - x, p[1] - z); if (d < best) { best = d; s = i } } return s })()
 
-// ---------------------------------------------------------------- Pop on the radio
+// ---------------------------------------------------------------- the narrator, on the radio or running with you
 const radio = {queue: [], until: 0, open: false, asked: null, said: []}
 function say(texts, {now = false} = {}) { if (now) { radio.queue.length = 0; radio.until = 0 } radio.queue.push(...[].concat(texts).map(t => typeof t === 'string' ? {text: t} : t)) }
+const crackle = on => { if (!inPerson) sound.radio(on) }
 function speak(dt) {
   if (radio.asked) return
   radio.until -= dt; if (radio.until > 0) return
   const n = radio.queue.shift()
-  if (!n) { if (radio.open) { radio.open = false; sound.radio(false); $('pop').hidden = true } return }
-  if (!radio.open) sound.radio(true)
+  if (!n) { if (radio.open) { radio.open = false; crackle(false); $('pop').hidden = true } return }
+  if (!radio.open) crackle(true)
   radio.open = true; $('pop').hidden = false; $('line').textContent = n.text; $('replies').textContent = ''; radio.said.push([n.text, false]); radio.until = 1.7 + n.text.length / 15
   if (n.replies) { radio.asked = n; radio.left = 26; for (const r of n.replies) { const b = el('button', r.text); b.addEventListener('click', () => answer(r)); $('replies').append(b) } }
 }
-function answer(r) { radio.asked = null; $('replies').textContent = ''; radio.until = 0; if (r) { radio.said.push([r.text, true]); radio.queue.unshift(...r.say.map(t => ({text: t}))); sound.radio(true) } }
+function answer(r) { radio.asked = null; $('replies').textContent = ''; radio.until = 0; if (r) { radio.said.push([r.text, true]); radio.queue.unshift(...r.say.map(t => ({text: t}))); crackle(true) } }
 
 // ---------------------------------------------------------------- the logbook page for one runner
 const tallies = n => { const d = el('div', null, 'tally'), NS = 'http://www.w3.org/2000/svg'; for (let left = n, k = 0; left > 0; left -= 5, k++) { const g = document.createElementNS(NS, 'svg'), c = Math.min(5, left), R = random(k * 7 + n); g.setAttribute('viewBox', '0 0 38 34'); g.setAttribute('aria-hidden', 'true'); let p = ''; for (let i = 0; i < Math.min(4, c); i++) p += `M${5 + i * 8 + R() * 2} ${6 + R() * 3}l${R() * 3 - 1.5} ${19 + R() * 4}`; if (c === 5) p += `M0 ${23 + R() * 4}L36 ${8 + R() * 4}`; const e = document.createElementNS(NS, 'path'); e.setAttribute('d', p); g.append(e); d.append(g) } return d }
@@ -56,12 +57,11 @@ function page(p, note) {
   root.append(dl); root.append(el('p', `Counted up to ${day(club.to)}.`))
 }
 function logbook() { // the page left open in the hide
-  const root = $('page'); root.textContent = ''; const h = el('h2', 'Wednesdays'); h.id = 'book-name'; root.append(h); const dl = el('dl')
-  const names = club.day.names.map(callOf)
-  for (const [t, ...d] of [[day(club.first.date), `${club.first.count} of them. Written to the council.`], ...club.quiet.map((d, i) => [day(d), i ? 'Nobody. Slept in.' : 'Nobody.']), [day(club.day.date ?? club.morning), `${club.day.count}. ${list(names)}.`], [day(club.big.date), `${club.big.count}. The most yet.`], ['So far', `${club.wednesdays} Wednesdays, ${day(club.first.date)} to ${day(club.to)}.`], ['30 December', '______________________']]) { const dd = el('dd'); dd.append(...d); dl.append(el('dt', t), dd) }
+  const root = $('page'), {title, rows} = book(); root.textContent = ''; const h = el('h2', title); h.id = 'book-name'; root.append(h); const dl = el('dl')
+  for (const [t, d] of rows) dl.append(el('dt', t), el('dd', d))
   root.append(dl)
 }
-function drawBook() { const c = world.hide.canvas, g = c.getContext('2d'), W = c.width, H = c.height; g.fillStyle = '#efe5cf'; g.fillRect(0, 0, W, H); g.strokeStyle = 'rgba(84,128,152,.45)'; g.lineWidth = 1.5; for (let y = 56; y < H; y += 34) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke() } const s = g.createLinearGradient(W / 2 - 50, 0, W / 2 + 50, 0); s.addColorStop(0, 'rgba(60,40,20,0)'); s.addColorStop(.5, 'rgba(60,40,20,.45)'); s.addColorStop(1, 'rgba(60,40,20,0)'); g.fillStyle = s; g.fillRect(0, 0, W, H); g.fillStyle = '#1d2f52'; g.font = '34px "Reenie Beanie"'; const rows = [day(club.first.date) + '   ' + club.first.count, ...club.quiet.map(d => day(d) + '   nobody'), ...club.day.names.map(callOf)]; rows.forEach((t, i) => g.fillText(t, i < 11 ? 34 : W / 2 + 40, 50 + (i % 11) * 34)); g.fillText(day(club.big.date) + '   ' + club.big.count, W / 2 + 40, 50 + 6 * 34); g.fillText('30 December', W / 2 + 40, 50 + 9 * 34); world.hide.book.material.refresh() }
+function drawBook() { const c = world.hide.canvas, g = c.getContext('2d'), W = c.width, H = c.height; g.fillStyle = '#efe5cf'; g.fillRect(0, 0, W, H); g.strokeStyle = 'rgba(84,128,152,.45)'; g.lineWidth = 1.5; for (let y = 56; y < H; y += 34) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke() } const s = g.createLinearGradient(W / 2 - 50, 0, W / 2 + 50, 0); s.addColorStop(0, 'rgba(60,40,20,0)'); s.addColorStop(.5, 'rgba(60,40,20,.45)'); s.addColorStop(1, 'rgba(60,40,20,0)'); g.fillStyle = s; g.fillRect(0, 0, W, H); g.fillStyle = '#1d2f52'; g.font = '34px "Reenie Beanie"'; const rows = [day(club.first.date) + '   ' + club.first.count, ...book().open, ...club.day.names.map(callOf)]; rows.forEach((t, i) => g.fillText(t, i < 11 ? 34 : W / 2 + 40, 50 + (i % 11) * 34)); g.fillText(day(club.big.date) + '   ' + club.big.count, W / 2 + 40, 50 + 6 * 34); g.fillText('30 December', W / 2 + 40, 50 + 9 * 34); world.hide.book.material.refresh() }
 
 // ---------------------------------------------------------------- moving about
 const cam = {p: new THREE.Vector3(), yaw: 0, pitch: 0}
@@ -69,11 +69,11 @@ const blendFrom = T => { run.blend = {p: world.camera.position.clone(), yaw: cam
 function go(on) { run.go = on; $('run').setAttribute('aria-pressed', on); $('run').firstChild.textContent = on ? 'Stop' : 'Run'; if (on) $('hint').textContent = run.hinted ? '' : touch ? 'Drag anywhere to look around.' : 'Drag to look around. Space stops and starts.', setTimeout(() => { run.hinted = true; $('hint').textContent = '' }, 6000) }
 const jump = s => { $('fade').classList.remove('off'); setTimeout(() => { leave(); run.route = 'trail'; run.mode = 'run'; run.s = s; run.v = 0; run.head = trail.heading(s + 3); run.look = run.tilt = 0; run.blend = null; world.bunch.place(s); go(false); for (const l of lines) if (l.at + START < s - 1) l.done = true; radio.queue.length = 0; prompts(); setTimeout(() => $('fade').classList.add('off'), 160) }, calm ? 10 : 460) }
 function leave() { $('book').hidden = true; $('log').hidden = true; $('end').hidden = true; run.sign = null; run.ending = 0 }
-function openSign(sign) { blendFrom(1.1); run.mode = 'sign'; run.sign = sign; go(false); const mine = sign.person === me, note = atSign(sign.person, mine, me); page(sign.person, note); $('book').hidden = false; $('book').scrollTop = 0; sound.page(); if (!run.read.has(sign)) { run.read.add(sign); radio.said.push(...note.map(t => [t, false])); sound.radio(true) } prompts() }
+function openSign(sign) { blendFrom(1.1); run.mode = 'sign'; run.sign = sign; go(false); const mine = sign.person === me, note = atSign(sign.person, mine, me); page(sign.person, note); $('book').hidden = false; $('book').scrollTop = 0; sound.page(); if (!run.read.has(sign)) { run.read.add(sign); radio.said.push(...note.map(t => [t, false])); crackle(true) } prompts() }
 function closeBook() { if (run.mode === 'sign') { blendFrom(.9); run.mode = 'run'; run.sign = null } $('book').hidden = true; sound.page(); if (run.mode === 'hide' && !run.book) { run.book = true; say(afterBook(me), {now: true}) } prompts(); canvas.focus({preventScroll: true}) }
 function toHide() { run.route = 'hide'; run.h = 0; run.dir = 1; run.mode = 'run'; blendFrom(.8); run.look = 0; go(true); prompts() }
-function arrive() { run.mode = 'hide'; blendFrom(1.5); go(false); run.v = 0; run.look = 0; run.tilt = 0; if (!run.visited) { run.visited = true; say(inHide, {now: true}) } prompts() }
-function backToTrail() { if (!run.book) { run.book = true; say(leftBook, {now: true}) } run.mode = 'run'; run.route = 'hide'; run.dir = -1; run.h = hide.length - 1; blendFrom(1.2); run.look = 0; go(true); prompts() }
+function arrive() { run.mode = 'hide'; blendFrom(1.5); go(false); run.v = 0; run.look = 0; run.tilt = 0; if (!run.visited) { run.visited = true; say(inHide(me), {now: true}) } prompts() }
+function backToTrail() { if (!run.book) { run.book = true; say(leftBook(me), {now: true}) } run.mode = 'run'; run.route = 'hide'; run.dir = -1; run.h = hide.length - 1; blendFrom(1.2); run.look = 0; go(true); prompts() }
 function finish() { run.mode = 'end'; go(false); run.ended = true; const t = run.moving, m = Math.floor(t / 60), s = Math.round(t % 60), n = run.seen.size; $('end-text').textContent = `You ran for ${m ? m + ' min ' : ''}${s} s and spotted ${n} of ${world.creatures.targets.length} animals${n < 3 ? '. ' + hintAnimal() : '. That’s all of them.'}`; $('end-hide').hidden = run.visited; run.ending = 16; prompts() }
 const hintAnimal = () => !run.seen.has('wagtail') ? 'Try the rail on the bridge.' : !run.seen.has('turtle') ? 'Try the creek under the bridge.' : 'Try the lake, from the bird hide.'
 
@@ -95,7 +95,7 @@ function places() {
   const r = $('places'); r.textContent = ''; const spots = [['Start of the stretch', START], ...world.signs.map(g => [g.person === me ? 'Your sign' : `${g.person.call}’s sign`, g.s - 8]), ['Timber bridge', BRIDGE_S - 22], ['Turn-off to the bird hide', junction - 14]].sort((a, b) => a[1] - b[1])
   for (const [t, s] of spots) { const b = el('button', t); b.addEventListener('click', () => jump(s)); r.append(b) }
   const q = el('button', 'Change runner'); q.addEventListener('click', () => { leave(); go(false); run.mode = 'title'; $('hud').hidden = true; $('title').classList.remove('gone') }); r.append(q)
-  const s = $('said'); s.textContent = ''; if (!radio.said.length) s.append(el('p', 'Nothing yet. Start running and Pop will find you.', 'none')); for (const [t, mine] of radio.said) s.append(el('p', mine ? 'You: ' + t : t, mine ? 'me' : ''))
+  const s = $('said'); s.textContent = ''; if (!radio.said.length) s.append(el('p', 'Nothing yet. Start running and ' + who(me) + ' will ' + (inPerson ? 'come with you.' : 'find you.'), 'none')); for (const [t, mine] of radio.said) s.append(el('p', mine ? 'You: ' + t : t, mine ? 'me' : ''))
 }
 
 // ---------------------------------------------------------------- each frame
@@ -192,7 +192,7 @@ addEventListener('keyup', e => { if (RUN.has(e.code)) run.held = false }); addEv
 function choose(p) { me = p; for (const b of $('names').children) { const on = b.dataset.name === p?.name; b.setAttribute('aria-checked', on); b.tabIndex = on || !p && b === $('names').firstChild ? 0 : -1 } $('start').disabled = !ready || !p; $('start').textContent = !ready ? 'Getting the trail ready' : p ? `Run as ${p.call}` : 'Pick a name' }
 function names() { for (const p of club.people) { const b = el('button', p.call); b.dataset.name = p.name; b.setAttribute('role', 'radio'); b.addEventListener('click', () => choose(p)); $('names').append(b) } $('names').addEventListener('keydown', e => { const k = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[e.key]; if (!k) return; e.preventDefault(); const a = [...$('names').children], i = (a.indexOf(document.activeElement) + k + a.length) % a.length; a[i].focus(); a[i].click() }); choose(club.people.find(p => p.name === store.get('lap-runner')) ?? null) }
 async function begin(p) {
-  sound.start(); me = p; if (p) store.set('lap-runner', p.name)
+  sound.start(); me = p; $('teller').textContent = who(p); if (p) store.set('lap-runner', p.name)
   const friend = p?.with.map(w => club.people.find(q => q.name === w[0])).find(q => q && q !== p) ?? club.people.find(q => q.name === 'Aaron'); mate = friend
   world.signs[0].set(mate); world.signs[1].set(p ?? club.people.find(q => q !== mate && q.runs > 90) ?? club.people[0]); lines = script(p, mate).map(l => ({...l})); radio.queue.length = 0; radio.said.length = 0; radio.asked = null; radio.until = 1.2
   run.ended = false; run.moving = 0; run.seen.clear(); run.read.clear(); run.visited = run.book = false

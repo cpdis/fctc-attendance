@@ -6,12 +6,16 @@ import asides from './asides.js'
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 export const day = (iso, year = false) => { const [y, m, d] = iso.split('-').map(Number); return `${d} ${MONTHS[m - 1]}${year ? ' ' + y : ''}` }
 export const month = m => MONTHS[m]
-const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1)
+export const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1)
 const SMALL = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty']
-const word = n => SMALL[n] ?? String(n), cap = s => s[0].toUpperCase() + s.slice(1)
-export {club, list, word}
+export const word = n => SMALL[n] ?? String(n), cap = s => s[0].toUpperCase() + s.slice(1)
+export {club}
 
-const people = asides.people ?? {}, NTH = {50: 'Fiftieth', 100: 'Hundredth', 150: 'Hundred and fiftieth', 200: 'Two hundredth'}
+/** Who is talking, and whether they are running with you or on the radio. */
+export const who = () => 'Pop', inPerson = false
+
+export const NTH = {50: 'Fiftieth', 100: 'Hundredth', 150: 'Hundred and fiftieth', 200: 'Two hundredth'}
+const people = asides.people ?? {}
 const fill = (text, me) => text.replace(/\{(.+?)\}/g, (_, n) => n === me?.name ? 'you' : callOf(n))
 /** PBs and races to show on a sign, as [what, date]. */
 export const results = p => people[p.name]?.results ?? []
@@ -54,7 +58,7 @@ export function atSign(p, mine, me) {
   const m = p.passed.at(-1), c = m && `${NTH[m[0]] ?? m[0] + 'th'} club run on ${day(m[1])}. I underlined it.`
   return c || b ? [a, c || b] : [a]
 }
-export const inHide = ['I’m not there. I’m never there. Thermos should still be warm, but.', 'Have a look in the book. End of July.']
+export const inHide = () => ['I’m not there. I’m never there. Thermos should still be warm, but.', 'Have a look in the book. End of July.']
 const council = ['Council wrote back in September. Did I still wish to lodge my complaint?', 'I said, what complaint?']
 /** Said once the logbook has been read. This is the turn in the story. */
 export const afterBook = me => {
@@ -65,7 +69,18 @@ export const afterBook = me => {
     ...council, 'Bottom line’s the thirtieth of December. Still blank. Don’t make me fill that in from memory.'
   ]
 }
-export const leftBook = ['Suit yourself. ' + council[0], council[1]]
+export const leftBook = () => ['Suit yourself. ' + council[0], council[1]]
+/** The page left open in the hide: a title, its rows, and the lines you can make out before you pick it up. */
+export const book = () => ({
+  title: 'Wednesdays', rows: [
+    [day(club.first.date), `${club.first.count} of them. Written to the council.`],
+    ...club.quiet.map((d, i) => [day(d), i ? 'Nobody. Slept in.' : 'Nobody.']),
+    [day(club.morning), `${club.day.count}. ${list(club.day.names.map(callOf))}.`],
+    [day(club.big.date), `${club.big.count}. The most yet.`],
+    ['So far', `${club.wednesdays} Wednesdays, ${day(club.first.date)} to ${day(club.to)}.`],
+    ['30 December', '______________________']
+  ], open: club.quiet.map(d => day(d) + '   nobody')
+})
 export const spotted = {
   wagtail: 'Willie wagtail. Weighs about as much as a Tim Tam and runs the whole lake.',
   turtle: 'Oblong turtle. That’s its real name. Somebody had one look and gave up.',

@@ -35,6 +35,9 @@ const runnerMaterial = bones => material({uniforms: {bones: {value: bones}}, sid
 // Soft shade under the feet. The sun's own shadow map only redraws as you move.
 const BLOT = {}, blot = () => material({transparent: true, depthWrite: false, vertex: 'out vec2 vUv;void main(){vUv=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragment: 'in vec2 vUv;void main(){float r=length(vUv)*2.;outColor=vec4(0.,0.,0.,.55*pow(max(0.,1.-r),1.4));}'})
 
+// The one who talks to you runs a few strides ahead, to the side, and turns round to wait when you stop.
+const MATE = {skin: [.42, .27, .19], hair: [.09, .06, .04], top: [.030, .032, .036], trim: [.62, .10, .18], shorts: [.03, .035, .05], shoes: [.60, .16, .10], sole: [.6, .6, .6], socks: [.05, .05, .05], h: 1.02}
+
 class Runner {
   constructor(look, scene, phase, lane, gap) {
     this.o = look; this.phase = phase; this.lane = lane; this.gap = gap; this.v = 0; this.move = 0; this.bones = Array.from({length: N}, () => new THREE.Matrix4())
@@ -59,7 +62,7 @@ class Runner {
   }
 }
 export class Bunch {
-  constructor(scene) { this.list = LOOKS.map((l, i) => new Runner(l, scene, i * 2.1, [-.55, .5, -.15][i], [15, 17.5, 23][i])); this.s = this.list.map(r => 70 + r.gap) }
+  constructor(scene, mate) { this.list = LOOKS.map((l, i) => new Runner(l, scene, i * 2.1, [-.55, .5, -.15][i], [15, 17.5, 23][i])); if (mate) this.list.push(new Runner(MATE, scene, 1.1, .72, 5)); this.s = this.list.map(r => 70 + r.gap) }
   /** They hold a gap ahead of you, slow down when you stop, and never vanish round every bend. */
   update(dt, me, speed, limit) {
     this.list.forEach((r, i) => {

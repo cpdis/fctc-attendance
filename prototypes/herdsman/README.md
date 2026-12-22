@@ -1,7 +1,7 @@
 # The Wednesday Lap
 
 A 3D run along the eastern trail at Herdsman Lake, Perth, on the morning of 14 October 2026. You pick
-your name, set your own pace and run past a timber sign for each person, while Pop talks to you on the radio.
+your name, set your own pace and run past a timber sign for each person, with someone to talk to on the way.
 This folder holds the first 500 m: the paperbark woods, the timber bridge and the bird hide.
 
 ## Build
@@ -15,8 +15,9 @@ node build.mjs --club   # print each person's year as the page will show it
 
 `dist/` holds names and results, so it stays out of git. Route photos, field notes and map downloads do too.
 
-Pop also tells club moments that are not in the attendance sheet. They live in `private/story.json`, which stays
-out of git. Without that file the page still builds, with Pop's general lines only.
+The narrator is a swappable script. `private/story.js` holds the one told by a real club member and
+`private/story.json` holds club moments, PBs and races; both stay out of git. Without them, or with
+`node build.mjs --pop`, the page builds with Pop, a made-up neighbour on the radio, from `src/story.js`.
 
 ## Where things are
 
@@ -30,7 +31,7 @@ out of git. Without that file the page still builds, with Pop's general lines on
 | `src/grow.js`, `forest.js`, `atlas.js` | Trees, reeds and leaves |
 | `src/bridge.js`, `sign.js`, `hide.js` | Timber bridge, signs, bird hide |
 | `src/creatures.js`, `runners.js`, `sound.js` | Birds and turtle, runners ahead, all sound |
-| `src/story.js` | Everything Pop says, with club moments filled in through `src/asides.js` |
+| `src/story.js` | Everything the narrator says, with club moments filled in through `src/asides.js` |
 | `src/main.js` | Running, looking, radio, signs, photo mode |
 
 Units are metres. The origin is the timber bridge (-31.914825, 115.811812), +x is east, +z is south and y = 0 is

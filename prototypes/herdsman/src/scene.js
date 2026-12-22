@@ -8,6 +8,7 @@ import {sky, town, treeline} from './scenery.js'
 import {bridge} from './bridge.js'
 import {Sign, signSpot} from './sign.js'
 import {birdHide, lakeSide} from './hide.js'
+import {inPerson} from './story.js'
 import {Bunch} from './runners.js'
 import {Creatures} from './creatures.js'
 import textures from './textures.js'
@@ -43,7 +44,7 @@ export async function createScene(canvas, {quality = 1, progress = () => {}} = {
   await step(.7, 'Laying the trail'); sky(scene, MIRROR); treeline(scene, MIRROR); town(scene); ground(tex, scene, MIRROR)
   await step(.8, 'Planting the reeds'); const scatter = new Scatter(tex, scene, MIRROR)
   await step(.9, 'Building the bridge'); bridge(tex, scene, shadow.scene, forest); const lake = water(scene)
-  const nest = birdHide(tex, scene, shadow.scene), signs = SPOTS.map(p => new Sign(p, tex, scene, shadow.scene)), creatures = new Creatures(scene, MIRROR, nook), bunch = new Bunch(scene)
+  const nest = birdHide(tex, scene, shadow.scene), signs = SPOTS.map(p => new Sign(p, tex, scene, shadow.scene)), creatures = new Creatures(scene, MIRROR, nook), bunch = new Bunch(scene, inPerson)
 
   const mirrorCam = new THREE.PerspectiveCamera(); mirrorCam.layers.set(MIRROR)
   const target = new THREE.WebGLRenderTarget(512, 320, {type: THREE.HalfFloatType, generateMipmaps: false})

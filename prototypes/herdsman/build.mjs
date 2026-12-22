@@ -10,7 +10,10 @@ const club = (await import(pathToFileURL(at('dist/club.mjs')))).club(at('../../p
 // Club moments for Pop. They come from the group's own chat, so the file stays out of git.
 const asides = existsSync(at('private/story.json')) ? readFileSync(at('private/story.json'), 'utf8') : '{}'
 if (process.argv.includes('--club')) { console.log(JSON.stringify(club, null, 1)); process.exit() }
+// The narrator can be swapped by a private script with the same exports. --pop builds the made-up one that is in git.
+const teller = process.argv.includes('--pop') || !existsSync(at('private/story.js')) ? null : at('private/story.js')
 const embed = {name: 'embed', setup(b) {
+  if (teller) b.onResolve({filter: /^\.\/story\.js$/}, () => ({path: teller}))
   b.onLoad({filter: /src\/textures\.js$/}, () => ({contents: 'export default ' + JSON.stringify(Object.fromEntries(readdirSync(at('textures')).map(f => [f.replace('.webp', ''), readFileSync(at('textures', f)).toString('base64')])))}))
   b.onLoad({filter: /src\/club\.js$/}, () => ({contents: 'export default ' + JSON.stringify(club)}))
   b.onLoad({filter: /src\/asides\.js$/}, () => ({contents: 'export default ' + asides}))

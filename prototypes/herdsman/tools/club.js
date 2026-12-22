@@ -28,7 +28,7 @@ export function club(csv, year, morning, earlier = []) {
   }).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name))
   const day = lake.find(r => iso(r.parsedDate) === morning), big = [...lake].sort((a, b) => b.totalAttendance - a.totalAttendance)[0]
   return {
-    people, morning, to: iso(data.runs.at(-1).parsedDate), runs: data.runs.length, km: Math.round(data.totalClubKm), wednesdays: lake.length, quiet: wednesday.filter(r => !lake.includes(r)).map(r => iso(r.parsedDate)),
+    people, morning, to: iso(data.runs.at(-1).parsedDate), runs: data.runs.length, km: Math.round(data.totalClubKm), wednesdays: lake.length, quiet: wednesday.filter(r => !lake.includes(r)).map(r => iso(r.parsedDate)), away: wednesday.filter(r => r.meet !== 'Filament').map(r => ({date: iso(r.parsedDate), count: r.totalAttendance})),
     day: {type: day.runType, km: day.actualKm, count: day.totalAttendance, names: day.attendees},
     big: {date: iso(big.parsedDate), count: big.totalAttendance, type: big.runType}, first: {date: iso(lake[0].parsedDate), count: lake[0].totalAttendance}
   }
