@@ -27,10 +27,12 @@ export function atlas(size = 1024) {
   })
   // Flooded gum: hanging sickle leaves, 8 to 12 cm.
   cell(1, 0, () => {
-    for (let layer = 0; layer < 3; layer++) for (let n = 0; n < 12; n++) {
-      const pts = twig(512 + (R() - .5) * 160, 930 - R() * 160, -Math.PI / 2 + (R() - .5) * 2.6, 380 + R() * 430, 5 - layer, [104, 72, 56])
-      for (const [x, y] of pts.slice(2)) for (let k = 0; k < 3; k++) {
-        const e = Math.PI / 2 + (R() - .5) * 1.9, l = 84 + R() * 62, w = 11 + R() * 7, b = mixc([74, 92, 62], [138, 142, 92], R() * R()), sh = .45 + layer * .25 + R() * .2
+    // One stem through the middle, and drooping twigs off it at every height, so the outline is ragged and has holes in it.
+    const stem = twig(512, 1000, -Math.PI / 2, 900, 6, [104, 72, 56])
+    for (let layer = 0; layer < 3; layer++) for (let n = 0; n < 15; n++) {
+      const [x0, y0] = stem[1 + Math.floor(R() * 8.99)], up = (1000 - y0) / 900, pts = twig(x0, y0, -Math.PI / 2 + (R() < .5 ? -1 : 1) * (.35 + R() * 1.25), (170 + R() * 330) * (1.15 - up * .55), 4 - layer, [104, 72, 56])
+      for (const [x, y] of pts.slice(2)) for (let k = 0; k < 2; k++) {
+        const e = Math.PI / 2 + (R() - .5) * 1.5, l = 66 + R() * 54, w = 8 + R() * 6, b = mixc([74, 92, 62], [138, 142, 92], R() * R()), sh = .45 + layer * .25 + R() * .2
         g.save(); g.translate(x + (R() - .5) * 60, y + (R() - .5) * 50); g.rotate(e); g.fillStyle = rgb(b, sh)
         g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * .4, -w * 1.2, l, 8); g.quadraticCurveTo(l * .4, w, 0, 0); g.fill()
         g.strokeStyle = rgb(b, sh * 1.3); g.lineWidth = 1.6; g.beginPath(); g.moveTo(4, 0); g.quadraticCurveTo(l * .45, 1, l - 6, 7); g.stroke(); g.restore()

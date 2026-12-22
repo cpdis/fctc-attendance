@@ -7,13 +7,13 @@ import {Batch, geometry} from './forest.js'
 
 class Timber {
   constructor() { this.p = []; this.n = []; this.uv = []; this.c = []; this.i = []; this.R = random(8) }
-  /** A sawn length from a to b, with the given width, thickness and up direction. */
-  beam(a, b, w, t, up = [0, 1, 0], tone = 1) {
+  /** A sawn length from a to b, with the given width, thickness and up direction. Faces that look toward `room` are indoors, and darker. */
+  beam(a, b, w, t, up = [0, 1, 0], tone = 1, room = null) {
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), z = B.clone().sub(A), l = z.length(); z.normalize()
-    const y = new THREE.Vector3(...up).addScaledVector(z, -z.dot(new THREE.Vector3(...up))).normalize(), x = y.clone().cross(z), k = Math.floor(this.R() * 8), v0 = this.R(), sh = tone * (.82 + this.R() * .34)
-    const face = (n, u, wide, off) => { const o = this.p.length / 3, q = u.clone().multiplyScalar(wide / 2), c = n.clone().multiplyScalar(off); for (const [e, s, uu, vv] of [[A, -1, .07, 0], [A, 1, .93, 0], [B, 1, .93, l], [B, -1, .07, l]]) { const r = e.clone().add(c).addScaledVector(q, s); this.p.push(r.x, r.y, r.z); this.n.push(n.x, n.y, n.z); this.uv.push((k + .5 + uu) / 9, v0 + vv / 2.1); this.c.push(sh) } this.i.push(o, o + 1, o + 2, o, o + 2, o + 3) }
+    const y = new THREE.Vector3(...up).addScaledVector(z, -z.dot(new THREE.Vector3(...up))).normalize(), x = y.clone().cross(z), k = Math.floor(this.R() * 8), v0 = this.R(), all = tone * (.82 + this.R() * .34)
+    const face = (n, u, wide, off) => { const sh = room && n.x * room[0] + n.y * room[1] + n.z * room[2] > .5 ? all * .42 : all; const o = this.p.length / 3, q = u.clone().multiplyScalar(wide / 2), c = n.clone().multiplyScalar(off); for (const [e, s, uu, vv] of [[A, -1, .07, 0], [A, 1, .93, 0], [B, 1, .93, l], [B, -1, .07, l]]) { const r = e.clone().add(c).addScaledVector(q, s); this.p.push(r.x, r.y, r.z); this.n.push(n.x, n.y, n.z); this.uv.push((k + .5 + uu) / 9, v0 + vv / 2.1); this.c.push(sh) } this.i.push(o, o + 1, o + 2, o, o + 2, o + 3) }
     face(y, x, w, t / 2); face(y.clone().negate(), x, w, t / 2); face(x, y, t, w / 2); face(x.clone().negate(), y, t, w / 2)
-    for (const [e, s] of [[A, -1], [B, 1]]) { const o = this.p.length / 3, n = z.clone().multiplyScalar(s); for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const r = e.clone().addScaledVector(x, i * w / 2).addScaledVector(y, j * t / 2); this.p.push(r.x, r.y, r.z); this.n.push(n.x, n.y, n.z); this.uv.push((k + .5 + (i * .4 + .5)) / 9, v0 + j * t / 4); this.c.push(sh * .7) } this.i.push(o, o + 1, o + 2, o, o + 2, o + 3) }
+    for (const [e, s] of [[A, -1], [B, 1]]) { const o = this.p.length / 3, n = z.clone().multiplyScalar(s); for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const r = e.clone().addScaledVector(x, i * w / 2).addScaledVector(y, j * t / 2); this.p.push(r.x, r.y, r.z); this.n.push(n.x, n.y, n.z); this.uv.push((k + .5 + (i * .4 + .5)) / 9, v0 + j * t / 4); this.c.push(all * .7) } this.i.push(o, o + 1, o + 2, o, o + 2, o + 3) }
   }
   post(x, z, y0, y1, r, tone = 1) {
     const N = 12, o = this.p.length / 3

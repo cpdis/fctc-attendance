@@ -116,7 +116,7 @@ export function meshes(sk, cut, solid) {
   for (const t of sk.tips) {
     if (R() < .24) continue
     const far = Math.hypot(...add(t.p, sk.centre, -1)), shade = clamp(.55 + far * .17, .55, 1.05)
-    for (let k = 0; k < (gum ? 0 : 2); k++) card(add(t.p, [R() - .5, R() - .5 - (gum ? .2 : 0), R() - .5], .5), norm(add(t.d, [(R() - .5) * 1.7, R() * .9 - (gum ? .55 : .1), (R() - .5) * 1.7])), size * (.75 + R() * .5), gum ? 1 : 0, shade)
+    for (let k = 0; k < (!gum ? 2 : sk.lobes ? 0 : 3); k++) card(add(t.p, [R() - .5, R() - .5 - (gum ? .2 : 0), R() - .5], gum ? 1.25 : .5), norm(add(t.d, [(R() - .5) * 1.7, R() * .9 - (gum ? .55 : .1), (R() - .5) * 1.7])), size * (.75 + R() * .5), gum ? 1 : 0, shade)
   }
   for (const t of sk.dead) card(t.p, t.d, 1.05 + R() * .5, 2, .8)
   // Billows: leaves over the outside of each, where no other billow covers it, and a dark lumpy inside so that no sky shows through.

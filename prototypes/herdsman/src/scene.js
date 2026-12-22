@@ -54,8 +54,8 @@ export async function createScene(canvas, {quality = 1, progress = () => {}} = {
     const list = W.trees().filter(t => { // keep trunks out of signs, the hide and the view from it
       if (W.pathDistance(t.x, t.z) < 1.95) return false
       if (spots.some(p => Math.hypot(t.x - p.x, t.z - p.z) < 1.9)) return false
-      if (nook) { const dx = t.x - nook.x, dz = t.z - nook.z, f = dx * Math.sin(nook.dir) - dz * Math.cos(nook.dir), r = Math.abs(dx * Math.cos(nook.dir) + dz * Math.sin(nook.dir)); if (Math.hypot(dx, dz) < 3.2 || f > 0 && r < 2.5 + f * .8) return false }
-      if (side) for (let i = 0; i < side.length; i += 2) { const [x, z] = side.at(i); if (Math.hypot(t.x - x, t.z - z) < 1.15) return false } return true
+      if (nook) { const dx = t.x - nook.x, dz = t.z - nook.z, f = dx * Math.sin(nook.dir) - dz * Math.cos(nook.dir), r = Math.abs(dx * Math.cos(nook.dir) + dz * Math.sin(nook.dir)); if (Math.hypot(dx, dz) < 4.6 || f > 0 && r < 2.5 + f * .8) return false }
+      if (side) for (let i = 0; i < side.length; i += 2) { const [x, z] = side.at(i); if (Math.hypot(t.x - x, t.z - z) < 1.9) return false } return true
     }); W.buildCover(list); bindMaps()
     const along = []; for (const line of side ? [trail, side] : [trail]) for (let i = 0; i <= line.length; i += 2) along.push(line.at(i))
     shadow.fit(along); forest.plant(list, data.far ? farTrees() : [])

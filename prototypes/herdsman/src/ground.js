@@ -55,12 +55,12 @@ function groundMaterial(tex) {
       vec3 g=sq(texture(grass,p*.55).rgb)*mix(vec3(.42,.50,.42),vec3(.66,.72,.50),n);
       if(lawn>0.)g=mix(g,sq(texture(grass,p*.83).rgb)*mix(vec3(.70,.74,.52),vec3(1.06,1.00,.70),clamp(n*.55+big*.6,0.,1.))*(.72+.56*n2)*mix(1.,.55+.9*texture(tNoise,p*3.1).b,near),lawn);
       float fall=smoothstep(.62,.80,N.b*.55+M.g*.55)*.55*(1.-open);
-      vec3 a=mix(mix(lit,g*.8,max(smoothstep(.25,.75,cov.r+(n2-.5)*.45),lawn)),mix(s,lit,fall*(1.-worn*.75)),path);
+      vec3 a=mix(mix(lit,g*.8,max(smoothstep(.25,.75,cov.r*(1.-(1.-turf)*.62*smoothstep(.44,.66,M.g*.45+N.g*.55))+(n2-.5)*.45),lawn)),mix(s,lit,fall*(1.-worn*.75)),path);
       float mud=cov.g*(1.-path);a=mix(a,vec3(.055,.044,.032)*(.7+.6*n2),mud*.85);
       a*=1.-.62*cov.b*(1.-path*.6);
       if(bare>0.){float steep=smoothstep(.86,.70,normalize(vN).y+(n-.5)*.16)*bare*(1.-path);a=mix(a,s*vec3(1.05,1.,.92),steep*smoothstep(.36,.62,M.r*.6+n*.4));}
       a=mix(a,vec3(.050,.045,.028)*(.6+.8*n2),smoothstep(-.8,.5,bed));
-      if(cov.a>.02){vec3 q=mix(vec3(.045,.080,.016),vec3(.135,.175,.045),clamp(n2*.7+N.b*.5,0.,1.));a=mix(a,mix(q*.55,q,smoothstep(8.,26.,l)),smoothstep(.1,.7,cov.a)*(1.-path));}
+      if(cov.a>.02){vec3 q=mix(vec3(.045,.080,.016),vec3(.135,.175,.045),clamp(n2*.7+N.b*.5,0.,1.))*(.62+.76*mix(M.g,N.g,.4))*(.5+texture(tNoise,p*1.13).b*.6+texture(tNoise,p*.47+.2).g*.4);a=mix(a,mix(q*.55,q,smoothstep(8.,26.,l)),smoothstep(.1,.7,cov.a)*(1.-path));}
       float seal=0.;if(laid>0.){float c=floor(texelFetch(tKind,ivec2(mapUV(vP)*vec2(textureSize(tKind,0))),0).a*255./64.+.5);vec3 q;
         if(c<.5){float r=texture(tNoise,p*1.7).b;q=vec3(.060,.061,.064)*(.72+.42*big+.34*r)+smoothstep(.80,.9,r)*.045*near;q=mix(q,vec3(.030),smoothstep(.03,.0,abs(M.g-.5))*.45);}
         else if(c<1.5)q=vec3(.235,.085,.055)*(.74+.34*n2+.3*big);
@@ -86,28 +86,29 @@ function patch(x0, z0, w, step, drop, rise = 1) {
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = x0 + i * step, z = z0 + j * step, e = step * .6, a = height(x - e, z) - height(x + e, z), b = height(x, z - e) - height(x, z + e), v = new THREE.Vector3(a, 2 * e, b).normalize(); nor.push(v.x, v.y, v.z) }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.length / 3 * 2).fill(rise), 2)); g.setIndex(idx); return g
 }
-/** The ground of one tile in squares of a metre, cut in four where a runner's feet come near. A large square beside small ones takes in the points halfway along that side, so there is no crack. */
-function tile(x0, z0, w) {
-  const p = [], nor = [], idx = [], own = new Map(), fine = (i, j) => pathDistance(x0 + i + .5, z0 + j + .5) < 4.2, at = (i, j) => { // in half metres
-    const k = j * 999 + i; if (own.has(k)) return own.get(k); const x = x0 + i / 2, z = z0 + j / 2, e = .4, v = new THREE.Vector3(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize()
-    p.push(x, height(x, z), z); nor.push(v.x, v.y, v.z); own.set(k, p.length / 3 - 1); return p.length / 3 - 1
-  }
-  for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
-    const I = i * 2, J = j * 2; if (fine(i, j)) { for (const [a, b] of [[I, J], [I + 1, J], [I, J + 1], [I + 1, J + 1]]) idx.push(at(a, b), at(a, b + 1), at(a + 1, b), at(a + 1, b), at(a, b + 1), at(a + 1, b + 1)); continue }
-    const r = [at(I, J), fine(i - 1, j) && at(I, J + 1), at(I, J + 2), fine(i, j + 1) && at(I + 1, J + 2), at(I + 2, J + 2), fine(i + 1, j) && at(I + 2, J + 1), at(I + 2, J), fine(i, j - 1) && at(I + 1, J)].filter(q => q !== false)
-    if (r.length === 4) idx.push(r[0], r[1], r[3], r[3], r[1], r[2]); else { const c = at(I + 1, J + 1); r.forEach((q, k) => idx.push(c, q, r[(k + 1) % r.length])) }
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.length / 3 * 2).fill(1), 2)); g.setIndex(idx); return g
-}
+/** The ground in squares of 4 m, cut in four again and again where a runner comes near, where the land bends, and along anything paved. A square beside smaller ones takes in their corners along its sides, so there is no crack. */
 export function ground(tex, scene, mirror) {
-  const mat = groundMaterial(tex), T = 20
-  const coarse = new THREE.Mesh(patch(-HALF, -HALF, HALF * 2, 4, .16, .7), mat); coarse.layers.enable(mirror); scene.add(coarse)
-  for (let z = -HALF; z < HALF; z += T) for (let x = -HALF; x < HALF; x += T) {
-    let near = 99, low = 99, high = -99, edge = false; for (let j = 0; j <= 4; j++) for (let i = 0; i <= 4; i++) { const a = x + i * T / 4, b = z + j * T / 4, h = height(a, b); near = Math.min(near, pathDistance(a, b)); low = Math.min(low, h); high = Math.max(high, h); edge ||= Math.abs(paving(a, b)) < 3 }
-    if (data.name !== 'woods' && near >= 12 && (high - low > 1.6 || edge)) { scene.add(new THREE.Mesh(patch(x, z, T, 1, 0), mat)); continue }
-    if (near < 12) scene.add(new THREE.Mesh(tile(x, z, T), mat))
-    else if (near < 13) { const c = [x + T / 2, z + T / 2]; let k = 99; for (const q of data.path) k = Math.min(k, Math.hypot(q[0] - c[0], q[1] - c[1])); if (k < 46) scene.add(new THREE.Mesh(patch(x, z, T, 1, 0), mat)) }
+  const mat = groundMaterial(tex), N = HALF * 4, T = 80, Q = HALF / 2, off = new Float32Array(Q * Q).fill(999), corner = new Uint8Array((N + 1) * (N + 1)), tiles = Array.from({length: Math.ceil(N / T) ** 2}, () => []) // counted in half metres
+  for (const way of [data.path, data.side?.path ?? []]) for (let s = 0; s < way.length; s += 3) { const [x, z] = way[s], i0 = Math.floor((x + HALF) / 4), j0 = Math.floor((z + HALF) / 4); for (let j = Math.max(0, j0 - 30); j < Math.min(Q, j0 + 31); j++) for (let i = Math.max(0, i0 - 30); i < Math.min(Q, i0 + 31); i++) off[j * Q + i] = Math.min(off[j * Q + i], Math.hypot(i * 4 + 2 - HALF - x, j * 4 + 2 - HALF - z)) }
+  const H = (i, j) => height(i / 2 - HALF, j / 2 - HALF), bend = (i, j, w) => { const h = w / 2, a = H(i, j), b = H(i + w, j), c = H(i, j + w), d = H(i + w, j + w); return Math.max(Math.abs(H(i + h, j + h) - (a + b + c + d) / 4), Math.abs(H(i + h, j) - (a + b) / 2), Math.abs(H(i, j + h) - (a + c) / 2), Math.abs(H(i + w, j + h) - (b + d) / 2), Math.abs(H(i + h, j + w) - (c + d) / 2)) }
+  const cut = (i, j, w) => {
+    const x = (i + w / 2) / 2 - HALF, z = (j + w / 2) / 2 - HALF, d = off[clamp(j >> 3, 0, Q - 1) * Q + clamp(i >> 3, 0, Q - 1)]
+    if (w > 1 && (w === 2 ? pathDistance(x, z) < 4.2 : d < (w === 4 ? 9 : 24) || Math.abs(paving(x, z)) < (w === 4 ? 1.6 : 3) && d < 34 || bend(i, j, w) > .03 + Math.min(d, 200) * .003)) { const h = w / 2; cut(i, j, h); cut(i + h, j, h); cut(i, j + h, h); cut(i + h, j + h, h); return }
+    tiles[Math.floor(j / T) * Math.ceil(N / T) + Math.floor(i / T)].push([i, j, w]); for (const [a, b] of [[0, 0], [w, 0], [0, w], [w, w]]) corner[(j + b) * (N + 1) + i + a] = 1
   }
+  for (let j = 0; j < N; j += 8) for (let i = 0; i < N; i += 8) cut(i, j, 8)
+  for (const list of tiles) {
+    const p = [], nor = [], idx = [], own = new Map(), at = (i, j) => {
+      const k = j * 2000 + i; if (own.has(k)) return own.get(k); const x = i / 2 - HALF, z = j / 2 - HALF, e = pathDistance(x, z) < 9 ? .4 : 1, v = new THREE.Vector3(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize()
+      p.push(x, height(x, z), z); nor.push(v.x, v.y, v.z); own.set(k, p.length / 3 - 1); return p.length / 3 - 1
+    }
+    for (const [i, j, w] of list) {
+      const r = []; for (const [a, b, da, db] of [[0, 0, 0, 1], [0, w, 1, 0], [w, w, 0, -1], [w, 0, -1, 0]]) for (let k = 0; k < w; k++) { const u = i + a + da * k, v = j + b + db * k; if (!k || corner[v * (N + 1) + u]) r.push(at(u, v)) }
+      if (r.length === 4) idx.push(r[0], r[1], r[3], r[3], r[1], r[2]); else { const c = at(i + w / 2, j + w / 2); r.forEach((q, k) => idx.push(c, q, r[(k + 1) % r.length])) }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.length / 3 * 2).fill(1), 2)); g.setIndex(idx); scene.add(new THREE.Mesh(g, mat))
+  }
+  const still = new THREE.Mesh(patch(-HALF, -HALF, HALF * 2, 4, .16, .7), mat); still.layers.set(mirror); scene.add(still) // the lake mirrors a plain copy
   return mat
 }
 

@@ -33,7 +33,7 @@ function morning(alt) {
 }
 export function bindMaps() {
   for (const [k, t] of [['tPlace', 'place'], ['tLand', 'land'], ['tSun', 'sun'], ['tCover', 'cover'], ['tKind', 'kind']]) U[k].value = maps[t]
-  U.sun.value.copy(seasonSun); morning(data.sun[1]); U.mist.value = data.mist ?? .6; U.haze.value = data.haze ?? .0011; U.straw.value = data.straw ?? .35; U.bare.value = data.bare ?? 0; U.turf.value = data.turf ?? (data.name === 'woods' ? 0 : 1); U.wetness.value = data.puddles ?? 0
+  U.sun.value.copy(seasonSun); morning(data.sun[1]); U.mist.value = data.mist ?? .6; U.haze.value = data.haze ?? .0011; U.straw.value = data.straw ?? .35; U.bare.value = data.bare ?? 0; U.turf.value = data.turf ?? 1; U.wetness.value = data.puddles ?? 0
   BRIDGE ? U.deck.value.set(BRIDGE.x0, BRIDGE.x1, BRIDGE.z) : U.deck.value.set(9e3, 8e3, 9e3)
 }
 

@@ -66,6 +66,8 @@ def bake(name, refs, gpx):
     path = even(line, C.get('ease', .22))
     lap0 = a - JOIN + WALK - lead[0]
     start, end = lead[0] or 4, len(path) - 1 - (lead[1] or 5)
+    if 'path' in C:  # worked out elsewhere, one point per metre
+        path, (start, end) = np.asarray(C['path'], float), C['ends']
     dline = distance(path, gx, gz)
     side = even(C['side'], .05) if 'side' in C else None
     if side is not None:
@@ -102,7 +104,12 @@ def bake(name, refs, gpx):
         d = d - w - .6 * np.sin(gx * .13) * np.sin(gz * .17)
         ditch = np.minimum(ditch, d)
         wet = np.minimum(wet, d)
+    for line, w in C.get('stream', []):  # a creek the map does not have
+        wet = np.minimum(wet, distance(even(line, 0), gx, gz) - (w + .9 * np.sin(gx * .31) * np.sin(gz * .23)))
     marsh = wild & ~lake & (wet > -.4) & (dline > C.get('reed_gap', 3)) & ~poly(C.get('meadow', []))
+    for deep, ps in C.get('beds', []):  # reeds the map leaves out, from the shore to so many metres into the water
+        m = poly([ps]) & (wet > -deep) & (wet < 3.2) & (dline > 1.9)
+        wet, marsh = np.where(m, np.clip(wet, 0, .3), wet), marsh | m
     marsh = nd.binary_opening(marsh, iterations=2)
     bed = nd.gaussian_filter(nd.distance_transform_edt(marsh) - nd.distance_transform_edt(~marsh), 1.2) + wob * .12
     bed = np.where(wet < -.3, np.minimum(bed, -.5), bed)
@@ -232,7 +239,8 @@ def bake(name, refs, gpx):
     for x, z, h, kind in C.get('plant', []):
         add(x, z, h, kind, 3.2)
     paper, gum = C.get('mix', (.7, .2))
-    keepoff = poly(C.get('bare', []))
+    keepoff = poly(C.get('keep', []))
+    apart, domes = C.get('apart', (2.3, 3.1, 4.6)), C.get('domes', 45)
     on_deck = np.zeros((N, N), bool)
     for d in decks:
         on_deck |= distance(np.array(d['points'], float), gx, gz) < d['width'] / 2 + .35
@@ -245,13 +253,13 @@ def bake(name, refs, gpx):
     ok &= (dline[j, i] > 2.6) | (odds[:, 0] > .55)
     for (x, z), o, a_, b_ in zip(draws[ok], odds[ok], i[ok], j[ok]):
         p, h = dline[b_, a_], chm[b_, a_]
-        r = 2.3 if p < 14 else 3.1 if p < 36 else 4.6
+        r = apart[0] if p < 14 else apart[1] if p < 36 else apart[2]
         if not free(x + cx, z + cz, r):
             continue
         k = 1 if o[1] < gum * (2.2 if h > 11 else 1 if h > 7 else .3) else 0 if o[2] < paper / max(.01, 1 - gum) else 2
         if (bed[b_, a_] > 0 or wet[b_, a_] < .6) and wood[b_, a_] > .5:
             k = 0
-        if k == 0 and (wood[b_, a_] < .3 or dline[b_, a_] > 45):  # with room round it, or seen only from outside its stand, a paperbark is a full dome
+        if k == 0 and (wood[b_, a_] < .3 or dline[b_, a_] > domes):  # with room round it, or seen only from outside its stand, a paperbark is a full dome
             k = 2
         if k == 2 and h > 5.5 and o[2] > .62:
             k = 3
@@ -285,7 +293,7 @@ def bake(name, refs, gpx):
     tone = tone[:n // 2 * 2, :n // 2 * 2].reshape(n // 2, 2, n // 2, 2, 3).mean((1, 3))
     tone = (np.sqrt(np.clip(tone, 0, 1)) * 255 // 8 * 8 + 4).astype('uint8')
     skyline = heights(-3200, 3200, -3200, 3200, 'canopy-far10.npy', step=5., how='max').astype(float) / 10
-    eye = path[(start + end) // 2]
+    eye = path[int(start + end) // 2]
     ang, d = np.radians(np.arange(720) / 2), np.arange(880, 3000, 5.)
     t = nd.map_coordinates(skyline, [(eye[1] - np.cos(ang)[:, None] * d + 3200) / 5, (eye[0] + np.sin(ang)[:, None] * d + 3200) / 5], order=0, mode='constant')
     e = (t - 1.6) / d
@@ -312,6 +320,10 @@ def bake(name, refs, gpx):
     long = sown(C.get('longs', []), long) * smooth(.4, -.6, bed) * smooth(1.45, 2.1, dpath) * smooth(5, 2.5, nd.gaussian_filter(chm, 1)) * smooth(.1, .6, pave)
     shrub, cover, pools = [sown(C.get(k, [])) for k in ('shrub', 'cover', 'pools')]
     long = long * (1 - .85 * smooth(.1, .5, shrub))
+    if 'creep' in C:  # green creeper in drifts under the trees by the path, more of it toward the water
+        drift = nd.gaussian_filter(rng.normal(size=(N, N)), 3.2)
+        drift = smooth(-.3, .9, drift / drift.std() + smooth(34, 6, wet) * .8 - .5) * smooth(1.5, 2.3, dline) * smooth(12, 6, dline)
+        cover = np.maximum(cover, C['creep'] * drift * smooth(.2, .9, wet))
     if C.get('mow'):  # the rest of the open ground is mown
         lawn = np.ones((N, N))
         for v, ps in C.get('grass', []):
@@ -322,7 +334,9 @@ def bake(name, refs, gpx):
 
     move = lambda e: [[round(float(x - cx), 2), round(float(z - cz), 2)] for x, z in e]
     low, high = -2, max(4, math.ceil(ground.max()) + 1)
-    h16 = np.clip(np.rint((ground - low) / (high - low) * 65535), 0, 65535).astype(int)
+    # Steps of a millimetre or two in height and of a hundredth in light are finer than anybody sees, and halve the size.
+    h16 = np.clip(np.rint((ground - low) / (high - low) * 4095), 0, 4095).astype(int) * 16
+    coarse = lambda a, n: np.minimum(cells(a * 255) // n * n + n // 2, 255).astype('uint8') * (a > .004)
     out = dict(
         name=name, start=start, end=end, lap=round(lap0, 1), sun=[round(az, 2), round(alt, 2)], range=[low, high],
         path=move(path), signs=[dict(s=s, side=k) for s, k in C.get('signs', [])],
@@ -333,14 +347,14 @@ def bake(name, refs, gpx):
         blocks=[[h, move(q.exterior.coords)] for h, q in blocks], props=C.get('props', []), horizon=horizon,
         trees=whole(trees * [50, 50, 100, 1]), far=dict(trees=whole(outside), blocks=whole(np.array(far_blocks)), kind=png(cells(kind * 100)), tone=png(tone)),
         maps=dict(place=png(cells(dpath * 20), cells(chm * 10), cells(wet * 10 + 127.5)),
-                  ground=png((h16 >> 8).astype('uint8'), (h16 & 255).astype('uint8'), cells(sky * 255)),
-                  sun=png(*[cells(t * 255) for t in sun_t]),
+                  ground=png((h16 >> 8).astype('uint8'), (h16 & 255).astype('uint8'), coarse(sky, 4)),
+                  sun=png(*[coarse(t, 5) for t in sun_t]),
                   kind=png(cells(lawn * 255), cells(bed * 8 + 128), cells(np.minimum(pave, 3.9) * 32 + 128)), cloth=png(cloth), sown=png(cells(long * 255), cells(shrub * 255), cells(cover * 255)), **(dict(pools=png(cells(pools * 255))) if pools.any() else {})))
     if side is not None:
         out['side'] = {**C.get('at_side', {}), 'path': move(side)}
     f = DATA / f'{name}.json'
     f.write_text(json.dumps(out, separators=(',', ':')))
-    print(f'{name}: {f.stat().st_size // 1024} KB, {end - start} m, sun {az:.1f} {alt:.2f}, {len(trees)} trees, {len(outside)} far, '
+    print(f'{name}: {f.stat().st_size // 1024} KB, {end - start:.0f} m, sun {az:.1f} {alt:.2f}, {len(trees)} trees, {len(outside)} far, '
           f'{len(blocks)}+{len(far_blocks)} blocks, ground {ground.min():.1f} to {ground.max():.1f}, reeds {(bed > 0).mean():.2f}, '
           f'water {(wet < 0).mean():.2f}, on the line: sky {np.percentile(sky[dline < 1], 50):.2f}, wet {np.percentile(wet[dline < 1], 2):.1f}')
     return dict(gx=gx, gz=gz, ground=ground, wet=wet, bed=bed, lawn=lawn, pave=pave, cloth=cloth, path=path, side=side, trees=trees, solid=solid, dpath=dpath, sun=sun_t[0], sky=sky, start=start, end=end)

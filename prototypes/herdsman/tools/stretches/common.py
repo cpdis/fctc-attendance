@@ -18,6 +18,14 @@ What grows and lies on the ground, all optional, in a stretch's PLACE. Places ar
   mix, far (gums, paperbarks) as shares of the trees near and far; the rest are domes. `plant` puts in one: (x, z, height, kind).
   birds    [(kind, metres along the path, metres to its right, how many)]. On foot: swamphen, ibis, egret. On the water, well out
            from the bank: coot, duck, pelican, swans. Left of the path is less than nothing. See src/creatures.js.
+The shape of the ground, the water and the trees, again all optional:
+  path     the way through, one point a metre, with `ends` (start, end) on it, where the Cup track is not good enough.
+  stream   [(line, half width)]: a creek the map does not have.
+  beds     [(deep, polygon)]: reeds the map leaves out, from the shore to so many metres into the water.
+  clear    polygons where the tall trees are left out.   keep  polygons without a trunk, but still in the shade of the trees round them.
+  creep    drifts of the creeper of `cover` under the trees near the path, 0 to 1.
+  apart    (near the path, to 36 m, beyond) metres between trunks.   domes  past so many metres from the path a paperbark is a plain dome.
+  decks    boards: points, width, y. `bank` 'start' heaps earth against the first end only, and `over` leaves the ground under it dry.
 Lamps are not here: a set hands them back as `lamps`: [{at: [x, y, z], col: [r, g, b], reach}], see src/lamps.js.
 """
 

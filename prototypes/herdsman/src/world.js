@@ -43,11 +43,12 @@ export async function load(name) {
   data = JSON.parse(FILES[name]); const m = data.maps, [low, high] = data.range ?? [-2, 4], [p, l, s, k, c, g, q] = await Promise.all([m.place, m.ground, m.sun, m.kind, m.cloth, m.sown, m.pools].map(v => v && pixels(v)))
   START = data.start; END = data.end; BRIDGE = data.bridge ?? null; trail = track(data.path); side = data.side ? {...track(data.side.path), ...data.side, path: undefined} : null; seasonSun = compass(...data.sun)
   decks = (BRIDGE ? [{points: [[BRIDGE.x0, BRIDGE.z], [BRIDGE.x1, BRIDGE.z]], width: BRIDGE.width, y: DECK}] : []).concat(data.decks ?? [])
-  place = p; kind = k; sown = g; for (let i = 0; i < p.length; i += 4) p[i + 3] = q ? q[i] : 0 // where water stands after rain if (k) for (let i = 0; i < k.length; i += 4) k[i + 3] = c[i]
+  place = p; kind = k; sown = g; if (k) for (let i = 0; i < k.length; i += 4) k[i + 3] = c[i]
+  for (let i = 0; i < p.length; i += 4) p[i + 3] = q ? q[i] : 0 // where water stands after rain
   land = new Float32Array(SIZE * SIZE)
   for (let i = 0; i < land.length; i++) land[i] = (l[i * 4] * 256 + l[i * 4 + 1]) / 65535 * (high - low) + low
   embank(); for (const t of Object.values(maps)) t.dispose()
-  for (let i = 0; i < land.length; i++) s[i * 4 + 3] = data.name === 'woods' ? 0 : clamp(land[i] / 16) * 255 // how high the ground is, for light that depends on height above it
+  for (let i = 0; i < land.length; i++) s[i * 4 + 3] = clamp(land[i] / 16) * 255 // how high the ground is, for light that depends on height above it
   maps.place = texture(p); maps.land = texture(l); maps.sun = texture(s); maps.kind = k ? texture(k) : texture(new Uint8Array([0, 0, 255, 0]), 1)
 }
 const compass = (az, alt) => { const k = Math.PI / 180; return new THREE.Vector3(Math.sin(az * k) * Math.cos(alt * k), Math.sin(alt * k), -Math.cos(az * k) * Math.cos(alt * k)) }
@@ -74,7 +75,7 @@ export const grows = {
 
 // Earth is banked up to a deck at both ends, so feet step from sand to timber on the level.
 function embank() {
-  for (const d of decks) if (!d.over) for (const [e, f] of [[0, 1], [d.points.length - 1, d.points.length - 2]]) {
+  for (const d of decks) if (!d.over) for (const [e, f] of [[0, 1], [d.points.length - 1, d.points.length - 2]].slice(0, d.bank === 'start' ? 1 : 2)) {
     const [ex, ez] = d.points[e], l = Math.hypot(ex - d.points[f][0], ez - d.points[f][1]), ox = (ex - d.points[f][0]) / l, oz = (ez - d.points[f][1]) / l
     for (let j = -14; j <= 14; j++) for (let i = -14; i <= 14; i++) {
       const a = Math.round(ex + HALF) + i, b = Math.round(ez + HALF) + j; if (a < 0 || b < 0 || a >= SIZE || b >= SIZE) continue

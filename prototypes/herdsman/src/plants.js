@@ -1,6 +1,7 @@
 // Everything small that grows or lies on the ground: grass, reeds, low shrubs, leafy cover, litter and fallen limbs.
 import * as THREE from 'three'
-import {BRIDGE, HALF, canopy, clamp, data, floor, grass, grows, height, lawn, lerp, noise, onDeck, pathDistance, random, reeds, smooth, trail, wet} from './world.js'
+import {BRIDGE, HALF, canopy, clamp, data, floor, grass, grows, height, lawn, lerp, noise, onDeck, pathDistance, random, reeds, side, smooth, trail, wet} from './world.js'
+import {HUT, lakeSide} from './hide.js'
 import {CORNER, FINISH, OUT, PIXEL, U, material} from './light.js'
 import {barkMaterial, depthMaterial, geometry} from './forest.js'
 import {Mesh, tube} from './grow.js'
@@ -25,7 +26,7 @@ function clump(blades, tall, spread, wide, seed, lean, {steps = 3, droop = .12, 
   for (let i = 0; i < blades; i++) {
     const head = i % Math.max(1, Math.round(blades / Math.max(1, heads))) === 1 && heads, a = R() * 6.283, r = Math.sqrt(R()) * spread, x = Math.cos(a) * r, z = Math.sin(a) * r, h = head ? tall * (.86 + R() * .22) : tall * (.45 + R() * .6), f = R() * 6.283, cx = Math.cos(f), cz = Math.sin(f), w = wide * (.6 + R() * .7), b = head ? .05 : lean * (.3 + R()) * h, d = a + (R() - .5) * 1.5, rows = []
     for (let k = 0; k <= steps; k++) {
-      const t = k / steps, bend = Math.pow(t, 1.8), o = [x + Math.cos(d) * b * bend, h * t * (1 - droop * (b / h + .4) * 2 * t * t), z + Math.sin(d) * b * bend], cat = head && k >= steps - 1, q = head ? (cat ? .013 : .0035) : w * (1 - Math.pow(t, 2.4)) + .0005, n = [cz * .55 + Math.cos(d) * .2, .75, -cx * .55 + Math.sin(d) * .2], v = cat ? 2 : t
+      const t = k / steps, bend = Math.pow(head && k === steps - 1 ? .87 : t, 1.8), o = [x + Math.cos(d) * b * bend, h * t * (1 - droop * (b / h + .4) * 2 * t * t), z + Math.sin(d) * b * bend], cat = head && k >= steps - 1, q = head ? (cat ? .0105 : .0035) : w * (1 - Math.pow(t, 2.4)) + .0005, n = [cz * .55 + Math.cos(d) * .2, .75, -cx * .55 + Math.sin(d) * .2], v = cat ? 2 : t
       if (head && k === steps - 1) o[1] = h * .86
       rows.push([m.vertex([o[0] + cx * q, o[1], o[2] + cz * q], n, 0, t, v, o), m.vertex([o[0] - cx * q, o[1], o[2] - cz * q], n, 1, t, v, o)]); rank.push(i / blades, i / blades)
     }
@@ -90,9 +91,9 @@ function leafy() {
 /** A limb that came down some winters ago: bare, grey, a fork or two. */
 function deadLimb(seed) {
   const R = random(seed * 311 + 7), m = new Mesh(); m.r = []; const grow = (p, a, len, r0, level) => {
-    const n = Math.max(3, Math.round(len / .35)), pts = [{p, d: [Math.cos(a), .02, Math.sin(a)], r: r0, r0}], bend = R() * 6
+    const n = Math.max(3, Math.round(len / .42)), pts = [{p, d: [Math.cos(a), .02, Math.sin(a)], r: r0, r0}], bend = R() * 6
     for (let i = 1; i <= n; i++) { a += Math.sin(bend + i * 1.1) * .16 + (R() - .5) * .22; const l = len / n, r = lerp(r0, r0 * .28, i / n), d = [Math.cos(a), (R() - .45) * .12, Math.sin(a)]; p = [p[0] + d[0] * l, Math.max(r * .75, p[1] + d[1] * l), p[2] + d[2] * l]; pts.push({p, d, r, r0}) }
-    tube(m, pts, level ? 4 : 6, .1, R() * 9); if (level < 2) for (let k = 0; k < 2 - level + (R() < .4); k++) { const q = pts[1 + Math.floor(R() * (pts.length - 2))]; grow(q.p, a + (R() < .5 ? -1 : 1) * (.5 + R() * .6), len * (.3 + R() * .3), q.r * .6, level + 1) }
+    tube(m, pts, level ? 3 : 5, .1, R() * 9); if (level < 2) for (let k = 0; k < 2 - level + (R() < .4); k++) { const q = pts[1 + Math.floor(R() * (pts.length - 2))]; grow(q.p, a + (R() < .5 ? -1 : 1) * (.5 + R() * .6), len * (.3 + R() * .3), q.r * .6, level + 1) }
   }
   grow([-1.1, .06, 0], 0, 1.9 + R() * 1.1, .042 + R() * .03, 0); return geometry(m)
 }
@@ -118,23 +119,24 @@ class Beds {
 }
 export class Scatter {
   constructor(tex, scene, mirror, shade) {
-    const R = random(21), pts = this.pts = {grass: [], long: [], leaf: [], reed: [], shrub: [], cover: [], limb: []}, open = data.turf ?? (data.name === 'woods' ? 0 : 1), limbs = data.limbs ?? (open ? .2 : 0)
+    const R = random(21), pts = this.pts = {grass: [], long: [], leaf: [], reed: [], shrub: [], cover: [], limb: []}, open = data.turf ?? 1, limbs = data.limbs ?? (open ? .2 : 0)
     // How far each square of ground is from anywhere a runner can be.
-    const Q = 4, K = HALF * 2 / Q, off = new Float32Array(K * K).fill(999); for (let s = 0; s <= trail.length; s += 3) { const [x, z] = trail.at(s), i0 = Math.floor((x + HALF) / Q), j0 = Math.floor((z + HALF) / Q); for (let j = Math.max(0, j0 - 24); j <= Math.min(K - 1, j0 + 24); j++) for (let i = Math.max(0, i0 - 24); i <= Math.min(K - 1, i0 + 24); i++) off[j * K + i] = Math.min(off[j * K + i], Math.hypot((i + .5) * Q - HALF - x, (j + .5) * Q - HALF - z)) }
+    const Q = 4, K = HALF * 2 / Q, off = new Float32Array(K * K).fill(999); const ways = side ? [trail, side] : [trail]; for (const way of ways) for (let s = 0; s <= way.length; s += 3) { const [x, z] = way.at(s), i0 = Math.floor((x + HALF) / Q), j0 = Math.floor((z + HALF) / Q); for (let j = Math.max(0, j0 - 24); j <= Math.min(K - 1, j0 + 24); j++) for (let i = Math.max(0, i0 - 24); i <= Math.min(K - 1, i0 + 24); i++) off[j * K + i] = Math.min(off[j * K + i], Math.hypot((i + .5) * Q - HALF - x, (j + .5) * Q - HALF - z)) }
     const away = (x, z) => off[clamp(Math.floor((z + HALF) / Q), 0, K - 1) * K + clamp(Math.floor((x + HALF) / Q), 0, K - 1)], near = (reach, each) => { for (let j = 0; j < K; j++) for (let i = 0; i < K; i++) if (off[j * K + i] < reach) each(i * Q - HALF, j * Q - HALF, off[j * K + i]) }
     const some = (x0, z0, n, f) => { for (let k = Math.floor(n + R()); k > 0; k--) { const x = x0 + R() * Q, z = z0 + R() * Q; if (Math.abs(x) < HALF - 1 && Math.abs(z) < HALF - 1) f(x, z) } }
-    for (let s = 0; s < trail.length; s += open ? .05 : .034) { const [x0, z0] = trail.at(s), side = R() < .5 ? -1 : 1, x = x0 + side * (1 + R() * R() * 13) * Math.cos(trail.heading(s)), z = z0 + side * (1 + R() * R() * 13) * Math.sin(trail.heading(s)), g = grass(x, z), cut = lawn(x, z) > .5; if ((cut ? pathDistance(x, z) > 1.3 : g > .35 + R() * .3) && grows.long(x, z) < .3 && wet(x, z) > .05 && !this.covered(x, z)) pts.grass.push([x, height(x, z) - .02, z, R() * 6.283, cut ? .16 + R() * .14 : .7 + R() * .75, R()]) }
+    for (const way of ways) for (let s = 0; s < way.length; s += open ? .05 : .034) { const [x0, z0] = way.at(s), hand = R() < .5 ? -1 : 1, x = x0 + hand * (1 + R() * R() * 13) * Math.cos(way.heading(s)), z = z0 + hand * (1 + R() * R() * 13) * Math.sin(way.heading(s)), g = grass(x, z), cut = lawn(x, z) > .5; if ((cut ? pathDistance(x, z) > 1.3 : g > .35 + R() * .3) && grows.long(x, z) < .3 && wet(x, z) > .05 && !this.covered(x, z) && !onDeck(x, z)) pts.grass.push([x, height(x, z) - .02, z, R() * 6.283, cut ? .16 + R() * .14 : .7 + R() * .75, R()]) }
     near(46, (x0, z0, d) => some(x0, z0, Q * Q * (d < 10 ? 8.5 : d < 20 ? 5.5 : 3.5), (x, z) => { const t = grows.long(x, z); if (t < .24 + R() * .4 || onDeck(x, z, .2) || pathDistance(x, z) < 1.45) return; const n = noise(x * .06 + 3, z * .06), dry = clamp((data.gold ?? 0) * (.4 + n) * smooth(0, 2.5, wet(x, z)) + (R() - .5) * .3); pts.long.push([x, height(x, z) - .03, z, R() * 6.283, (.30 + .78 * t) * (.75 + .6 * noise(x * .3, z * .3)) * (d < 10 ? 1 : 1.15), R(), dry]) }))
     for (let i = 0; i < 26000; i++) { const s = R() * trail.length, o = (R() + R() + R() - 1.5) * 9, h = trail.heading(s), [x0, z0] = trail.at(s), x = x0 + o * Math.cos(h), z = z0 + o * Math.sin(h); if (R() < noise(x * .7, z * .7) * (Math.abs(o) < 1 ? .5 : 1.2) * (open ? smooth(1, 4, canopy(x, z)) + .04 : 1) && wet(x, z) > .1) pts.leaf.push([x, floor(x, z) + (onDeck(x, z) ? .012 : .006), z, R() * 6.283, .7 + R() * .8, R()]) }
     // Gum leaves gather along the edges of the deck.
     if (BRIDGE) for (let i = 0; i < 900; i++) { const x = lerp(BRIDGE.x1, BRIDGE.x0, R()), e = Math.pow(R(), 2.2), z = BRIDGE.z + (R() < .55 ? 1 : -1) * (BRIDGE.width / 2 - .06 - e * 1.2); pts.leaf.push([x, .752, z, R() * 6.283, .7 + R() * .7, R()]) }
     const tone = (x, z) => noise(x * .045 + 11, z * .045) * .7 + noise(x * .19, z * .19) * .3 // patches of green among the dead stems
-    const reed = (x, z, size) => pts.reed.push([x, Math.max(-.3, height(x, z)) - .05, z, R() * 6.283, size, R(), tone(x, z)])
+    const hut = side?.kind === 'hide' ? lakeSide() : null, indoors = (x, z) => { if (!hut) return false; const dx = x - hut.x, dz = z - hut.z, a = dx * Math.cos(hut.dir) + dz * Math.sin(hut.dir), b = dx * Math.sin(hut.dir) - dz * Math.cos(hut.dir); return a > HUT.left - .5 && a < HUT.right + .5 && b > HUT.back - .5 && b < HUT.front + .7 }
+    const reed = (x, z, size) => indoors(x, z) || pts.reed.push([x, Math.max(-.3, height(x, z)) - .05, z, R() * 6.283, size, R(), tone(x, z)])
     // Reeds stand singly along any wet edge, and thick where the map has beds: first a wall of them, then only enough to break the top of the solid bed behind.
-    if (!open || data.edge) for (let i = 0; i < 60000 * (data.edge ?? 1); i++) { const x = (R() - .5) * 2 * HALF * .99, z = (R() - .5) * 2 * HALF * .99, w = wet(x, z); if (w > 1.3 || w < -1.7 - 2.5 * noise(x * .08, z * .08)) continue; const p = pathDistance(x, z), c = canopy(x, z); if (p < 2.4 || c > 5 && R() < .86 || noise(x * .09 + 4, z * .09) < .33) continue; reed(x, z, .75 + R() * .6) }
-    if (open) for (let j = 0; j < K; j++) for (let i = 0; i < K; i++) { const x0 = i * Q - HALF, z0 = j * Q - HALF, b = reeds(x0 + 2, z0 + 2), d = off[j * K + i]; if (b < -3) continue; some(x0, z0, Q * Q * (b < 6 ? d < 28 ? 2.6 : lerp(1.0, .22, smooth(28, 110, d)) : b < 26 ? lerp(.24, .05, smooth(20, 110, d)) : .022), (x, z) => { const e = reeds(x, z); if (e > .1 && pathDistance(x, z) > 2) reed(x, z, (.80 + R() * .36) * smooth(-1, 2.2, e) * lerp(1, 1.18, smooth(28, 110, d)) + .05) }) }
+    if (data.edge) for (let i = 0; i < 60000 * data.edge; i++) { const x = (R() - .5) * 2 * HALF * .99, z = (R() - .5) * 2 * HALF * .99, w = wet(x, z); if (w > 1.3 || w < -1.7 - 2.5 * noise(x * .08, z * .08)) continue; const p = pathDistance(x, z), c = canopy(x, z); if (p < 2.4 || c > 5 && R() < .86 || noise(x * .09 + 4, z * .09) < .33) continue; reed(x, z, .75 + R() * .6) }
+    for (let j = 0; j < K; j++) for (let i = 0; i < K; i++) { const x0 = i * Q - HALF, z0 = j * Q - HALF, b = reeds(x0 + 2, z0 + 2), d = off[j * K + i]; if (b < -3) continue; some(x0, z0, Q * Q * (b < 6 ? d < 28 ? 2.6 : lerp(1.0, .22, smooth(28, 110, d)) : b < 26 ? lerp(.24, .05, smooth(20, 110, d)) : .022), (x, z) => { const e = reeds(x, z); if (e > .1 && pathDistance(x, z) > 2) reed(x, z, (.80 + R() * .36) * smooth(-1, 2.2, e) * lerp(1, 1.18, smooth(28, 110, d)) + .05) }) }
     near(60, (x0, z0) => some(x0, z0, Q * Q * .55, (x, z) => { const s = grows.shrub(x, z); if (R() > s || pathDistance(x, z) < 1.9 || wet(x, z) < 0 || onDeck(x, z, 1)) return; pts.shrub.push([x, height(x, z) - .04, z, R() * 6.283, .7 + R() * .75, R(), noise(x * .12 + 40, z * .12) > .52 ? .75 + R() * .25 : R() * .2]) }))
-    near(20, (x0, z0) => some(x0, z0, Q * Q * 9, (x, z) => { if (grows.cover(x, z) < .25 + R() * .6 || pathDistance(x, z) < 1.35 || wet(x, z) < .1 || this.covered(x, z)) return; pts.cover.push([x, height(x, z) - .01, z, R() * 6.283, .8 + R() * .8, noise(x * .2, z * .2) * .6 + R() * .4]) }))
+    near(20, (x0, z0) => some(x0, z0, Q * Q * 9, (x, z) => { if (grows.cover(x, z) < .25 + R() * .6 || pathDistance(x, z) < 1.35 || wet(x, z) < .1 || this.covered(x, z) || onDeck(x, z)) return; pts.cover.push([x, height(x, z) - .01, z, R() * 6.283, .8 + R() * .8, noise(x * .2, z * .2) * .6 + R() * .4]) }))
     if (limbs) near(26, (x0, z0) => some(x0, z0, Q * Q * .035 * limbs, (x, z) => { if (canopy(x, z) < 3 || pathDistance(x, z) < 2.6 || wet(x, z) < -.2 || lawn(x, z) > .4 || onDeck(x, z, 2)) return; pts.limb.push([x, Math.max(0, height(x, z)) - .01, z, R() * 6.283, .6 + R() * .9, R(), Math.floor(R() * 3)]) }))
     const m = new Mesh(); { const L = .058, W = .0075, n = [0, 1, 0], a = m.vertex([-L, 0, 0], n, 0, 0), b = m.vertex([-L * .2, .006, W], n, 0, 0), c = m.vertex([-L * .1, .003, -W], n, 0, 0), d = m.vertex([L * .5, .012, W * 1.6], n, 0, 0), e = m.vertex([L * .5, .008, -W * .1], n, 0, 0), f = m.vertex([L, .004, W * 2.6], n, 0, 0); m.i.push(a, b, c, c, b, d, c, d, e, e, d, f) }
     const cards = new Mesh(), Rr = random(4)
