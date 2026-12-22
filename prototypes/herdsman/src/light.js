@@ -7,7 +7,7 @@ const v = (x, y, z) => new THREE.Vector3(x, y, z)
 export const U = {
   sun: {value: v(0, 1, 0)}, sunCol: {value: v(9.0, 6.4, 4.0)},
   zenith: {value: v(.17, .33, .66)}, horizon: {value: v(.72, .80, .86)}, glow: {value: v(1.5, .72, .30)},
-  belt: {value: v(.20, .09, .11)}, bounce: {value: v(.105, .088, .058)}, cloud: {value: v(1.02, .93, .90)}, straw: {value: 0}, bare: {value: 0},
+  belt: {value: v(.20, .09, .11)}, bounce: {value: v(.105, .088, .058)}, cloud: {value: v(1.02, .93, .90)}, straw: {value: .35}, bare: {value: 0}, turf: {value: 0}, wetness: {value: 0},
   haze: {value: .0011}, mist: {value: .6}, sunMap: {value: 1}, reflecting: {value: 0}, exposure: {value: 1}, time: {value: 0}, clipY: {value: -99},
   tPlace: {value: null}, tLand: {value: null}, tSun: {value: null}, tCover: {value: null}, tKind: {value: null},
   deck: {value: new THREE.Vector3(9e3, 8e3, 9e3)}, // both ends and the middle line of the timber bridge
@@ -20,7 +20,7 @@ export const U = {
 const MORNING = [
   [-3.2, [0, 0, 0], [.034, .062, .165], [.135, .135, .215], [.62, .20, .085], [.050, .026, .045], [.013, .012, .013], [.24, .16, .19], 3.6],
   [-1.2, [0, 0, 0], [.070, .125, .30], [.31, .28, .36], [1.35, .46, .16], [.15, .062, .085], [.032, .028, .026], [.66, .40, .38], 2.0],
-  [.6, [3.6, 1.35, .42], [.120, .225, .48], [.56, .53, .58], [1.95, .72, .23], [.21, .085, .10], [.070, .055, .040], [1.02, .72, .62], 1.32],
+  [.6, [3.4, 1.62, .66], [.120, .225, .47], [.58, .555, .565], [1.85, .76, .28], [.21, .085, .10], [.070, .055, .040], [1.02, .72, .62], 1.32],
   [2.8, [7.2, 4.1, 1.9], [.155, .295, .60], [.67, .70, .74], [1.75, .74, .27], [.21, .09, .105], [.092, .076, .050], [1.05, .88, .80], 1.1],
   [6.14, [9.0, 6.4, 4.0], [.17, .33, .66], [.72, .80, .86], [1.5, .72, .30], [.20, .09, .11], [.105, .088, .058], [1.02, .93, .90], 1]
 ]
@@ -31,13 +31,13 @@ function morning(alt) {
 }
 export function bindMaps() {
   for (const [k, t] of [['tPlace', 'place'], ['tLand', 'land'], ['tSun', 'sun'], ['tCover', 'cover'], ['tKind', 'kind']]) U[k].value = maps[t]
-  U.sun.value.copy(seasonSun); morning(data.sun[1]); U.mist.value = data.mist ?? .6; U.haze.value = data.haze ?? .0011; U.straw.value = data.straw ?? 0; U.bare.value = data.bare ?? 0
+  U.sun.value.copy(seasonSun); morning(data.sun[1]); U.mist.value = data.mist ?? .6; U.haze.value = data.haze ?? .0011; U.straw.value = data.straw ?? .35; U.bare.value = data.bare ?? 0; U.turf.value = data.turf ?? (data.name === 'woods' ? 0 : 1); U.wetness.value = data.puddles ?? 0
   BRIDGE ? U.deck.value.set(BRIDGE.x0, BRIDGE.x1, BRIDGE.z) : U.deck.value.set(9e3, 8e3, 9e3)
 }
 
 export const COMMON = /* glsl */`
 precision highp float; precision highp sampler2DShadow;
-uniform vec3 sun,sunCol,zenith,horizon,glow,belt,bounce,cloud; uniform float straw,bare,haze,mist,exposure,time,clipY,sunMap,reflecting;
+uniform vec3 sun,sunCol,zenith,horizon,glow,belt,bounce,cloud; uniform float straw,bare,turf,wetness,haze,mist,exposure,time,clipY,sunMap,reflecting;
 uniform sampler2D tPlace,tLand,tSun,tCover,tNoise,tKind,tLamp; uniform vec3 deck; uniform float lampOn; uniform sampler2DShadow tShadow; uniform float shadowOn,pix; uniform vec3 shRight,shUp; uniform vec4 shRow[${STRIPS}],shBox,shDepth;
 #define HALF ${HALF.toFixed(1)}
 float hash1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -45,6 +45,12 @@ float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h
 float fbm(vec2 p){float a=0.,w=.5;for(int i=0;i<4;i++){a+=w*vnoise(p);p=p*2.07+17.3;w*=.5;}return a;}
 // Steps that may run downhill, which the built-in smoothstep does not promise.
 float ss(float a,float b,float x){float t=clamp((x-a)/(b-a),0.,1.);return t*t*(3.-2.*t);}
+// Bulrush in spring: last year's stems, mauve-brown, with this year's green coming through. k runs from 0 to 1 over patches.
+vec3 reedTone(float k){return mix(vec3(.078,.108,.036),vec3(.200,.180,.132),clamp(straw+(k-.5)*1.2,0.,1.));}
+// A bed of reeds is a wall. With the sun low behind it only the tops are lit, and with the sun behind the viewer all of its face.
+float standing(vec3 v,float t){return mix(1.,max(smoothstep(.55,1.05,t)*.8,smoothstep(-.25,.55,dot(normalize(v.xz),normalize(sun.xz)))),smoothstep(.35,.10,sun.y));}
+// The glow round the rising sun is bright but small, so it colours the land less the lower the sun is.
+float warm(){return mix(.17,.5,smoothstep(.0,.10,sun.y));}
 vec2 mapUV(vec3 p){return clamp((p.xz+HALF)/(2.*HALF),.001,.999);}
 float beyond(vec3 p){vec2 a=abs(p.xz);return step(HALF,max(a.x,a.y));} // past the edge of the maps nothing is in the shade
 vec3 skyBase(vec3 d){
@@ -101,7 +107,7 @@ vec3 hazed(vec3 c,vec3 p){vec4 h=hazeAt(p);return mix(c,h.rgb,h.a);}
 // Light on a matt surface, before its own colour: sky through the canopy, light off the ground, sun, and sun through leaves.
 vec3 lightOn(vec3 n,vec3 v,float sv,float ao,float s,float thru){
   float nl=max(dot(n,sun),0.);vec3 e=normalize(vec3(sun.x,0.,sun.z));
-  vec3 sky=mix(horizon*.55,zenith*.9+horizon*.35,clamp(n.y*.5+.5,0.,1.))+glow*.5*pow(max(dot(n,e)*.6+.4,0.),2.);
+  vec3 sky=mix(horizon*.55,zenith*.9+horizon*.35,clamp(n.y*.5+.5,0.,1.))+glow*warm()*pow(max(dot(n,e)*.6+.4,0.),2.);
   sky*=mix(vec3(1.10,1.02,.88),vec3(1.),sv*sv);
   vec3 back=bounce*(1.-n.y*.6)*(.35+.65*sv);
   return (sky*sv+back*ao)*1.05+sunCol*s*nl*.34+vec3(.92,1.2,.55)*sunCol*s*thru*(.065+.26*pow(max(dot(-v,sun),0.),5.));

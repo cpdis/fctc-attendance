@@ -1,4 +1,23 @@
-"""What every stretch shares: the way out of the door, the clock, and names for paving and trees."""
+"""What every stretch shares: the way out of the door, the clock, and names for paving and trees.
+
+What grows and lies on the ground, all optional, in a stretch's PLACE. Places are in world metres, as for `grass`.
+  rough    1: the open ground is wild unless `grass` says otherwise. Left out, it is mown.
+  mow      True: with `rough`, whatever is not long grass, reeds or trees is still mown (canal banks, park edges).
+  green    how green the wild ground is, 0 to 1.
+  long     (by a drain, by a lake) metres of long soft grass, 0.4 to 0.8 m tall, at the water. One number does both.
+  longs    more long grass: [(how much 0..1, polygon)] or [(how much, line, width)].
+  gold     how dry that grass is, 0 green to 1 straw. It is always greener at the waterline.
+  straw    bulrush colour, 0 this year's green to 1 last year's mauve-brown. .6 to .7 suits July to October.
+  edge     single reeds along every wet edge, 0 to 1. Beds on the map are always planted.
+  shrub    saltbush and low coastal shrubs, silver and green: asks like `longs`.
+  cover    round-leaved green creeper at ankle height: asks like `longs`.
+  limbs    fallen grey branches under trees, 0 to 1.
+  turf     0 bark litter by the path, as in the woods; 1 dry flattened grass and pale limestone (the default).
+  pools    where water stands: asks like `longs`.   puddles  how full those are, 0 to 1.
+  bare     bare sand on steep ground, 0 to 1.   mist, haze  more or less of each.
+  mix, far (gums, paperbarks) as shares of the trees near and far; the rest are domes. `plant` puts in one: (x, z, height, kind).
+  birds    what lives here, see src/creatures.js: [(kind, x, z)], x and z in world metres.
+"""
 
 # From the warehouse door to the lake path, as Colin drew it: down the lane, across Pearson Way, over Jon Sanders Drive.
 APPROACH = [(-942.4, -766), (-942.4, -756), (-942.3, -746), (-940.6, -736), (-933, -726.5), (-919, -718.5), (-906, -711),
@@ -18,4 +37,5 @@ def clock(metres):
 
 
 ASPHALT, RED, CONCRETE, SAND, BARK = 0, 64, 128, 192, 255
-PAPERBARK, GUM, ROUND = 0, 1, 2
+# A dome of leaves stands down to the grass (ROUND) or on a trunk you can see (CLEAR).
+PAPERBARK, GUM, ROUND, CLEAR = 0, 1, 2, 3

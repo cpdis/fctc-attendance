@@ -1,9 +1,7 @@
-// The trail, litter, grass, reeds and water.
+// The trail, the ground, the inside of the reed beds, and water.
 import * as THREE from 'three'
-import {BRIDGE, HALF, SIZE, canopy, clamp, data, floor, grass, height, lawn, lerp, noise, onDeck, pathDistance, paving, random, reeds, smooth, tall, trail, wet} from './world.js'
-import {CORNER, FINISH, PIXEL, material, OUT, U} from './light.js'
-import {geometry} from './forest.js'
-import {Mesh} from './grow.js'
+import {HALF, clamp, data, height, lerp, noise, pathDistance, paving, random, reeds, smooth} from './world.js'
+import {CORNER, FINISH, OUT, PIXEL, material} from './light.js'
 
 /** One square of bark litter, 2.6 m wide, painted once: strips of paperbark and gum leaves lying over the litter photograph. */
 const FLOOR = 2.6
@@ -35,7 +33,9 @@ function groundMaterial(tex) {
   const u = {sand: {value: tex.track}, sand_n: {value: tex.sand_n}, floor_: {value: tex.floor}, litter_n: {value: tex.litter_n}, grass: {value: tex.grass}}
   return material({
     uniforms: u,
-    lit: true, vertex: `out vec3 vP,vN;${CORNER}void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=normal;corner(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+    lit: true, vertex: `out vec3 vP,vN;${CORNER}void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=normal;
+      // Long grass too far off for its blades still stands as high as it is.
+      vP.y+=texture(tCover,mapUV(vP)).a*uv.x*.42*smoothstep(6.,18.,distance(vP.xz,cameraPosition.xz));corner(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
     fragment: /* glsl */`in vec3 vP,vN;${PIXEL}uniform sampler2D sand,sand_n,floor_,litter_n,grass;
     vec3 sq(vec3 c){return c*c;}
     void main(){if(vP.y<clipY)discard;
@@ -47,17 +47,20 @@ function groundMaterial(tex) {
       vec4 K=texture(tKind,mapUV(vP));float lawn=K.r,bed=(K.g*255.-128.)/8.,pv=K.b*7.96875-4.,laid=smoothstep(.05,-.05,pv+(n2-.5)*.06);path*=(1.-laid)*(1.-lawn);
       float worn=smoothstep(1.05,.25,abs(d-.12)+(n-.5)*.5);
       // Two wheel-wide lines are worn paler by feet and bikes. Litter collects between and beside them.
-      vec3 s=sq(texture(sand,p*.41).rgb)*mix(vec3(.90,.80,.70),vec3(1.22,1.18,1.06),worn)*(.82+.36*big);
+      vec3 s=sq(texture(sand,p*.41).rgb);s=mix(s,dot(s,vec3(.35,.45,.2))*vec3(1.62,1.40,1.02),turf*.85)*mix(mix(vec3(.90,.80,.70),vec3(1.02,.98,.90),turf),vec3(1.22,1.18,1.06),worn)*mix(.82+.36*big,.93+.14*big,turf);
       // The painted litter is laid twice, turned, so its repeat does not show.
       vec2 q=mat2(.79,.61,-.61,.79)*p*.71;vec3 lit=sq(mix(texture(floor_,p/2.6).rgb,texture(floor_,q/2.6+.31).rgb,smoothstep(.40,.60,M.r)));lit=mix(lit,lit*vec3(1.08,.96,.86),big)*(.67+.73*n);
+      // Out in the open there is no litter. The worn edge of the path is dry, flattened turf.
+      float open=turf*smoothstep(3.6,1.4,texture(tPlace,mapUV(vP)).g*25.5);vec3 thatch=sq(texture(grass,p*.95).rgb);thatch=dot(thatch,vec3(.3,.6,.1))*vec3(2.05,1.62,1.02)*(.62+.6*n2);lit=mix(lit,thatch,open);
       vec3 g=sq(texture(grass,p*.55).rgb)*mix(vec3(.42,.50,.42),vec3(.66,.72,.50),n);
-      if(lawn>0.)g=mix(g,sq(texture(grass,p*.83).rgb)*mix(vec3(.62,.80,.46),vec3(1.02,1.10,.62),clamp(n*.55+big*.6,0.,1.))*(.72+.56*n2),lawn);
-      float fall=smoothstep(.62,.80,N.b*.55+M.g*.55)*.55;
+      if(lawn>0.)g=mix(g,sq(texture(grass,p*.83).rgb)*mix(vec3(.66,.78,.50),vec3(1.06,1.08,.68),clamp(n*.55+big*.6,0.,1.))*(.72+.56*n2)*mix(1.,.55+.9*texture(tNoise,p*3.1).b,near),lawn);
+      float fall=smoothstep(.62,.80,N.b*.55+M.g*.55)*.55*(1.-open);
       vec3 a=mix(mix(lit,g*.8,max(smoothstep(.25,.75,cov.r+(n2-.5)*.45),lawn)),mix(s,lit,fall*(1.-worn*.75)),path);
       float mud=cov.g*(1.-path);a=mix(a,vec3(.055,.044,.032)*(.7+.6*n2),mud*.85);
       a*=1.-.62*cov.b*(1.-path*.6);
       if(bare>0.){float steep=smoothstep(.86,.70,normalize(vN).y+(n-.5)*.16)*bare*(1.-path);a=mix(a,s*vec3(1.05,1.,.92),steep*smoothstep(.36,.62,M.r*.6+n*.4));}
       a=mix(a,vec3(.050,.045,.028)*(.6+.8*n2),smoothstep(-.8,.5,bed));
+      if(cov.a>.02){vec3 q=mix(vec3(.045,.080,.016),vec3(.135,.175,.045),clamp(n2*.7+N.b*.5,0.,1.));a=mix(a,mix(q*.55,q,smoothstep(8.,26.,l)),smoothstep(.1,.7,cov.a)*(1.-path));}
       float seal=0.;if(laid>0.){float c=floor(texelFetch(tKind,ivec2(mapUV(vP)*vec2(textureSize(tKind,0))),0).a*255./64.+.5);vec3 q;
         if(c<.5){float r=texture(tNoise,p*1.7).b;q=vec3(.060,.061,.064)*(.72+.42*big+.34*r)+smoothstep(.80,.9,r)*.045*near;q=mix(q,vec3(.030),smoothstep(.03,.0,abs(M.g-.5))*.45);}
         else if(c<1.5)q=vec3(.235,.085,.055)*(.74+.34*n2+.3*big);
@@ -69,103 +72,58 @@ function groundMaterial(tex) {
         a=mix(a,q,laid);mud*=1.-laid;}
       vec3 m=mix(texture(litter_n,p*.62).xyz,texture(sand_n,p*.41).xyz,path)*2.-1.;
       vec3 nn=normalize(normalize(vN)+vec3(m.x,0.,m.y)*mix(.95,.5,path)*(.25+.75*near)+vec3(n2-.5,0.,n-.5)*.25*path*near);if(laid>0.)nn=normalize(mix(nn,normalize(vN)+vec3(n2-.5,0.,n-.5)*.10*near,laid*.85));
-      vec3 col=shadeFast(a,nn,vP,1.-.35*cov.b,sunlight4(vP,vec3(0.,1.,0.),vBase,smoothstep(40.,30.,l)),mix(max(.02,seal*laid),.35,mud));${FINISH}}`
+      float pool=wetness>0.?smoothstep(.42,.56,texture(tPlace,mapUV(vP)).a*(.55+.9*wetness)+(n-.5)*.5-(1.-wetness)*.25)*(1.-laid):0.;a*=1.-.45*smoothstep(0.,.5,pool);
+      vec3 col=shadeFast(a,nn,vP,1.-.35*cov.b,sunlight4(vP,vec3(0.,1.,0.),vBase,smoothstep(40.,30.,l)),mix(max(.02,seal*laid),.35,mud));
+      if(pool>.01){vec3 v=normalize(cameraPosition-vP),w=normalize(vec3((n2-.5)*.03,1.,(n-.5)*.03)),r=reflect(-v,w);r.y=abs(r.y);float f=.03+.97*pow(1.-max(dot(w,v),0.),4.);col=mix(col,mix(col*.55,skyBase(r)*mix(.35,1.,vSky*vSky),f),pool);}
+      ${FINISH}}`
   })
 }
-function patch(x0, z0, w, step, drop) {
+function patch(x0, z0, w, step, drop, rise = 1) {
   const n = Math.round(w / step), p = [], idx = []
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = x0 + i * step, z = z0 + j * step; p.push(x, height(x, z) - drop, z) }
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i; idx.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2) }
   const nor = []
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = x0 + i * step, z = z0 + j * step, e = step * .6, a = height(x - e, z) - height(x + e, z), b = height(x, z - e) - height(x, z + e), v = new THREE.Vector3(a, 2 * e, b).normalize(); nor.push(v.x, v.y, v.z) }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.length / 3 * 2), 2)); g.setIndex(idx); return g
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.length / 3 * 2).fill(rise), 2)); g.setIndex(idx); return g
+}
+/** The ground of one tile in squares of a metre, cut in four where a runner's feet come near. A large square beside small ones takes in the points halfway along that side, so there is no crack. */
+function tile(x0, z0, w) {
+  const p = [], nor = [], idx = [], own = new Map(), fine = (i, j) => pathDistance(x0 + i + .5, z0 + j + .5) < 4.2, at = (i, j) => { // in half metres
+    const k = j * 999 + i; if (own.has(k)) return own.get(k); const x = x0 + i / 2, z = z0 + j / 2, e = .4, v = new THREE.Vector3(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize()
+    p.push(x, height(x, z), z); nor.push(v.x, v.y, v.z); own.set(k, p.length / 3 - 1); return p.length / 3 - 1
+  }
+  for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
+    const I = i * 2, J = j * 2; if (fine(i, j)) { for (const [a, b] of [[I, J], [I + 1, J], [I, J + 1], [I + 1, J + 1]]) idx.push(at(a, b), at(a, b + 1), at(a + 1, b), at(a + 1, b), at(a, b + 1), at(a + 1, b + 1)); continue }
+    const r = [at(I, J), fine(i - 1, j) && at(I, J + 1), at(I, J + 2), fine(i, j + 1) && at(I + 1, J + 2), at(I + 2, J + 2), fine(i + 1, j) && at(I + 2, J + 1), at(I + 2, J), fine(i, j - 1) && at(I + 1, J)].filter(q => q !== false)
+    if (r.length === 4) idx.push(r[0], r[1], r[3], r[3], r[1], r[2]); else { const c = at(I + 1, J + 1); r.forEach((q, k) => idx.push(c, q, r[(k + 1) % r.length])) }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.length / 3 * 2).fill(1), 2)); g.setIndex(idx); return g
 }
 export function ground(tex, scene, mirror) {
   const mat = groundMaterial(tex), T = 20
-  const coarse = new THREE.Mesh(patch(-HALF, -HALF, HALF * 2, 4, .16), mat); coarse.layers.enable(mirror); scene.add(coarse)
+  const coarse = new THREE.Mesh(patch(-HALF, -HALF, HALF * 2, 4, .16, .7), mat); coarse.layers.enable(mirror); scene.add(coarse)
   for (let z = -HALF; z < HALF; z += T) for (let x = -HALF; x < HALF; x += T) {
     let near = 99, low = 99, high = -99, edge = false; for (let j = 0; j <= 4; j++) for (let i = 0; i <= 4; i++) { const a = x + i * T / 4, b = z + j * T / 4, h = height(a, b); near = Math.min(near, pathDistance(a, b)); low = Math.min(low, h); high = Math.max(high, h); edge ||= Math.abs(paving(a, b)) < 3 }
     if (data.name !== 'woods' && near >= 12 && (high - low > 1.6 || edge)) { scene.add(new THREE.Mesh(patch(x, z, T, 1, 0), mat)); continue }
-    if (near < 12) scene.add(new THREE.Mesh(patch(x, z, T, .5, 0), mat))
+    if (near < 12) scene.add(new THREE.Mesh(tile(x, z, T), mat))
     else if (near < 13) { const c = [x + T / 2, z + T / 2]; let k = 99; for (const q of data.path) k = Math.min(k, Math.hypot(q[0] - c[0], q[1] - c[1])); if (k < 46) scene.add(new THREE.Mesh(patch(x, z, T, 1, 0), mat)) }
   }
   return mat
 }
 
-// ---------------------------------------------------------------- small things on the ground
-// Plants stand in fixed beds, sent to the graphics chip once. Each blade comes and goes with distance at its own moment, by growing.
-const PLANT = /* glsl */`
-in vec4 iA;in vec3 iB;in float tone;out vec3 vP,vN;out float vS,vT;
-void stand(vec3 p){float c=cos(iA.w),s=sin(iA.w);vP=vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c)+iA.xyz;vN=vec3(normal.x*c+normal.z*s,normal.y,-normal.x*s+normal.z*c);
- float w=position.y*position.y*iB.x;vP.xz+=vec2(sin(time*1.7+iA.x*.8+iA.z*.3),cos(time*1.3+iA.z*.7))*w*.16;vS=tone;vT=iB.y;}`
-// Blades: `mid` runs down the middle of the blade, `rank` is its turn to go. A blade is never drawn thinner than most of a pixel, so it cannot sparkle.
-const bladeVertex = (a, b) => `${PLANT}
-in vec3 mid;in float rank;out vec3 vL,vG;out vec4 vH;
-void main(){float d=distance(iA.xz,cameraPosition.xz),fat=max(1.,d*pix*.8/WIDE),keep=min(1.,1.25/fat)*smoothstep(${b.toFixed(1)},${a.toFixed(1)},d+(iB.y-.5)*${((b - a) * .7).toFixed(1)});
- vec3 p=(mid+(position-mid)*min(fat,2.6))*iB.x;p.y*=(.75+.5*fract(iB.y*7.3))*smoothstep(rank,rank+.16,keep*1.16);stand(p);
- vec3 n=normalize(vN),v=normalize(cameraPosition-vP),hv=normalize(v+sun);float ao=.35+.65*tone,sv=skyShare(vP,n,ao,.85*tone),s=sunlight1(vP);
- vL=lightOn(n,v,sv,ao,s,.85*tone);vG=sunCol*s*max(dot(n,sun),0.)*pow(max(dot(n,hv),0.),17.)*.04;vH=hazeAt(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`
-function clump(blades, tall, spread, wide, seed, lean) {
-  const R = random(seed), m = new Mesh(), rank = []
-  for (let i = 0; i < blades; i++) {
-    const a = R() * 6.283, r = Math.sqrt(R()) * spread, x = Math.cos(a) * r, z = Math.sin(a) * r, h = tall * (.45 + R() * .6), f = R() * 6.283, cx = Math.cos(f), cz = Math.sin(f), w = wide * (.6 + R() * .7), b = lean * (.3 + R()) * h, d = a + (R() - .5) * 1.5, rows = [], S = 3
-    for (let k = 0; k <= S; k++) { const t = k / S, o = [x + Math.cos(d) * b * t * t, h * t * (1 - .12 * t), z + Math.sin(d) * b * t * t], q = w * (1 - t * t) + .0006, n = [cz * .55 + Math.cos(d) * .2, .75, -cx * .55 + Math.sin(d) * .2]; rows.push([m.vertex([o[0] + cx * q, o[1], o[2] + cz * q], n, 0, t, t, o), m.vertex([o[0] - cx * q, o[1], o[2] - cz * q], n, 1, t, t, o)]); rank.push(i / blades, i / blades) }
-    for (let k = 0; k < S; k++) m.quad(rows[k][0], rows[k][1], rows[k + 1][1], rows[k + 1][0])
+/** The inside of the reed beds: a solid block a little lower than the reeds that stand singly in front of it and stick out of its top. */
+export function reedBed(scene, mirror) {
+  const p = [], n = [], idx = [], B = 4, M = HALF * 2 / B, own = new Map(), at = (x, z) => reeds(clamp(x, 1 - HALF, HALF - 1), clamp(z, 1 - HALF, HALF - 1)), top = (i, j) => {
+    const k = j * 999 + i; if (own.has(k)) return own.get(k); const x = -HALF + i * B, z = -HALF + j * B, a = .6 + noise(x * .21, z * .21) * .9
+    p.push(x, lerp(-.3, 1.12 + a * .42, smooth(1.4, 5, at(x, z))), z); n.push((noise(x * .4, z * .4) - .5) * .6, 1, (noise(x * .4 + 9, z * .4) - .5) * .6); own.set(k, p.length / 3 - 1); return p.length / 3 - 1
   }
-  const g = geometry(m); g.setAttribute('mid', g.attributes.far); g.deleteAttribute('far'); g.setAttribute('rank', new THREE.Float32BufferAttribute(rank, 1)); return g
-}
-const blades = (dark, light, tip, wide, a, b, dry = 0) => material({
-  uniforms: {dark: {value: new THREE.Vector3(...dark)}, light: {value: new THREE.Vector3(...light)}, tip: {value: new THREE.Vector3(...tip)}}, lit: true, vertex: bladeVertex(a, b).replaceAll('WIDE', wide.toFixed(4)), side: THREE.DoubleSide,
-  fragment: `in vec3 vP,vL,vG;in vec4 vH;in float vS,vT;uniform vec3 dark,light,tip;void main(){if(vP.y<clipY)discard;vec3 alb=mix(dark,mix(light,tip,vT*vT),smoothstep(0.,1.,vS));alb=mix(alb,dot(alb,vec3(.4,.5,.1))*vec3(1.75,1.38,.80),straw*DRY);vec3 col=mix(alb*vL+vG,vH.rgb,vH.a);${FINISH}}`.replace('DRY', dry.toFixed(2))
-})
-const litterMaterial = () => material({
-  vertex: `${PLANT}void main(){float d=distance(iA.xz,cameraPosition.xz),k=clamp((13.-iB.y*6.-d)/3.,0.,1.);stand(position*iB.x*k);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`, side: THREE.DoubleSide,
-  fragment: `in vec3 vP,vN;in float vS,vT;void main(){if(vP.y<clipY)discard;vec3 alb=vT<.35?mix(vec3(.20,.115,.07),vec3(.33,.21,.14),vT*2.8):vT<.8?mix(vec3(.30,.25,.19),vec3(.52,.45,.36),vT):vec3(.17,.18,.09);vec3 col=shade(alb,normalize(vN+vec3(sin(vT*40.),0.,cos(vT*31.))*.35),vP,.9,.1,.25);${OUT}}`
-})
-// Reed beds far off are pictures on crossed cards. They are in place before the real blades in front of them shrink away.
-const bedMaterial = map => material({
-  lit: true, uniforms: {map: {value: map}}, side: THREE.DoubleSide, alphaToCoverage: true,
-  vertex: `${PLANT}out vec2 vUv;out vec3 vL;out vec4 vH;void main(){float d=distance(iA.xz,cameraPosition.xz),k=reflecting>.5?1.:smoothstep(17.,23.,d)*smoothstep(iB.z-.12,iB.z,1.-.45*smoothstep(60.,170.,d));
-    stand(position*iB.x*vec3(1.,k,1.));vUv=uv;vec3 n=normalize(vN);vL=lightOn(n,normalize(cameraPosition-vP),skyShare(vP,n,vS,.75),vS,sunlight1(vP),.75);vH=hazeAt(vP);gl_Position=k<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-  fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT;uniform sampler2D map;void main(){if(vP.y<clipY)discard;vec4 t=texture(map,vUv);float a=clamp((t.a-.40)/max(fwidth(t.a),.12)+.5,0.,1.);if(a<.12)discard;
-    vec3 alb=mix(vec3(dot(t.rgb,vec3(.3,.6,.1))),t.rgb,.74)*mix(vec3(.52,.62,.42),vec3(.86,.90,.56),vT);alb=mix(alb,dot(alb,vec3(.4,.5,.1))*vec3(1.80,1.42,.84),straw);outColor=vec4(film(mix(alb*vL,vH.rgb,vH.a)),a);}`
-})
-/** Everything of one sort in one square of ground. */
-class Beds {
-  constructor(geo, mat, points, scene, reach, tall, layer, BED = 16) {
-    this.reach = reach; this.list = []; const sort = new Map()
-    for (const p of points) { const k = Math.floor(p[0] / BED) + ',' + Math.floor(p[2] / BED); sort.get(k)?.push(p) ?? sort.set(k, [p]) }
-    for (const [k, ps] of sort) {
-      const g = new THREE.InstancedBufferGeometry(), a = new Float32Array(ps.length * 4), b = new Float32Array(ps.length * 3), box = new THREE.Box3(); for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); g.setIndex(geo.index)
-      ps.forEach((p, i) => { a.set(p.slice(0, 4), i * 4); b.set([p[4], p[5], p[6] ?? 0], i * 3); box.expandByPoint(new THREE.Vector3(p[0], p[1], p[2])) }); g.setAttribute('iA', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(b, 3)); g.instanceCount = ps.length
-      box.expandByScalar(tall); g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); const mesh = new THREE.Mesh(g, mat); if (layer) mesh.layers.enable(layer); scene.add(mesh); this.list.push({mesh, box})
-    }
-  }
-  update(x, z) { for (const o of this.list) { const {min, max} = o.box, dx = Math.max(min.x - x, 0, x - max.x), dz = Math.max(min.z - z, 0, z - max.z); o.mesh.visible = dx * dx + dz * dz < this.reach * this.reach } }
-}
-export class Scatter {
-  constructor(tex, scene, mirror) {
-    const R = random(21), pts = this.pts = {grass: [], leaf: [], reed: [], tuft: []}
-    const open = data.name !== 'woods', wild = data.rough ? 1.5 : 1
-    for (let s = 0; s < trail.length; s += open ? .02 : .034) { const [x0, z0] = trail.at(s), side = R() < .5 ? -1 : 1, x = x0 + side * (1 + R() * R() * 13) * Math.cos(trail.heading(s)), z = z0 + side * (1 + R() * R() * 13) * Math.sin(trail.heading(s)); if (grass(x, z) > .35 + R() * .3 && wet(x, z) > .05 && !this.covered(x, z)) pts.grass.push([x, height(x, z) - .02, z, R() * 6.283, (.7 + R() * .75) * (open ? wild * (1 + .75 * tall(x, z)) : 1), R()]) }
-    for (let i = 0; i < 26000; i++) { const s = R() * trail.length, o = (R() + R() + R() - 1.5) * 9, h = trail.heading(s), [x0, z0] = trail.at(s), x = x0 + o * Math.cos(h), z = z0 + o * Math.sin(h); if (R() < noise(x * .7, z * .7) * (Math.abs(o) < 1 ? .5 : 1.2) * (open ? smooth(1, 4, canopy(x, z)) + .04 : 1) && wet(x, z) > .1) pts.leaf.push([x, floor(x, z) + (onDeck(x, z) ? .012 : .006), z, R() * 6.283, .7 + R() * .8, R()]) }
-    // Gum leaves gather along the edges of the deck.
-    if (BRIDGE) for (let i = 0; i < 900; i++) { const x = lerp(BRIDGE.x1, BRIDGE.x0, R()), e = Math.pow(R(), 2.2), z = BRIDGE.z + (R() < .55 ? 1 : -1) * (BRIDGE.width / 2 - .06 - e * 1.2); pts.leaf.push([x, .752, z, R() * 6.283, .7 + R() * .7, R()]) }
-    for (let i = 0; i < 60000; i++) { const x = (R() - .5) * 2 * HALF * .99, z = (R() - .5) * 2 * HALF * .99, w = wet(x, z); if (w > 1.3 || w < -1.7 - 2.5 * noise(x * .08, z * .08)) continue; const p = pathDistance(x, z), c = canopy(x, z); if (p < 2.4 || c > 5 && R() < .86 || noise(x * .09 + 4, z * .09) < .33) continue; const t = R(); pts.reed.push([x, Math.max(-.35, height(x, z)) - .05, z, R() * 6.283, .75 + R() * .6, t, t]) }
-    if (open) { // Reeds stand where the map has them: thick along the edge that can be seen, with a solid bed behind.
-      const from = trail.at(0), to = trail.at(trail.length / 2), end = trail.at(trail.length), away = (x, z) => Math.min(...[from, to, end].map(p => Math.hypot(p[0] - x, p[1] - z)))
-      for (let i = 0; i < 90000 && pts.reed.length < 9000; i++) { const x = (R() - .5) * 2 * HALF * .99, z = (R() - .5) * 2 * HALF * .99, b = reeds(x, z); if (b < .1 || b > 9 + 20 * R()) continue; const d = away(x, z); if (R() > (b < 9 ? 1.1 - d / 330 : .25)) continue; const t = R(); pts.reed.push([x, Math.max(-.3, height(x, z)) - .05, z, R() * 6.283, .78 + R() * .42, t, t]) }
-      // Rough grass too far off for its blades to be drawn.
-      if (data.rough) for (let i = 0; i < 9000; i++) { const x = (R() - .5) * 2 * HALF * .99, z = (R() - .5) * 2 * HALF * .99; if (pathDistance(x, z) < 2.6 || grass(x, z) < .5 || reeds(x, z) > -1) continue; const t = R(); pts.tuft.push([x, height(x, z) - .06, z, R() * 6.283, .24 + R() * .14, .35 + t * .5, t]) }
-    }
-    const m = new Mesh(); { const L = .058, W = .0075, n = [0, 1, 0], a = m.vertex([-L, 0, 0], n, 0, 0), b = m.vertex([-L * .2, .006, W], n, 0, 0), c = m.vertex([-L * .1, .003, -W], n, 0, 0), d = m.vertex([L * .5, .012, W * 1.6], n, 0, 0), e = m.vertex([L * .5, .008, -W * .1], n, 0, 0), f = m.vertex([L, .004, W * 2.6], n, 0, 0); m.i.push(a, b, c, c, b, d, c, d, e, e, d, f) }
-    const cards = new Mesh(), Rr = random(4)
-    for (let k = 0; k < 3; k++) { const a = k * 1.05 + Rr(), c = Math.cos(a), s = Math.sin(a), w = 1.5, h = 2.15, n = [s * .3, .85, c * .3], e = .004; cards.quad(cards.vertex([-c * w, 0, s * w], n, .5 + e, 1 - e, .45), cards.vertex([c * w, 0, -s * w], n, 1 - e, 1 - e, .45), cards.vertex([c * w, h, -s * w], n, 1 - e, .5 + e, 1), cards.vertex([-c * w, h, s * w], n, .5 + e, .5 + e, 1)) }
-    const G = blades([.03, .05, .012], [.20, .27, .055], [.36, .37, .14], .0042, 14, 36)
-    this.beds = [...[0, 1].map(i => new Beds(clump(26, .34, .2, .0042, 40 + i, .75), G, pts.grass.filter((_, k) => k % 2 === i), scene, 36, .6)), new Beds(geometry(m), litterMaterial(), pts.leaf, scene, 13, .2), new Beds(clump(24, 2.05, .42, .0075, 9, .12), blades([.03, .03, .014], [.13, .155, .05], [.30, .235, .10], .0075, 23, 34, 1), pts.reed, scene, 34, 2.8), new Beds(geometry(cards), bedMaterial(tex.atlas), pts.reed.concat(pts.tuft), scene, 420, 3.4, mirror, 64)]
-  }
-  covered(x, z) { return BRIDGE && Math.abs(z - BRIDGE.z) < BRIDGE.width / 2 + .1 && x < BRIDGE.x0 + .3 && x > BRIDGE.x1 - .3 }
-  update(cam) { for (const b of this.beds) b.update(cam.position.x, cam.position.z) }
+  for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { let most = -99; for (const a of [0, 1]) for (const b of [0, 1]) most = Math.max(most, at(-HALF + (i + a) * B, -HALF + (j + b) * B)); if (most < 1.4) continue; const a = top(i, j), b = top(i + 1, j), d = top(i, j + 1), e = top(i + 1, j + 1); idx.push(a, d, b, b, d, e) }
+  if (!idx.length) return
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.length / 3 * 2), 2)); g.setIndex(idx)
+  const m = new THREE.Mesh(g, material({lit: true, vertex: `out vec3 vP,vN;${CORNER}void main(){vP=position;vN=normal;corner(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+    fragment: `in vec3 vP,vN;${PIXEL}void main(){if(vP.y<clipY)discard;vec2 p=vP.xz;float near=smoothstep(260.,40.,length(vP-cameraPosition));vec4 M=texture(tNoise,p*.013),N=texture(tNoise,p*.21);
+      float tuft=mix(.5,N.b*.6+N.r*.4,near);vec3 a=reedTone(M.a)*mix(.62,.30+.95*tuft,near)*mix(.25,1.,smoothstep(.5,1.25,vP.y));vec3 col=shadeFast(a,normalize(normalize(vN)+vec3(N.r-.5,0.,N.g-.5)*.8*near),vP,1.,vBase*standing(cameraPosition-vP,.85),.02);${FINISH}}`}))
+  m.layers.enable(mirror); scene.add(m)
 }
 
 // ---------------------------------------------------------------- water

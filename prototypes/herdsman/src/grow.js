@@ -47,8 +47,9 @@ function limb(R, p, d, len, r0, r1, o) {
 
 /** The skeleton is grown once, then meshed at three levels of detail. */
 export function skeleton(kind, seed, shape = {}) {
-  const R = random(seed * 7919 + 13), wood = [], tips = [], dead = [], gum = kind === 1, round = kind === 2
-  const stems = shape.stems ?? (round ? 1 + Math.floor(R() * 2.4) : gum ? 1 + (R() < .3) : 1 + Math.floor(Math.pow(R(), .8) * 4.4)), top = 9
+  if (kind > 1) return dome(kind, seed)
+  const R = random(seed * 7919 + 13), wood = [], tips = [], dead = [], gum = kind === 1, lobes = gum ? [] : undefined
+  const stems = shape.stems ?? (gum ? 1 + (R() < .3) : 1 + Math.floor(Math.pow(R(), .8) * 4.4)), top = 9
   for (let s = 0; s < stems; s++) {
     const spin = shape.spin ?? (stems > 1 ? s / stems * 6.283 + R() : R() * 6.283), tilt = shape.tilt ?? (gum ? .06 + R() * .2 : .1 + R() * .3), bias = shape.bias ?? (gum ? .06 : .15)
     const d = norm([Math.cos(spin) * tilt + bias, 1, Math.sin(spin) * tilt]), len = (top - 2.6) * (.72 + R() * .3), r = (shape.r ?? (gum ? .17 + R() * .08 : .07 + R() * .07)) * (stems > 3 ? .85 : 1)
@@ -56,54 +57,83 @@ export function skeleton(kind, seed, shape = {}) {
     const stem = limb(R, base, d, len, r, r * .5, {step: .42, wobble: gum ? .16 : .3, up: gum ? .035 : .028, snake: gum ? .03 : .2, pull: [bias * (gum ? .02 : .05), 0]})
     stem[0].r *= 1.6; stem[1].r *= 1.42; stem[2].r *= 1.12
     wood.push({pts: stem, level: 0, seed: R() * 9})
-    const kids = round ? 8 + Math.floor(R() * 2) : 4 + Math.floor(R() * 3)
+    const kids = 4 + Math.floor(R() * 3)
     for (let k = 0; k < kids; k++) {
-      const f = k === kids - 1 ? 1 : lerp(round ? .16 : gum ? .42 : .36, .95, (k + R() * .7) / kids), at = stem[Math.min(stem.length - 1, Math.round(f * (stem.length - 1)))]
-      const l1 = (round ? 3.5 - Math.abs(f - .42) * 2.6 : gum ? 2.9 : 2.5) * (.7 + R() * .6) * (1.15 - f * .35), dir = turn(at.d, f === 1 ? .15 : (round ? .85 : gum ? .5 : .55) + R() * .45, R() * 6.283)
+      const f = k === kids - 1 ? 1 : lerp(gum ? .42 : .36, .95, (k + R() * .7) / kids), at = stem[Math.min(stem.length - 1, Math.round(f * (stem.length - 1)))]
+      const l1 = (gum ? 2.9 : 2.5) * (.7 + R() * .6) * (1.15 - f * .35), dir = turn(at.d, f === 1 ? .15 : (gum ? .5 : .55) + R() * .45, R() * 6.283)
       const b = limb(R, at.p, dir, l1, at.r * (f === 1 ? .95 : .62), at.r * .22, {step: .4, wobble: .36, up: .06, snake: .1}); wood.push({pts: b, level: 1, seed: R() * 9, lead: f === 1})
-      const sub = (round ? 4 : 3) + Math.floor(R() * 3)
+      if (gum) lobes.push({p: add(b.at(-1).p, [0, .1, 0]), r: 1.0 + R() * .4}, ...(R() < .6 ? [{p: add(b[Math.floor(b.length * .55)].p, [R() - .5, .45, R() - .5]), r: .75 + R() * .35}] : []))
+      const sub = (gum ? 4 : 3) + Math.floor(R() * 3)
       for (let j = 0; j < sub; j++) {
         const q = b[Math.min(b.length - 1, Math.round((j === sub - 1 ? 1 : .3 + R() * .65) * (b.length - 1)))]
         const c = limb(R, q.p, turn(q.d, j === sub - 1 ? .1 : .5 + R() * .6, R() * 6.283), .8 + R() * 1.1, Math.max(.012, q.r * .7), .008, {step: .34, wobble: .5, up: .05}); wood.push({pts: c, level: 2, seed: R() * 9})
+        if (gum) lobes.push({p: add(c.at(-1).p, [R() - .5, R() * .5 - .2, R() - .5], .7), r: .62 + R() * .4})
         const e = c.at(-1); tips.push({p: e.p, d: e.d}, {p: c[Math.floor(c.length * .55)].p, d: c[1].d})
-        if (!gum && !round && R() < .22) dead.push({p: c[1].p, d: turn(c[1].d, .7, R() * 6.283)})
+        if (!gum && R() < .22) dead.push({p: c[1].p, d: turn(c[1].d, .7, R() * 6.283)})
       }
     }
-    if (!gum && !round) for (let k = 0; k < 2; k++) { const q = stem[5 + Math.floor(R() * (stem.length - 7))]; const c = limb(R, q.p, turn(q.d, .9 + R() * .4, R() * 6.283), .5 + R() * 1.3, q.r * .3, .006, {step: .3, wobble: .6, up: 0}); wood.push({pts: c, level: 2, seed: 1}); dead.push({p: c.at(-1).p, d: c.at(-1).d}) }
+    if (!gum) for (let k = 0; k < 2; k++) { const q = stem[5 + Math.floor(R() * (stem.length - 7))]; const c = limb(R, q.p, turn(q.d, .9 + R() * .4, R() * 6.283), .5 + R() * 1.3, q.r * .3, .006, {step: .3, wobble: .6, up: 0}); wood.push({pts: c, level: 2, seed: 1}); dead.push({p: c.at(-1).p, d: c.at(-1).d}) }
   }
   let c = [0, 0, 0]; for (const t of tips) c = add(c, t.p, 1 / tips.length)
-  return {kind, seed, wood, tips, dead, centre: c}
+  return {kind, seed, wood, tips, dead, lobes, centre: c}
+}
+
+/** Out in the open a paperbark or a wattle grows into a dome of leaves in billows, down to the grass (kind 2) or on a trunk you can see (kind 3). */
+function dome(kind, seed) {
+  const R = random(seed * 7919 + 13), clear = kind === 3, H = 9.3, low = clear ? 3 + R() * .7 : .75 + R() * .5, wide = clear ? 4.5 + R() * .5 : 4.3 + R() * .6, mid = lerp(low, H, .36), lobes = [], wood = []
+  const billow = (a, e, r) => { const up = Math.sin(e) > 0 ? H - mid : mid - low, d = Math.cos(e) * (wide - r * .8), y = mid + Math.sin(e) * (up - r * .72); lobes.push({p: [Math.cos(a) * d, y, Math.sin(a) * d], r}) }
+  billow(0, 1.45, 2.1); lobes.push({p: [0, mid + .4, 0], r: 2.6, core: true})
+  for (const [n, e, r] of [[4, .92, 1.75], [7, .32, 1.72], [clear ? 6 : 7, -.42, clear ? 1.35 : 1.6]]) { const o = R() * 6.283; for (let i = 0; i < n; i++) billow(o + (i + (R() - .5) * .5) / n * 6.283, e + (R() - .5) * .3, r * (.82 + R() * .36)) }
+  const stems = clear ? 1 + (R() < .5) : 2 + Math.floor(R() * 3), feet = Array.from({length: stems}, (_, i) => { const a = i / stems * 6.283 + R(), t = clear ? .12 : .3; return {a, r: (clear ? .30 : .19) * (.8 + R() * .4), at: [Math.cos(a) * t * (stems > 1), -.42, Math.sin(a) * t * (stems > 1)]} })
+  const curve = (a, b, c, r0, r1, n) => Array.from({length: n + 1}, (_, i) => { const t = i / n, q = [0, 1, 2].map(k => a[k] * (1 - t) ** 2 + 2 * b[k] * t * (1 - t) + c[k] * t * t), d = norm([0, 1, 2].map(k => (b[k] - a[k]) * (1 - t) + (c[k] - b[k]) * t)); return {p: [q[0] + Math.sin(t * 9 + seed) * .06 * t, q[1], q[2] + Math.cos(t * 8 + seed * 2) * .06 * t], d, r: lerp(r0, r1, Math.pow(t, .8)), r0} })
+  for (const f of feet) { const top = [Math.cos(f.a) * (clear ? .35 : 1.1), low + 1.5, Math.sin(f.a) * (clear ? .35 : 1.1)], pts = curve(f.at, [f.at[0] * 1.2, low * .6, f.at[2] * 1.2], top, f.r, f.r * .6, 6); pts[0].r *= 1.5; pts[1].r *= 1.2; f.top = top; wood.push({pts, level: 0, seed: R() * 9}) }
+  for (const l of lobes) { if (l.core) continue; const f = feet.reduce((a, b) => Math.hypot(a.top[0] - l.p[0], a.top[2] - l.p[2]) < Math.hypot(b.top[0] - l.p[0], b.top[2] - l.p[2]) ? a : b); wood.push({pts: curve(f.top, [lerp(f.top[0], l.p[0], .35), lerp(f.top[1], l.p[1], .8), lerp(f.top[2], l.p[2], .35)], l.p, f.r * .5, f.r * .12, 5), level: 1, seed: R() * 9}) }
+  return {kind, seed, wood, tips: [], dead: [], lobes, centre: [0, mid, 0]}
 }
 
 // Limbs drawn at a distance: fewer sides, fewer bends, half the twigs.
 const FAR = {sides: [5, 4, 3], skip: 2}
 /** Two sets of limbs, near and far, and one set of leaf cards sorted so that any first part of the list is a fair thinning of the whole. */
-export function meshes(sk, cut) {
+export function meshes(sk, cut, solid) {
   const R = random(sk.seed * 31), near = new Mesh(), far = new Mesh(), leaf = new Mesh(), gum = sk.kind === 1, cards = []; near.r = []; far.r = []
   for (const w of sk.wood) {
     const lump = w.level ? .06 : gum ? .07 : .17, simple = {sides: FAR.sides[w.level], skip: FAR.skip, lump: w.level ? .06 : .08, gone: w.level > 1 && R() < .5}
     tube(near, w.pts, [8, 5, 3][w.level], lump, w.seed, simple)
     if (!simple.gone) { const pts = w.pts.slice(); pts.only = k => k % FAR.skip === 0 || k === w.pts.length - 1; tube(far, pts, simple.sides, simple.lump, w.seed) }
     // Loose papery strips break up the outline of a paperbark at close range.
-    if (!gum && w.level < 2) for (let k = 0; k < (w.level ? 5 : 22); k++) {
+    if (!gum && !sk.lobes && w.level < 2) for (let k = 0; k < (w.level ? 5 : 22); k++) {
       const q = w.pts[Math.floor(R() * (w.pts.length - 1))], side = turn(q.d, Math.PI / 2, R() * 6.283), t = cross(q.d, side), wd = .015 + R() * .035, l = .1 + R() * .26, lift = .015 + R() * .05, o = add(q.p, side, q.r * 1.04), rows = [], flat = add(q.p, side, q.r * .8)
       for (let j = 0; j < 3; j++) { const c = add(add(o, q.d, -l * j / 2), side, lift * j * j / 2); rows.push([near.vertex(add(c, t, wd), side, 0, j * .2 + k, 1.25, flat), near.vertex(add(c, t, -wd), side, .12, j * .2 + k, 1.25, flat)]); near.r.push(.01, .01) }
       for (let j = 0; j < 2; j++) near.quad(rows[j][0], rows[j][1], rows[j + 1][1], rows[j + 1][0])
     }
   }
-  const card = (p, d, size, cell, shade) => {
-    const spin = R() * 6.283, x = turn(d, Math.PI / 2, spin), out = norm(add(p, sk.centre, -1)), n = norm(add(add(out, [0, .45, 0]), cross(d, x), .35)), u = cell % 2 * .5, v = (cell >> 1) * .5
+  const card = (p, d, size, cell, shade, face) => {
+    const spin = R() * 6.283, x = turn(d, Math.PI / 2, spin), out = face ?? norm(add(p, sk.centre, -1)), n = norm(add(add(out, [0, .45, 0]), cross(d, x), .35)), u = cell % 2 * .5, v = (cell >> 1) * .5
     const c = add(p, d, size * .2), h = size * .5, o = (a, b) => add([0, 0, 0].map((_, i) => d[i] * a * h), x, b * h)
     cards.push(cut[cell].flatMap(q => [q.a, q.b].map(x => [c, n, u + x * .5, v + q.v * .5, shade * lerp(1, .72, q.v), o(1 - 2 * q.v, 2 * x - 1)])))
   }
-  const size = .86 * (gum ? 1.08 : 1)
+  const size = .86
   for (const t of sk.tips) {
     if (R() < .24) continue
     const far = Math.hypot(...add(t.p, sk.centre, -1)), shade = clamp(.55 + far * .17, .55, 1.05)
-    for (let k = 0; k < 2; k++) card(add(t.p, [R() - .5, R() - .5, R() - .5], .5), norm(add(t.d, [(R() - .5) * 1.7, R() * .9 - (gum ? .55 : .1), (R() - .5) * 1.7])), size * (.75 + R() * .5), gum ? 1 : 0, shade)
+    for (let k = 0; k < (gum ? 0 : 2); k++) card(add(t.p, [R() - .5, R() - .5 - (gum ? .2 : 0), R() - .5], .5), norm(add(t.d, [(R() - .5) * 1.7, R() * .9 - (gum ? .55 : .1), (R() - .5) * 1.7])), size * (.75 + R() * .5), gum ? 1 : 0, shade)
   }
   for (const t of sk.dead) card(t.p, t.d, 1.05 + R() * .5, 2, .8)
+  // Billows: leaves over the outside of each, where no other billow covers it, and a dark lumpy inside so that no sky shows through.
+  // A gum holds its leaves in loose bunches at the ends of its limbs, hanging, with sky between.
+  for (const l of sk.lobes ?? []) {
+    const N = l.core ? 0 : Math.round((gum ? 15 : 32) * l.r); for (let i = 0; i < N; i++) {
+      const y = 1 - 2 * (i + .5) / N, a = i * 2.39996 + R() * .7, q = Math.sqrt(1 - y * y), d = [Math.cos(a) * q, y, Math.sin(a) * q], p = add(l.p, d, l.r * (.62 + R() * .32)); if (y < -.92 || sk.lobes.some(o => o !== l && Math.hypot(...add(p, o.p, -1)) < o.r * .72)) continue
+      if (gum) { card(p, norm(add(d, [(R() - .5) * 1.6, .1 - R() * 1.1, (R() - .5) * 1.6], .8)), .70 + R() * .4, 1, lerp(.55, 1.08, clamp(y * .4 + .5 + (p[1] - sk.centre[1]) * .08)), norm(add(d, norm(add(p, sk.centre, -1)), .6))); continue }
+      card(p, norm(add(add(d, [(R() - .5) * 1.5, .25 + R() * .5, (R() - .5) * 1.5]), d, .2)), 1.25 + R() * .45, 0, lerp(.55, 1.08, clamp(y * .5 + .5 + (p[1] - sk.centre[1]) * .06)), norm(add(d, norm(add(p, sk.centre, -1)), .6)))
+    }
+  }
   for (let i = cards.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [cards[i], cards[j]] = [cards[j], cards[i]] }
-  leaf.r = []; cards.forEach((c, i) => { const v = c.map(q => leaf.vertex(...q)); for (let k = 0; k + 3 < v.length; k += 2) leaf.quad(v[k], v[k + 1], v[k + 3], v[k + 2]); for (const _ of v) leaf.r.push(i / cards.length) })
+  leaf.r = []
+  if (!gum) for (const l of sk.lobes ?? []) { // first in the list, so they are drawn however thin the leaves get
+    const m = 9, n = 6, at = [], [u0, v0, w] = solid; for (let j = 0; j <= n; j++) for (let i = 0; i <= m; i++) { const e = Math.PI * (j / n - .5), a = i / m * 6.283, d = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)], k = l.r * (.60 + .09 * Math.sin(a * 3 + l.r * 40) * Math.cos(e * 4) + (l.core ? .22 : 0)), p = add(l.p, d, k); at.push(leaf.vertex(p, norm(add(d, [0, .3, 0])), u0 + i / m * w, v0 + j / n * w, lerp(.34, .95, j / n), [0, 0, 0])); leaf.r.push(0) }
+    for (let j = 0; j < n; j++) for (let i = 0; i < m; i++) leaf.quad(at[j * (m + 1) + i], at[j * (m + 1) + i + 1], at[(j + 1) * (m + 1) + i + 1], at[(j + 1) * (m + 1) + i])
+  }
+  cards.forEach((c, i) => { const v = c.map(q => leaf.vertex(...q)); for (let k = 0; k + 3 < v.length; k += 2) leaf.quad(v[k], v[k + 1], v[k + 3], v[k + 2]); for (const _ of v) leaf.r.push(i / cards.length) })
   return {near, far, leaf}
 }

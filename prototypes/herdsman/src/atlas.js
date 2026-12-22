@@ -42,13 +42,14 @@ export function atlas(size = 1024) {
     const grow = (x, y, a, l, w, d) => { const pts = twig(x, y, a, l, w, mixc([84, 62, 48], [150, 126, 104], R())); if (d) for (let i = 2; i < 10; i += 1) if (R() < .72) grow(pts[i][0], pts[i][1], pts[i][2] + (R() < .5 ? -1 : 1) * (.4 + R() * .7), l * (.3 + R() * .3), w * .6, d - 1) }
     for (let i = 0; i < 7; i++) grow(512 + (R() - .5) * 120, 1000, -Math.PI / 2 + (R() - .5) * 2.1, 560 + R() * 330, 6, 2)
   })
-  // Reeds and rushes, straight and close.
+  // Bulrushes, close and tall, some bent over. Their colour is laid on where they stand, so here they are only light and dark.
   cell(1, 1, () => {
-    for (let i = 0; i < 230; i++) {
-      const x = 20 + R() * 984, h = 520 + R() * 480, lean = (R() - .5) * 150, w = 6 + R() * 7, t = R(), b = t < .3 ? mixc([150, 124, 74], [184, 160, 104], R()) : mixc([74, 92, 44], [126, 136, 66], R()), sh = .5 + i / 230 * .6
-      const q = g.createLinearGradient(0, 1024, 0, 1024 - h); q.addColorStop(0, rgb(b, sh * .45)); q.addColorStop(.5, rgb(b, sh)); q.addColorStop(1, rgb(mixc(b, [190, 160, 104], .5), sh)); g.fillStyle = q
-      g.beginPath(); g.moveTo(x - w / 2, 1024); g.quadraticCurveTo(x - w * .3 + lean * .2, 1024 - h * .6, x + lean, 1024 - h); g.quadraticCurveTo(x + w * .5 + lean * .2, 1024 - h * .6, x + w / 2, 1024); g.fill()
-      if (t > .94) { g.fillStyle = rgb([96, 66, 42], sh); g.beginPath(); g.ellipse(x + lean * .92, 1024 - h * .97, 9, 40, lean / 900, 0, 7); g.fill() }
+    const N = 300; for (let i = 0; i < N; i++) {
+      const back = i / N, x = 26 + R() * 972, h = (560 + R() * 430) * (1 - .12 * back), lean = (R() - .5) * 190, w = 5 + R() * 7, sh = .34 + back * .62 + (R() - .5) * .18, b = mixc([150, 138, 120], [150, 150, 118], R())
+      const q = g.createLinearGradient(0, 1024, 0, 1024 - h); q.addColorStop(0, rgb(b, sh * .38)); q.addColorStop(.55, rgb(b, sh * .95)); q.addColorStop(1, rgb(b, sh * 1.25)); g.fillStyle = q
+      const bent = R() < .16, tx = x + lean + (bent ? (lean < 0 ? -1 : 1) * 70 : 0), ty = 1024 - h * (bent ? .72 : 1), mx = x + lean * .25, my = 1024 - h * (bent ? .92 : .6)
+      g.beginPath(); g.moveTo(x - w / 2, 1024); g.quadraticCurveTo(mx - w * .5, my, tx, ty); g.quadraticCurveTo(mx + w * .5, my, x + w / 2, 1024); g.fill()
+      if (R() < .07) { g.fillStyle = rgb([92, 64, 46], sh); g.beginPath(); g.ellipse(x + lean * .9, 1024 - h * .95, 9, 44, lean / 900, 0, 7); g.fill() }
     }
   })
   // Fill the gaps with a leafy average so smaller mip levels do not pick up black fringes.
@@ -67,7 +68,9 @@ export function atlas(size = 1024) {
     for (let y = top; y <= foot; y += 2) { const b = Math.min(BANDS - 1, Math.floor((y - top) / (foot - top + 1) * BANDS)); for (let x = 0; x < size; x += 2) if (solid(x, y)) { lo[b] = Math.min(lo[b], x); hi[b] = Math.max(hi[b], x) } }
     return Array.from({length: BANDS + 1}, (_, i) => { const a = Math.max(0, i - 1), b = Math.min(BANDS - 1, i), P = .012; return {v: Math.min(.996, Math.max(.004, (top + (foot - top) * i / BANDS) / size + (i ? i === BANDS ? P : 0 : -P))), a: Math.max(.006, Math.min(lo[a], lo[b]) / size - P), b: Math.min(.994, Math.max(hi[a], hi[b]) / size + P)} })
   })
-  const t = new THREE.DataTexture(new Uint8Array(d.buffer), n, n, THREE.RGBAFormat); t.userData.cut = cut
+  // A small closed patch of leaves in a corner that no spray reaches, for the inside of dense crowns.
+  const P = Math.round(size * .085), y0 = size - P - 4; { let s = [0, 0, 0], w = 0; for (let y = 0; y < size; y += 5) for (let x = 0; x < size; x += 5) { const k = (y * n + x) * 4; if (d[k + 3] > 200) { for (let i = 0; i < 3; i++) s[i] += d[k + i]; w++ } } for (let y = -6; y < P + 4; y++) for (let x = 0; x < P + 10; x++) { const k = ((y + y0) * n + x) * 4, f = .75 + .9 * noise(x * .22, y * .22) * noise(x * .07 + 5, y * .07); for (let i = 0; i < 3; i++) d[k + i] = Math.min(255, s[i] / w * f); d[k + 3] = 255 } }
+  const t = new THREE.DataTexture(new Uint8Array(d.buffer), n, n, THREE.RGBAFormat); t.userData.cut = cut; t.userData.solid = [6 / n, (y0 + 2) / n, (P - 4) / n]
   t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true
   return t
 }
