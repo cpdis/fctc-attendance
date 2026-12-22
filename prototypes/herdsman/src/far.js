@@ -1,6 +1,7 @@
 // What stands beyond the map of a stretch: the rest of the lake and its reeds, the real hills, trees, houses, power poles and city.
 import * as THREE from 'three'
-import {HALF, noise, random} from './world.js'
+import {HALF, noise, random, side, trail, trees} from './world.js'
+import {gardens} from './town.js'
 import {CORNER, FINISH, PIXEL, material, OUT} from './light.js'
 import {B, atlas, drop, known, lie, middle, records, tones} from './beyond.js'
 
@@ -9,16 +10,24 @@ const SLICES = 8, slice = (x, z) => Math.floor((Math.atan2(x, -z) / 6.28319 + 1)
 const CLOSE = 500 // up to here a tree beyond the map has its own portrait, and past it a crown
 
 let crowns = [] // the far trees of this stretch, sorted out once
-function sortTrees() {
+function sortTrees(near) {
   const R = random(77), close = []; crowns = []
   records('trees', 4, (x, z, q, r) => {
     const h = (q & 255) / 8, w = (q >> 8 & 127) / 8, lush = (r >> 8 & 127) / 127, d = Math.hypot(x, z)
     if (d > CLOSE) { crowns.push([x, z, h, w, lush, R()]); return }
-    const u = R(), kind = h > 10.5 ? u < .55 ? 1 : 0 : u < .5 ? 0 : 2; close.push({x, z, y: lie(x, z) - .1, h: Math.min(h, 17), k: kind === 1 ? 8 + Math.floor(R() * 3) : kind === 2 ? 11 + Math.floor(R() * 4) : Math.floor(R() * 8), rot: R() * 6.283, s: Math.min(h, 17) / 9.6, tint: R() * (kind === 2 ? .45 : 1), near: true})
+    const u = R(), kind = h > 10.5 ? u < .6 ? 1 : 0 : u < (h > 6 ? .55 : .3) ? 0 : u < (h > 6 ? .85 : .5) ? 1 : 2; // only the small ones are round close.push({x, z, y: lie(x, z) - .1, h: Math.min(h, 17), k: kind === 1 ? 8 + Math.floor(R() * 3) : kind === 2 ? 11 + Math.floor(R() * 4) : Math.floor(R() * 8), rot: R() * 6.283, s: Math.min(h, 17) / 9.6, tint: R() * (kind === 2 ? .45 : 1), near: true})
   })
+  // Shrubs and trees between the houses. Inside the map the forest already has the tall ones, and past it the list above does.
+  // One that you come within 50 m of has to be a whole tree and not a picture, so it goes to the forest as such.
+  const have = trees(), way = [trail, side].flatMap(t => t ? Array.from({length: Math.ceil(t.length / 6)}, (_, i) => t.at(i * 6)) : []); for (const [x, z, h, kind] of gardens()) {
+    const inside = Math.max(Math.abs(x), Math.abs(z)) < HALF - 2, u = R(), k = kind === 1 ? 8 + Math.floor(u * 3) : kind === 2 ? Math.floor(u * 8) : h > 5 && u < .4 ? 8 + Math.floor(u * 7.4) : 11 + Math.floor(u * 4)
+    if (inside ? have.some(t => Math.hypot(t.x - x, t.z - z) < 2.4) : h > 3.4 && !kind) continue
+    if (way.some(p => Math.hypot(p[0] - x, p[1] - z) < 50)) { if (inside) near.push({x, z, h, kind: k > 10 ? 2 : k > 7 ? 1 : 0}); continue }
+    close.push({x, z, y: lie(x, z) - .08, h, k, rot: R() * 6.283, s: h / 9.6, tint: R() * .6, near: false})
+  }
   return close
 }
-/** Trees just past the edge of the map, for the forest to draw with the rest. */
+/** Trees just past the edge of the map, for the forest to draw with the rest. Garden trees near the trail are added to `near`. */
 export const farTrees = sortTrees
 
 /** Bare ground out to 9 km from real heights, coloured by a satellite picture taken two days before this run, with the lake and its reed beds. */
@@ -87,6 +96,7 @@ class Walls {
       side: THREE.DoubleSide, vertex: 'in vec3 tone,wall;out vec3 vP,vN,vC,vW;void main(){vP=position;vN=normal;vC=tone;vW=wall;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
       fragment: `in vec3 vP,vN,vC,vW;void main(){if(vP.y<clipY)discard;vec3 v=normalize(cameraPosition-vP),n=normalize(vN);if(dot(n,v)<0.)n=-n;float px=pix*distance(vP,cameraPosition),k=floor(vW.z+.5);vec3 a=vC,col;float g=.04;
         // Windows are drawn where they can be seen, and thin out to the right shade of grey where they cannot.
+        if(k>.5&&k<1.5)a=mix(vec3(.055,.062,.034),a*.82,smoothstep(-.3,2.6,vW.y)); // hedges, fences and the next house stand before the foot of a house
         if(k>.5){float fine=smoothstep(1.6,.5,px),row,cut;
           if(k<1.5){row=step(.9,mod(vW.y,2.7))*step(mod(vW.y,2.7),2.1);cut=mix(.28,row*step(.52,fract(vW.x*.23+.1)),fine);a=mix(a,vec3(.06,.07,.085),cut*.8);}
           else if(k<2.5){row=smoothstep(.0,.25,sin(vW.y*1.963));cut=mix(.45,row*(.6+.4*step(.3,fract(vW.x*.31))),smoothstep(2.6,.9,px));a=mix(a,vec3(.07,.085,.105),cut*.85);g=.3;}

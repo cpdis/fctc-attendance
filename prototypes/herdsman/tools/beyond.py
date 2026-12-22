@@ -12,13 +12,12 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 from shapely.geometry import Polygon
-from lake import DATA, KX, KZ, LAT, LON, cup, features, heights, png, satellite, smooth, whole
-from stretches.common import APPROACH
+from lake import DATA, KX, KZ, LAT, LON, features, heights, png, satellite, smooth, whole
+from town import roads, stands
 
 CACHE, R = DATA / 'cache', 9000
 ORDER = ['door', 'drain', 'hill', 'centre', 'woods', 'home']  # one bit each
 CENTRE = dict(door=(-950, -575), drain=(-1010, 240), hill=(-1420, 490), centre=(-600, 1600), woods=(0, 0), home=(-790, -530))
-RUN = dict(door=(66, 262), drain=(1000, 1236), hill=(1592, 1935), centre=(3470, 3706), woods=(5970, 6470), home=(7050, 7730))
 NEAR = 1400  # nearer than this to a stretch, houses and ground belong to that stretch
 LAKE = (-2900, -2000, 880, 1010)  # the finer map round the lake: corner, and how many 5 m squares
 SEA = 6.2  # what the surface model reads at the water's edge, where the paths are
@@ -132,17 +131,12 @@ def main(refs, gpx):
     colour = np.dstack([s2[b].astype('float32') for b in ('B04', 'B03', 'B02')]) / 1e4
     nir = s2['B08'].astype('float32') / 1e4
     green = np.clip((nir - colour[..., 0]) / (nir + colour[..., 0] + .01), 0, 1)
-    canopy = heights(-R, R, -R, R, 'canopy-9km5.npy', step=5., how='max').astype('float32') / 10
+    canopy = heights(-R, R, -R, R, 'canopy-9km5.npy', step=5., how='max').astype('float32') / 10 * 1.15  # this survey reads crowns about a seventh too low
     cell = lambda g, x, z, s: g[np.clip(((np.asarray(z) + R) / s).astype(int), 0, len(g) - 1), np.clip(((np.asarray(x) + R) / s).astype(int), 0, len(g) - 1)]
     fine = lambda g, x, z: nd.map_coordinates(g, [(np.asarray(z) + R) / 30 - .5, (np.asarray(x) + R) / 30 - .5], order=1, mode='nearest')
 
     # ------------------------------------------------------------ where you look from
-    track, S = cup(gpx)
-    at = lambda s: (float(np.interp(s, S, track[:, 0])), float(np.interp(s, S, track[:, 1])))
-    eyes = {n: [(*at(s), 2.5) for s in np.linspace(*RUN[n], 5)] for n in ORDER}
-    eyes['door'] += [(*APPROACH[k], 3.) for k in (4, 9)]
-    eyes['home'] += [(*APPROACH[9], 3.)]
-    eyes['hill'] += [(-1384, 389.5, 13.4)]
+    eyes = {n: stands(n, 75) for n in ORDER}
 
     # ------------------------------------------------------------ every building
     raw = pickle.load(open(CACHE / 'buildings.pkl', 'rb'))
@@ -177,11 +171,17 @@ def main(refs, gpx):
     cover = np.maximum(np.minimum(canopy, 30) * .8, np.array(im))
     # ------------------------------------------------------------ crowns
     peak = canopy + np.random.default_rng(4).random(canopy.shape).astype('float32') * .02
-    j, i = np.where((canopy > 3.4) & (peak == nd.maximum_filter(peak, 3)))
+    j, i = np.where((canopy > 3.2) & (peak == nd.maximum_filter(peak, 3)))
     share = nd.uniform_filter((canopy > 3).astype('float32'), 5)
     rng = np.random.default_rng(9)
     T = np.c_[i * 5 - R + 2.5 + rng.uniform(-2, 2, len(i)), j * 5 - R + 2.5 + rng.uniform(-2, 2, len(i)), canopy[j, i], share[j, i]]
-    print(len(T), 'crowns')
+    # The survey is some years old and misses many garden trees. Where this October's picture is green but dark, which lawns are not, and houses
+    # stand near, there is a tree of ordinary height.
+    top = lambda g, s: g.reshape(1800, s, 1800, s).max((1, 3))
+    homes_ = nd.maximum_filter(top(np.array(im), 2) > 0, 7) & (top(np.array(im), 2) == 0)
+    j, i = np.where((nir - colour[..., 0] > .3 * (nir + colour[..., 0])) & (colour[..., 1] < .09) & homes_ & (nd.maximum_filter(top(canopy, 2), 3) < 3.2))
+    T = np.r_[T, np.c_[i * 10 - R + 5 + rng.uniform(-4, 4, len(i)), j * 10 - R + 5 + rng.uniform(-4, 4, len(i)), 4.5 + (.09 - colour[j, i, 1]) * 70 + rng.uniform(-1, 1.5, len(i)), np.full(len(i), .12)]]
+    print(len(T), 'crowns, of which', len(i), 'from the picture')
 
     def shows(eye, X, Z, H, half, start, margin):
         """Whether the top of each thing clears the land, trees and roofs before it."""
@@ -272,7 +272,22 @@ def main(refs, gpx):
     # ------------------------------------------------------------ the land: heights and colours
     webp = lambda a, q: (lambda b: (Image.fromarray(a).save(b, 'WEBP', quality=q, method=6), base64.b64encode(b.getvalue()).decode())[1])(io.BytesIO())
     code = lambda c: np.rint(np.sqrt(np.clip(c, 0, .5) / .5) * 255).astype('uint8')
-    far = colour.reshape(300, 6, 300, 6, 3).mean((1, 3))
+    # A roof is many times brighter than what lies round it, and in the picture it spreads over its whole garden. So under and beside a
+    # building the ground takes the colour of the open ground near by, and the streets are drawn over it in the grey of bitumen.
+    im = Image.new('L', (3600, 3600)); d = ImageDraw.Draw(im)
+    for b in built:
+        d.polygon([((x + R) / 5, (z + R) / 5) for x, z in b[9]], fill=255)
+    share = np.array(im).reshape(1800, 2, 1800, 2).mean((1, 3)) / 255
+    free = np.clip(1 - nd.maximum_filter(share, 3) * 2.2, .002, 1) * smooth(.30, .20, colour.mean(2))
+    soft = lambda g, s: nd.gaussian_filter(g, (s, s, 0) if g.ndim == 3 else s)
+    open_ = soft(colour * free[..., None], 2.5) / np.maximum(soft(free, 2.5), 1e-4)[..., None]
+    yard = np.array([.125, .118, .085])  # paving, mulch and a little lawn, where there is no open ground to go by
+    trust = smooth(.01, .08, soft(free, 2.5))[..., None]; open_ = open_ * trust + yard * (1 - trust)
+    lawn = smooth(.30, .55, green)[..., None]; open_ = open_ * (1 - lawn) + np.minimum(colour, .16) * lawn
+    k = smooth(.03, .22, nd.gaussian_filter(share, .8))[..., None]
+    bare = colour * (1 - k) + open_ * k
+    m = bare.mean(2, keepdims=True); bare = bare * np.where(m > .17, (.17 + (m - .17) * .4) / m, 1) * np.where(m > .17, [1.05, 1., .90], 1)  # dry sand, as pale as it looks in this light
+    far = bare.reshape(300, 6, 300, 6, 3).mean((1, 3))
     lowland = ground.reshape(300, 2, 300, 2).mean((1, 3))
     x0, z0, nx, nz = LAKE
     X, Z = np.meshgrid(np.arange(nx) * 5 + x0 + 2.5, np.arange(nz) * 5 + z0 + 2.5)
@@ -300,7 +315,12 @@ def main(refs, gpx):
     water = lake | wild & (np.clip(old, -2, 2) * w + np.clip(new, -2, 2) * (1 - w) > 0)
     kind = np.where(water, 1, np.where(wild, 2, 0)).astype('uint8')
     i0, j0 = (x0 + R) // 10, (z0 + R) // 10
-    near = colour[j0:j0 + nz // 2, i0:i0 + nx // 2]
+    near = np.dstack([nd.zoom(bare[j0:j0 + nz // 2, i0:i0 + nx // 2, k], 2, order=1) for k in range(3)])
+    im = Image.new('L', (nx * 2, nz * 2)); d = ImageDraw.Draw(im)
+    for e in roads(refs):
+        d.line([((x - x0) / 2.5, (z - z0) / 2.5) for x, z in e], fill=255, width=3)
+    tar = np.array(im).reshape(nz, 2, nx, 2).mean((1, 3))[..., None] / 255
+    near = near * (1 - tar) + np.array([.108, .106, .102]) * tar
     for name, v in (('trees', trees), ('homes', homes), ('poles', poles)):
         assert np.abs(v).max() < 32768, name
     out = dict(order=ORDER, r=R, lake=[x0, z0, nx, nz], high=.4, ground=png(np.rint(lowland / .4).astype('uint8')), far=webp(code(far), 70), near=webp(code(near), 72),

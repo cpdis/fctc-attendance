@@ -76,16 +76,16 @@ function groundMaterial(tex) {
       a=mix(a,vec3(.050,.045,.028)*(.6+.8*n2),smoothstep(-.8,.5,bed));
       // Long grass seen from above, or from too far off for its blades.
       if(cov.a>.02){vec3 q=turfTone(dryness*.9,T2.g,mix(M.g,N.g,.4))*mix(1.,T2.r*T2.r*2.,.7)*(.62+.5*n2);a=mix(a,mix(q*.62,q*1.05,smoothstep(12.,45.,l)),smoothstep(.1,.7,cov.a)*(1.-path));}
-      float seal=0.;if(laid>0.){float c=floor(texelFetch(tKind,ivec2(mapUV(vP)*vec2(textureSize(tKind,0))),0).a*255./64.+.5),old=fract(texelFetch(tKind,ivec2(mapUV(vP)*vec2(textureSize(tKind,0))),0).a*255./32.),grain=mix(1.,.45+1.25*stone,near*.8+.1);vec3 q;
+      float seal=0.,brown=0.;if(laid>0.){float c=floor(texelFetch(tKind,ivec2(mapUV(vP)*vec2(textureSize(tKind,0))),0).a*255./64.+.5),old=fract(texelFetch(tKind,ivec2(mapUV(vP)*vec2(textureSize(tKind,0))),0).a*255./32.),grain=mix(1.,.45+1.25*stone,near*.8+.1);vec3 q;
         // Sun and tyres take the black off asphalt, and the lake path is laid with red stone that has gone a dull brown. Sand and leaves gather along the sides.
         float line=abs(M.g-.5+(n2-.5)*.035+(T2.b-.47)*.05+(T.b-.47)*.012),crack=smoothstep(.0075,.0015,line)*smoothstep(.62,.80,M.r+n*.25)*near,side_=smoothstep(-.42,.0,pv+(n-.5)*.34+(n2-.5)*.2)*(.55+.45*stone);vec3 dust=dot(s0,vec3(.35,.45,.2))*vec3(1.10,.94,.70);
         if(c<.5){q=mix(vec3(.128,.118,.101),vec3(.176,.163,.139),clamp(old*2.,0.,1.))*(.80+.40*big)*grain;q=mix(q,vec3(.034),crack*.7);q=mix(q,dust*.75,side_*.40);}
-        else if(c<1.5){q=mix(vec3(.186,.106,.076),vec3(.252,.158,.117),clamp(big*1.3-.2+(n-.5)*.4,0.,1.))*grain;q=mix(q,vec3(.050,.034,.028),crack*.75);q=mix(q,dust*vec3(.80,.66,.55),side_*.55);}
+        else if(c<1.5){q=mix(vec3(.186,.106,.076),vec3(.252,.158,.117),clamp(big*1.3-.2+(n-.5)*.4,0.,1.))*grain;q=mix(q,vec3(.050,.034,.028),crack*.75);q=mix(q,dust*vec3(.80,.66,.55),side_*.55);brown=step(.1,old);q=mix(q,vec3(.112,.080,.068)*(.80+.34*big)*grain,brown);} // some streets are laid with red-brown bitumen
         else if(c<2.5)q=vec3(.40,.385,.35)*(.72+.2*n2+.3*big)*mix(1.,grain,.3);
         else if(c<3.5)q=vec3(.60,.55,.46)*(.8+.25*n2+.2*n);
         else q=lit*vec3(.80,.66,.52)*1.15;
         // A pale kerb along the edge of anything sealed.
-        if(c<.5){float k=smoothstep(-.17,-.14,pv)*step(pv,.06)*step(old,.1);q=mix(q,vec3(.36,.35,.32)*(.75+.4*n2),k);seal=.16;}
+        if(c<.5||brown>.5){float k=smoothstep(-.17,-.14,pv)*step(pv,.06)*step(old,mix(.1,2.,brown));q=mix(q,vec3(.36,.35,.32)*(.75+.4*n2),k);seal=.16;}
         a=mix(a,q,laid);mud*=1.-laid;}
       vec3 m=mix(texture(litter_n,p*.62).xyz,texture(sand_n,p*.41).xyz,path)*2.-1.;
       vec3 nn=normalize(normalize(vN)+vec3(m.x,0.,m.y)*mix(mix(.95,.45,grown),.5,path)*(.25+.75*near)+vec3(n2-.5,0.,n-.5)*.07*path*near);if(laid>0.)nn=normalize(mix(nn,normalize(vN)+vec3(n2-.5,0.,n-.5)*.10*near,laid*.85));
