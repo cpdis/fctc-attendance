@@ -41,7 +41,7 @@ export const barkMaterial = (map, normal, tint, sat = 1, gloss = .05, distant = 
     vec3 m=texture(nmap,vUv*vec2(1.,1.35)).xyz*2.-1.;n=normalize(n+(t*m.x+b*m.y)*(pale>0.?mix(.9,.18,smoothstep(2.6,4.2,vUp)):.9));
     vec3 alb=barkTone(vUv*vec2(1.,1.35),vUp)*(.74+.52*vT);
     alb=mix(alb*vec3(.42,.38,.33),alb,smoothstep(-.05,.9,vP.y));
-    vec3 col=shadeFast(alb,n,vP,min(vS,1.),${distant ? 'sunlight1(vP)' : 'vNear>=1.?sunlight4(vP,normalize(vN),vBase,1.):vNear>0.?mix(sunlight1(vP),sunlight4(vP,normalize(vN),vBase,1.),vNear):sunlight1(vP)'},${gloss.toFixed(2)});${FINISH}${distant ? 'outColor.a=vA;' : ''}}`
+    vec3 col=shadeFast(alb,n,vP,min(vS,1.),${distant ? 'sunlight1(vP)' : 'vNear>=1.?sunlight4(vP,normalize(vN),vBase,1.):vNear>0.?mix(sunlight1(vP),sunlight4(vP,normalize(vN),vBase,1.),vNear):sunlight1(vP)'},${gloss.toFixed(2)});col=mix(col,dot(col,vec3(.25,.6,.15))*vec3(1.05,1.,.92),.38);${FINISH}${distant ? 'outColor.a=vA;' : ''}}`
 })
 // How fast leaves thin out with distance. A wood hides it, a tree on its own does not, so it depends on how many trees there are.
 const THIN = {value: .085}, share = d => Math.min(1, 1.14 / Math.pow(1 + (d - 10) * THIN.value, 1.1) + .02)
@@ -162,7 +162,7 @@ const flatMaterial = ([A, B], edge, K) => material({
     c*=mix(vec3(.74+.52*vT),mix(vec3(.52,.62,.42),vec3(.86,.90,.56),vT),smoothstep(.1,.5,b.z));
     float sv=vSv,nl=max(dot(n,vSun),0.);vec3 sky=mix(horizon*.55,zenith*.9+horizon*.35,n.y*.5+.5)+glow*warm()*pow(max(dot(n,vE)*.6+.4,0.),2.);sky*=mix(vec3(1.10,1.02,.88),vec3(1.),sv*sv);
     vec3 col=c*((sky*sv+bounce*(1.-n.y*.6)*(.35+.65*sv))*1.05+vLm+sunCol*vSl*nl*.34+vec3(.92,1.2,.55)*sunCol*vSl*thru*(.065+.26*pow(max(dot(-vW,sun),0.),5.)));
-    outColor=vec4(film(mix(col,vH.rgb,vH.a)),al);}`
+    col=mix(col,dot(col,vec3(.25,.6,.15))*vec3(1.05,1.,.92),.38*smoothstep(.4,.1,b.z));outColor=vec4(film(mix(col,vH.rgb,vH.a)),al);}`
 })
 
 /** Which distant trees show from each post along the way, worked out beforehand by tools/seen.mjs. */
@@ -176,7 +176,7 @@ const PAPER = 8, GUM = 3, ROUND = 2, CLEAR = 2, MOST = 9000 // paperbarks, gums,
 export class Forest {
   constructor(renderer, tex, scene, shadow, mirror) {
     this.shadow = shadow; this.reach = 9; this.trees = []; this.extra = []; this.beyond = []
-    const look = [{map: tex.paperbark, tint: [1.30, 1.27, 1.17], sat: .12}, {map: tex.gumbark, tint: [6.6, 6.35, 5.7], sat: .10, pale: 1}, {map: tex.paperbark, tint: [.86, .82, .74], sat: .18}]; look.push(look[2])
+    const look = [{map: tex.paperbark, tint: [1.30, 1.27, 1.17], sat: .12}, {map: tex.gumbark, tint: [6.35, 6.3, 5.85], sat: .08, pale: 1}, {map: tex.paperbark, tint: [.86, .82, .74], sat: .18}]; look.push(look[2])
     const bark = look.map(b => barkMaterial(b.map, tex.bark_n, b.tint, b.sat, .05, false, b.pale)), thin = look.map(b => barkMaterial(b.map, tex.bark_n, b.tint, b.sat, .05, true, b.pale)), leaves = leafMaterial(tex.atlas), dw = depthMaterial(), dl = depthMaterial(tex.atlas)
     const geos = this.geos = Array.from({length: PAPER + GUM + ROUND + CLEAR}, (_, k) => { const kind = k < PAPER ? 0 : k < PAPER + GUM ? 1 : k < PAPER + GUM + ROUND ? 2 : 3, sk = skeleton(kind, k + 1, k === PAPER + GUM - 1 ? {stems: 4, tilt: .26, r: .15} : {}), m = meshes(sk, tex.atlas.userData.cut, tex.atlas.userData.solid); return {kind, wood: sk.wood, near: geometry(m.near), far: geometry(m.far), leaf: geometry(m.leaf), thin: geometry(m.thin)} })
     this.kinds = geos.map(g => {

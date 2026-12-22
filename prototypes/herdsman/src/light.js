@@ -33,7 +33,7 @@ function morning(alt) {
 }
 export function bindMaps() {
   for (const [k, t] of [['tPlace', 'place'], ['tLand', 'land'], ['tSun', 'sun'], ['tCover', 'cover'], ['tKind', 'kind']]) U[k].value = maps[t]
-  U.sun.value.copy(seasonSun); morning(data.sun[1]); U.mist.value = data.mist ?? .6; U.haze.value = data.haze ?? .0011; U.straw.value = data.straw ?? .35; U.bare.value = data.bare ?? 0; U.turf.value = data.turf ?? 1; U.dry.value = data.dry ?? .24 + .5 * (data.gold ?? 0); U.wetness.value = data.puddles ?? 0
+  U.sun.value.copy(seasonSun); morning(data.sun[1]); U.mist.value = data.mist ?? .6; U.haze.value = data.haze ?? .0011; U.straw.value = data.straw ?? .35; U.bare.value = data.bare ?? 0; U.turf.value = data.turf ?? 1; U.dry.value = data.dry ?? .21 + .32 * (data.gold ?? 0); U.wetness.value = data.puddles ?? 0
   for (const k in data.light ?? {}) U[k].value.set(...data.light[k]) // a stretch may have a light of its own
   BRIDGE ? U.deck.value.set(BRIDGE.x0, BRIDGE.x1, BRIDGE.z) : U.deck.value.set(9e3, 8e3, 9e3)
 }
@@ -100,6 +100,8 @@ float sunlight1(vec3 p){
   float base=farSun(p),far=1.-smoothstep(30.,40.,distance(p,cameraPosition));if(shadowOn<.5||far<=0.)return base;
   vec3 q;if(strip(p+sun*.25,q)<.5)return base;return mix(base,texture(tShadow,vec3(q.xy,q.z-.0004))*(.30+.70*base),far);
 }
+// Grass stands up into a low sun that only grazes the ground, and lets some of it through.
+vec3 throughGrass(vec3 v,float s){return vec3(.92,1.12,.62)*sunCol*s*.24*(.065+.26*pow(max(dot(-v,sun),0.),5.));}
 vec4 hazeAt(vec3 p){
   vec3 d=p-cameraPosition;float l=length(d);d/=max(l,.001);
   // A thin layer of morning mist sits on the water and the reed beds, and clears within the trees.

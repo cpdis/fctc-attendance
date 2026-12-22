@@ -58,7 +58,7 @@ function groundMaterial(tex) {
       // Loose grit, and here and there a bigger stone.
       s*=(1.+(stone-.42)*mix(.75,.35,worn)*near)*(1.+(T2.a-.42)*.30*near)*(.90+.20*n2);
       // The painted litter is laid twice, turned, so its repeat does not show.
-      vec2 q=mat2(.79,.61,-.61,.79)*p*.71;vec3 lit=sq(mix(texture(floor_,p/2.6).rgb,texture(floor_,q/2.6+.31).rgb,smoothstep(.40,.60,M.r)));lit=mix(lit,lit*vec3(1.08,.96,.86),big)*(.67+.73*n);
+      vec2 q=mat2(.79,.61,-.61,.79)*p*.71;vec3 lit=sq(mix(texture(floor_,p/2.6).rgb,texture(floor_,q/2.6+.31).rgb,smoothstep(.40,.60,M.r)));lit=mix(lit,lit*vec3(1.08,.96,.86),big)*(.67+.73*n);lit=mix(dot(lit,vec3(.33))*vec3(1.16,1.,.80),lit,.55)*mix(1.,T2.r*T2.r*2.,.30);
       // The shoulder: trodden earth and flattened grass, with stones kicked out of the path. Litter lies only where there are trees to drop it.
       float shed=mix(1.,smoothstep(2.,7.5,crown)*smoothstep(1.2,2.4,d+(n2-.5)*1.2),turf);
       vec3 earth=mix(dot(s0,vec3(.35,.45,.2))*vec3(1.02,.80,.55)*(.70+.5*n2),turfTone(.92,T.g,.35)*sheen*.95,smoothstep(.30,.62,T.b*.6+n*.4+.06));earth=mix(earth,vec3(.46,.42,.35)*(.5+stone),step(.80,stone)*step(.45,T2.a)*near*smoothstep(2.4,1.3,d));
@@ -88,9 +88,10 @@ function groundMaterial(tex) {
         if(c<.5){float k=smoothstep(-.17,-.14,pv)*step(pv,.06)*step(old,.1);q=mix(q,vec3(.36,.35,.32)*(.75+.4*n2),k);seal=.16;}
         a=mix(a,q,laid);mud*=1.-laid;}
       vec3 m=mix(texture(litter_n,p*.62).xyz,texture(sand_n,p*.41).xyz,path)*2.-1.;
-      vec3 nn=normalize(normalize(vN)+vec3(m.x,0.,m.y)*mix(mix(.95,.45,grown),.5,path)*(.25+.75*near)+vec3(n2-.5,0.,n-.5)*.25*path*near);if(laid>0.)nn=normalize(mix(nn,normalize(vN)+vec3(n2-.5,0.,n-.5)*.10*near,laid*.85));
+      vec3 nn=normalize(normalize(vN)+vec3(m.x,0.,m.y)*mix(mix(.95,.45,grown),.5,path)*(.25+.75*near)+vec3(n2-.5,0.,n-.5)*.07*path*near);if(laid>0.)nn=normalize(mix(nn,normalize(vN)+vec3(n2-.5,0.,n-.5)*.10*near,laid*.85));
       float pool=wetness>0.?smoothstep(.42,.56,place.a*(.55+.9*wetness)+(n-.5)*.5-(1.-wetness)*.25)*(1.-laid):0.;a*=1.-.45*smoothstep(0.,.5,pool);
-      vec3 col=shadeFast(a,nn,vP,1.-.35*cov.b,sunlight4(vP,vec3(0.,1.,0.),vBase,smoothstep(40.,30.,l)),mix(max(.02,seal*laid),.35,mud));
+      float lit_=sunlight4(vP,vec3(0.,1.,0.),vBase,smoothstep(40.,30.,l));vec3 col=shadeFast(a,nn,vP,1.-.35*cov.b,lit_,mix(max(.02,seal*laid),.35,mud));
+      col+=a*throughGrass(normalize(cameraPosition-vP),lit_)*(1.-vHaze.a)*max(grown,smoothstep(.1,.7,cov.a))*(1.-path)*(1.-laid);
       // Water under trees mirrors the crowns, and the sky where there are holes in them: the gaps are found where the look up passes 8 m.
       if(pool>.01){vec3 v=normalize(cameraPosition-vP),w=normalize(vec3((n2-.5)*.012,1.,(n-.5)*.012)),r=reflect(-v,w);r.y=abs(r.y);vec2 o=p+r.xz/max(r.y,.1)*8.;float f=.03+.97*pow(1.-max(dot(w,v),0.),4.);col=mix(col,mix(col*.55,mix(horizon*vec3(.036,.038,.024)*(.6+.9*M.g),skyBase(r),smoothstep(-.10,.14,texture(tNoise,o*.031).b*.65+texture(tNoise,o*.12).g*.35-mix(.80,.30,vSky)-.25*smoothstep(.3,.1,r.y))),f),pool);}
       ${FINISH}}`

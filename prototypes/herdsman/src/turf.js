@@ -7,7 +7,7 @@ import {material} from './light.js'
 
 export const TONE = /* glsl */`
 // How dry the grass is at a spot, from 0 to 1. Patches a few metres wide, and a dry line along the worn edge of the path.
-float dryAt(vec2 p,float d,float lawn){return clamp(dry+(texture(tNoise,p*.0171+.2).a-.42)*1.1+(texture(tNoise,p*.061).g-.5)*.34+.30*smoothstep(2.6,1.2,d)-.10*(1.-lawn),0.,1.);}
+float dryAt(vec2 p,float d,float lawn){return clamp(dry+(texture(tNoise,p*.0171+.2).a-.42)*1.1+(texture(tNoise,p*.061).g-.5)*.34+.22*smoothstep(2.3,1.1,d)-.10*(1.-lawn),0.,1.);}
 vec3 turfTone(float dryness,float blade,float k){return mix(mix(vec3(.078,.104,.026),vec3(.142,.168,.044),k),mix(vec3(.225,.185,.092),vec3(.330,.285,.170),k),clamp((blade-1.+dryness)/.7+.5,0.,1.));}
 `
 const sheet = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', {willReadFrequently: true}); g.lineCap = 'round'; return g }
@@ -64,16 +64,16 @@ export const strips = () => ({
 const CARD = /* glsl */`in vec4 iA,iB;out vec3 vP,vL;out vec4 vH;out vec3 vUv;flat out float vDry,vK;
 ${TONE}`
 /** Grass standing on edge. Each card has its turn (its rank) to sink into the ground as it gets farther off, so nothing is there one moment and gone the next. */
-const cardMaterial = (map, [long, high], {from, reach, wind, wide, lawn, foot = .5, thru = .5}) => material({
+const cardMaterial = (map, [long, high], {from, reach, wind, wide, lawn, foot = .5, thru = null}) => material({
   lit: true, side: THREE.DoubleSide, alphaToCoverage: true, uniforms: {map: {value: map}},
   vertex: `${CARD}void main(){float c=cos(iA.w),s=sin(iA.w),d=distance(iA.xz,cameraPosition.xz),rank=fract(iB.y*7.77),keep=from_/max(from_,d)*1.12*smoothstep(reach_,reach_*.55,d);
     float k=smoothstep(rank,rank+.12,keep),w=iB.x*${wide.toFixed(2)},x=position.x*w;if(k<=.002){gl_Position=vec4(2.,2.,2.,1.);return;}
     float h=${high.toFixed(3)}*iB.x*(.75+.5*fract(iB.y*3.1))*k;vP=iA.xyz+vec3(x*c,x*iB.w+position.y*h,-x*s);
     vP.xz+=vec2(sin(time*1.7+iA.x*.8+iA.z*.3),cos(time*1.3+iA.z*.7))*position.y*h*${wind.toFixed(3)};
-    vUv=vec3(iB.y*13.7+position.x*${(wide / long).toFixed(3)}*(fract(iB.y*5.3)<.5?-1.:1.),position.y,position.x*2.);vK=fract(iB.y*17.1);
+    vUv=vec3(iB.y*13.7+position.x*${(wide / long).toFixed(3)}*(fract(iB.y*5.3)<.5?-1.:1.),position.y,position.x*2.);vK=.25+.5*fract(iB.y*17.1);
     float path=texture(tPlace,mapUV(vP)).r*12.75;vDry=${lawn === null ? 'iB.z' : `dryAt(iA.xz,path,${lawn.toFixed(1)})`};
     vec3 n=normalize(vec3(s*.25,1.,c*.25)),v=normalize(cameraPosition-vP);float ao=mix(${foot.toFixed(2)},1.,position.y),su=sunlight1(vP+vec3(0.,.04,0.))*mix(${foot.toFixed(2)},1.,position.y);
-    vL=lightOn(n,v,skyShare(vP,n,ao,${(thru * .6).toFixed(2)}),ao,su,${thru.toFixed(2)})+lamps(vP,n,.6)*ao;vH=hazeAt(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`.replaceAll('from_', from.toFixed(1)).replaceAll('reach_', reach.toFixed(1)),
+    vL=lightOn(n,v,skyShare(vP,n,ao,${((thru ?? 0) * .6).toFixed(2)}),ao,su,${(thru ?? 0).toFixed(2)})+${thru === null ? 'throughGrass(v,su)+' : ''}lamps(vP,n,.6)*ao;vH=hazeAt(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`.replaceAll('from_', from.toFixed(1)).replaceAll('reach_', reach.toFixed(1)),
   fragment: `in vec3 vP,vL;in vec4 vH;in vec3 vUv;flat in float vDry,vK;uniform sampler2D map;${TONE}void main(){if(vP.y<clipY)discard;
     // A card is a tuft: its blades are shorter toward both ends, so no straight side shows.
     float e=abs(vUv.z),up=vUv.y/max(.02,sqrt(1.-e*e));vec4 t=texture(map,vec2(vUv.x,1.-up));float a=clamp((t.a-.42)/max(fwidth(t.a),.16)+.5,0.,1.);a=max(a,t.a*.9*smoothstep(.02,.2,fwidth(vUv.x)*8.)*step(up,1.));if(a<.10)discard;
@@ -84,8 +84,8 @@ const cardMaterial = (map, [long, high], {from, reach, wind, wide, lawn, foot = 
  * afresh the squares in view are copied across whole, nearest first. Each kind sees to it that a thing is already gone, or looks the same, where its list ends.
  */
 export class Swarm {
-  constructor(points, levels, scene, {square = 6, tall = 1, layer = 0, keep = null} = {}) {
-    this.keep = keep; const rank = p => p[5] * 7.77 % 1, N = this.n = points.length, sort = new Map(); for (const p of points) { const k = Math.floor((p[0] + HALF) / square) * 1000 + Math.floor((p[2] + HALF) / square); sort.get(k)?.push(p) ?? sort.set(k, [p]) }
+  constructor(points, levels, scene, {square = 6, tall = 1, layer = 0, keep = null, slack = 0} = {}) {
+    this.keep = keep; this.slack = slack; const rank = p => p[5] * 7.77 % 1, N = this.n = points.length, sort = new Map(); for (const p of points) { const k = Math.floor((p[0] + HALF) / square) * 1000 + Math.floor((p[2] + HALF) / square); sort.get(k)?.push(p) ?? sort.set(k, [p]) }
     this.a = new Float32Array(N * 4); this.b = new Float32Array(N * 4); this.rank = new Float32Array(N); this.squares = []; let n = 0
     for (const ps of sort.values()) { let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; const from = n; if (keep) ps.sort((a, b) => rank(a) - rank(b)); for (const p of ps) { this.rank[n] = rank(p); this.a.set(p.slice(0, 4), n * 4); this.b.set([p[4], p[5], p[6] ?? 0, p[7] ?? 0], n * 4); n++; for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], p[i]); hi[i] = Math.max(hi[i], p[i]) } } const x = (lo[0] + hi[0]) / 2, z = (lo[2] + hi[2]) / 2; this.squares.push({from, n: n - from, x, y: (lo[1] + hi[1]) / 2, z, r: Math.hypot(hi[0] - lo[0], hi[2] - lo[2]) / 2, R: Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 + tall, d: 0}) }
     this.reach = Math.max(...levels.map(l => l.to)); this.levels = levels.map(({geo, mat, to, max = N}) => {
@@ -94,8 +94,11 @@ export class Swarm {
     })
   }
   update(cam, planes) {
-    const {x, z} = cam.position, list = this.list ??= []; list.length = 0; for (const l of this.levels) l.n = 0
-    for (const s of this.squares) { s.d = Math.max(0, Math.hypot(s.x - x, s.z - z) - s.r - 1.2); if (s.d < this.reach && planes.every(p => p.normal.x * s.x + p.normal.y * s.y + p.normal.z * s.z + p.constant > -s.R)) list.push(s) }
+    // What stands far off is asked for less often, and from a wider view, so that most steps send nothing.
+    const {x, z} = cam.position, k = this.slack, yaw = Math.atan2(cam.matrixWorldInverse.elements[2], cam.matrixWorldInverse.elements[10]), w = cam.projectionMatrix.elements[0], was = this.was
+    if (k && was && Math.hypot(was[0] - x, was[1] - z) < k && Math.abs(Math.atan2(Math.sin(was[2] - yaw), Math.cos(was[2] - yaw))) < k * .05 && Math.abs(was[3] - w) < .01) return; this.was = [x, z, yaw, w]
+    const list = this.list ??= []; list.length = 0; for (const l of this.levels) l.n = 0
+    for (const s of this.squares) { s.d = Math.max(0, Math.hypot(s.x - x, s.z - z) - s.r - 1.2 - k); if (s.d < this.reach && planes.every(p => p.normal.x * s.x + p.normal.y * s.y + p.normal.z * s.z + p.constant > -s.R - k * (1 + s.d * .055))) list.push(s) }
     list.sort((a, b) => a.d - b.d)
     for (const s of list) {
       const l = this.levels.find(l => s.d < l.to); let n = s.n; if (this.keep) { const k = this.keep(s.d) + .02; let lo = 0; while (lo < n) { const m = lo + n >> 1; if (this.rank[s.from + m] < k) lo = m + 1; else n = m } } n = Math.min(n, l.max - l.n); if (n <= 0) continue
