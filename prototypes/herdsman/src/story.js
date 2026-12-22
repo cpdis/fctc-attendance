@@ -138,5 +138,5 @@ export const spotted = {
 }
 /** The line for something you spotted. Ids may say more than the kind, as in `coot-2`. */
 export const spotLine = (bank, id) => bank[id] ?? Object.entries(bank).find(([k]) => id.includes(k))?.[1] ?? 'Good spot.'
-export const CALLS = {'Alex 👑': 'Alex'}
-export const callOf = name => CALLS[name] ?? name
+/** What someone is called to their face: their name without the crown or whatever else the sheet puts after it. */
+export const callOf = name => name.replace(/[^\p{L}\p{N} .'’-]/gu, '').trim() || name

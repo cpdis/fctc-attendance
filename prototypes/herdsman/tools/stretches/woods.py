@@ -6,7 +6,7 @@ from .common import SAND
 
 PLACE = dict(
     centre=(0, 0), name='woods', turf=0, rough=1, edge=.8, limbs=1, creep=.8, puddles=.62, straw=.5, gold=.1,
-    apart=(3.0, 3.5, 4.6), domes=999, mix=(1, .25), far=(.3, .25), sun=(95.66, 6.14),
+    apart=(3.0, 3.5, 4.6), domes=999, mix=(1, .25), sun=(95.66, 6.14),
     # The creek that passes under the deck and reaches the lake to the south-west.
     stream=[([(34, -58), (22, -34), (11, -14), (5.5, 4), (1, 22), (-4, 42), (-6, 62), (-17, 80), (-30, 92)], 2.4)],
     # Past the bridge, on the right, the creek flat is an open grassy hollow.
@@ -24,4 +24,4 @@ PLACE = dict(
     treeless=[[(-8, .9), (21, .9), (21, 6.9), (-8, 6.9)]] + [[(x - 2.3, z - 2.3), (x + 2.3, z - 2.3), (x + 2.3, z + 2.3), (x - 2.3, z + 2.3)]
                                                               for x, z in ((15.6, 6.1), (11, 7.6), (10.9, .1), (9.9, -.7), (-7.6, .7))],
     birds=[('swamphen', 344, 5.2, 2)],
-    signs=[(112, 1), (178, -1), (252, -1), (370, -1), (468, 1)])
+    signs=[(102, 1), (158, -1), (252, -1), (330, 1), (370, -1), (434, 1), (522, -1)])

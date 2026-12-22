@@ -1,6 +1,6 @@
 """The dirt mound at the south end of Floreat Lake, and the short timber bridge over the main drain.
 
-The mound was measured from Colin's aerial and from three points in Street View: 10 to 12 m high, sides of 30 to 35 degrees.
+The mound was measured from an aerial picture and from three points in Street View: 10 to 12 m high, sides of 30 to 35 degrees.
 Shrubs, ponds and meadows come from the aerial, and which of them were wet or green from the satellite picture of 12 October 2026.
 """
 from .common import CONCRETE, RED, ROUND, SAND
@@ -22,7 +22,7 @@ WATTLES = [(-1333, 419.2, 6.2), (-1339.5, 412.5, 5.2), (-1327.5, 414.5, 4.4), (-
 
 PLACE = dict(
     centre=(-1420, 490), run=(1592, 1935), follow=[(1768, 1984, WAY)], ease=.08, wide=1.75, drain=(4.6, 'Herdsman Main Drain'), only_named=True,
-    rough=.8, green=.2, long=2.2, mix=(.35, .3), apart=(4, 5.4, 8), far=(.3, .3),
+    rough=.8, green=.2, long=2.2, mix=(.35, .3), apart=(4, 5.4, 8),
     mound=dict(line=MOUND, wide=25, high=11.6),
     side=CLIMB, side_narrow=1.75,
     trods=SCARS, at_side=dict(kind='mound', ask='Climb the dirt mound', back='Back to the trail'),

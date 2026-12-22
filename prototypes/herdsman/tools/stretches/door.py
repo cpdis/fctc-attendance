@@ -58,7 +58,7 @@ BED = soft([(-961.4, -738), (-954.6, -735.6), (-955.4, -731.8), (-961.8, -733.6)
 SPLIT = [(-928.3, -706.6), (-927.5, -707.5), (-926.7, -706.6), (-926.5, -693.6), (-927.4, -692.6), (-928.5, -693.6)]
 
 PLACE = dict(
-    centre=(-950, -575), run=(None, 262), wide=1.4, green=.34, bumps=.5, rise=(4.5, 3, 70), mix=(.12, .62), far=(.15, .55),
+    centre=(-950, -575), run=(None, 262), wide=1.4, green=.34, bumps=.5, rise=(4.5, 3, 70), mix=(.12, .62),
     straw=.35, mist=.35, sun=(103.3, -2.35), drawn_roads=True, kerb=.1, props=dict(north=NORTH, south=SOUTH, pearson=PEARSON, lights=LIGHTS, sand=SANDPIT, verges=VERGES, west=WEST, east=EAST, split=SPLIT, bed=BED),
     long=(0, .7), gold=.35, shrub=[(.10, SHORE, 3)] + [(m, SHORE[a:b], w) for a, b, m, w in ((2, 4, .5, 2.6), (5, 7, .7, 3), (9, 12, .5, 3), (14, 16, .8, 3.4), (17, 21, .45, 3), (22, 26, .7, 3.6))],
     signs=[(112, -1), (206, 1), (262, 1), (330, 1)],

@@ -187,7 +187,7 @@ def bake(name, refs, gpx):
     flat = smooth(1.2, -.4, pave)
     ground = ground * (1 - flat) + nd.gaussian_filter(base, 4) * flat
     ground = nd.gaussian_filter(ground, .7) + C.get('kerb', 0) * smooth(-.3, .7, pave)
-    blocks, far_blocks = [], []
+    blocks = []
     for p, e in features(maps, 'footprints.geojson'):
         c = e.mean(0) - [cx, cz]
         if len(e) < 4 or np.hypot(*c) > 800 or not Polygon(e).is_valid or Polygon(e).area < 24:
@@ -196,12 +196,6 @@ def bake(name, refs, gpx):
         if (np.abs(c) < HALF + 45).all():
             if not any(Polygon(e).intersects(Polygon(q)) for _, q in C.get('own', [])):
                 blocks.append((round(h, 1), Polygon(e).simplify(.4)))
-        elif Polygon(e).area > 60:
-            r = np.array(Polygon(e).minimum_rotated_rectangle.exterior.coords)
-            u, v = r[1] - r[0], r[2] - r[1]
-            m = r[:4].mean(0) - [cx, cz]
-            far_blocks.append((np.hypot(*c), [m[0] * 10, m[1] * 10, np.hypot(*u) * 10, np.hypot(*v) * 10, math.atan2(u[1], u[0]) * 1000, h * 10]))
-    far_blocks = [r for _, r in sorted(far_blocks, key=lambda q: q[0])][:C.get('far_blocks', 700)]
     solid = paint(N, 1, (cx, cz), [(list(q.exterior.coords), h) for h, q in blocks] + [(q, h) for h, q in C.get('own', [])], mode='F')
 
     # ------------------------------------------------------------ light
@@ -284,41 +278,7 @@ def bake(name, refs, gpx):
                 continue
             k = 1
         add(x + cx, z + cz, h, k, r)
-    # Farther off each tree is only a picture of itself.
-    far = heights(-3200, 3200, -3200, 3200, 'canopy-far10.npy', step=5., how='max').astype(float) / 10
-    fz, fx = np.where((far > 4.5) & (far == nd.maximum_filter(far, 3)))
-    X, Z, H = fx * 5 - 3200 + 2.5 - cx, fz * 5 - 3200 + 2.5 - cz, far[fz, fx]
-    d = np.hypot(X, Z)
-    m = (np.maximum(abs(X), abs(Z)) > HALF) & (d < 950)
-    X, Z, H, d = [v[m] + (rng.uniform(-2, 2, m.sum()) if n < 2 else 0) for n, v in enumerate((X, Z, H, d))]
-    k = np.argsort(d * rng.uniform(.8, 1.25, len(d)))[:C.get('far_trees', 4200)]
-    p0, g0 = C.get('far', (.4, .3))
-    u = rng.random(len(k))
-    outside = np.c_[X[k] * 10, Z[k] * 10, np.minimum(H[k], 17) * 100, np.where(u < g0, 1, np.where(u < g0 + p0 * .15, 0, np.where(u > .6, 3, 2)))]
     trees = np.array(trees)
-
-    # ------------------------------------------------------------ the land beyond, and the skyline
-    n = FAR * 2 // 5
-    X, Z = np.meshgrid((np.arange(n) + .5) * 5 - FAR + cx, (np.arange(n) + .5) * 5 - FAR + cz)
-    nir2, red2 = satellite(refs, X, Z)
-    known = (X > -1700) & (X < 540) & (Z > -820) & (Z < 1830)
-    big = lambda ps: paint(n, 1, (cx / 5, cz / 5), [np.asarray(e) / 5 for e in ps])
-    water = big(lakes) | big(wetland) & (nir2 < 1250)
-    reed = big(wetland) & ~water
-    kind = np.where(water, 1, np.where(reed, 2, 0)).astype('uint8')
-    veg = np.clip((nir2 - red2) / (nir2 + red2 + 1), 0, .8) / .8
-    pale = np.clip(red2 / 2200, .15, 1)
-    tone = np.dstack([pale * (1 - .55 * veg), pale * (.92 - .30 * veg), pale * (.80 - .62 * veg)]) * .42
-    tone[~known] = tone[known & (kind == 0)].mean(0)
-    tone = tone[:n // 2 * 2, :n // 2 * 2].reshape(n // 2, 2, n // 2, 2, 3).mean((1, 3))
-    tone = (np.sqrt(np.clip(tone, 0, 1)) * 255 // 8 * 8 + 4).astype('uint8')
-    skyline = heights(-3200, 3200, -3200, 3200, 'canopy-far10.npy', step=5., how='max').astype(float) / 10
-    eye = path[int(start + end) // 2]
-    ang, d = np.radians(np.arange(720) / 2), np.arange(880, 3000, 5.)
-    t = nd.map_coordinates(skyline, [(eye[1] - np.cos(ang)[:, None] * d + 3200) / 5, (eye[0] + np.sin(ang)[:, None] * d + 3200) / 5], order=0, mode='constant')
-    e = (t - 1.6) / d
-    k = e.argmax(1)
-    horizon = [[round(float(max(e[q, k[q]], .002)) * 1000, 1), int(d[k[q]])] for q in range(720)]
 
     # ------------------------------------------------------------ what covers the ground
     def sown(asks, m=None):
@@ -361,13 +321,13 @@ def bake(name, refs, gpx):
         name=name, start=start, end=end, lap=round(lap0, 1), sun=[round(az, 2), round(alt, 2)], range=[low, high],
         path=move(path), signs=[dict(s=s, side=k) for s, k in C.get('signs', [])],
         decks=[{**d, 'points': move(d['points'])} for d in decks],
-        green=C.get('green', 0), rough=C.get('rough', 0), eye=[round(float(v), 1) for v in eye - [cx, cz]], centre=[cx, cz],
+        green=C.get('green', 0), rough=C.get('rough', 0), centre=[cx, cz],
         **{k: C[k] for k in ('straw', 'mist', 'haze', 'bare', 'swans', 'birds', 'gold', 'turf', 'limbs', 'edge', 'puddles', 'light', 'dim') if k in C},
         # Buildings that a set draws by hand.
         own=[move(q) for _, q in C.get('own', [])],
         roads=[[k, move(e)] for k, _, _, e in roads if k in ('primary', 'secondary', 'tertiary', 'residential', 'unclassified')],
-        blocks=[[h, move(q.exterior.coords)] for h, q in blocks], props=C.get('props', []), horizon=horizon,
-        trees=whole(trees * [50, 50, 100, 1]), far=dict(trees=whole(outside), blocks=whole(np.array(far_blocks)), kind=png(cells(kind * 100)), tone=png(tone)),
+        props=C.get('props', []),
+        trees=whole(trees * [50, 50, 100, 1]),
         maps=dict(place=png(cells(dpath * 20), cells(chm * 10), cells(wet * 10 + 127.5)),
                   ground=png((h16 >> 8).astype('uint8'), (h16 & 240).astype('uint8'), coarse(sky, 4)),  # steps of a millimetre or two, which pack far smaller
                   sun=png(*[coarse(t, 5) for t in sun_t]),
@@ -376,8 +336,8 @@ def bake(name, refs, gpx):
         out['side'] = {**C.get('at_side', {}), 'path': move(side)}
     f = DATA / f'{name}.json'
     f.write_text(json.dumps(out, separators=(',', ':')))
-    print(f'{name}: {f.stat().st_size // 1024} KB, {end - start:.0f} m, sun {az:.1f} {alt:.2f}, {len(trees)} trees, {len(outside)} far, '
-          f'{len(blocks)}+{len(far_blocks)} blocks, ground {ground.min():.1f} to {ground.max():.1f}, reeds {(bed > 0).mean():.2f}, '
+    print(f'{name}: {f.stat().st_size // 1024} KB, {end - start:.0f} m, sun {az:.1f} {alt:.2f}, {len(trees)} trees, '
+          f'{len(blocks)} buildings, ground {ground.min():.1f} to {ground.max():.1f}, reeds {(bed > 0).mean():.2f}, '
           f'water {(wet < 0).mean():.2f}, on the line: sky {np.percentile(sky[dline < 1], 50):.2f}, wet {np.percentile(wet[dline < 1], 2):.1f}')
     return dict(gx=gx, gz=gz, ground=ground, wet=wet, bed=bed, lawn=lawn, pave=pave, cloth=cloth, path=path, side=side, trees=trees, solid=solid, dpath=dpath, sun=sun_t[0], sky=sky, start=start, end=end)
 

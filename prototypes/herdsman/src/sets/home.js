@@ -7,7 +7,7 @@ import {material, OUT} from '../light.js'
 import {flatDepth} from '../bridge.js'
 import {Solid, solidMaterial} from '../solid.js'
 import {Rails, railMaterial} from './crafts.js'
-import filament from './filament.js'
+import street from './door.js'
 import finale from './finale.js'
 
 // Along the path, in metres: where the old trees close overhead, and where the ground between them never dries.
@@ -161,7 +161,8 @@ export default function dress({here, shade, tex, forest, mirror}) {
   { const [x, z] = local([-751, -309]); bench(rails, shadow, x, z, Math.PI) }
   const ponies = [new Pony(here, shade, mirror, solid, local([-716.4, -412]), -Math.PI / 2 - .25, 'chestnut', {blaze: true, seed: .3}), new Pony(here, shade, mirror, solid, local([-706.5, -424]), .7, 'grey', {down: true, seed: .6, size: 1.06}), new Pony(here, shade, mirror, solid, local([-684, -389]), 2.4, 'bay', {down: true, seed: .9, size: .97})]
   const [kb, kh] = kookaburra(), bird = new THREE.Group(), head = new THREE.Mesh(kh, solid), [bx, bz] = local([-717.95, -479.5]); head.position.set(0, .262, .02); bird.add(new THREE.Mesh(kb, solid), head); bird.position.set(bx, W.height(bx, bz) + 1.25, bz); bird.rotation.y = -Math.PI / 2 - .5; bird.scale.setScalar(1.12); here.add(bird); rails.piece([bx, W.height(bx, bz), bz], [bx, W.height(bx, bz) + 1.25, bz], .13, .13, GREY, {sides: 7})
-  const lane = filament({here, shade, tex, forest, mirror, rails, shadow}), end = finale({here, shade, tex, mirror, lane})
+  // The road and the lane are the ones you set out along. Its cars and birds belong to that run, so they are put away here.
+  const out = street({here, shade, tex, forest, mirror}); out.update(0, 0, new THREE.Vector3(1e3, 0, 1e3)); const {lane} = out, end = finale({here, shade, tex, mirror, lane})
   here.add(new THREE.Mesh(rails.geometry(), railMaterial())); const flat = shadow.geometry(), pos = flat.attributes.position.array, off = flat.attributes.off.array; for (let i = 0; i < pos.length; i++) pos[i] += off[i]; shade.add(new THREE.Mesh(flat, flatDepth()))
   return {
     targets: [

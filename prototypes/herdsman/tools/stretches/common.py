@@ -15,21 +15,39 @@ What grows and lies on the ground, all optional, in a stretch's PLACE. Places ar
   turf     0 bark litter by the path, as in the woods; 1 dry flattened grass and pale limestone (the default).
   pools    where water stands: asks like `longs`.   puddles  how full those are, 0 to 1.
   bare     bare sand on steep ground, 0 to 1.   mist, haze  more or less of each.
-  mix, far (gums, paperbarks) as shares of the trees near and far; the rest are domes. `plant` puts in one: (x, z, height, kind).
+  mix      (gums, paperbarks) as shares of the trees; the rest are domes.   plant  puts in one: (x, z, height, kind).
   birds    [(kind, metres along the path, metres to its right, how many)]. On foot: swamphen, ibis, egret. On the water, well out
            from the bank: coot, duck, pelican, swans. Left of the path is less than nothing. See src/creatures.js.
-The shape of the ground, the water and the trees, again all optional:
-  path     the way through, one point a metre, with `ends` (start, end) on it, where the Cup track is not good enough.
+The way through:
+  centre, run   the middle of the square, and where the stretch starts and ends along the Cup track. None: the door, or the end of the lap.
+  wide     half the width that is worn bare.   ease  how far the line may leave the recording to run smooth.
+  follow   [(from, to, line)]: the map's own line for the path where the recording strays from it, in metres along the Cup track.
+  path     the whole way through, one point a metre, with `ends` (start, end) on it, where the Cup track is not good enough at all.
+  side     a way you can take and come back by, with `at_side` for what it is called.   side_narrow  how much narrower than the path it is.
+  trods    lines worn by feet, one foot wide.   unworn  polygons of mown grass that the path has not worn.
+  signs    [(metres along the path, 1 right or -1 left)]. The path begins 70 m before the run does.
+The shape of the ground, the water and the trees:
+  drain    (half width, its name on the map), moved sideways by `shift`.   only_named  leaves out the drains without a name.
   stream   [(line, half width)]: a creek the map does not have.
+  flood, dry    polygons that are water, or are not, whatever the map says.   isles  [(x, z, radius)]: humps of roots and reeds in open water.
+  meadow   polygons of wet grass where the map has reeds.   reed_gap  metres from the path to the first reeds.
   beds     [(deep, polygon)]: reeds the map leaves out, from the shore to so many metres into the water.
-  clear    polygons where the tall trees are left out.   keep  polygons without a trunk, but still in the shade of the trees round them.
+  rise     (height, from, to): the land climbs away from the water.   bumps  how uneven it is.   mound  line, width and height of a heap.
+  decks    boards: points, width, y. `bank` 'start' heaps earth against the first end only, and `over` leaves the ground under it dry.
+  clear    polygons where the tall trees are left out.   treeless  polygons without a trunk, but still in the shade of the trees round them.
   creep    drifts of the creeper of `cover` under the trees near the path, 0 to 1.
   apart    (near the path, to 36 m, beyond) metres between trunks.   domes  past so many metres from the path a paperbark is a plain dome.
-  decks    boards: points, width, y. `bank` 'start' heaps earth against the first end only, and `over` leaves the ground under it dry.
+Paving and buildings:
+  pave     [(what, polygon)] or [(what, line, width)], the later over the earlier.   islands  polygons left out of it.   kerb  how high its edge stands.
+  drawn_roads   True: only what `pave` says, nothing from the map.   no_roads  kinds of road on the map to leave out.
+  own      [(wall height, outline)]: buildings that a set models itself. Here they only throw shade. See OWN in looks.py.
+  props    anything else a set wants to know, handed on as it is.
+The light:
+  sun      (azimuth, height) in degrees, if not the real one.   light  colours of its own, by the names in src/light.js.   dim  how far the eye opens, 1 for the usual.
 Lamps are not here: a set hands them back as `lamps`: [{at: [x, y, z], col: [r, g, b], reach}], see src/lamps.js.
 """
 
-# From the warehouse door to the lake path, as Colin drew it: down the lane, across Pearson Way, over Jon Sanders Drive.
+# From the warehouse door to the lake path, as it was drawn for this lap: down the lane, across Pearson Way, over Jon Sanders Drive.
 APPROACH = [(-942.5, -766), (-941.3, -760), (-940.9, -750), (-941, -740), (-940.4, -733), (-936.5, -725), (-930.4, -718.4), (-924.8, -711.2),
             (-921.2, -703.6), (-916.9, -697), (-910.9, -689.2), (-904, -681), (-898.5, -672.5), (-895, -663), (-892, -650), (-890.3, -638), (-890.8, -625),
             (-896, -613), (-902.6, -604)]
