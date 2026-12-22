@@ -1,7 +1,7 @@
 // Stretch one: the lane, Pearson Way, Jon Sanders Drive with a car or two, the car park, the playground and first water.
 // Kerbs, lines and furniture follow the satellite view and the street view. The road lines themselves come with the map.
 import * as THREE from 'three'
-import {data, height, lawn, pathDistance, random, smooth, trail, wet} from '../world.js'
+import {data, height, pathDistance, random, smooth, trail} from '../world.js'
 import {flatDepth} from '../bridge.js'
 import {OUT, material} from '../light.js'
 import {Solid, solidMaterial} from '../solid.js'
@@ -99,14 +99,6 @@ function park(K, F, P) { // the lake car park and the playground
   for (let k = 0; k <= 6; k++) { K.tube([[2 + k * .2, 1.0, .8], [1.7 + k * .3, 0, 2.2]], .012, [.35, .30, .22], {sides: 4, caps: false}); K.tube([[1.95 - k * .045, 1 - k / 6 + .05, .85 + k * .22], [3.25 + k * .045, 1 - k / 6 + .05, .85 + k * .22]], .012, [.35, .30, .22], {sides: 4, caps: false}) }
   for (const [x, z] of [[-5.2, -2.2], [-5.2, 2.6], [5, -3], [5.4, 2.4]]) K.tube([[x, -.1, z], [x, 3.4, z]], .07, BLUE, {sides: 10})
 }
-/** Low silver saltbush and dark green shrubs, between the path and the water, in four lots so that those behind you cost nothing. */
-function shore() {
-  const lots = Array.from({length: 4}, () => new Kit())
-  const R = random(31); let n = 0
-  for (let i = 0; i < 2600 && n < 130; i++) { const s = 214 + R() * (trail.length - 214), h = trail.heading(s), o = 2.4 + R() * 7.5, [x0, z0] = trail.at(s); for (const k of [-1, 1]) { const x = x0 + Math.cos(h) * o * k, z = z0 + Math.sin(h) * o * k, w = wet(x, z); if (w < .25 || w > 3.4 || pathDistance(x, z) < 1.5) continue; const X = x + gx, Z = z + gz, r = .35 + R() * .6, salt = R() < .72; n++; const K = lots[Math.min(3, (s - 214) / (trail.length - 214) * 4 | 0)]; K.at(X, Z, R() * 6, height(x, z)); K.bush(0, 0, r * (salt ? .95 : 1.5), t => r * Math.sqrt(Math.max(.03, 1 - (t * 1.2 - .3) ** 2)) * (.9 + .2 * R()), salt ? [.215, .235, .165] : [.070, .105, .042], {seed: i, sprays: Math.round(200 + r * 420), leaf: salt ? .125 : .18, up: .5, y: -.05, dark: .4}); break } }
-  return lots.filter(K => !K.empty)
-}
-
 // ---------------------------------------------------------------- birds and a bike
 function magpie() {
   const B = [.018, .018, .021], W = [.66, .65, .62], S = new Solid()
@@ -166,7 +158,7 @@ export default function dress(stage) {
   palm(K, -958.2, -735.8, 7.4); for (let k = 0; k < 7; k++) agave(K, -920.4 + k * 1.6, -737.6 + k * .55 + (k % 2) * .5, .55 + (k * 7 % 4) * .1, k + 3); for (let k = 0; k < 5; k++) agave(K, -960.6 + k * 1.15, -734.2 + (k % 2) * .8, .5, k + 20)
   parked(K, -948.6, -741.6, 2, 'wagon', [.46, .46, .45]); parked(K, -953.9, -741, 4, 'sedan', [.03, .033, .038]); parked(K, -918.3, -714.6, 62, 'sedan', [.17, .175, .18]); parked(K, -914.9, -711.6, 55, 'hatch', [.02, .045, .10]); parked(Q, -871.4, -621.6, -101, 'wagon', [.20, .21, .20])
   bike(K, -942.73, -752.4, Math.PI / 2)
-  const solid = [K, Q, ...shore()].map(k => new THREE.Mesh(k.geometry(), kitMaterial())), paint = new THREE.Mesh(F.geometry(), paintMaterial()); here.add(...solid, paint); for (const m of solid) shade.add(new THREE.Mesh(m.geometry, flatDepth()))
+  const solid = [K, Q].map(k => new THREE.Mesh(k.geometry(), kitMaterial())), paint = new THREE.Mesh(F.geometry(), paintMaterial()); here.add(...solid, paint); for (const m of solid) shade.add(new THREE.Mesh(m.geometry, flatDepth()))
   // The flood light over the shed door, and what spills out of the door itself.
   lamps.push({at: [-942.7 - gx, lane.floor + 3.45, -768.75 - gz], col: [1.5, 1.45, 1.28], reach: 12, size: .3}, {at: [-941.9 - gx, lane.floor + 1.9, -763.9 - gz], col: [1.5, .88, .40], reach: 7.5, size: 0})
 

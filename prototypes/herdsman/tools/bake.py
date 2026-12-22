@@ -261,7 +261,12 @@ def bake(name, refs, gpx):
             k = 2
         if k == 2 and h > 5.5 and o[2] > .62:
             k = 3
-        add(x + cx, z + cz, min(17, max(2.6, h * rng.uniform(.82, 1.08))), k, r)
+        h = min(17, max(2.6, h * rng.uniform(.82, 1.08)))
+        if k > 1 and h * .48 + 1.2 > p:  # a dome is about as wide as it is tall: beside the path stands a tree with its crown up, or nothing
+            if h < 4.2:
+                continue
+            k = 1
+        add(x + cx, z + cz, h, k, r)
     # Farther off each tree is only a picture of itself.
     far = heights(-3200, 3200, -3200, 3200, 'canopy-far10.npy', step=5., how='max').astype(float) / 10
     fz, fx = np.where((far > 4.5) & (far == nd.maximum_filter(far, 3)))
