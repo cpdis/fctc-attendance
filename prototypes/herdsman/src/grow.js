@@ -134,6 +134,7 @@ export function meshes(sk, cut, solid) {
     const m = 9, n = 6, at = [], [u0, v0, w] = solid; for (let j = 0; j <= n; j++) for (let i = 0; i <= m; i++) { const e = Math.PI * (j / n - .5), a = i / m * 6.283, d = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)], k = l.r * (.60 + .09 * Math.sin(a * 3 + l.r * 40) * Math.cos(e * 4) + (l.core ? .22 : 0)), p = add(l.p, d, k); at.push(leaf.vertex(p, norm(add(d, [0, .3, 0])), u0 + i / m * w, v0 + j / n * w, lerp(.34, .95, j / n), [0, 0, 0])); leaf.r.push(0) }
     for (let j = 0; j < n; j++) for (let i = 0; i < m; i++) leaf.quad(at[j * (m + 1) + i], at[j * (m + 1) + i + 1], at[(j + 1) * (m + 1) + i + 1], at[(j + 1) * (m + 1) + i])
   }
+  leaf.first = leaf.i.length
   cards.forEach((c, i) => { const v = c.map(q => leaf.vertex(...q)); for (let k = 0; k + 3 < v.length; k += 2) leaf.quad(v[k], v[k + 1], v[k + 3], v[k + 2]); for (const _ of v) leaf.r.push(i / cards.length) })
   return {near, far, leaf}
 }

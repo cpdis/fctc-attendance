@@ -74,7 +74,7 @@ export const depthMaterial = map => new THREE.RawShaderMaterial({
   fragmentShader: `precision highp float;in vec3 vP,vN;in vec2 vUv;in float vS,vT;out vec4 o;uniform sampler2D map;void main(){${map ? 'if(texture(map,vUv).a<.5)discard;' : ''}o=vec4(1.);}`
 })
 export function geometry(m) {
-  const g = new THREE.BufferGeometry(), a = (k, v, n) => g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); a('position', m.p, 3); a('normal', m.n, 3); a('uv', m.uv, 2); a('tone', m.a, 1); a('far', m.q, 3); if (m.r) a('rad', m.r, 1); g.setIndex(m.i)
+  const g = new THREE.BufferGeometry(), a = (k, v, n) => g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); a('position', m.p, 3); a('normal', m.n, 3); a('uv', m.uv, 2); a('tone', m.a, 1); a('far', m.q, 3); if (m.r) a('rad', m.r, 1); g.setIndex(m.i); g.userData.first = m.first ?? 0
   return g
 }
 /** An instanced batch whose list of instances is rewritten as the view moves. */
@@ -82,10 +82,12 @@ export class Batch {
   constructor(geo, mat, max, share = 1) {
     this.max = max; this.a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.b = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3)
     this.a.setUsage(THREE.DynamicDrawUsage); this.b.setUsage(THREE.DynamicDrawUsage)
-    this.geo = new THREE.InstancedBufferGeometry(); for (const k in geo.attributes) this.geo.setAttribute(k, geo.attributes[k]); this.geo.setIndex(geo.index); if (share < 1) this.geo.setDrawRange(0, Math.ceil(geo.index.count / 3 * share) * 3)
+    this.geo = new THREE.InstancedBufferGeometry(); for (const k in geo.attributes) this.geo.setAttribute(k, geo.attributes[k]); this.geo.setIndex(geo.index); this.first = geo.userData.first ?? 0; if (share < 1) this.share(share)
     this.geo.setAttribute('iA', this.a); this.geo.setAttribute('iB', this.b); this.geo.instanceCount = 0
     this.mesh = new THREE.Mesh(this.geo, mat); this.mesh.frustumCulled = false; this.n = 0
   }
+  /** Draws only the first part of the leaves, and always all of what stands before them in the list. */
+  share(k) { const n = this.geo.index.count - this.first; this.geo.setDrawRange(0, this.first + Math.ceil(n / 3 * k) * 3) }
   reset() { this.n = 0 }
   push(x, y, z, rot, scale, tint, extra = 0) { if (this.n >= this.max) return; const i = this.n++, a = this.a.array, b = this.b.array; a[i * 4] = x; a[i * 4 + 1] = y; a[i * 4 + 2] = z; a[i * 4 + 3] = rot; b[i * 3] = scale; b[i * 3 + 1] = tint; b[i * 3 + 2] = extra }
   flush() {
@@ -172,7 +174,7 @@ export class Forest {
     const bark = look.map(b => barkMaterial(b.map, tex.bark_n, b.tint, b.sat)), thin = look.map(b => barkMaterial(b.map, tex.bark_n, b.tint, b.sat, .05, true)), leaves = leafMaterial(tex.atlas), dw = depthMaterial(), dl = depthMaterial(tex.atlas)
     const geos = this.geos = Array.from({length: PAPER + GUM + ROUND + CLEAR}, (_, k) => { const kind = k < PAPER ? 0 : k < PAPER + GUM ? 1 : k < PAPER + GUM + ROUND ? 2 : 3, sk = skeleton(kind, k + 1, k === PAPER + GUM - 1 ? {stems: 4, tilt: .26, r: .15} : {}), m = meshes(sk, tex.atlas.userData.cut, tex.atlas.userData.solid); return {kind, wood: sk.wood, near: geometry(m.near), far: geometry(m.far), leaf: geometry(m.leaf)} })
     this.kinds = geos.map(g => {
-      const o = {near: new Batch(g.near, bark[g.kind], 80), full: new Batch(g.leaf, leaves, 80), far: new Batch(g.far, thin[g.kind], 160), some: new Batch(g.leaf, leaves, 90, .74), few: new Batch(g.leaf, leaves, 120, .44), sw: new Batch(g.far, dw, 700), sl: new Batch(g.leaf, dl, 700, .35)}
+      const o = {near: new Batch(g.near, bark[g.kind], 80), full: new Batch(g.leaf, leaves, 80), far: new Batch(g.far, thin[g.kind], 160), some: new Batch(g.leaf, leaves, 90), few: new Batch(g.leaf, leaves, 120), sw: new Batch(g.far, dw, 700), sl: new Batch(g.leaf, dl, 700, .35)}
       scene.add(o.near.mesh, o.far.mesh, o.full.mesh, o.some.mesh, o.few.mesh); shadow.scene.add(o.sw.mesh, o.sl.mesh); return o
     })
     // Every tree also has a picture, cut to its outline in eight bands, so light and haze can change with height.
@@ -186,7 +188,7 @@ export class Forest {
   /** Puts the trees of one stretch in the ground. */
   plant(list, far = []) {
     const R = random(5); this.extra = []; this.beyond = far; THIN.value = W.lerp(.02, .085, W.smooth(500, 1500, list.length))
-    for (const o of this.kinds) for (const [b, d] of [[o.some, SIMPLE], [o.few, SPARSE]]) b.geo.setDrawRange(0, Math.ceil(b.geo.index.count / 3 * share(d)) * 3)
+    for (const o of this.kinds) for (const [b, d] of [[o.some, SIMPLE], [o.few, SPARSE]]) b.share(share(d))
     this.trees = list.map((t, i) => {
       const k = t.kind === 3 ? PAPER + GUM + ROUND + Math.floor(R() * CLEAR) : t.kind === 2 ? PAPER + GUM + Math.floor(R() * ROUND) : t.kind ? PAPER + Math.floor(R() * GUM) : Math.floor(R() * PAPER)
       // Trees a few metres back lean over the trail and close above it. The nearest ones lean away, clear of runners.

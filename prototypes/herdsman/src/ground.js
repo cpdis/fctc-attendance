@@ -78,7 +78,7 @@ function groundMaterial(tex) {
       float pool=wetness>0.?smoothstep(.42,.56,texture(tPlace,mapUV(vP)).a*(.55+.9*wetness)+(n-.5)*.5-(1.-wetness)*.25)*(1.-laid):0.;a*=1.-.45*smoothstep(0.,.5,pool);
       vec3 col=shadeFast(a,nn,vP,1.-.35*cov.b,sunlight4(vP,vec3(0.,1.,0.),vBase,smoothstep(40.,30.,l)),mix(max(.02,seal*laid),.35,mud));
       // Water under trees mirrors the crowns, and the sky where there are holes in them: the gaps are found where the look up passes 8 m.
-      if(pool>.01){vec3 v=normalize(cameraPosition-vP),w=normalize(vec3((n2-.5)*.03,1.,(n-.5)*.03)),r=reflect(-v,w);r.y=abs(r.y);vec2 o=p+r.xz/max(r.y,.1)*8.;float f=.03+.97*pow(1.-max(dot(w,v),0.),4.);col=mix(col,mix(col*.55,mix(horizon*vec3(.036,.038,.024)*(.6+.9*M.g),skyBase(r),smoothstep(-.09,.09,texture(tNoise,o*.043).b*.55+texture(tNoise,o*.19).g*.45-mix(.80,.30,vSky)-.25*smoothstep(.3,.1,r.y))),f),pool);}
+      if(pool>.01){vec3 v=normalize(cameraPosition-vP),w=normalize(vec3((n2-.5)*.012,1.,(n-.5)*.012)),r=reflect(-v,w);r.y=abs(r.y);vec2 o=p+r.xz/max(r.y,.1)*8.;float f=.03+.97*pow(1.-max(dot(w,v),0.),4.);col=mix(col,mix(col*.55,mix(horizon*vec3(.036,.038,.024)*(.6+.9*M.g),skyBase(r),smoothstep(-.10,.14,texture(tNoise,o*.031).b*.65+texture(tNoise,o*.12).g*.35-mix(.80,.30,vSky)-.25*smoothstep(.3,.1,r.y))),f),pool);}
       ${FINISH}}`
   })
 }
