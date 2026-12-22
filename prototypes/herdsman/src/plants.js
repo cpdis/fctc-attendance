@@ -15,9 +15,9 @@ void stand(vec3 p){float c=cos(iA.w),s=sin(iA.w);vP=vec3(p.x*c+p.z*s,p.y,-p.x*s+
 // Blades: `mid` runs down the middle of the blade, `rank` is its turn to go. A blade is never drawn thinner than most of a pixel, so it
 // cannot sparkle, and as the blades that are left get wider, others go, so that together they cover the same.
 const LEAN_ON = 1.25, FATTEST = {fine: 5, broad: 3.4}
-const bladeVertex = (a, b, wide, most, dense) => `${PLANT}
+const bladeVertex = (a, b, wide, most, dense, spread = .7) => `${PLANT}
 in vec3 mid;in float rank;out vec3 vL,vG;out vec4 vH;out float vD;
-void main(){float d=distance(iA.xz,cameraPosition.xz),fat=max(1.,d*pix*.8/${wide.toFixed(4)}),keep=min(1.,${LEAN_ON.toFixed(2)}/fat)*smoothstep(${b.toFixed(1)},${a.toFixed(1)},d+(iB.y-.5)*${((b - a) * .7).toFixed(1)});
+void main(){float d=distance(iA.xz,cameraPosition.xz),fat=max(1.,d*pix*.8/${wide.toFixed(4)}),keep=min(1.,${LEAN_ON.toFixed(2)}/fat)*smoothstep(${b.toFixed(1)},${a.toFixed(1)},d+(iB.y-.5)*${((b - a) * spread).toFixed(1)});
  vec3 p=(mid+(position-mid)*min(fat,${most.toFixed(1)}))*iB.x;p.y*=(.75+.5*fract(iB.y*7.3))*smoothstep(rank,rank+.16,keep*1.16);stand(p);vD=iB.z;
  vec3 n=normalize(vN),v=normalize(cameraPosition-vP),hv=normalize(v+sun);float t=min(tone,1.),ao=.35+.65*t,sv=skyShare(vP,n,ao,.85*t),s=sunlight1(vP)${dense?'*standing(v,t)':''};
  vL=lightOn(n,v,sv,ao,s,.85*t)+lamps(vP,n,.6)*ao;vG=sunCol*s*max(dot(n,sun),0.)*pow(max(dot(n,hv),0.),17.)*.04;vH=hazeAt(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`
@@ -36,9 +36,11 @@ export function clump(blades, tall, spread, wide, seed, lean, {steps = 3, droop 
   const g = geometry(m); g.setAttribute('mid', g.attributes.far); g.deleteAttribute('far'); g.setAttribute('rank', new THREE.Float32BufferAttribute(rank, 1)); g.userData = {blades, wide}; return g
 }
 const three = q => ({value: new THREE.Vector3(...q)})
+/** How far off all but the first `part` of a tuft's blades have gone, on this screen. A shorter tuft can take over from there unseen. */
+const thinned = (part, a, b, wide, spread = .7) => () => { let d = a; const slack = (b - a) * spread * .5; while (d < b + slack && Math.min(1, LEAN_ON / Math.max(1, d * U.pix.value * .8 / wide)) * smooth(b, a, d - slack) * 1.17 > part) d += .5; return d }
 /** `alb` turns height up the blade (t), a number for the tuft (k) and how dry it is (dry) into a colour. */
-export const blades = (alb, wide, a, b, most = FATTEST.broad, dense = false) => {
-  const m = material({lit: true, vertex: bladeVertex(a, b, wide, most, dense), side: THREE.DoubleSide,
+export const blades = (alb, wide, a, b, most = FATTEST.broad, dense = false, spread = .7) => {
+  const m = material({lit: true, vertex: bladeVertex(a, b, wide, most, dense, spread), side: THREE.DoubleSide,
     fragment: `in vec3 vP,vL,vG;in vec4 vH;in float vS,vT,vD;vec3 blade(float t,float k,float dry){${alb}}void main(){if(vP.y<clipY)discard;vec3 col=mix(blade(vS,vT,vD)*vL+vG,vH.rgb,vH.a);${FINISH}}`})
   m.userData = {a, b}; return m
 }
@@ -66,8 +68,8 @@ const bedMaterial = map => material({
 /** Low shrubs of the shore: saltbush, silver or green (iB.z). */
 const shrubMaterial = map => material({
   lit: true, uniforms: {map: {value: map}}, side: THREE.DoubleSide, alphaToCoverage: true,
-  vertex: `${PLANT}out vec2 vUv;out vec3 vL;out vec4 vH;out float vD;in vec3 mid;in float rank;void main(){float d=distance(iA.xz,cameraPosition.xz),keep=1./(1.+max(0.,d-12.)*.055),k=smoothstep(rank,rank+.1,keep*1.1);
-    stand((mid+(position-mid)*k*min(1.8,inversesqrt(keep)))*iB.x*vec3(1.,.8+.4*fract(iB.y*5.1),1.));vUv=uv;vD=iB.z;vec3 n=normalize(vN);vL=lightOn(n,normalize(cameraPosition-vP),skyShare(vP,n,vS,.3),vS,sunlight1(vP)*smoothstep(.1,.8,vS),.3)+lamps(vP,n,.3)*vS;vH=hazeAt(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+  vertex: `${PLANT}out vec2 vUv;out vec3 vL;out vec4 vH;out float vD;in vec3 mid;in float rank;void main(){float d=distance(iA.xz,cameraPosition.xz),keep=1./(1.+max(0.,d-12.)*.086),k=smoothstep(rank,rank+.1,keep*1.1);stand(mid*iB.x*vec3(1.,.8+.4*fract(iB.y*5.1),1.));vec3 lit=vP;
+    stand((mid+(position-mid)*k*min(1.8,inversesqrt(keep)))*iB.x*vec3(1.,.8+.4*fract(iB.y*5.1),1.));vUv=uv;vD=iB.z;lit=mix(vP,lit,smoothstep(7.,12.,d));vec3 n=normalize(vN);vL=lightOn(n,normalize(cameraPosition-vP),skyShare(vP,n,vS,.3),vS,sunlight1(lit)*smoothstep(.1,.8,vS),.3)+lamps(vP,n,.3)*vS;vH=hazeAt(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
   fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vD;uniform sampler2D map;void main(){if(vP.y<clipY)discard;vec4 t=texture(map,vUv);float a=clamp((t.a-.45)/max(fwidth(t.a),.14)+.5,0.,1.);if(a<.12)discard;
     float l=dot(t.rgb,vec3(.3,.6,.1));vec3 alb=l*mix(mix(vec3(.62,.86,.34),vec3(1.05,1.16,.52),vT),mix(vec3(1.35,1.48,1.22),vec3(1.95,2.0,1.72),vT),vD);outColor=vec4(film(mix(alb*vL,vH.rgb,vH.a)),a);}`
 })
@@ -87,12 +89,13 @@ function shrubShape({cut, solid}, fine = true, part = 1) {
   const g = geometry(m); g.setAttribute('mid', g.attributes.far); g.deleteAttribute('far'); g.setAttribute('rank', new THREE.Float32BufferAttribute(rank, 1)); return g
 }
 /** Round leaves on short stalks, as pennywort and young nasturtium grow over damp litter. */
-function leafy() {
+function leafy(fine) {
   const R = random(71), m = new Mesh(), rank = [], N = 22
   for (let i = 0; i < N; i++) {
     const a = R() * 6.283, r = Math.sqrt(R()) * .30, h = .04 + R() * .10, w = .020 + R() * .022, x = Math.cos(a) * r, z = Math.sin(a) * r, tx = (R() - .5) * .7, tz = (R() - .5) * .7, n = [tx, 1, tz], o = [x, h, z], c = m.vertex(o, n, 0, 0, .7, o), ring = []
     for (let k = 0; k < 6; k++) { const b = k / 6 * 6.283 + a, e = w * (k ? 1 : .55), dx = Math.cos(b) * e, dz = Math.sin(b) * e; ring.push(m.vertex([x + dx, h - tx * dx - tz * dz, z + dz], n, 0, 0, 1.0, o)) }
-    for (let k = 0; k < 6; k++) m.i.push(c, ring[k], ring[(k + 1) % 6]); for (let k = 0; k < 7; k++) rank.push(i / N)
+    if (fine) for (let k = 0; k < 6; k++) m.i.push(c, ring[k], ring[(k + 1) % 6]); else for (let k = 1; k < 5; k++) m.i.push(ring[0], ring[k], ring[k + 1])
+    for (let k = 0; k < 7; k++) rank.push(i / N)
   }
   const g = geometry(m); g.setAttribute('mid', g.attributes.far); g.deleteAttribute('far'); g.setAttribute('rank', new THREE.Float32BufferAttribute(rank, 1)); g.userData = {blades: N, wide: .026}; return g
 }
@@ -163,19 +166,19 @@ export class Scatter {
     for (let k = 0; k < 3; k++) { const a = k * 1.05 + Rr(), c = Math.cos(a), s = Math.sin(a), w = 1.35, h = 2.2, n = [s * .3, .85, c * .3], e = .004; cards.quad(cards.vertex([-c * w, 0, s * w], n, .5 + e, 1 - e, .40), cards.vertex([c * w, 0, -s * w], n, 1 - e, 1 - e, .40), cards.vertex([c * w, h, -s * w], n, 1 - e, .5 + e, 1), cards.vertex([-c * w, h, s * w], n, .5 + e, .5 + e, 1)) }
     const T = tex.strips, one = cardShape(), stand = (list, map, strip, o, layers = 0) => new Swarm(list, [{geo: one, mat: cardMaterial(map, strip, o), to: o.reach}], scene, {keep: d => 1.12 * Math.min(1, o.from / Math.max(o.from, d)) * smooth(o.reach, o.reach * .55, d), tall: 1})
     const cut = (blades, from) => { const g = new THREE.BufferGeometry(); for (const k in from.attributes) g.setAttribute(k, from.attributes[k]); g.setIndex(from.index); g.setIndex(Array.from(from.index.array.slice(0, Math.ceil(from.index.count * blades)))); return g }
-    const tuft = clump(16, .80, .27, .0030, 50, .62, {steps: 3, droop: .26}), reeds_ = clump(26, 2.05, .42, .0070, 9, .12, {heads: 2}), reedLook = blades(REED, .0070, 18, 29, FATTEST.broad, true), leaves = leafy(), leafLook = blades(LEAFY, .026, 10, 21)
+    const tuft = clump(16, .80, .27, .0030, 50, .62, {steps: 3, droop: .26}), reeds_ = clump(26, 2.05, .42, .0070, 9, .12, {heads: 2}), reedLook = blades(REED, .0070, 18, 29, FATTEST.broad, true), leaves = leafy(), leafLook = blades(LEAFY, .026, 9, 19, FATTEST.broad, false, .2)
     this.swarms = [
       stand(pts.lawn, T.lawn, STRIP.lawn, {from: 5, reach: 25, wind: .10, wide: .42, lawn: 1, foot: .9}),
       stand(pts.rough, T.rough, STRIP.rough, {from: 7, reach: 30, wind: .16, wide: .52, lawn: 0, foot: .8}),
       stand(pts.long, T.long, STRIP.long, {from: 13, reach: 62, wind: .13, wide: 1.25, lawn: null, foot: .42, thru: .6, round: '(1.-e)*(1.05-.35*e)'}),
       new Swarm(pts.tuft, [{geo: tuft, mat: blades(LONG, .0030, 7, 15, FATTEST.fine), to: 18}], scene, {tall: 1}),
       new Swarm(pts.leaf, [{geo: geometry(m), mat: litterMaterial(), to: 13}], scene, {tall: .2}),
-      new Swarm(pts.cover, [{geo: leaves, mat: leafLook, to: 11}, {geo: cut(.6, leaves), mat: leafLook, to: 23}], scene, {tall: .3}),
-      new Swarm(pts.reed, [{geo: reeds_, mat: reedLook, to: 16}, {geo: cut(.7, reeds_), mat: reedLook, to: 32}], scene, {tall: 2.8})]
+      new Swarm(pts.cover, [{geo: leafy(true), mat: leafLook, to: 6}, {geo: leaves, mat: leafLook, to: thinned(.55, 9, 19, .026, .2)}, {geo: cut(.55, leaves), mat: leafLook, to: 21}], scene, {tall: .3}),
+      new Swarm(pts.reed, [{geo: reeds_, mat: reedLook, to: thinned(.7, 18, 29, .0070)}, {geo: cut(.7, reeds_), mat: reedLook, to: 32}], scene, {tall: 2.8})]
     const bed = bedMaterial(tex.atlas), wall = geometry(cards), bush = shrubMaterial(tex.atlas), S = tex.atlas.userData
     this.swarms.push(
       new Swarm(pts.reed, [{geo: wall, mat: bed, to: 480}], scene, {square: 10, tall: 3, slack: 3, keep: d => 1.12 * 45 / Math.max(45, d)}),
-      new Swarm(pts.shrub, [{geo: shrubShape(S), mat: bush, to: 13}, {geo: shrubShape(S, false, .62), mat: bush, to: 30}, {geo: shrubShape(S, false, .36), mat: bush, to: 220}], scene, {square: 8, tall: 1.2, slack: 2}))
+      new Swarm(pts.shrub, [{geo: shrubShape(S), mat: bush, to: 13}, {geo: shrubShape(S, false), mat: bush, to: 21}, {geo: shrubShape(S, false, .62), mat: bush, to: 36}, {geo: shrubShape(S, false, .36), mat: bush, to: 220}], scene, {square: 8, tall: 1.2, slack: 2}))
     // The lake mirrors only what stands along its edge, and its ripples hide that fewer of them do.
     const shore = (list, reach, part) => list.filter(p => p[5] * 7.77 % 1 < part && [[reach, 0], [-reach, 0], [0, reach], [0, -reach]].some(([a, b]) => wet(p[0] + a, p[2] + b) < -.3 && reeds(p[0] + a, p[2] + b) < .5))
     this.beds = [new Beds(wall, bed, shore(pts.reed, 5, .5), scene, 480, 3.4, 0, 130), new Beds(shrubShape(S, false, .3), bush, shore(pts.shrub, 4, .8), scene, 160, 1.2, 0, 130)]

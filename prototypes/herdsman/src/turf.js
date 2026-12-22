@@ -88,7 +88,7 @@ export class Swarm {
     this.keep = keep; this.slack = slack; const rank = p => p[5] * 7.77 % 1, N = this.n = points.length, sort = new Map(); for (const p of points) { const k = Math.floor((p[0] + HALF) / square) * 1000 + Math.floor((p[2] + HALF) / square); sort.get(k)?.push(p) ?? sort.set(k, [p]) }
     this.a = new Float32Array(N * 4); this.b = new Float32Array(N * 4); this.rank = new Float32Array(N); this.squares = []; let n = 0
     for (const ps of sort.values()) { let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; const from = n; if (keep) ps.sort((a, b) => rank(a) - rank(b)); for (const p of ps) { this.rank[n] = rank(p); this.a.set(p.slice(0, 4), n * 4); this.b.set([p[4], p[5], p[6] ?? 0, p[7] ?? 0], n * 4); n++; for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], p[i]); hi[i] = Math.max(hi[i], p[i]) } } const x = (lo[0] + hi[0]) / 2, z = (lo[2] + hi[2]) / 2; this.squares.push({from, n: n - from, x, y: (lo[1] + hi[1]) / 2, z, r: Math.hypot(hi[0] - lo[0], hi[2] - lo[2]) / 2, R: Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 + tall, d: 0}) }
-    this.reach = Math.max(...levels.map(l => l.to)); this.levels = levels.map(({geo, mat, to, max = N}) => {
+    this.reach = levels.at(-1).to; this.levels = levels.map(({geo, mat, to, max = N}) => {
       max = Math.min(max, N); const g = new THREE.InstancedBufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(geo.index); const a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4)
       for (const t of [a, b]) t.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', a); g.setAttribute('iB', b); g.instanceCount = 0; const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; if (layer) mesh.layers.enable(layer); if (N) scene.add(mesh); return {to, max, a, b, g, mesh, n: 0}
     })
@@ -97,11 +97,11 @@ export class Swarm {
     // What stands far off is asked for less often, and from a wider view, so that most steps send nothing.
     const {x, z} = cam.position, k = this.slack, yaw = Math.atan2(cam.matrixWorldInverse.elements[2], cam.matrixWorldInverse.elements[10]), w = cam.projectionMatrix.elements[0], was = this.was
     if (k && was && Math.hypot(was[0] - x, was[1] - z) < k && Math.abs(Math.atan2(Math.sin(was[2] - yaw), Math.cos(was[2] - yaw))) < k * .05 && Math.abs(was[3] - w) < .01) return; this.was = [x, z, yaw, w]
-    const list = this.list ??= []; list.length = 0; for (const l of this.levels) l.n = 0
+    const list = this.list ??= []; list.length = 0; for (const l of this.levels) { l.n = 0; l.end = typeof l.to === 'function' ? l.to() : l.to }
     for (const s of this.squares) { s.d = Math.max(0, Math.hypot(s.x - x, s.z - z) - s.r - 1.2 - k); if (s.d < this.reach && planes.every(p => p.normal.x * s.x + p.normal.y * s.y + p.normal.z * s.z + p.constant > -s.R - k * (1 + s.d * .055))) list.push(s) }
     list.sort((a, b) => a.d - b.d)
     for (const s of list) {
-      const l = this.levels.find(l => s.d < l.to); let n = s.n; if (this.keep) { const k = this.keep(s.d) + .02; let lo = 0; while (lo < n) { const m = lo + n >> 1; if (this.rank[s.from + m] < k) lo = m + 1; else n = m } } n = Math.min(n, l.max - l.n); if (n <= 0) continue
+      const l = this.levels.find(l => s.d < l.end); let n = s.n; if (this.keep) { const k = this.keep(s.d) + .02; let lo = 0; while (lo < n) { const m = lo + n >> 1; if (this.rank[s.from + m] < k) lo = m + 1; else n = m } } n = Math.min(n, l.max - l.n); if (n <= 0) continue
       l.a.array.set(this.a.subarray(s.from * 4, (s.from + n) * 4), l.n * 4); l.b.array.set(this.b.subarray(s.from * 4, (s.from + n) * 4), l.n * 4); l.n += n }
     for (const l of this.levels) { l.g.instanceCount = l.n; l.mesh.visible = l.n > 0; if (l.n) for (const t of [l.a, l.b]) { t.clearUpdateRanges(); t.addUpdateRange(0, l.n * 4); t.needsUpdate = true } }
   }
