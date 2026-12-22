@@ -4,12 +4,14 @@ import {ORDER, glance} from './world.js'
 
 const ABOUT = {
   door: {name: 'The warehouse', short: 'the warehouse', line: 'Out of the lane, over the road and down to the water.'},
-  drain: {name: 'The drain', short: 'the drain', line: 'Sunrise comes up on your left, over the reeds.'},
-  hill: {name: 'The dirt mound', short: 'the mound', line: 'The only hill on the lap. It’s optional.'},
-  centre: {name: 'The Wildlife Centre', short: 'the centre', line: 'Over the blue footbridge, along the bottom of the lake.'},
-  woods: {name: 'The timber bridge', short: 'the bridge', line: 'Paperbarks, the bridge and the bird hide.'},
-  home: {name: 'The way home', short: 'home', line: 'The paperbark tunnel, the pony club, and the door.'}
+  drain: {name: 'The drain', short: 'the drain', line: 'Water on both sides, and the sun about to come up on your left.'},
+  hill: {name: 'The dirt mound', short: 'the mound', line: 'The only hill on the lap, and the best view of the city. It’s optional.'},
+  centre: {name: 'The Wildlife Centre', short: 'the centre', line: 'Over the blue footbridge. There’s a long boardwalk if you have a minute.'},
+  woods: {name: 'The timber bridge', short: 'the bridge', line: 'Under the paperbarks to the old bridge. Look in at the bird hide.'},
+  home: {name: 'The way home', short: 'home', line: 'The paperbark tunnel, the ponies, your sign, then coffee.'}
 }
+/** One sign on the way home has nobody on it. It waits for whoever turns up next. */
+export const SPARE = {home: [{s: 574, side: -1}]}
 /** Every stretch there is, in the order you run them. `lap` is metres from the door at the first point of its path. */
 export const stops = ORDER.map((id, i) => ({id, i, ...ABOUT[id], ...glance(id)}))
 export const stop = id => stops.find(s => s.id === id)

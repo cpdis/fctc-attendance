@@ -9,7 +9,9 @@ import filament from './filament.js'
 import {GLASS, Kit, LEAF, LIT, PAINT, PLAIN, SHINY, STONE, aside, even, glows, kitMaterial, land, paintMaterial} from './kit.js'
 
 const LANES = 7.2, WHITE = [.66, .66, .63], STEEL = [.33, .34, .35], POLE = [.21, .17, .125], BLACK = [.02, .02, .022], GLASSY = [.012, .014, .016], PINE = [.34, .255, .15], BLUE = [.03, .10, .36]
-const [gx, gz] = [-950, -575], rel = (x, z) => [x - gx, z - gz]
+const [gx, gz] = [-950, -575]
+/** From the map's metres to those of the stretch that is out: the way home borrows this street with a centre of its own. */
+const rel = (x, z) => [x - data.centre[0], z - data.centre[1]]
 /** The parts of a line where `keep` holds, so a kerb can stop at a driveway. */
 function parts(line, keep) { const out = []; let run = null; for (const p of even(line, 1)) { if (keep(p.x, p.z)) (run ??= (out.push([]), out.at(-1))).push([p.x, p.z]); else run = null } return out.filter(r => r.length > 1) }
 
@@ -83,10 +85,12 @@ function yard(K, F) { // the fenced car yard between the two roads
   for (let x = -915; x < -853; x += 2.7) for (const [a, b] of [[-718, -713], [-707.6, -702.8]]) F.strip([[x, a], [x, b]], -.05, .05, .008, WHITE, PAINT)
   const Q = [[-913.7, -704.9, 90, 'hatch', [.24, .245, .25]], [-908.3, -704.8, 90, 'sedan', [.045, .05, .058]], [-900.2, -704.9, 90, 'wagon', [.42, .42, .41]], [-894.8, -715.6, -90, 'hatch', [.26, .025, .02]], [-884, -715.4, -90, 'sedan', [.30, .30, .295]], [-878.6, -704.9, 90, 'sedan', [.02, .036, .075]]]; for (const q of Q) parked(K, ...q)
 }
+/** Metres to the line you run, which also crosses paving, where `pathDistance` knows of no path. */
+const offTrail = (x, z) => { let d = 1e9; for (let i = 0; i <= trail.length; i++) { const p = trail.at(i); d = Math.min(d, Math.hypot(p[0] - x, p[1] - z)) } return d }
 function park(K, F, P) { // the lake car park and the playground
   const lake = [[-924.8, -597.7], [-905, -603.9], [-880, -608.3], [-862, -612.7], [-852, -615.9]], land_ = [[-926.6, -612.6], [-861.6, -626.2]], R = random(77)
   // Pine logs on short stumps keep the cars off the grass, with a gap where the path goes through.
-  for (const [l, side] of [[lake, 1], [land_, -1]]) for (const s of parts(l, (x, z) => pathDistance(...rel(x, z)) > 1.9)) { const q = even(s, .5); for (let k = 0; k + 6 < q.length; k += 7) { const a = q[k], b = q[Math.min(q.length - 1, k + 6)], ya = land(a.x, a.z) + .30, yb = land(b.x, b.z) + .30; K.map(0); K.tube([[a.x, ya, a.z], [b.x, yb, b.z]], .10 + R() * .015, PINE.map(v => v * (.7 + R() * .4)), {sides: 9}); for (const p of [q[k + 1], q[k + 5]]) K.post(p.x, p.z, land(p.x, p.z) - .1, land(p.x, p.z) + .24, .085, PINE.map(v => v * .7), {sides: 8}) } }
+  for (const [l, side] of [[lake, 1], [land_, -1]]) for (const s of parts(l, (x, z) => Math.min(pathDistance(...rel(x, z)), offTrail(...rel(x, z))) > 1.6)) { const q = even(s, .5); for (let k = 0; k + 6 < q.length; k += 7) { const a = q[k], b = q[Math.min(q.length - 1, k + 6)], ya = land(a.x, a.z) + .30, yb = land(b.x, b.z) + .30; K.map(0); K.tube([[a.x, ya, a.z], [b.x, yb, b.z]], .10 + R() * .015, PINE.map(v => v * (.7 + R() * .4)), {sides: 9}); for (const p of [q[k + 1], q[k + 5]]) K.post(p.x, p.z, land(p.x, p.z) - .1, land(p.x, p.z) + .24, .085, PINE.map(v => v * .7), {sides: 8}) } }
   for (const [l, s] of [[lake, -1], [land_, 1]]) { const q = even(l, 2.6); for (let k = 1; k < q.length; k++) { const p = q[k], a = [p.x + p.rx * s * .5, p.z + p.rz * s * .5], b = [p.x + p.rx * s * 5.3, p.z + p.rz * s * 5.3]; F.strip([a, b], -.05, .05, .008, WHITE, PAINT) } }
   for (const p of even([[-926.8, -611.4], [-925.2, -598.6]], 1.6)) { K.map(0); K.post(p.x, p.z, land(p.x, p.z) - .1, land(p.x, p.z) + .78, .075, [.10, .085, .07], {sides: 10}) }
   for (const [x, z, t] of [[-898.6, -604.9, .3], [-873.4, -609.2, .2], [-840.2, -640, 1.4], [-912.6, -613.8, 3.4]]) { K.at(x, z, t); K.tube([[0, -.1, 0], [0, 2.1, 0]], .026, STEEL, {sides: 6}); K.box(-.2, 1.6, .02, .2, 2.05, .035, WHITE); K.box(-.17, 1.9, .036, .17, 2.02, .038, [.03, .16, .07]) }

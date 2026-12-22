@@ -1,6 +1,6 @@
 // The rest of Wednesday's bunch. Real body shapes, moving on a captured stride.
 import * as THREE from 'three'
-import {clamp, data, floor, lerp, smooth, trail} from './world.js'
+import {clamp, data, floor, lerp, noise, smooth, trail} from './world.js'
 import {material, OUT} from './light.js'
 import {NB, Rig, at as bone, geometry} from './people.js'
 import {Branches} from './branches.js'
@@ -13,6 +13,19 @@ export const LOOKS = [
   {body: 'one', style: {lean: 9, tilt: 8, chest: 16, arms: 1.2, elbow: 4}, pace: 1.02, top: BLACK, trim: PINK, shorts: [.040, .044, .056], shoes: [1.1, 1.1, 1.1], hair: [.16, .10, .065], socks: [.75, .75, .75]},
   {body: 'two', style: {lean: 6, chest: 12, hips: 8, dip: 5, elbow: 9, cross: 24, tuck: 5}, pace: 1.05, top: [.34, .62, .62], trim: BLACK, shorts: [.035, .038, .05], shoes: [1.15, 1.1, .55], hair: [.34, .21, .11], socks: [.12, .12, .13]},
   {body: 'three', style: {lean: 5, tilt: 5, chest: 11, arms: .98, elbow: -6, track: .05, tuck: 4}, pace: .97, top: [.78, .77, .74], trim: BLACK, shorts: [.055, .07, .11], shoes: [.5, .8, 1.2], hair: [.09, .065, .05], socks: [.8, .8, .8], skin: [.80, .70, .62]}
+]
+// Twelve ran that morning, so with you there are eleven others. The rest share the bodies above, in other colours and with their own habits.
+const SHIRT = {black: {top: BLACK, trim: PINK}, pink: {top: [.62, .10, .18], trim: BLACK}, pale: {top: [.70, .69, .66], trim: PINK}, grey: {top: [.30, .34, .40], trim: BLACK}}
+const PACK = [
+  // look, then metres ahead of you (or behind), and to the right of the middle
+  [LOOKS[0], 15, -.55], [LOOKS[1], 15.7, .50], [LOOKS[2], 19.5, -.10],
+  [{...LOOKS[1], ...SHIRT.black, style: {lean: 7, chest: 15, hips: 6, elbow: 2, cross: 20}, pace: 1.01, shorts: [.10, .12, .17], hair: [.085, .06, .045], skin: [.72, .60, .50], socks: [.8, .8, .8]}, 23.5, .55],
+  [{...LOOKS[0], ...SHIRT.pale, style: {lean: 5, tilt: 6, chest: 12, arms: 1.05, elbow: -4}, pace: .98, hair: [.42, .30, .17], shoes: [1.2, .5, .3]}, 24.3, -.50],
+  [{...LOOKS[2], ...SHIRT.pink, style: {lean: 8, chest: 17, arms: 1.15, tuck: 9}, pace: 1.03, hair: [.20, .14, .09], skin: [.90, .80, .73]}, 28, .10],
+  [{...LOOKS[2], ...SHIRT.grey, style: {lean: 4, tilt: 4, chest: 10, arms: .92, track: .06}, pace: .95, hair: [.30, .29, .28]}, 33, -.55],
+  [{...LOOKS[1], ...SHIRT.pink, style: {lean: 6, chest: 13, hips: 9, dip: 6, elbow: 6}, pace: 1.04, hair: [.50, .36, .20], shorts: BLACK}, 33.8, .50],
+  [{...LOOKS[0], ...SHIRT.grey, style: {lean: 7, chest: 13, elbow: 8, cross: 22}, pace: 1, hair: [.07, .05, .04], skin: [.62, .48, .38]}, -4.2, -.78],
+  [{...LOOKS[1], ...SHIRT.pale, style: {lean: 5, chest: 11, hips: 7, elbow: 3}, pace: 1.02, hair: [.16, .10, .07]}, -6.4, .72]
 ]
 // The one who talks to you runs a few strides ahead, to the side, and turns round to wait when you stop.
 export const MATE = {body: 'lead', style: {}, pace: 1, top: BLACK, trim: PINK, shorts: [.030, .033, .042], shoes: [1.2, .95, .85], hair: [.20, .13, .085], socks: [.10, .10, .11]}
@@ -54,34 +67,39 @@ class Torch {
 }
 class Runner {
   constructor(look, tex, scene, phase, lane, gap) {
-    this.phase = phase; this.lane = lane; this.gap = gap; this.v = 0; this.yaw = null; this.look = 0; this.time = phase * 7; this.root = new THREE.Matrix4(); this.up = null
+    this.phase = this.phase0 = phase; this.lane = lane; this.gap = gap; this.v = 0; this.yaw = null; this.look = this.out = this.clap = 0; this.time = phase * 7; this.root = new THREE.Matrix4(); this.up = null
     this.rig = new Rig(look.body, look.style); this.pace = look.pace; this.drift = 0; this.mesh = new THREE.Mesh(geometry(look.body), runnerMaterial(this.rig.mats, look, tex)); this.mesh.frustumCulled = false; scene.add(this.mesh)
     this.blot = new THREE.Mesh(BLOT.geo ??= new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), BLOT.mat ??= blot()); this.blot.renderOrder = 2; scene.add(this.blot)
   }
   pose(dt, s, eye) {
-    const h = trail.heading(s), [x, z] = trail.at(s), side = this.way.side(s), slope = (this.way.side(s + .4) - this.way.side(s - .4)) / .8, X = x + Math.cos(h) * side, Z = z + Math.sin(h) * side, v = this.v, ground = floor(X, Z); this.time += dt
+    const h = trail.heading(s), [x, z] = trail.at(s), side = this.way.side(s) + this.out, slope = (this.way.side(s + .4) - this.way.side(s - .4)) / .8, X = x + Math.cos(h) * side, Z = z + Math.sin(h) * side, v = this.v, ground = floor(X, Z); this.time += dt
     const run = smooth(1.7, 2.5, v), walk = smooth(.08, .55, v) * (1 - run), {clips} = this.rig
     // Runners keep their turnover and shorten the stride to slow down.
     const beat = lerp(clamp(v / clips.walk.stride / .95, .55, 1.05), 1.36 + (v - 3) * .06, run) * this.pace, reach = clamp(v / beat / lerp(clips.walk.stride, clips.run.stride, run), .35, 1.05)
     this.phase += dt * beat * smooth(0, .12, v)
     // They lean a little into a step to the side.
     this.tip = lerp(this.tip ?? 0, clamp((this.way.side(s + .6) - 2 * side + this.way.side(s - .6)) / .36 * v * v * .06, -.12, .12), 1 - Math.exp(-dt * 6))
-    // When you stop, they turn to face you.
-    const wait = smooth(.5, .05, v), way = Math.PI - h - Math.atan(slope), face = eye ? Math.atan2(eye.x - X, eye.z - Z) : way, turn = a => Math.atan2(Math.sin(a), Math.cos(a)), want = way + turn(face - way) * wait
+    // When you stop, they stop too and turn round: some to you, the others to whoever is next to them, and they look about as people do.
+    this.x = X; this.z = Z; const pal = this.pal && !this.clap && noise(this.time * .09, this.phase0 * 31) > .42 ? this.pal : null, to = pal?.x !== undefined && Math.hypot(pal.x - X, pal.z - Z) > .3 ? pal : eye
+    const wait = smooth(.5, .05, v), way = Math.PI - h - Math.atan(slope), face = to ? Math.atan2(to.x - X, to.z - Z) + (pal ? (pal.x + pal.z > X + Z ? .5 : -.5) : 0) : way, turn = a => Math.atan2(Math.sin(a), Math.cos(a)), want = way + turn(face - way) * wait
     this.yaw = this.yaw === null ? want : this.yaw + turn(want - this.yaw) * (1 - Math.exp(-dt * 3.2)); this.up = this.up === null ? ground : lerp(this.up, ground, 1 - Math.exp(-dt * 12))
-    this.look = lerp(this.look, wait > .5 ? clamp(turn(face - this.yaw), -.9, .9) : 0, 1 - Math.exp(-dt * 4))
-    this.rig.pose({t: this.phase, run, walk, reach: Math.min(1, reach), time: this.time, look: this.look, bend: this.rig.crouch(this.way.drop(s) * smooth(.05, .8, v)), tip: this.tip}); this.rig.write(this.root.makeRotationY(this.yaw).setPosition(X, this.up, Z))
+    const glad = pal && eye && noise(this.time * .23, this.phase0 * 17 + 5) > .6 ? Math.atan2(eye.x - X, eye.z - Z) : face; this.look = lerp(this.look, wait > .5 ? clamp(turn(glad - this.yaw), -.9, .9) : 0, 1 - Math.exp(-dt * 4))
+    this.rig.pose({t: this.phase, run, walk, reach: Math.min(1, reach), time: this.time, look: this.look, bend: this.rig.crouch(this.way.drop(s) * smooth(.05, .8, v)), tip: this.tip}); if (this.clap > .01) this.rig.clap(this.time * 1.9 + this.phase0, this.clap); this.rig.write(this.root.makeRotationY(this.yaw).setPosition(X, this.up, Z))
     this.blot.position.set(X, ground + .02, Z); this.blot.rotation.y = this.yaw; this.blot.scale.set(.75, 1, lerp(.7, 1.15, run))
   }
 }
 const LAMP = new THREE.Vector3()
-const RACE = 240 // metres from the end where they start to race
+const RACE = 150, STAY = 4 // metres from the end where they start to race, and how many run in just ahead of you and see you home
 export class Bunch {
   home = 1e9
-  constructor(tex, scene, mate) { this.list = LOOKS.map((l, i) => new Runner(l, tex, scene, i * .37, [-.55, .5, -.15][i], [15, 17.5, 23][i])); if (mate) this.list.push(new Runner(MATE, tex, scene, .2, .72, 5))
-    for (const i of [0, 2, 3]) if (this.list[i]) this.list[i].torch = new Torch(scene); this.torch = new Torch(scene, .6) }
+  constructor(tex, scene, mate) {
+    this.list = (mate ? [...PACK, [MATE, 5.2, .72]] : PACK).map(([look, gap, lane], i) => Object.assign(new Runner(look, tex, scene, i * .37 % 1, lane, gap), {i}))
+    this.list.forEach((r, i) => { r.pal = this.list[i ^ 1] ?? this.list[i - 1] })
+    // Not everybody owns a head torch, and nobody needs eleven of them on a phone.
+    for (const i of [0, 2, 5, 10]) if (this.list[i]) this.list[i].torch = new Torch(scene); this.torch = new Torch(scene, .6)
+  }
   /** They step out of the picture for the last scene. */
-  show(on) { for (const r of this.list) this.see(r, on); this.off = !on }
+  show(on) { this.off = !on; for (const r of this.list) { r.gone = false; this.see(r, on) } }
   see(r, on) { if (r.mesh.visible !== on) r.mesh.visible = r.blot.visible = on }
   /** Lights the torches while the sun is below the horizon. You carry one too: `me` is where your eyes are and `yaw` where you run. */
   light(me, yaw) {
@@ -89,18 +107,40 @@ export class Bunch {
     for (const {torch, mesh, rig, yaw: way} of this.list) if (torch) { if (dark && mesh.visible) torch.shine(LAMP.set(0, .115, .115).add(rig.rest[bone.Head]).applyMatrix4(rig.mats[bone.Head]), way, me); torch.see(dark && mesh.visible) }
     if (dark) this.torch.shine(me, Math.PI - yaw); this.torch.power.value = 0; this.torch.see(dark)
   }
-  /** Each of them picks a line past the branches of this stretch. */
-  learn(limbs) { const b = new Branches(limbs); this.mine = b.line(0, 1.78); for (const r of this.list) r.way = b.line(r.lane, r.rig.tall) }
-  /** They hold a gap ahead of you, slow down when you stop, and never vanish round every bend. Where there is a last scene, they race
-   *  each other to it: once `home` is a few hundred metres off they are away, and by the time you get there they are waiting for you. */
-  update(dt, me, speed, limit, eye) {
-    if (this.off) return
-    this.list.forEach((r, i) => {
-      const gap = this.s[i] - me, race = me > this.home - RACE, want = race ? Math.max(speed, 2.6) + 2.7 + r.pace * .8 : this.s[i] >= limit ? 0 : gap < r.gap * .55 ? Math.max(speed + 1.1, 3) : gap > r.gap * 1.9 ? 0 : speed > .3 ? Math.max(0, speed + (r.gap - gap) * .12) : gap < r.gap * 1.5 ? 2.6 : r.way.drop(this.s[i]) > .01 ? 1.6 : 0 // nobody stops halfway under a branch
-      if (race) this.see(r, r.mesh.visible && gap < 95 && this.s[i] < this.home - 30)
-      r.v = lerp(r.v, want, 1 - Math.exp(-dt * 1.6)); if (r.v < .15 && !want) r.v = 0; this.s[i] += r.v * dt; r.pose(dt, this.s[i], eye)
-    })
+  /** Each of them picks a line past the branches, posts and rails of this stretch. */
+  learn(limbs, built) { const b = new Branches(limbs, built), lines = new Map(); this.mine = b.line(0, 1.78); for (const r of this.list) { const k = r.lane + ' ' + r.rig.tall.toFixed(2); if (!lines.has(k)) lines.set(k, b.line(r.lane, r.rig.tall)); r.way = lines.get(k) } }
+  /** Off to the finish: the narrator and those in front, once the end is near. The last few keep you company. */
+  races(r, me) { return me > this.home - RACE && r.gap > 0 && r.i >= STAY }
+  /** They hold a gap ahead of you or behind you, slow down when you stop, and never vanish round every bend. Two abreast, they drop into
+   *  single file where the way is too narrow for both. Where there is a last scene, some race each other to it, and by the time you get
+   *  there they are waiting for you. `aside` is true while you are off on a side path. */
+  update(dt, me, speed, limit, eye, yaw = 0, aside = false) {
+    if (this.off) return; if (speed > .3) this.huddle = null; const {list, s} = this, sx = Math.sin(yaw), sz = -Math.cos(yaw)
+    for (const r of list) {
+      const i = r.i, gap = s[i] - me, race = this.races(r, me); let want
+      // Those just ahead of you stop short of the corner, one pair on each side, and clap you in.
+      const post = !race && r.gap > 0 && r.i < STAY ? this.home - 11 - 3.2 * (r.i >> 1) : 1e9, near = smooth(post - 16, post - 3, s[i]); r.out = near * (r.lane > 0 ? 1.25 : -1.25); r.clap = lerp(r.clap, s[i] > post - .6 ? 1 : 0, 1 - Math.exp(-dt * 2))
+      if (s[i] > post - 9) want = s[i] < post ? Math.max(1.2, Math.min(speed + 1, (post - s[i]) * .8)) : 0
+      else if (race) want = Math.max(speed, 2.6) + 2.2 + r.pace * .8 + (r.gap < 10 ? .5 : 0)
+      else if (r.gap < 0) { const d = r.gap - gap; want = speed > .3 ? Math.max(0, speed + d * .35) : d > .6 ? 1.5 : 0 } // behind you: they never run up your back
+      else want = s[i] >= limit ? 0 : gap < r.gap * .55 ? Math.max(speed + 1.1, 3) : gap > r.gap * 1.9 ? 0 : speed > .3 ? Math.max(0, speed + (r.gap - gap) * .12) : gap < r.gap * 1.5 ? 2.6 : r.way.drop(s[i]) > .01 ? 1.6 : 0 // nobody stops halfway under a branch
+      // Whoever is a little behind gives way where two would share the same bit of trail.
+      if (want) for (const o of list) { const d = s[o.i] - s[i]; if (o !== r && (d > 0 || d === 0 && o.i < i) && d < 1.9 && !o.gone) { const ahead = s[i] + 1.5, w = Math.abs(o.way.side(ahead) - r.way.side(ahead)); if (w < .62) { want = Math.min(want, Math.max(0, o.v - (1.9 - d) * .9)); break } } }
+      if (this.huddle != null) want = 0
+      r.v = lerp(r.v, want, 1 - Math.exp(-dt * 1.6)); if (r.v < .15 && !want) r.v = 0; s[i] += r.v * dt
+      if (s[i] > this.home - 6) r.gone = true // round the corner and through to the others
+      // Nobody is posed or drawn where you can't see them.
+      const [x, z] = trail.at(s[i]), dx = eye ? x - eye.x : 0, dz = eye ? z - eye.z : 1, d = Math.hypot(dx, dz), seen = !r.gone && s[i] >= 0 && s[i] <= trail.length && d < 130 && (!eye || d < 1.6 || (dx * sx + dz * sz) > -.6 - d * .1); this.see(r, seen)
+      if (seen) r.pose(dt, s[i], eye); else { r.phase += dt * 1.4 * (r.v > 1); r.yaw = r.up = null }
+    }
   }
-  place(me, eye) { if (!this.off) for (const r of this.list) this.see(r, me < this.home - RACE + 60)
-    this.s = this.list.map(r => { let s = me + r.gap; while (r.way.drop(s) > .01 && s < me + r.gap + 12) s += .5; return s }); this.list.forEach((r, i) => { r.v = 0; r.yaw = null; r.up = null; r.pose(.001, this.s[i], eye) }) }
+  /** Puts them round you. `speed` is how fast you are going already, when you come out of the map card at a run. Before the start they
+   *  stand about in a huddle instead. */
+  place(me, eye, speed = 0, huddle = false) {
+    if (huddle && this.huddle === me && !speed) return; this.huddle = huddle ? me : null
+    this.s = this.list.map(r => { let s = me + (huddle && r.gap > 6 ? 5 + (r.gap - 10) * .42 : r.gap); if (r.gap > 0) while (r.way.drop(s) > .01 && s < me + r.gap + 12) s += .5; return s })
+    for (const r of this.list) { r.v = speed; r.yaw = r.up = null; r.out = r.clap = 0; r.x = undefined; r.gone = this.races(r, me) && me > this.home - RACE + 60; const on = !this.off && !r.gone && this.s[r.i] >= 0; this.see(r, on); if (on) r.pose(.001, this.s[r.i], eye) }
+  }
+  /** Standing about before the start, behind the title. */
+  wait(dt, me, eye) { this.place(me, eye, 0, true); for (const r of this.list) if (r.mesh.visible) r.pose(dt, this.s[r.i], eye) }
 }
