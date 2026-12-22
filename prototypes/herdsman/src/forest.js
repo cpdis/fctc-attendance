@@ -13,8 +13,8 @@ const HOLD = `const float SIMPLE=${SIMPLE.toFixed(1)};const vec4 FLAT=vec4(${FLA
 const PLACE = /* glsl */`
 in vec4 iA;in vec3 iB;in float tone,rad;in vec3 far;out vec3 vP,vN;out vec2 vUv;out float vS,vT;
 ${HOLD}
-// A tree placed by hand at the bridge is a single mesh, so its distance is taken from the bridge.
-float away(){return iB.z>.5?clamp(length(cameraPosition.xz-vec2(7.,2.))-14.,0.,30.):distance(iA.xz,cameraPosition.xz);}
+// A tree placed by hand never hands over to a picture. At the bridge they are single meshes, so their distance is taken from the bridge; the rest (iB.z of 2) stand on their own spot.
+float away(){return iB.z>1.5?min(distance(iA.xz,cameraPosition.xz),30.):iB.z>.5?clamp(length(cameraPosition.xz-vec2(7.,2.))-14.,0.,30.):distance(iA.xz,cameraPosition.xz);}
 vec3 spin(vec3 p){float c=cos(iA.w),s=sin(iA.w);return vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c);}
 void place(vec3 p,vec3 n,float sway){
   vN=spin(n);vP=spin(p*iB.x)+iA.xyz;

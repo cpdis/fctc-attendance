@@ -1,0 +1,148 @@
+// The end of the lap: coffee in the lane, somebody up on the milk crates, and a hug.
+import * as THREE from 'three'
+import * as W from '../world.js'
+import {flatDepth} from '../bridge.js'
+import {material} from '../light.js'
+import {NB, Rig, at as bone, geometry as body} from '../people.js'
+import {LOOK, LOOKS, MATE, runnerMaterial} from '../runners.js'
+import {Solid, solidMaterial} from '../solid.js'
+
+const {clamp, lerp, noise, smooth} = W, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), Z = V(0, 0, 1), Y = V(0, 1, 0)
+const CRATE = .28, SIZE = .335
+export const SECONDS = 9.5 // how long k should take from 0 to 1
+
+// Deeper shade than the runners have, since everyone here stands still and you look at the ground between them.
+const PLANE = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), SHADE = material({transparent: true, depthWrite: false, vertex: 'out vec2 vUv;void main(){vUv=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragment: 'in vec2 vUv;void main(){float r=dot(vUv,vUv)*4.;outColor=vec4(.012,.010,.012,.78*pow(max(0.,1.-r),1.7));}'})
+const under = (here, w, d) => { const m = new THREE.Mesh(PLANE, SHADE); m.renderOrder = 2; m.scale.set(w, 1, d); here.add(m); return m }
+
+/** A figure that stands about, with arms that can go where they are told. Its own frame has +z ahead and +x to its left. */
+class Person {
+  constructor(look, tex, here, {arms = false} = {}) {
+    this.rig = new Rig(look.body, look.style); this.root = new THREE.Matrix4(); this.material = runnerMaterial(this.rig.mats, look, tex); let g = body(look.body); if (arms) g = armsOnly(g)
+    this.mesh = new THREE.Mesh(g, this.material); this.mesh.frustumCulled = false; here.add(this.mesh); this.p = V(); this.yaw = 0; this.seed = Math.random() * 0 + here.children.length * .37
+    if (!arms) this.blot = under(here, .78, .66)
+  }
+  wear(look) { this.material.uniforms.tint.value = LOOK(look) }
+  show(on) { this.mesh.visible = on; if (this.blot) this.blot.visible = on }
+  /** Bends one arm so the wrist reaches a point in the figure's own frame. `pole` is the way the elbow points, `w` how much of it to do, `roll` turns the hand about the forearm. */
+  reach(side, to, pole, w = 1, roll = 0) {
+    const r = this.rig, A = bone[side + 'Arm'], F = bone[side + 'ForeArm'], H = bone[side + 'Hand']; r.place(); const s = r.pos[A], a = r.rest[A].distanceTo(r.rest[F]), b = r.rest[F].distanceTo(r.rest[H]), d = to.clone().sub(s), l = clamp(d.length(), .12, (a + b) * .995); d.normalize()
+    const c = clamp((a * a + l * l - b * b) / (2 * a * l), -1, 1), out = pole.clone().addScaledVector(d, -pole.dot(d)).normalize(), up = d.clone().multiplyScalar(c).addScaledVector(out, Math.sqrt(1 - c * c)), fore = d.multiplyScalar(l).addScaledVector(up, -a).normalize()
+    const turn = (i, v, spin = 0) => { const q = Q().setFromUnitVectors(r.dir[i], v); if (spin) q.premultiply(Q().setFromAxisAngle(v, spin)); r.q[i].slerp(q, w) }
+    turn(A, up, roll * .3); turn(F, fore, roll * .75); turn(H, r.dir[F].clone().applyQuaternion(r.q[F]).lerp(r.dir[H].clone().applyQuaternion(r.q[F]), .3).normalize(), roll)
+  }
+  /** Where a fist holds something, in the world. */
+  grip(side, out = V()) { const r = this.rig, H = bone[side + 'Hand']; return out.copy(r.dir[H] ?? r.dir[bone[side + 'ForeArm']]).applyQuaternion(r.q[H]).multiplyScalar(.075).add(r.pos[H]).add(V(r.sway.x, r.up, r.sway.z)).applyMatrix4(this.root) }
+  stand(o) { this.rig.pose({t: 0, run: 0, walk: 0, time: 0, ...o}); return this }
+  done(lift = 0) { this.root.makeRotationY(this.yaw).setPosition(this.p); this.rig.write(this.root); if (this.blot) { this.blot.position.set(this.p.x, this.p.y + lift + .05, this.p.z); this.blot.rotation.y = this.yaw } }
+}
+/** Your own arms, seen from inside: everything past the shoulder of a body. */
+function armsOnly(g) {
+  const B = g.attributes.bone.array, WT = g.attributes.weight.array, I = g.index.array, arm = new Set(['LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand'].map(b => bone[b])), mine = i => { let s = 0; for (let k = 0; k < 4; k++) if (arm.has(B[i * 4 + k])) s += WT[i * 4 + k]; return s > 200 }, keep = []
+  for (let i = 0; i < I.length; i += 3) if (mine(I[i]) && mine(I[i + 1]) && mine(I[i + 2])) keep.push(I[i], I[i + 1], I[i + 2])
+  g.setIndex(keep); return g
+}
+
+// ---------------------------------------------------------------- crates, cups, the keg
+/** A milk crate, open side down, so people can stand or sit on it. */
+function crate(S, m, colour) {
+  const t = .014, h = SIZE / 2, H = CRATE, box = (x, y, z, w, d, e, c = colour) => { const o = S.p.length; S.box(x, y, z, w, d, e, c); for (let i = o; i < S.p.length; i += 3) { const v = V(S.p[i], S.p[i + 1], S.p[i + 2]).applyMatrix4(m); S.p[i] = v.x; S.p[i + 1] = v.y; S.p[i + 2] = v.z } }, dark = colour.map(c => c * .82)
+  for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) box(a * (h - .02), H / 2, b * (h - .02), .04, H, .04)
+  for (const s of [-1, 1]) {
+    for (const [y, b] of [[.028, .056], [.155, .030], [H - .030, .050]]) { box(0, y, s * h, SIZE, b, t); box(s * h, y, 0, t, b, SIZE) }
+    for (let i = -3; i <= 3; i++) { box(i * .044, .115, s * h, .012, .14, t * .8, dark); box(s * h, .115, i * .044, t * .8, .14, .012, dark) }
+    for (let i = -2; i <= 2; i++) if (Math.abs(i) > 1) { box(i * .066, .21, s * h, .016, .09, t * .8, dark); box(s * h, .21, i * .066, t * .8, .09, .016, dark) }
+  }
+  for (let i = -3; i <= 3; i++) { box(i * .046, H - .008, 0, .013, .016, SIZE - .02, dark); box(0, H - .008, i * .046, SIZE - .02, .016, .013, dark) }
+}
+/** A glass of nitro cold brew: black, with a finger of tan foam that settles from the top. */
+function cup() {
+  const S = new Solid(); S.loft([[0, 0, 0, .029, .029], [0, .012, 0, .031, .031], [0, .095, 0, .036, .036]], 16, [.020, .010, .006]); S.loft([[0, .095, 0, .0362, .0362, [.13, .07, .035]], [0, .102, 0, .0366, .0366, [.42, .28, .16]], [0, .122, 0, .0374, .0374, [.56, .42, .28]], [0, .124, 0, .030, .030, [.60, .46, .31]]], 16, [.56, .42, .28]); return S.geometry()
+}
+/** A tall steel keg with black rubber ends and a tap on a short tower. */
+function keg(S, x, y, z) {
+  const STEEL = [.19, .19, .185], DIM = [.10, .10, .098], RUBBER = [.022, .022, .024], ring = (h, r) => [x, y + h, z, r, r]
+  S.loft([ring(0, .108), ring(.012, .117), ring(.06, .119), ring(.108, .117), ring(.118, .108)], 20, RUBBER); S.loft([ring(.10, .107), ring(.22, .108), ring(.36, .108), ring(.49, .107)], 20, STEEL)
+  S.loft([ring(.475, .108), ring(.485, .117), ring(.54, .119), ring(.60, .117), ring(.612, .108), ring(.606, .02)], 20, RUBBER)
+  S.loft([ring(.59, .024), ring(.75, .024), ring(.90, .024), ring(.925, .021), ring(.935, .008)], 14, STEEL)
+  S.loft([[x, y + .86, z + .01, .011, .011], [x, y + .862, z + .075, .010, .010], [x, y + .835, z + .100, .009, .009], [x, y + .79, z + .102, .008, .008]], 9, DIM); S.loft([[x, y + .87, z + .045, .009, .009], [x, y + .94, z + .042, .011, .011], [x, y + 1.02, z + .034, .015, .011], [x, y + 1.035, z + .032, .009, .007]], 10, RUBBER)
+}
+
+// Those who got here first. Each has a place round the crates (left of whoever stands there, then out in front), and a way of holding a glass.
+const GUESTS = [
+  {look: {...LOOKS[0], top: [.62, .10, .18], trim: [.05, .052, .058], shorts: [.05, .052, .06], hair: [.42, .30, .17], style: {}}, at: [1.55, .62], hold: 'Right', high: 1.12},
+  {look: {...LOOKS[1], top: [.05, .052, .058], trim: [.62, .10, .18], shorts: [.10, .12, .17], hair: [.085, .06, .045], skin: [.72, .60, .50], style: {}}, at: [-1.55, 1.30], hold: 'Left', high: 1.22},
+  {look: {...LOOKS[2], top: [.30, .34, .40], trim: [.05, .05, .055], hair: [.30, .29, .28], style: {}}, at: [1.6, 1.85], hold: 'Left', high: 1.06},
+  {look: {...LOOKS[1], top: [.70, .69, .66], trim: [.62, .10, .18], shorts: [.035, .038, .05], hair: [.50, .36, .20], style: {}}, at: [-1.02, -1.40], hold: 'Right', high: 1.16},
+  {look: {...LOOKS[0], top: [.05, .052, .058], trim: [.62, .10, .18], hair: [.05, .04, .035], skin: [.52, .38, .29], style: {}}, at: [-1.38, .12], hold: 'Right', high: 1.13}
+]
+// The two who can be on the crates. A name always gets the same one, so no names are needed here; a look from runners.js works too.
+const HOSTS = [{...MATE, top: [.62, .10, .18], trim: [.05, .052, .058], shorts: [.055, .07, .11], hair: [.36, .26, .16]}, MATE], hosted = who => typeof who === 'object' && who ? {...MATE, ...who} : HOSTS[who ? [...String(who)].reduce((a, c) => a + c.codePointAt(0), 0) % 2 : 1]
+
+export default function finale({here, shade, tex, mirror, lane}) {
+  const {crates: C, facing} = lane, f = V(Math.sin(facing), 0, Math.cos(facing)), left = V().crossVectors(Y, f), yaw = Math.atan2(f.x, f.z), ground = (x, z) => W.floor(x, z)
+  // Everything below is said from the crates: `a` to the left of whoever stands on them, `b` out in front.
+  const spot = (a, b, y = 0) => { const x = C.x + left.x * a + f.x * b, z = C.z + left.z * a + f.z * b; return V(x, ground(x, z) + y, z) }, toward = (p, q) => Math.atan2(q.x - p.x, q.z - p.z), local = (p, e, out = V()) => out.copy(e).sub(p.p).applyAxisAngle(Y, -p.yaw)
+  const S = new Solid(), put = (a, b, y, turn, colour) => crate(S, new THREE.Matrix4().makeRotationY(yaw + turn).setPosition(spot(a, b, y)), colour), BLUE = [.045, .10, .26], BLACK = [.030, .031, .034], RED = [.33, .045, .04], GREEN = [.03, .15, .075]
+  put(.172, 0, 0, .03, BLUE); put(-.172, .01, 0, -.02, BLACK); put(1.02, -.12, 0, .4, RED); put(1.02, -.10, CRATE, .22, BLUE); put(-1.78, .70, 0, -.5, GREEN); put(1.72, -.55, 0, .25, BLACK)
+  const at = spot(1.02, -.10, CRATE * 2); keg(S, at.x, at.y, at.z)
+  const things = new THREE.Mesh(S.geometry(), solidMaterial(.28)); things.layers.enable(mirror); here.add(things); shade.add(new THREE.Mesh(things.geometry, flatDepth()))
+  // Soft shade where the crates meet the ground.
+  for (const [a, b, w, d] of [[0, 0, 1.12, .78], [1.02, -.11, .74, .74], [-1.78, .70, .74, .74], [1.72, -.55, .72, .72]]) { const m = under(here, w, d); m.position.copy(spot(a, b, .03)); m.rotation.y = yaw }
+  const glass = cup(), shine = solidMaterial(.7), cups = [], serve = () => { const m = new THREE.Mesh(glass, shine); here.add(m); cups.push(m); return m }
+  // His own glass waits beside him while he talks, and a full one stands ready for you.
+  serve().position.copy(spot(-1.80, .74, CRATE)); serve().position.copy(spot(-1.72, .64, CRATE)); serve().position.copy(spot(1.13, .02, CRATE * 2))
+
+  const crew = GUESTS.map(g => { const p = new Person(g.look, tex, here); p.p.copy(spot(...g.at)); p.g = g; p.cup = serve(); p.turn = p.yaw = toward(p.p, spot(0, .4)); return p }), host = new Person(MATE, tex, here), me = new Person({...LOOKS[0], style: {}}, tex, here, {arms: true}); me.show(false)
+  let k = 0, time = 0, near = false
+  const stage = spot(0, .02, CRATE), step = spot(0, .92), wait = spot(0, 3.3, 1.64), arms = .30 // where he stands, where he steps down to, where you wait, and the gap between two chests
+  const seg = (a, b) => smooth(a, b, k), pour = serve(), mine = serve(); pour.visible = mine.visible = false // his glass and yours, for afterwards
+  /** Where you are and what you look at. k runs from 0 to 1 over SECONDS. */
+  function view(q = k) {
+    const s = (a, b) => smooth(a, b, q), close = s(.18, .43), back = s(.70, .88), hug = close * (1 - back), t = time
+    // On a tall phone the view is narrow, so it stays closer to his head.
+    // In: up to his shoulder, head to one side, with a little sway while it lasts. Out: a pace or two back, until everyone is in front of you.
+    const a = -.20 * s(.16, .34) * (1 - back) + back * .22 + hug * Math.sin(t * 1.3) * .012, b = lerp(3.3, .92 + arms + .02, close) + back * 1.95, y = lerp(1.64, 1.615, hug) + Math.sin(q * 62) * .012 * close * (1 - close) * 4
+    const face = spot(0, lerp(.02, .92, s(.08, .30)), lerp(1.62 + CRATE, 1.60, s(.06, .28))), over = spot(lerp(-.46, -.66, clamp((innerWidth / innerHeight - .5) / 1.2)), -1.1, 1.44), all = spot(0, .5, 1.36), turn = s(.23, .37) * (1 - s(.69, .82))
+    return {p: spot(a, b, y), look: face.lerp(over, turn).lerp(all, s(.76, .95)), roll: -.07 * hug}
+  }
+  const OUT = side => V(side * .9, -.55, -.15), LOW = side => V(side * .35, -1, -.25), tmp = V(), hand = (p, side, m, tilt = 0) => { p.grip(side, tmp); m.position.set(tmp.x, tmp.y - .030, tmp.z); m.rotation.set(0, 0, 0); if (tilt > .01) m.rotateOnWorldAxis(V(Math.cos(p.yaw), 0, -Math.sin(p.yaw)), -tilt) }
+  function pose(dt = 0) {
+    const t = time, you = view().p, talk = 1 - seg(0, .10), down = seg(.08, .28), open = seg(.10, .26), wrap = seg(.35, .47), gone = seg(.69, .82), hold = wrap * (1 - gone), shared = seg(.82, .95)
+    // ------------------------------------------------ whoever is on the crates
+    const hop = Math.sin(clamp((k - .10) / .16) * Math.PI), lift = lerp(CRATE, 0, smooth(.14, .25, k)), walk = Math.sin(clamp((k - .08) / .22) * Math.PI) * .8
+    host.p.copy(stage).lerp(step, down); host.p.y = lerp(stage.y - CRATE, step.y, down) + lift + hop * .03
+    const face = toward(host.p, you), turned = lerp(1, .55, talk), sweep = (noise(t * .22, 3) - .5) * .9 * talk; host.yaw = yaw + Math.atan2(Math.sin(face - yaw), Math.cos(face - yaw)) * turned * (1 - hold) + sweep * .5 + shared * .25
+    // A couple of pats on the back, then still.
+    const pat = Math.max(0, Math.sin((k - .50) * SECONDS * 7.2)) * smooth(.50, .53, k) * smooth(.64, .61, k)
+    host.stand({t: .5 + down, walk, time: t, look: sweep * .6 + (noise(t * .5, 8) - .5) * .3 * talk - hold * .22 + shared * (noise(t * .3, 5) - .5) * .8, lean: hold * .10 + open * (1 - wrap) * .05, tip: hold * -.05})
+    const wave = noise(t * .55, 1), nod = noise(t * .7, 6)
+    // Talking with both hands, then arms wide, then round you.
+    host.reach('Right', V(-.24 - wave * .14, 1.08 + wave * .26, .30 + nod * .08).lerp(V(-.47, 1.27, .36), open).lerp(V(-.12, 1.36 - pat * .025, arms + .19 - pat * .02), wrap).lerp(V(-.25, .86, .10), gone), OUT(-1).lerp(LOW(-1), Math.max(talk, gone)), lerp(.95, .7, gone), lerp(-1.0, -1.5, open) * (1 - gone))
+    host.reach('Left', V(.22 + nod * .10, 1.06 + nod * .16, .29 + wave * .06).lerp(V(.48, 1.20, .35), open).lerp(V(-.26, 1.17 + pat * .02, arms + .17), wrap).lerp(V(.16, 1.13, .31), gone).lerp(V(.24, 1.52, .36), shared), OUT(1).lerp(LOW(1), Math.max(talk, gone)), .97, lerp(1.0, lerp(1.5, -1.35, gone), open)); host.done()
+    pour.visible = near && k > .6; if (pour.visible) hand(host, 'Left', pour)
+    // ------------------------------------------------ you, from inside: only your arms, and at the end your own glass
+    const reach = seg(.20, .33) * (1 - seg(.72, .82)), glass = seg(.82, .94); me.show(near && (reach > .01 || glass > .01)); mine.visible = near && glass > .01
+    if (me.mesh.visible) {
+      const v = view(), round = seg(.35, .47) * (1 - seg(.69, .78)); me.yaw = toward(v.p, v.look); me.p.set(v.p.x, v.p.y - 1.63 - (1 - Math.max(reach, glass)) * .5, v.p.z).addScaledVector(V(Math.sin(me.yaw), 0, Math.cos(me.yaw)), -.10); me.stand({time: t, lean: hold * .06})
+      me.reach('Left', V(.33, 1.33, .52).lerp(V(-.17, 1.40, arms + .30), round).lerp(V(.3, .7, .1), glass), OUT(1), 1, 1.2); me.reach('Right', V(-.33, 1.29, .52).lerp(V(-.16, 1.12, arms + .28), round).lerp(V(-.17, 1.40 + Math.sin(t * 1.1) * .006, .50), glass), OUT(-1).lerp(LOW(-1), glass), 1, lerp(-1.2, 1.35, glass)); me.done(); if (mine.visible) hand(me, 'Right', mine)
+    }
+    // ------------------------------------------------ the others
+    crew.forEach((p, i) => {
+      const {g} = p, own = noise(t * .16 + i * 3.7, i), watch = toward(p.p, own > .62 && k < .05 ? crew[(i + 2) % crew.length].p : own > .52 && near || k > .3 ? you : host.p), want = clamp(Math.atan2(Math.sin(watch - p.yaw), Math.cos(watch - p.yaw)), -1, 1), cheer = seg(.44, .54) * (1 - seg(.74, .84)) + shared * .9
+      p.eyes = lerp(p.eyes ?? want, want, 1 - Math.exp(-(dt || 9) * 2.6)); const face = lerp(0, clamp(Math.atan2(Math.sin(toward(p.p, you) - p.turn), Math.cos(toward(p.p, you) - p.turn)), -.8, .8), seg(.30, .5) * .6); p.yaw = p.turn + face
+      p.stand({time: t + i * 2.3, look: p.eyes}); const s = g.hold, side = s === 'Left' ? 1 : -1, sip = smooth(.80, .92, noise(t * .21 + i * 5.3, 20 + i)) * (1 - cheer), up = Math.abs(Math.sin(t * 5.4 + i)) * .03 * cheer * (1 - shared)
+      p.reach(s, V(side * .15, g.high, .30).lerp(V(side * .03, 1.42, .215), sip).lerp(V(side * .26, 1.60 + up, .34), cheer * [.9, .55, 1, .75, .85][i]), LOW(side), 1, side * -1.35)
+      p.reach(s === 'Left' ? 'Right' : 'Left', i % 2 ? V(side * -.17, .93, .10) : V(side * -.21, .84, .08), V(-side, -.2, -.5), i % 2 ? .9 : .55); p.done(); hand(p, s, p.cup, sip * .75)
+    })
+  }
+  pose()
+  return {
+    crates: spot(0, 0, CRATE), seconds: SECONDS, view,
+    /** Metres along the path where you stop, about three strides from the crates. */
+    at: (() => { const w = spot(0, 3.3); let best = 1e9, s = 0; for (let i = W.trail.length * .7 | 0; i < W.trail.length; i += .5) { const [x, z] = W.trail.at(i), d = Math.hypot(x - w.x, z - w.z); if (d < best) { best = d; s = i } } return s })(),
+    set(q) { k = clamp(q); pose() },
+    dress(name) { host.wear(hosted(name)) },
+    update(t, dt, from) { time = t; near = from.distanceTo(C) < 190; /* the belt of trees hides them before that */ for (const p of [...crew, host]) p.show(near); for (const c of cups) if (c !== pour && c !== mine) c.visible = near; if (near) pose(dt); else { me.show(false); pour.visible = mine.visible = false } }
+  }
+}

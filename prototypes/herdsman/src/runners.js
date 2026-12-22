@@ -7,23 +7,23 @@ import {Branches} from './branches.js'
 
 // Each has their own way of running (see STYLE in people.js), and `pace` is how quick their steps are.
 // Colours laid over the cloth and hair pictures: skin, top, trim, shorts, shoes, hair, socks.
-const LOOK = o => [o.skin ?? [.90, .82, .76], o.top, o.trim, o.shorts, o.shoes, o.hair, o.socks].flat()
+export const LOOK = o => [o.skin ?? [.90, .82, .76], o.top, o.trim, o.shorts, o.shoes, o.hair, o.socks].flat()
 const BLACK = [.050, .052, .058], PINK = [.62, .10, .18]
-const LOOKS = [
+export const LOOKS = [
   {body: 'one', style: {lean: 9, tilt: 8, chest: 16, arms: 1.2, elbow: 4}, pace: 1.02, top: BLACK, trim: PINK, shorts: [.040, .044, .056], shoes: [1.1, 1.1, 1.1], hair: [.16, .10, .065], socks: [.75, .75, .75]},
   {body: 'two', style: {lean: 6, chest: 12, hips: 8, dip: 5, elbow: 9, cross: 24, tuck: 5}, pace: 1.05, top: [.34, .62, .62], trim: BLACK, shorts: [.035, .038, .05], shoes: [1.15, 1.1, .55], hair: [.34, .21, .11], socks: [.12, .12, .13]},
   {body: 'three', style: {lean: 5, tilt: 5, chest: 11, arms: .98, elbow: -6, track: .05, tuck: 4}, pace: .97, top: [.78, .77, .74], trim: BLACK, shorts: [.055, .07, .11], shoes: [.5, .8, 1.2], hair: [.09, .065, .05], socks: [.8, .8, .8], skin: [.80, .70, .62]}
 ]
 // The one who talks to you runs a few strides ahead, to the side, and turns round to wait when you stop.
-const MATE = {body: 'lead', style: {}, pace: 1, top: BLACK, trim: PINK, shorts: [.030, .033, .042], shoes: [1.2, .95, .85], hair: [.20, .13, .085], socks: [.10, .10, .11]}
+export const MATE = {body: 'lead', style: {}, pace: 1, top: BLACK, trim: PINK, shorts: [.030, .033, .042], shoes: [1.2, .95, .85], hair: [.20, .13, .085], socks: [.10, .10, .11]}
 
-const runnerMaterial = (bones, look, tex) => material({uniforms: {bones: {value: bones}, tint: {value: LOOK(look)}, sheet: {value: tex.people}}, side: THREE.DoubleSide, alphaToCoverage: true,
+export const runnerMaterial = (bones, look, tex) => material({uniforms: {bones: {value: bones}, tint: {value: LOOK(look)}, sheet: {value: tex.people}}, side: THREE.DoubleSide, alphaToCoverage: true,
   vertex: /* glsl */`in vec4 bone,weight;in vec2 tone;uniform mat4 bones[${NB}];uniform float tint[21];out vec3 vP,vN,vC,vD;out vec2 vUv,vK;
   void main(){mat4 m=bones[int(bone.x)]*weight.x+bones[int(bone.y)]*weight.y+bones[int(bone.z)]*weight.z+bones[int(bone.w)]*weight.w;
     vP=(m*vec4(position*1e-4,1.)).xyz;vN=mat3(m)*normal;int k=int(tone.x+.5);vC=vec3(tint[k*3],tint[k*3+1],tint[k*3+2]);vD=vec3(tint[6],tint[7],tint[8]);vK=vec2(tone.x,tone.y/255.);vUv=uv;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
   fragment: /* glsl */`in vec3 vP,vN,vC,vD;in vec2 vUv,vK;uniform sampler2D sheet;
   void main(){if(vP.y<clipY)discard;vec4 t=texture(sheet,vUv);float a=1.;vec3 c=t.rgb*t.rgb;bool hair=abs(vK.x-5.)<.5,top=abs(vK.x-1.)<.5;
-    if(hair){a=clamp((t.a-.35)/max(fwidth(t.a),.05)+.5,0.,1.);if(a<.1)discard;}
+    if(hair){bool brow=vUv.x<.4;a=brow?smoothstep(.05,.75,t.a):clamp((t.a-.35)/max(fwidth(t.a),.05)+.5,0.,1.);if(a<.1)discard;if(brow)c*=2.6;}
     c*=top?mix(vD,vC,t.a):vC;vec3 n=normalize(vN)*(gl_FrontFacing?1.:-1.);
     vec3 col=shade(c,n,vP,vK.y,vK.x<.5?.10:0.,hair?.28:vK.x<.5?.12:.05);${OUT}outColor.a=a;}`})
 // Soft shade under the feet.

@@ -353,14 +353,14 @@ def bake(name, refs, gpx):
         path=move(path), signs=[dict(s=s, side=k) for s, k in C.get('signs', [])],
         decks=[{**d, 'points': move(d['points'])} for d in decks],
         green=C.get('green', 0), rough=C.get('rough', 0), eye=[round(float(v), 1) for v in eye - [cx, cz]], centre=[cx, cz],
-        **{k: C[k] for k in ('straw', 'mist', 'haze', 'bare', 'swans', 'birds', 'gold', 'turf', 'limbs', 'edge', 'puddles') if k in C},
+        **{k: C[k] for k in ('straw', 'mist', 'haze', 'bare', 'swans', 'birds', 'gold', 'turf', 'limbs', 'edge', 'puddles', 'light', 'dim') if k in C},
         roads=[[k, move(e)] for k, _, _, e in roads if k in ('primary', 'secondary', 'tertiary', 'residential', 'unclassified')],
         blocks=[[h, move(q.exterior.coords)] for h, q in blocks], props=C.get('props', []), horizon=horizon,
         trees=whole(trees * [50, 50, 100, 1]), far=dict(trees=whole(outside), blocks=whole(np.array(far_blocks)), kind=png(cells(kind * 100)), tone=png(tone)),
         maps=dict(place=png(cells(dpath * 20), cells(chm * 10), cells(wet * 10 + 127.5)),
                   ground=png((h16 >> 8).astype('uint8'), (h16 & 240).astype('uint8'), coarse(sky, 4)),  # steps of a millimetre or two, which pack far smaller
                   sun=png(*[coarse(t, 5) for t in sun_t]),
-                  kind=png(cells(lawn * 255), cells(bed * 8 + 128), cells(np.minimum(pave, 3.9) * 32 + 128)), cloth=png(cloth), sown=png(cells(long * 255), cells(shrub * 255), cells(cover * 255)), **(dict(pools=png(cells(pools * 255))) if pools.any() else {}))
+                  kind=png(cells(lawn * 255), cells(bed * 8 + 128), cells(np.minimum(pave, 3.9) * 32 + 128)), cloth=png(cloth), sown=png(cells(long * 255), cells(shrub * 255), cells(cover * 255)), **(dict(pools=png(cells(pools * 255))) if pools.any() else {})))
     if side is not None:
         out['side'] = {**C.get('at_side', {}), 'path': move(side)}
     f = DATA / f'{name}.json'
