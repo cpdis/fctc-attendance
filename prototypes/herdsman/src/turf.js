@@ -64,7 +64,7 @@ export const strips = () => ({
 const CARD = /* glsl */`in vec4 iA,iB;out vec3 vP,vL;out vec4 vH;out vec3 vUv;flat out float vDry,vK;
 ${TONE}`
 /** Grass standing on edge. Each card has its turn (its rank) to sink into the ground as it gets farther off, so nothing is there one moment and gone the next. */
-const cardMaterial = (map, [long, high], {from, reach, wind, wide, lawn, foot = .5, thru = null}) => material({
+const cardMaterial = (map, [long, high], {from, reach, wind, wide, lawn, foot = .5, thru = null, round = 'sqrt(1.-e)'}) => material({
   lit: true, side: THREE.DoubleSide, alphaToCoverage: true, uniforms: {map: {value: map}},
   vertex: `${CARD}void main(){float c=cos(iA.w),s=sin(iA.w),d=distance(iA.xz,cameraPosition.xz),rank=fract(iB.y*7.77),keep=from_/max(from_,d)*1.12*smoothstep(reach_,reach_*.55,d);
     float k=smoothstep(rank,rank+.12,keep),w=iB.x*${wide.toFixed(2)},x=position.x*w;if(k<=.002){gl_Position=vec4(2.,2.,2.,1.);return;}
@@ -76,7 +76,7 @@ const cardMaterial = (map, [long, high], {from, reach, wind, wide, lawn, foot = 
     vL=lightOn(n,v,skyShare(vP,n,ao,${((thru ?? 0) * .6).toFixed(2)}),ao,su,${(thru ?? 0).toFixed(2)})+${thru === null ? 'throughGrass(v,su)+' : ''}lamps(vP,n,.6)*ao;vH=hazeAt(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`.replaceAll('from_', from.toFixed(1)).replaceAll('reach_', reach.toFixed(1)),
   fragment: `in vec3 vP,vL;in vec4 vH;in vec3 vUv;flat in float vDry,vK;uniform sampler2D map;${TONE}void main(){if(vP.y<clipY)discard;
     // A card is a tuft: its blades are shorter toward both ends, so no straight side shows.
-    float e=abs(vUv.z),up=vUv.y/max(.02,sqrt(1.-e*e));vec4 t=texture(map,vec2(vUv.x,1.-up));float a=clamp((t.a-.42)/max(fwidth(t.a),.16)+.5,0.,1.);a=max(a,t.a*.9*smoothstep(.02,.2,fwidth(vUv.x)*8.)*step(up,1.));if(a<.10)discard;
+    float e=vUv.z*vUv.z,up=vUv.y/max(.02,${round});vec4 t=texture(map,vec2(vUv.x,1.-up));float a=clamp((t.a-.42)/max(fwidth(t.a),.16)+.5,0.,1.);a=max(a,t.a*.9*smoothstep(.02,.2,fwidth(vUv.x)*8.)*step(up,1.))*smoothstep(.0,.05,up-.13*t.g*t.g);if(a<.10)discard;
     vec3 alb=turfTone(vDry,t.g,vK)*t.r*t.r*2.;outColor=vec4(film(mix(alb*vL,vH.rgb,vH.a)),a);}`
 })
 /**

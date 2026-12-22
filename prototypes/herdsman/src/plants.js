@@ -167,7 +167,7 @@ export class Scatter {
     this.swarms = [
       stand(pts.lawn, T.lawn, STRIP.lawn, {from: 5, reach: 25, wind: .10, wide: .42, lawn: 1, foot: .9}),
       stand(pts.rough, T.rough, STRIP.rough, {from: 7, reach: 30, wind: .16, wide: .52, lawn: 0, foot: .8}),
-      stand(pts.long, T.long, STRIP.long, {from: 13, reach: 62, wind: .13, wide: 1.25, lawn: null, foot: .42, thru: .6}),
+      stand(pts.long, T.long, STRIP.long, {from: 13, reach: 62, wind: .13, wide: 1.25, lawn: null, foot: .42, thru: .6, round: '(1.-e)*(1.05-.35*e)'}),
       new Swarm(pts.tuft, [{geo: tuft, mat: blades(LONG, .0030, 7, 15, FATTEST.fine), to: 18}], scene, {tall: 1}),
       new Swarm(pts.leaf, [{geo: geometry(m), mat: litterMaterial(), to: 13}], scene, {tall: .2}),
       new Swarm(pts.cover, [{geo: leaves, mat: leafLook, to: 11}, {geo: cut(.6, leaves), mat: leafLook, to: 23}], scene, {tall: .3}),

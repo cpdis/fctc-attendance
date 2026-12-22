@@ -67,7 +67,7 @@ function groundMaterial(tex) {
       float fall=smoothstep(.62,.80,N.b*.55+M.g*.55)*.55*shed;
       float grown=max(cov.r*(1.-(1.-turf)*.55*smoothstep(.44,.66,M.g*.45+N.g*.55)),lawn);grown=smoothstep(.34,.66,grown+high*.8+(n2-.5)*.25);
       vec3 a=mix(mix(lit,g,grown),mix(s,lit,fall*(1.-worn*.75)),path);
-      float mud=cov.g*(1.-path);a=mix(a,vec3(.055,.044,.032)*(.7+.6*n2),mud*.85);
+      float mud=cov.g*(1.-path);a=mix(a,mix(vec3(.050,.046,.037)*(.6+.8*n2)*(.75+.5*T2.b),turfTone(.75,T.g,n2)*.42,smoothstep(.42,.66,T.b*.5+n*.3+N.g*.3)*.8),mud*.9);
       a*=1.-.55*cov.b*(1.-path*.6);
       // Open, sandy land dries off in patches as summer comes, and where it is steep the sand slides through.
       if(bare>0.){float up=smoothstep(1.,3.,vP.y)*bare*(1.-lawn),steep=smoothstep(.90,.74,normalize(vN).y+(n-.5)*.12),t=M.r*.55+n*.3+N.g*.15-high*.30;vec3 grit=vec3(dot(s0,vec3(.33)))*vec3(1.30,1.08,.76)*1.15*(1.+(stone-.42)*.35*near);
@@ -79,8 +79,8 @@ function groundMaterial(tex) {
       float seal=0.;if(laid>0.){float c=floor(texelFetch(tKind,ivec2(mapUV(vP)*vec2(textureSize(tKind,0))),0).a*255./64.+.5),old=fract(texelFetch(tKind,ivec2(mapUV(vP)*vec2(textureSize(tKind,0))),0).a*255./32.),grain=mix(1.,.45+1.25*stone,near*.8+.1);vec3 q;
         // Sun and tyres take the black off asphalt, and the lake path is laid with red stone that has gone a dull brown. Sand and leaves gather along the sides.
         float line=abs(M.g-.5+(n2-.5)*.035+(T2.b-.47)*.05+(T.b-.47)*.012),crack=smoothstep(.0075,.0015,line)*smoothstep(.62,.80,M.r+n*.25)*near,side_=smoothstep(-.42,.0,pv+(n-.5)*.34+(n2-.5)*.2)*(.55+.45*stone);vec3 dust=dot(s0,vec3(.35,.45,.2))*vec3(1.10,.94,.70);
-        if(c<.5){q=mix(vec3(.108,.101,.090),vec3(.150,.141,.124),clamp(old*2.,0.,1.))*(.80+.40*big)*grain;q=mix(q,vec3(.034),crack*.7);q=mix(q,dust*.75,side_*.40);}
-        else if(c<1.5){q=mix(vec3(.150,.082,.058),vec3(.205,.122,.088),clamp(big*1.3-.2+(n-.5)*.4,0.,1.))*grain;q=mix(q,vec3(.050,.034,.028),crack*.75);q=mix(q,dust*vec3(.80,.66,.55),side_*.55);}
+        if(c<.5){q=mix(vec3(.128,.118,.101),vec3(.176,.163,.139),clamp(old*2.,0.,1.))*(.80+.40*big)*grain;q=mix(q,vec3(.034),crack*.7);q=mix(q,dust*.75,side_*.40);}
+        else if(c<1.5){q=mix(vec3(.186,.106,.076),vec3(.252,.158,.117),clamp(big*1.3-.2+(n-.5)*.4,0.,1.))*grain;q=mix(q,vec3(.050,.034,.028),crack*.75);q=mix(q,dust*vec3(.80,.66,.55),side_*.55);}
         else if(c<2.5)q=vec3(.40,.385,.35)*(.72+.2*n2+.3*big)*mix(1.,grain,.3);
         else if(c<3.5)q=vec3(.60,.55,.46)*(.8+.25*n2+.2*n);
         else q=lit*vec3(.80,.66,.52)*1.15;
@@ -160,7 +160,7 @@ export function water(scene) {
       vec3 n=normalize(vec3(r.x,1.,r.y));float f=.02+.98*pow(1.-max(dot(n,v),0.),5.);
       vec3 rd=reflect(-v,n);rd.y=abs(rd.y);vec3 sky=skyBase(rd)*mix(1.,skyVis(vP+vec3(0.,.3,0.)),.85*(1.-open));
       if(mirrorOn>0.){vec2 q=gl_FragCoord.xy/screen+r*vec2(.10,.34);sky=mix(sky,texture(mirror,clamp(q,.002,.998)).rgb,mirrorOn);}
-      float depth=smoothstep(.9,-1.6,w);vec3 body=mix(vec3(.060,.045,.026),vec3(.013,.014,.010),depth)*(.25+skyVis(vP+vec3(0.,.5,0.))*1.6);
+      float depth=smoothstep(.9,-1.6,w);vec3 body=mix(vec3(.040,.038,.027),vec3(.013,.014,.010),depth)*(.25+skyVis(vP+vec3(0.,.5,0.))*1.6);
       vec3 col=mix(body,sky,clamp(f*1.05,0.,1.));
       vec3 hv=normalize(v+sun);col+=sunCol*sunlight(vP,vec3(0,1,0))*pow(max(dot(n,hv),0.),420.)*.8;
       ${OUT}outColor.a=mix(.86,1.,depth);}`
