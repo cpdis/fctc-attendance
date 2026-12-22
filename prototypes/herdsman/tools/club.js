@@ -7,17 +7,18 @@ import {buildClubDays, memberClubDays} from '../../../src/utils/clubDays.js'
 export function club(csv, year, morning) {
   const data = parseRunData(readFileSync(csv, 'utf8'), year), days = buildClubDays(data.runs)
   const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  const lake = data.runs.filter(r => r.dayOfWeek === 'Wed' && r.meet === 'Filament')
+  // Lake laps start at Filament, and once at Reverie (22 July). The other Wednesday starts were away from the lake.
+  const wednesday = data.runs.filter(r => r.dayOfWeek === 'Wed'), lake = wednesday.filter(r => r.meet === 'Filament' || r.meet === 'Reverie')
   const people = Object.keys(data.memberTotals).map(name => {
     const s = calculateMemberStats(data, name), c = memberClubDays(days, name), runs = data.runs.filter(r => r.attendance[name])
     if (!runs.length) return null
     const months = Array(12).fill(0); for (const r of runs) months[r.parsedDate.getMonth()]++
     const top = Math.max(...months)
-    // Consecutive Wednesdays at the lake, for people who only come on Wednesdays.
-    let run = 0, wed = 0, end = 0; lake.forEach((r, i) => { run = r.attendance[name] ? run + 1 : 0; if (run > wed) { wed = run; end = i } })
+    // Consecutive Wednesdays with the club, wherever it met, for people who only come on Wednesdays.
+    let run = 0, wed = 0, end = 0; wednesday.forEach((r, i) => { run = r.attendance[name] ? run + 1 : 0; if (run > wed) { wed = run; end = i } })
     return {
       name, runs: s.totalRuns, km: Math.round(s.totalKm), lake: lake.filter(r => r.attendance[name]).length,
-      wed, wedFrom: wed ? iso(lake[end - wed + 1].parsedDate) : null, wedTo: wed ? iso(lake[end].parsedDate) : null, streak: c.best, from: c.bestFrom, to: c.bestTo, months, best: months.flatMap((n, m) => n === top ? [m] : []),
+      wed, wedFrom: wed ? iso(wednesday[end - wed + 1].parsedDate) : null, wedTo: wed ? iso(wednesday[end].parsedDate) : null, streak: c.best, from: c.bestFrom, to: c.bestTo, months, best: months.flatMap((n, m) => n === top ? [m] : []),
       type: s.favoriteRunType.type, typeRuns: s.favoriteRunType.count, with: s.topCoRunners.slice(0, 3), met: s.uniqueCoRunners,
       first: iso(runs[0].parsedDate), last: iso(runs.at(-1).parsedDate), here: lake.some(r => iso(r.parsedDate) === morning && r.attendance[name])
     }
