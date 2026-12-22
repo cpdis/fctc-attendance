@@ -30,7 +30,7 @@ export function tube(m, pts, sides, lump, seed, coarse) {
     for (let s = 0; s <= sides; s++) {
       const t = s / sides * Math.PI * 2, p = g.at(t, lump); let far = p
       if (coarse) { if (coarse.gone) far = q.p; else { const j = kept.findIndex(i => i >= k), hi = rings[kept[j]], lo = rings[kept[Math.max(0, j - 1)]], w = hi === lo ? 1 : (g.u - lo.u) / (hi.u - lo.u); far = blend(chord(lo, s / sides), chord(hi, s / sides), w) } }
-      row.push(m.vertex(p, g.side(t), s / sides * Math.max(1, Math.round(q.r0 * 6.283 / .42)), g.u / .85 + seed, clamp(.55 + q.p[1] * .35, .55, 1), far)); m.r?.push(q.r)
+      row.push(m.vertex(p, g.side(t), s / sides * Math.max(1, Math.round(q.r0 * 6.283 / .42)), g.u / .85 + seed, clamp(.55 + q.p[1] * .35, .55, 1), far)); m.r?.push(coarse?.gone ? -q.r : q.r)
     }
     if (prev) for (let s = 0; s < sides; s++) m.quad(prev[s], prev[s + 1], row[s + 1], row[s])
     prev = row
@@ -92,13 +92,14 @@ function dome(kind, seed) {
 }
 
 // Limbs drawn at a distance: fewer sides, fewer bends, half the twigs.
-const FAR = {sides: [5, 4, 3], skip: 2}
+// The near limb has every corner of the far one, so that its outline does not shift when one takes over from the other.
+const FAR = {near: [10, 8, 3], sides: [5, 4, 3], skip: 2}
 /** Two sets of limbs, near and far, and one set of leaf cards sorted so that any first part of the list is a fair thinning of the whole. */
 export function meshes(sk, cut, solid) {
   const R = random(sk.seed * 31), near = new Mesh(), far = new Mesh(), leaf = new Mesh(), thin = new Mesh(), gum = sk.kind === 1, cards = []; near.r = []; far.r = []
   for (const w of sk.wood) {
     const lump = w.level ? .06 : gum ? .07 : .17, simple = {sides: FAR.sides[w.level], skip: FAR.skip, lump: w.level ? .06 : .08, gone: w.level > 1 && R() < .5}
-    tube(near, w.pts, [8, 5, 3][w.level], lump, w.seed, simple)
+    tube(near, w.pts, FAR.near[w.level], lump, w.seed, simple)
     if (!simple.gone) { const pts = w.pts.slice(); pts.only = k => k % FAR.skip === 0 || k === w.pts.length - 1; tube(far, pts, simple.sides, simple.lump, w.seed) }
     // Loose papery strips break up the outline of a paperbark at close range.
     if (!gum && !sk.lobes && w.level < 2) for (let k = 0; k < (w.level ? 5 : 22); k++) {

@@ -29,19 +29,19 @@ const BARK = /* glsl */`vec3 barkTone(vec2 uv,float up){
   if(pale>0.){float q=texture(tNoise,uv*vec2(.31,.11)).g,k=texture(tNoise,uv*vec2(.9,.23)+.4).b,s=smoothstep(2.3,4.6,up+(q-.5)*3.2);c=mix(c,mix(vec3(.265,.245,.212),vec3(.45,.425,.375),smoothstep(.25,.75,k*.6+q*.4))*(.80+.9*min(.35,c.g)),s);}
   return c;}`
 export const barkMaterial = (map, normal, tint, sat = 1, gloss = .05, distant = false, pale = 0) => material({
-  uniforms: {map: {value: map}, nmap: {value: normal}, tint: {value: new THREE.Vector3(...tint)}, sat: {value: sat}, pale: {value: pale}}, side: THREE.DoubleSide, alphaToCoverage: distant, lit: true,
-  vertex: `${PLACE}\n${CORNER}${distant ? 'out float vA;' : 'out float vNear;'}void main(){float d=away();
+  uniforms: {map: {value: map}, nmap: {value: normal}, tint: {value: new THREE.Vector3(...tint)}, sat: {value: sat}, pale: {value: pale}}, side: THREE.DoubleSide, alphaToCoverage: true, lit: true,
+  vertex: `${PLACE}\n${CORNER}${distant ? 'out float vA;' : 'out float vA,vNear;'}void main(){float d=away();
     ${distant ? // Both sets of limbs look up the sun at every dot, so a trunk is lit the same before and after one takes over from the other.
       // Twigs thinner than a pixel fade instead of glittering, and the whole tree slims away behind its own picture.
-      'float r=rad*(1.-smoothstep(FLAT.z,FLAT.w,d)),w=max(r,d*pix*.55/iB.x);vA=clamp(r/w,0.,1.);place(position+normal*(w-rad),normal,.4);' : 'vNear=smoothstep(SIMPLE,10.,d);place(mix(position,far,smoothstep(9.5,SIMPLE,d)),normal,.4);'}
+      'float r=rad*(1.-smoothstep(FLAT.z,FLAT.w,d)),w=max(r,d*pix*.55/iB.x);vA=clamp(r/w,0.,1.);place(position+normal*(w-rad),normal,.4);' : 'float t=smoothstep(9.5,SIMPLE,d),w=max(rad,d*pix*.55/iB.x)*t;vA=rad>0.&&w>rad?rad/w:1.;vNear=smoothstep(SIMPLE,10.,d);place(mix(position,far,t)+normal*(rad>0.?max(0.,w-rad):0.),normal,.4);'}
     corner(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-  fragment: `in vec3 vP,vN;in vec2 vUv;in float vS,vT,vUp;${distant ? 'in float vA;' : 'in float vNear;'}${PIXEL}uniform sampler2D map,nmap;uniform vec3 tint;uniform float sat,pale;${BARK}
-  void main(){if(vP.y<clipY)discard;${distant ? 'if(vA<.06)discard;' : ''}
+  fragment: `in vec3 vP,vN;in vec2 vUv;in float vS,vT,vUp;${distant ? 'in float vA;' : 'in float vA,vNear;'}${PIXEL}uniform sampler2D map,nmap;uniform vec3 tint;uniform float sat,pale;${BARK}
+  void main(){if(vP.y<clipY)discard;if(vA<.06)discard;
     vec3 n=normalize(vN),t=normalize(cross(vec3(0,1,0)+n.yzx*.01,n)),b=cross(n,t);
     vec3 m=texture(nmap,vUv*vec2(1.,1.35)).xyz*2.-1.;n=normalize(n+(t*m.x+b*m.y)*(pale>0.?mix(.9,.18,smoothstep(2.6,4.2,vUp)):.9));
     vec3 alb=barkTone(vUv*vec2(1.,1.35),vUp)*(.74+.52*vT);
     alb=mix(alb*vec3(.42,.38,.33),alb,smoothstep(-.05,.9,vP.y));
-    vec3 col=shadeFast(alb,n,vP,min(vS,1.),${distant ? 'sunlight1(vP)' : 'vNear>=1.?sunlight4(vP,normalize(vN),vBase,1.):vNear>0.?mix(sunlight1(vP),sunlight4(vP,normalize(vN),vBase,1.),vNear):sunlight1(vP)'},${gloss.toFixed(2)});col=mix(col,dot(col,vec3(.25,.6,.15))*vec3(1.05,1.,.92),.38);${FINISH}${distant ? 'outColor.a=vA;' : ''}}`
+    vec3 col=shadeFast(alb,n,vP,min(vS,1.),${distant ? 'sunlight1(vP)' : 'vNear>=1.?sunlight4(vP,normalize(vN),vBase,1.):vNear>0.?mix(sunlight1(vP),sunlight4(vP,normalize(vN),vBase,1.),vNear):sunlight1(vP)'},${gloss.toFixed(2)});col=mix(col,dot(col,vec3(.25,.6,.15))*vec3(1.05,1.,.92),.38);${FINISH}outColor.a=vA;}`
 })
 // How fast leaves thin out with distance. A wood hides it, a tree on its own does not, so it depends on how many trees there are.
 const THIN = {value: .085}, share = d => Math.min(1, 1.14 / Math.pow(1 + (d - 10) * THIN.value, 1.1) + .02)
@@ -59,7 +59,8 @@ export const leafMaterial = map => material({
     vN=spin(normal);float b=max(0.,position.y-1.5)*.13;q.xz+=vec2(sin(time*.9+iA.x*.4+position.y*.3),cos(time*.7+iA.z*.4))*b*.035;
     vP=q+vec3(sin(time*2.3+position.x*3.+iA.z),sin(time*2.9+position.z*4.),cos(time*2.1+position.y*3.))*.012;vUv=uv;vS=tone;vT=iB.y;vUp=0.;
     // Light and haze change slowly across a card, so its corners are enough.
-    vec3 v=normalize(cameraPosition-vP),n=normalize(vN);float thru=uv.x<.5&&uv.y>.5?.15:.75;vL=lightOn(n,v,skyShare(vP,n,vS,thru),vS,mix(farSun(vP),sunlight1(vP),.78),thru)+lamps(vP,n,thru);vH=hazeAt(vP);
+    // Farther off a card is lit by the light at its middle: it is drawn with fewer corners there, and must not change as they go.
+    vec3 lit=mix(vP,c,smoothstep(8.,SIMPLE,d)),v=normalize(cameraPosition-vP),n=normalize(vN);float thru=uv.x<.5&&uv.y>.5?.15:.75;vL=lightOn(n,v,skyShare(vP,n,vS,thru),vS,mix(farSun(lit),sunlight1(lit),.78),thru)+lamps(vP,n,thru);vH=hazeAt(vP);
     // The dark inside of a billow goes before the leaves that hide it do, up close and again where the picture takes over.
     if(vIn>.5)vF=smoothstep(1.6,3.4,length(vP-cameraPosition))*(iC.z>0.?1.:mix(1.,smoothstep(1.9,3.4,path),smoothstep(4.6,3.2,vP.y)))*(iB.z>.5?1.:smoothstep(FLAT.y+2.,FLAT.y,d));
     gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
