@@ -6,6 +6,7 @@ import {Lamps} from './lamps.js'
 import {Forest} from './forest.js'
 import {floorTexture, ground, reedBed, trackTexture, water} from './ground.js'
 import {Scatter} from './plants.js'
+import {strips, turfAbove} from './turf.js'
 import {sky} from './scenery.js'
 import {drop, lie, unfold} from './beyond.js'
 import {city, farCrowns, farHomes, farLand, farTrees, poles} from './far.js'
@@ -39,7 +40,7 @@ export async function createScene(canvas, {quality = 1, progress = () => {}} = {
 
   // The stage: everything that is the same all the way round the lake. It is made once and stays.
   U.tNoise.value = noiseTexture(); await step(.1, 'Unpacking the bark')
-  const tex = await loadTextures(renderer); tex.atlas = atlas(quality > .6 ? 1024 : 512); tex.floor = floorTexture(tex.litter.image); tex.track = trackTexture(tex.sand.image)
+  const tex = await loadTextures(renderer); tex.atlas = atlas(quality > .6 ? 1024 : 512); tex.floor = floorTexture(tex.litter.image); tex.track = trackTexture(tex.sand.image); await step(.2, 'Sowing the grass'); tex.above = turfAbove(quality > .6 ? 1024 : 512); tex.strips = strips()
   const shadow = new Shadow(renderer, quality > .6 ? 4096 : 2048)
   await step(.3, 'Growing the paperbarks'); const forest = new Forest(renderer, tex, scene, shadow, MIRROR); sky(scene, MIRROR); const lake = water(scene), bunch = new Bunch(tex, scene, inPerson)
 
