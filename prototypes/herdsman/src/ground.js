@@ -56,7 +56,10 @@ function groundMaterial(tex) {
       vec3 a=mix(mix(lit,g*.8,max(smoothstep(.25,.75,cov.r+(n2-.5)*.45),lawn)),mix(s,lit,fall*(1.-worn*.75)),path);
       float mud=cov.g*(1.-path);a=mix(a,vec3(.055,.044,.032)*(.7+.6*n2),mud*.85);
       a*=1.-.62*cov.b*(1.-path*.6);
-      if(bare>0.){float steep=smoothstep(.86,.70,normalize(vN).y+(n-.5)*.16)*bare*(1.-path);a=mix(a,s*vec3(1.05,1.,.92),steep*smoothstep(.36,.62,M.r*.6+n*.4));}
+      // Open, sandy land dries off in patches as summer comes, and where it is steep the sand slides through.
+      if(bare>0.){float high=smoothstep(1.,3.,vP.y)*bare*(1.-lawn),steep=smoothstep(.90,.74,normalize(vN).y+(n-.5)*.12),t=M.r*.55+n*.3+N.g*.15;vec3 grit=vec3(dot(s,vec3(.33)))*vec3(1.30,1.08,.76)*1.15;
+        vec3 straw_=dot(lit,vec3(.33))*vec3(1.75,1.42,.80)*(.75+.5*n2);a=mix(a,straw_,high*(1.-path)*(1.-cov.b*.6)*smoothstep(.30,.62,big*.5+N.r*.25+M.g*.25)*.85);
+        a=mix(a,grit*mix(.72,1.,n2),high*max(path,smoothstep(.50,.66,t+steep*.10)*(.35+.55*steep)));}
       a=mix(a,vec3(.050,.045,.028)*(.6+.8*n2),smoothstep(-.8,.5,bed));
       float seal=0.;if(laid>0.){float c=floor(texelFetch(tKind,ivec2(mapUV(vP)*vec2(textureSize(tKind,0))),0).a*255./64.+.5);vec3 q;
         if(c<.5){float r=texture(tNoise,p*1.7).b;q=vec3(.060,.061,.064)*(.72+.42*big+.34*r)+smoothstep(.80,.9,r)*.045*near;q=mix(q,vec3(.030),smoothstep(.03,.0,abs(M.g-.5))*.45);}
@@ -80,15 +83,22 @@ function patch(x0, z0, w, step, drop) {
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = x0 + i * step, z = z0 + j * step, e = step * .6, a = height(x - e, z) - height(x + e, z), b = height(x, z - e) - height(x, z + e), v = new THREE.Vector3(a, 2 * e, b).normalize(); nor.push(v.x, v.y, v.z) }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.length / 3 * 2), 2)); g.setIndex(idx); return g
 }
+const joined = list => { // several patches as one, so that they cost one draw
+  const g = new THREE.BufferGeometry(), idx = []; let o = 0; for (const q of list) { for (const i of q.index.array) idx.push(i + o); o += q.attributes.position.count }
+  for (const [k, s] of [['position', 3], ['normal', 3], ['uv', 2]]) { const a = new Float32Array(o * s); let at = 0; for (const q of list) { a.set(q.attributes[k].array, at); at += q.attributes[k].array.length } g.setAttribute(k, new THREE.BufferAttribute(a, s)) } g.setIndex(idx); return g
+}
 export function ground(tex, scene, mirror) {
-  const mat = groundMaterial(tex), T = 20
+  const mat = groundMaterial(tex), T = 20, open = new Map(), later = (x, z) => { const k = Math.floor(x / 60) + ',' + Math.floor(z / 60); open.get(k)?.push(patch(x, z, T, 1, 0)) ?? open.set(k, [patch(x, z, T, 1, 0)]) }
   const coarse = new THREE.Mesh(patch(-HALF, -HALF, HALF * 2, 4, .16), mat); coarse.layers.enable(mirror); scene.add(coarse)
   for (let z = -HALF; z < HALF; z += T) for (let x = -HALF; x < HALF; x += T) {
     let near = 99, low = 99, high = -99, edge = false; for (let j = 0; j <= 4; j++) for (let i = 0; i <= 4; i++) { const a = x + i * T / 4, b = z + j * T / 4, h = height(a, b); near = Math.min(near, pathDistance(a, b)); low = Math.min(low, h); high = Math.max(high, h); edge ||= Math.abs(paving(a, b)) < 3 }
-    if (data.name !== 'woods' && near >= 12 && (high - low > 1.6 || edge)) { scene.add(new THREE.Mesh(patch(x, z, T, 1, 0), mat)); continue }
-    if (near < 12) scene.add(new THREE.Mesh(patch(x, z, T, .5, 0), mat))
+    if (data.name !== 'woods' && near >= 12 && (high - low > 1.6 || edge)) { later(x, z); continue }
+    const mid = [x + T / 2, z + T / 2], off = data.name === 'woods' ? 0 : data.path.reduce((d, q) => Math.min(d, Math.hypot(q[0] - mid[0], q[1] - mid[1])), 99) // side paths climb away from the trail, where a metre is fine enough
+    if (near < 12 && off >= 23) later(x, z)
+    else if (near < 12) scene.add(new THREE.Mesh(patch(x, z, T, .5, 0), mat))
     else if (near < 13) { const c = [x + T / 2, z + T / 2]; let k = 99; for (const q of data.path) k = Math.min(k, Math.hypot(q[0] - c[0], q[1] - c[1])); if (k < 46) scene.add(new THREE.Mesh(patch(x, z, T, 1, 0), mat)) }
   }
+  for (const list of open.values()) scene.add(new THREE.Mesh(joined(list), mat))
   return mat
 }
 
@@ -105,7 +115,7 @@ void main(){float d=distance(iA.xz,cameraPosition.xz),fat=max(1.,d*pix*.8/WIDE),
  vec3 p=(mid+(position-mid)*min(fat,2.6))*iB.x;p.y*=(.75+.5*fract(iB.y*7.3))*smoothstep(rank,rank+.16,keep*1.16);stand(p);
  vec3 n=normalize(vN),v=normalize(cameraPosition-vP),hv=normalize(v+sun);float ao=.35+.65*tone,sv=skyShare(vP,n,ao,.85*tone),s=sunlight1(vP);
  vL=lightOn(n,v,sv,ao,s,.85*tone);vG=sunCol*s*max(dot(n,sun),0.)*pow(max(dot(n,hv),0.),17.)*.04;vH=hazeAt(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`
-function clump(blades, tall, spread, wide, seed, lean) {
+export function clump(blades, tall, spread, wide, seed, lean) {
   const R = random(seed), m = new Mesh(), rank = []
   for (let i = 0; i < blades; i++) {
     const a = R() * 6.283, r = Math.sqrt(R()) * spread, x = Math.cos(a) * r, z = Math.sin(a) * r, h = tall * (.45 + R() * .6), f = R() * 6.283, cx = Math.cos(f), cz = Math.sin(f), w = wide * (.6 + R() * .7), b = lean * (.3 + R()) * h, d = a + (R() - .5) * 1.5, rows = [], S = 3
@@ -114,7 +124,7 @@ function clump(blades, tall, spread, wide, seed, lean) {
   }
   const g = geometry(m); g.setAttribute('mid', g.attributes.far); g.deleteAttribute('far'); g.setAttribute('rank', new THREE.Float32BufferAttribute(rank, 1)); return g
 }
-const blades = (dark, light, tip, wide, a, b, dry = 0) => material({
+export const blades = (dark, light, tip, wide, a, b, dry = 0) => material({
   uniforms: {dark: {value: new THREE.Vector3(...dark)}, light: {value: new THREE.Vector3(...light)}, tip: {value: new THREE.Vector3(...tip)}}, lit: true, vertex: bladeVertex(a, b).replaceAll('WIDE', wide.toFixed(4)), side: THREE.DoubleSide,
   fragment: `in vec3 vP,vL,vG;in vec4 vH;in float vS,vT;uniform vec3 dark,light,tip;void main(){if(vP.y<clipY)discard;vec3 alb=mix(dark,mix(light,tip,vT*vT),smoothstep(0.,1.,vS));alb=mix(alb,dot(alb,vec3(.4,.5,.1))*vec3(1.75,1.38,.80),straw*DRY);vec3 col=mix(alb*vL+vG,vH.rgb,vH.a);${FINISH}}`.replace('DRY', dry.toFixed(2))
 })
@@ -131,7 +141,7 @@ const bedMaterial = map => material({
     vec3 alb=mix(vec3(dot(t.rgb,vec3(.3,.6,.1))),t.rgb,.74)*mix(vec3(.52,.62,.42),vec3(.86,.90,.56),vT);alb=mix(alb,dot(alb,vec3(.4,.5,.1))*vec3(1.80,1.42,.84),straw);outColor=vec4(film(mix(alb*vL,vH.rgb,vH.a)),a);}`
 })
 /** Everything of one sort in one square of ground. */
-class Beds {
+export class Beds {
   constructor(geo, mat, points, scene, reach, tall, layer, BED = 16) {
     this.reach = reach; this.list = []; const sort = new Map()
     for (const p of points) { const k = Math.floor(p[0] / BED) + ',' + Math.floor(p[2] / BED); sort.get(k)?.push(p) ?? sort.set(k, [p]) }
@@ -147,7 +157,7 @@ export class Scatter {
   constructor(tex, scene, mirror) {
     const R = random(21), pts = this.pts = {grass: [], leaf: [], reed: [], tuft: []}
     const open = data.name !== 'woods', wild = data.rough ? 1.5 : 1
-    for (let s = 0; s < trail.length; s += open ? .02 : .034) { const [x0, z0] = trail.at(s), side = R() < .5 ? -1 : 1, x = x0 + side * (1 + R() * R() * 13) * Math.cos(trail.heading(s)), z = z0 + side * (1 + R() * R() * 13) * Math.sin(trail.heading(s)); if (grass(x, z) > .35 + R() * .3 && wet(x, z) > .05 && !this.covered(x, z)) pts.grass.push([x, height(x, z) - .02, z, R() * 6.283, (.7 + R() * .75) * (open ? wild * (1 + .75 * tall(x, z)) : 1), R()]) }
+    for (let s = 0; s < trail.length; s += open ? .02 : .034) { const [x0, z0] = trail.at(s), side = R() < .5 ? -1 : 1, x = x0 + side * (1 + R() * R() * 13) * Math.cos(trail.heading(s)), z = z0 + side * (1 + R() * R() * 13) * Math.sin(trail.heading(s)); if (grass(x, z) > .35 + R() * .3 && wet(x, z) > .05 && !this.covered(x, z) && height(x, z) < 1.5) pts.grass.push([x, height(x, z) - .02, z, R() * 6.283, (.7 + R() * .75) * (open ? wild * (1 + .75 * tall(x, z)) : 1), R()]) }
     for (let i = 0; i < 26000; i++) { const s = R() * trail.length, o = (R() + R() + R() - 1.5) * 9, h = trail.heading(s), [x0, z0] = trail.at(s), x = x0 + o * Math.cos(h), z = z0 + o * Math.sin(h); if (R() < noise(x * .7, z * .7) * (Math.abs(o) < 1 ? .5 : 1.2) * (open ? smooth(1, 4, canopy(x, z)) + .04 : 1) && wet(x, z) > .1) pts.leaf.push([x, floor(x, z) + (onDeck(x, z) ? .012 : .006), z, R() * 6.283, .7 + R() * .8, R()]) }
     // Gum leaves gather along the edges of the deck.
     if (BRIDGE) for (let i = 0; i < 900; i++) { const x = lerp(BRIDGE.x1, BRIDGE.x0, R()), e = Math.pow(R(), 2.2), z = BRIDGE.z + (R() < .55 ? 1 : -1) * (BRIDGE.width / 2 - .06 - e * 1.2); pts.leaf.push([x, .752, z, R() * 6.283, .7 + R() * .7, R()]) }
@@ -156,7 +166,7 @@ export class Scatter {
       const from = trail.at(0), to = trail.at(trail.length / 2), end = trail.at(trail.length), away = (x, z) => Math.min(...[from, to, end].map(p => Math.hypot(p[0] - x, p[1] - z)))
       for (let i = 0; i < 90000 && pts.reed.length < 9000; i++) { const x = (R() - .5) * 2 * HALF * .99, z = (R() - .5) * 2 * HALF * .99, b = reeds(x, z); if (b < .1 || b > 9 + 20 * R()) continue; const d = away(x, z); if (R() > (b < 9 ? 1.1 - d / 330 : .25)) continue; const t = R(); pts.reed.push([x, Math.max(-.3, height(x, z)) - .05, z, R() * 6.283, .78 + R() * .42, t, t]) }
       // Rough grass too far off for its blades to be drawn.
-      if (data.rough) for (let i = 0; i < 9000; i++) { const x = (R() - .5) * 2 * HALF * .99, z = (R() - .5) * 2 * HALF * .99; if (pathDistance(x, z) < 2.6 || grass(x, z) < .5 || reeds(x, z) > -1) continue; const t = R(); pts.tuft.push([x, height(x, z) - .06, z, R() * 6.283, .24 + R() * .14, .35 + t * .5, t]) }
+      if (data.rough) for (let i = 0; i < 9000; i++) { const x = (R() - .5) * 2 * HALF * .99, z = (R() - .5) * 2 * HALF * .99; if (pathDistance(x, z) < 2.6 || grass(x, z) < .5 || reeds(x, z) > -1 || height(x, z) > 1.8) continue; const t = R(); pts.tuft.push([x, height(x, z) - .06, z, R() * 6.283, .24 + R() * .14, .35 + t * .5, t]) }
     }
     const m = new Mesh(); { const L = .058, W = .0075, n = [0, 1, 0], a = m.vertex([-L, 0, 0], n, 0, 0), b = m.vertex([-L * .2, .006, W], n, 0, 0), c = m.vertex([-L * .1, .003, -W], n, 0, 0), d = m.vertex([L * .5, .012, W * 1.6], n, 0, 0), e = m.vertex([L * .5, .008, -W * .1], n, 0, 0), f = m.vertex([L, .004, W * 2.6], n, 0, 0); m.i.push(a, b, c, c, b, d, c, d, e, e, d, f) }
     const cards = new Mesh(), Rr = random(4)

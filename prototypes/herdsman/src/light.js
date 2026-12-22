@@ -163,10 +163,10 @@ export class Shadow {
     this.target = new THREE.WebGLRenderTarget(w, h, {depthBuffer: true, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false})
     const d = this.target.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedShortType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; U.tShadow.value = d
   }
-  /** Lays the strips out for the points along one stretch and where the sun is there. */
+  /** Lays the strips out for the points along one stretch and where the sun is there. A third number is how far a point stands above the usual ground. */
   fit(points) {
     U.shadowOn.value = 0; const w = this.target.width, s = U.sun.value, R = this.right = v(-s.z, 0, s.x).normalize(), Y = this.up = R.clone().cross(s).normalize(); if (Y.y < 0) { R.negate(); Y.negate() }
-    const across = points.map(p => p[0] * R.x + p[1] * R.z), along = points.map(p => p[0] * Y.x + p[1] * Y.z), REACH = 41
+    const across = points.map(p => p[0] * R.x + p[1] * R.z), along = points.map(p => p[0] * Y.x + p[1] * Y.z + (p[2] ?? 0) * Y.y), REACH = 41
     this.x0 = Math.min(...across) - REACH; this.wide = (Math.max(...across) + REACH - this.x0) / STRIPS; const near = points.map(p => p[0] * s.x + p[1] * s.z); this.front = Math.max(...near) + 150; this.back = Math.min(...near) - 60
     this.low = []; let tall = 0
     for (let i = 0; i < STRIPS; i++) { const a = this.x0 + i * this.wide - REACH, b = a + this.wide + REACH * 2; let lo = 1e9, hi = -1e9; across.forEach((x, k) => { if (x > a && x < b) { lo = Math.min(lo, along[k]); hi = Math.max(hi, along[k]) } }); const m = REACH * Math.hypot(Y.x, Y.z); if (lo > hi) lo = hi = 0; this.low.push([lo - m - 1, hi + m + 13]); tall = Math.max(tall, hi - lo + 2 * m + 14) }

@@ -1,4 +1,6 @@
 // What people have built along each stretch. A set gets the stage and may give back things to spot and a way to move.
 //   dress({here, shade, tex, forest, mirror, step}) → {targets: [{id, name, at, range, live}], update(t, dt, eye), nothing else}
 // `here` holds what is seen, `shade` holds simple shapes that throw shadows, both in metres from the middle of the stretch.
-export const SETS = {}
+import hill from './hill.js'
+
+export const SETS = {hill}
