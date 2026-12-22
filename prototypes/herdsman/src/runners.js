@@ -34,14 +34,14 @@ const BLOT = {}, blot = () => material({transparent: true, depthWrite: false, ve
  * light that goes along the ground ahead of them. The pool makes what is already there brighter, so the path shows through it.
  */
 class Torch {
-  constructor(scene) {
+  constructor(scene, strength = 1) {
     const quad = Torch.geo ??= new THREE.PlaneGeometry(1, 1); this.at = new THREE.Vector3(); this.way = new THREE.Vector3(0, 0, 1); this.power = {value: 0}
     this.spark = new THREE.Mesh(quad, material({uniforms: {at: {value: this.at}, power: this.power}, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
       vertex: 'uniform vec3 at;out vec2 vUv;void main(){vUv=uv*2.-1.;vec4 p=viewMatrix*vec4(at,1.);p.xy+=vUv*(.05+.022*-p.z);p.z+=.08;gl_Position=projectionMatrix*p;}',
       fragment: 'in vec2 vUv;uniform float power;void main(){float r=length(vUv);if(r>1.)discard;float a=exp(-r*r*60.)*1.3+pow(1.-r,3.)*.28;outColor=vec4(vec3(1.,.97,.90)*a*power,0.);}'}))
-    this.pool = new THREE.Mesh(Torch.flat ??= new THREE.PlaneGeometry(1, 1, 1, 6).rotateX(-Math.PI / 2), material({uniforms: {power: {value: 1}}, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    this.pool = new THREE.Mesh(Torch.flat ??= new THREE.PlaneGeometry(1, 1, 1, 6).rotateX(-Math.PI / 2), material({uniforms: {power: {value: strength}}, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
       vertex: 'out vec2 vUv;void main(){vUv=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragment: 'in vec2 vUv;void main(){float r=length(vUv);if(r>1.)discard;float a=1.-r*r;outColor=vec4(vec3(1.,.96,.86)*(a*a*.85+exp(-r*r*7.)*.35),0.);}'}))
+      fragment: 'in vec2 vUv;uniform float power;void main(){float r=length(vUv);if(r>1.)discard;float a=1.-r*r;outColor=vec4(vec3(1.,.96,.86)*(a*a*.42+exp(-r*r*7.)*.16)*power,0.);}'}))
     for (const m of [this.spark, this.pool]) { m.frustumCulled = false; m.renderOrder = 6; scene.add(m) }
   }
   /** `at` is the lamp, `yaw` which way it points along the ground, and `eye` whoever is looking. */
@@ -79,7 +79,7 @@ const RACE = 240 // metres from the end where they start to race
 export class Bunch {
   home = 1e9
   constructor(tex, scene, mate) { this.list = LOOKS.map((l, i) => new Runner(l, tex, scene, i * .37, [-.55, .5, -.15][i], [15, 17.5, 23][i])); if (mate) this.list.push(new Runner(MATE, tex, scene, .2, .72, 5))
-    for (const i of [0, 2, 3]) if (this.list[i]) this.list[i].torch = new Torch(scene); this.torch = new Torch(scene) }
+    for (const i of [0, 2, 3]) if (this.list[i]) this.list[i].torch = new Torch(scene); this.torch = new Torch(scene, .6) }
   /** They step out of the picture for the last scene. */
   show(on) { for (const r of this.list) this.see(r, on); this.off = !on }
   see(r, on) { if (r.mesh.visible !== on) r.mesh.visible = r.blot.visible = on }

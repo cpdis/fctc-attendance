@@ -54,6 +54,7 @@ async function start() { if (name) { await p.click(`#names button[data-name="${n
 
 async function wholeLap() {
   check(await run(() => document.querySelectorAll('#names button').length === lap.club.people.length), 'a name is missing from the list'); await start()
+  faults.push(...await run(() => { const out = new Set(); for (const m of [null, ...lap.club.people]) for (const [id, list] of Object.entries(lap.script(m, lap.club.people[0]))) { const t = lap.stops.find(s => s.id === id); if (t) for (const l of list) if (l.at < 1 || l.at > (t.id === lap.stops.at(-1).id ? t.end - t.start - 60 : t.end - t.start - 20)) out.add(`a line at ${l.at} m on “${id}” comes too late to be heard`) } return [...out] }))
   const stops = await run(() => lap.stops.map(s => s.id)), plan = await run(() => lap.plan.length), people = await run(() => lap.club.people.length); let read = 0
   if (stops.length === 6) check(plan === people, `${people - plan} people have no sign`)
   if (name) check(await run(() => lap.plan.some(q => q.person === lap.me)), 'you have no sign of your own')
