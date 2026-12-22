@@ -19,7 +19,7 @@ const embed = {name: 'embed', setup(b) {
   b.onLoad({filter: /src\/asides\.js$/}, () => ({contents: 'export default ' + asides}))
 }}
 const dev = process.argv.includes('--dev'), entry = dev ? 'dev' : 'main'
-const js = (await build({entryPoints: [at('src', entry + '.js')], bundle: true, write: false, minify: !dev, format: dev ? 'iife' : 'esm', target: 'es2022', loader: {'.json': 'json', '.bin': 'binary', '.css': 'text', '.woff2': 'base64', '.svg': 'text'}, plugins: [embed], logLevel: 'warning'})).outputFiles[0].text.replaceAll('</script', '<\\/script')
+const js = (await build({entryPoints: [at('src', entry + '.js')], bundle: true, write: false, minify: !dev, format: dev ? 'iife' : 'esm', target: 'es2022', loader: {'.json': 'text', '.bin': 'binary', '.css': 'text', '.woff2': 'base64', '.svg': 'text'}, plugins: [embed], logLevel: 'warning'})).outputFiles[0].text.replaceAll('</script', '<\\/script')
 const page = dev ? '<!DOCTYPE html><meta charset="utf-8"><style>body{margin:0}canvas{display:block}</style><canvas></canvas>' : readFileSync(at('src/index.html'), 'utf8')
 writeFileSync(at('dist', dev ? 'dev.html' : 'index.html'), page.replace('<!-- script -->\n</body>\n</html>\n', '') + '\n<script' + (dev ? '' : ' type="module"') + '>' + js + '</script>\n' + (dev ? '' : '</body>\n</html>\n'))
 console.log(entry, (js.length / 1e6).toFixed(2), 'MB')

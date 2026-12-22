@@ -1,6 +1,6 @@
 // Three animals to spot: a wagtail on the bridge rail, a turtle by the creek, and black swans on the lake.
 import * as THREE from 'three'
-import {BRIDGE, DECK, height, lerp, noise, smooth, wet} from './world.js'
+import {BRIDGE, DECK, noise, smooth, wet} from './world.js'
 import {Solid, solidMaterial} from './solid.js'
 
 function swanShape(young) {
@@ -28,23 +28,31 @@ function wagtailShape() {
 export class Creatures {
   constructor(scene, mirror, lake) {
     const mat = solidMaterial(.18), wet_ = solidMaterial(.5), add = (g, m) => { const k = new THREE.Mesh(g, m); k.layers.enable(mirror); scene.add(k); return k }
-    // Swans, out from the hide.
+    this.targets = []
+    // Swans, out from the hide or wherever `lake` says there is open water to look at.
+    if (lake) this.addSwans(lake, add, mat); if (BRIDGE) this.addBridge(scene, add, mat, wet_)
+  }
+  addSwans(lake, add, mat) {
     const old = swanShape(false), young = swanShape(true); this.lake = lake; this.swans = [[0, 0, 1, old], [-1.7, 1.2, .94, old], [-1.1, -.9, .42, young], [-1.9, -.6, .40, young], [-2.5, .1, .43, young]].map(([a, b, k, g]) => { const m = add(g, mat); m.scale.setScalar(k * 1.15); return {m, a, b, k} })
+    this.targets.push({id: 'swans', name: 'Black swans', at: () => this.swans[0].m.position, range: 60, live: () => true})
+  }
+  addBridge(scene, add, mat, wet_) {
     // A turtle on a log, on the sunny side of the creek.
     let spot = [6, 8.4], best = 1e9; for (let x = -4; x <= 14; x += .5) for (const s of [-1, 1]) for (let d = 3; d < 7; d += .4) { const z = BRIDGE.z + s * d, w = wet(x, z), e = Math.abs(w + .45) + Math.abs(d - 4) * .25 + Math.abs(x - 3) * .06 + (s < 0 ? 0 : .3); if (e < best) { best = e; spot = [x, z] } }
     const log = new Solid(); log.loft([[-1.5, -.18, .3, .10, .10], [-.7, -.02, .1, .115, .11], [.2, .055, 0, .10, .10], [1.0, .15, -.15, .08, .08], [1.5, .27, -.25, .05, .05]], 12, [.17, .145, .12], {side: [0, 1, 0]})
     const l = add(log.geometry(), solidMaterial(.08)); l.position.set(spot[0], .02, spot[1]); this.turtle = add(turtleShape(), wet_); this.turtle.position.set(spot[0] + .15, .168, spot[1]); this.turtle.rotation.set(-.08, 1.9, 0, 'YXZ'); this.turtle.scale.setScalar(1.25)
     // Willie wagtail, on the right-hand rail.
     const [b, t] = wagtailShape(); this.bird = new THREE.Group(); this.bird.add(add(b, mat), this.tail = add(t, mat)); this.tail.position.set(0, .062, -.042); scene.add(this.bird); this.perch = new THREE.Vector3(6.4, DECK + 1.042, BRIDGE.z - BRIDGE.width / 2 - .05); this.bird.position.copy(this.perch); this.fly = -1; this.bird.scale.setScalar(1.35)
-    this.targets = [
+    this.targets.push(
       {id: 'wagtail', name: 'Willie wagtail', at: () => this.bird.position, range: 13, live: () => this.fly < .6},
-      {id: 'turtle', name: 'Oblong turtle', at: () => this.turtle.position, range: 15, live: () => true},
-      {id: 'swans', name: 'Black swans', at: () => this.swans[0].m.position, range: 60, live: () => true}
-    ]
+      {id: 'turtle', name: 'Oblong turtle', at: () => this.turtle.position, range: 15, live: () => true})
   }
-  update(t, dt, eye) {
+  update(t, dt, eye) { if (this.swans) this.swim(t); if (this.bird) this.perched(t, dt, eye) }
+  swim(t) {
     const {x, z, dir} = this.lake, a = t * .035, far = 13 + Math.sin(a * 1.3) * 2.2, side = Math.sin(a) * 5.5, F = [Math.sin(dir), -Math.cos(dir)], R = [Math.cos(dir), Math.sin(dir)], vx = Math.cos(a) * 5.5, vf = Math.cos(a * 1.3) * 1.3 * 2.2, turn = Math.atan2(R[0] * vx + F[0] * vf, R[1] * vx + F[1] * vf)
     for (const s of this.swans) { const c = Math.cos(turn), q = Math.sin(turn), ox = s.a * q + s.b * c, oz = s.a * c - s.b * q, n = noise(t * .3 + s.a * 9, s.b * 5) - .5; s.m.position.set(x + F[0] * far + R[0] * side + ox + n * .25, -.015 + Math.sin(t * 1.3 + s.a) * .006, z + F[1] * far + R[1] * side + oz); s.m.rotation.y = turn + n * .35 }
+  }
+  perched(t, dt, eye) {
     this.turtle.rotation.x = -.08 + Math.max(0, Math.sin(t * .4)) * .02
     const d = eye.distanceTo(this.perch); if (this.fly < 0 && d < 2.9) this.fly = 0; if (d > 40) this.fly = -1
     if (this.fly >= 0) { this.fly += dt; const k = Math.min(1, this.fly / 2.6), e = k * k * (3 - 2 * k); this.bird.position.set(this.perch.x - e * 9, this.perch.y + Math.sin(e * 2.4) * 2.1 + Math.abs(Math.sin(this.fly * 21)) * .06, this.perch.z - e * 7); this.bird.rotation.y = -2.2; this.tail.rotation.set(0, 0, 0); this.bird.visible = k < 1 }

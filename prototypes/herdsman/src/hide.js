@@ -1,11 +1,11 @@
 // The bird hide at the water's edge. Its place comes from the map. Its shape is a plain timber hide.
 import * as THREE from 'three'
-import {hide, height, wet} from './world.js'
+import {side, height, wet} from './world.js'
 import {Timber, timberMaterial, flatDepth} from './bridge.js'
 import {Solid, solidMaterial, pictureMaterial} from './solid.js'
 
 export const lakeSide = () => {
-  const [x, z] = hide.at(hide.length); let best = -1e9, dir = 0
+  const [x, z] = side.at(side.length); let best = -1e9, dir = 0
   for (let a = 0; a < 6.283; a += .05) { let v = 0; for (let d = 4; d <= 12; d += 2) v -= wet(x + Math.sin(a) * d, z - Math.cos(a) * d); if (v > best) { best = v; dir = a } }
   return {x, z, dir}
 }

@@ -47,8 +47,8 @@ function limb(R, p, d, len, r0, r1, o) {
 
 /** The skeleton is grown once, then meshed at three levels of detail. */
 export function skeleton(kind, seed, shape = {}) {
-  const R = random(seed * 7919 + 13), wood = [], tips = [], dead = [], gum = kind === 1
-  const stems = shape.stems ?? (gum ? 1 + (R() < .3) : 1 + Math.floor(Math.pow(R(), .8) * 4.4)), top = gum ? 9 : 9
+  const R = random(seed * 7919 + 13), wood = [], tips = [], dead = [], gum = kind === 1, round = kind === 2
+  const stems = shape.stems ?? (round ? 1 + Math.floor(R() * 2.4) : gum ? 1 + (R() < .3) : 1 + Math.floor(Math.pow(R(), .8) * 4.4)), top = 9
   for (let s = 0; s < stems; s++) {
     const spin = shape.spin ?? (stems > 1 ? s / stems * 6.283 + R() : R() * 6.283), tilt = shape.tilt ?? (gum ? .06 + R() * .2 : .1 + R() * .3), bias = shape.bias ?? (gum ? .06 : .15)
     const d = norm([Math.cos(spin) * tilt + bias, 1, Math.sin(spin) * tilt]), len = (top - 2.6) * (.72 + R() * .3), r = (shape.r ?? (gum ? .17 + R() * .08 : .07 + R() * .07)) * (stems > 3 ? .85 : 1)
@@ -56,20 +56,20 @@ export function skeleton(kind, seed, shape = {}) {
     const stem = limb(R, base, d, len, r, r * .5, {step: .42, wobble: gum ? .16 : .3, up: gum ? .035 : .028, snake: gum ? .03 : .2, pull: [bias * (gum ? .02 : .05), 0]})
     stem[0].r *= 1.6; stem[1].r *= 1.42; stem[2].r *= 1.12
     wood.push({pts: stem, level: 0, seed: R() * 9})
-    const kids = gum ? 4 + Math.floor(R() * 3) : 4 + Math.floor(R() * 3)
+    const kids = round ? 8 + Math.floor(R() * 2) : 4 + Math.floor(R() * 3)
     for (let k = 0; k < kids; k++) {
-      const f = k === kids - 1 ? 1 : lerp(gum ? .42 : .36, .95, (k + R() * .7) / kids), at = stem[Math.min(stem.length - 1, Math.round(f * (stem.length - 1)))]
-      const l1 = (gum ? 2.9 : 2.5) * (.7 + R() * .6) * (1.15 - f * .35), dir = turn(at.d, f === 1 ? .15 : (gum ? .5 : .55) + R() * .45, R() * 6.283)
+      const f = k === kids - 1 ? 1 : lerp(round ? .16 : gum ? .42 : .36, .95, (k + R() * .7) / kids), at = stem[Math.min(stem.length - 1, Math.round(f * (stem.length - 1)))]
+      const l1 = (round ? 3.5 - Math.abs(f - .42) * 2.6 : gum ? 2.9 : 2.5) * (.7 + R() * .6) * (1.15 - f * .35), dir = turn(at.d, f === 1 ? .15 : (round ? .85 : gum ? .5 : .55) + R() * .45, R() * 6.283)
       const b = limb(R, at.p, dir, l1, at.r * (f === 1 ? .95 : .62), at.r * .22, {step: .4, wobble: .36, up: .06, snake: .1}); wood.push({pts: b, level: 1, seed: R() * 9, lead: f === 1})
-      const sub = 3 + Math.floor(R() * 3)
+      const sub = (round ? 4 : 3) + Math.floor(R() * 3)
       for (let j = 0; j < sub; j++) {
         const q = b[Math.min(b.length - 1, Math.round((j === sub - 1 ? 1 : .3 + R() * .65) * (b.length - 1)))]
         const c = limb(R, q.p, turn(q.d, j === sub - 1 ? .1 : .5 + R() * .6, R() * 6.283), .8 + R() * 1.1, Math.max(.012, q.r * .7), .008, {step: .34, wobble: .5, up: .05}); wood.push({pts: c, level: 2, seed: R() * 9})
         const e = c.at(-1); tips.push({p: e.p, d: e.d}, {p: c[Math.floor(c.length * .55)].p, d: c[1].d})
-        if (!gum && R() < .22) dead.push({p: c[1].p, d: turn(c[1].d, .7, R() * 6.283)})
+        if (!gum && !round && R() < .22) dead.push({p: c[1].p, d: turn(c[1].d, .7, R() * 6.283)})
       }
     }
-    if (!gum) for (let k = 0; k < 2; k++) { const q = stem[5 + Math.floor(R() * (stem.length - 7))]; const c = limb(R, q.p, turn(q.d, .9 + R() * .4, R() * 6.283), .5 + R() * 1.3, q.r * .3, .006, {step: .3, wobble: .6, up: 0}); wood.push({pts: c, level: 2, seed: 1}); dead.push({p: c.at(-1).p, d: c.at(-1).d}) }
+    if (!gum && !round) for (let k = 0; k < 2; k++) { const q = stem[5 + Math.floor(R() * (stem.length - 7))]; const c = limb(R, q.p, turn(q.d, .9 + R() * .4, R() * 6.283), .5 + R() * 1.3, q.r * .3, .006, {step: .3, wobble: .6, up: 0}); wood.push({pts: c, level: 2, seed: 1}); dead.push({p: c.at(-1).p, d: c.at(-1).d}) }
   }
   let c = [0, 0, 0]; for (const t of tips) c = add(c, t.p, 1 / tips.length)
   return {kind, seed, wood, tips, dead, centre: c}

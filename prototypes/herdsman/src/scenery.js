@@ -9,16 +9,16 @@ export function sky(scene, mirror) {
     fragment: /* glsl */`in vec3 vP;void main(){vec3 d=normalize(vP);if(d.y<-.02&&clipY>-50.)discard;vec3 col=skyBase(d);
       // High, thin cloud catches the light first.
       float h=max(d.y,.02);vec2 p=d.xz/(h+.16);float c=fbm(p*vec2(.9,2.6)+vec2(time*.002,3.)),e=fbm(p*vec2(2.7,7.)+9.);float k=smoothstep(.47,.80,c*.72+e*.34)*smoothstep(.02,.16,d.y);
-      float mu=max(dot(d,sun),0.);col=mix(col,vec3(1.02,.93,.90)+glow*(.35*pow(mu,3.))+vec3(.22,.08,.05)*exp(-h*4.),k*.62);
+      float mu=max(dot(d,sun),0.);col=mix(col,cloud+glow*(.35*pow(mu,3.))+vec3(.22,.08,.05)*cloud.b*1.111*exp(-h*4.),k*.62);
       col+=sunCol*(smoothstep(.99990,.99996,dot(d,sun))*7.+pow(mu,900.)*.9);
       outColor=vec4(film(col)+(hash1(gl_FragCoord.xy)-.5)*.01,1.);}`
   })); m.renderOrder = 10; m.frustumCulled = false; m.layers.enable(mirror); scene.add(m)
 }
 export function treeline(scene, mirror) {
   // Heights and distances come from the canopy survey, out to 3 km, seen from the lake shore.
-  const p = [], uv = [], n = [], idx = [], cx = -30, cz = -30, K = 4, R = random(3)
+  const p = [], uv = [], n = [], idx = [], [cx, cz] = data.eye ?? [-30, -30], K = 4, R = random(3)
   data.horizon.forEach(([mr, d], i) => {
-    const D = clamp(d, 640, 820)
+    const D = data.far ? clamp(d, 965, 1060) : clamp(d, 640, 820)
     for (let k = 0; k < K; k++) { const a = (i + k / K) * Math.PI / 360, e = (mr / 1000) * (.62 + .5 * R()) * D + 1.2, x = cx + Math.sin(a) * D, z = cz - Math.cos(a) * D; p.push(x, -1.5, z, x, Math.max(1.4, e), z); uv.push(i, d, i, d); n.push(-Math.sin(a), .5, Math.cos(a), -Math.sin(a), .5, Math.cos(a)) }
   })
   const N = p.length / 6; for (let i = 0; i < N; i++) { const a = i * 2, b = (i + 1) % N * 2; idx.push(a, b, a + 1, a + 1, b, b + 1) }

@@ -37,6 +37,6 @@ export const pictureMaterial = (canvas, gloss = .12) => {
     uniforms: {map: {value: t}}, side: THREE.DoubleSide, vertex: 'out vec3 vP,vN;out vec2 vUv;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=mat3(modelMatrix)*normal;vUv=uv;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
     fragment: `in vec3 vP,vN;in vec2 vUv;uniform sampler2D map;void main(){vec3 a=texture(map,vUv).rgb;a=pow(a,vec3(2.2));vec3 col=shade(a,normalize(vN),vP,1.2,0.,${gloss.toFixed(2)})+a*.05;${OUT}}`
   })
-  m.refresh = () => { t.needsUpdate = true }
+  m.userData.picture = t; m.refresh = () => { t.needsUpdate = true }
   return m
 }

@@ -1,24 +1,44 @@
 // One light model shared by every surface: a low sun, the sky seen through the canopy, and haze.
 import * as THREE from 'three'
-import {HALF, maps, random, seasonSun} from './world.js'
+import {BRIDGE, HALF, data, maps, random, seasonSun} from './world.js'
 
 export const STRIPS = 8
 const v = (x, y, z) => new THREE.Vector3(x, y, z)
 export const U = {
-  sun: {value: seasonSun.clone()}, sunCol: {value: v(9.0, 6.4, 4.0)},
+  sun: {value: v(0, 1, 0)}, sunCol: {value: v(9.0, 6.4, 4.0)},
   zenith: {value: v(.17, .33, .66)}, horizon: {value: v(.72, .80, .86)}, glow: {value: v(1.5, .72, .30)},
+  belt: {value: v(.20, .09, .11)}, bounce: {value: v(.105, .088, .058)}, cloud: {value: v(1.02, .93, .90)}, straw: {value: 0}, bare: {value: 0},
   haze: {value: .0011}, mist: {value: .6}, sunMap: {value: 1}, reflecting: {value: 0}, exposure: {value: 1}, time: {value: 0}, clipY: {value: -99},
-  tPlace: {value: null}, tLand: {value: null}, tSun: {value: null}, tCover: {value: null},
+  tPlace: {value: null}, tLand: {value: null}, tSun: {value: null}, tCover: {value: null}, tKind: {value: null},
+  deck: {value: new THREE.Vector3(9e3, 8e3, 9e3)}, // both ends and the middle line of the timber bridge
+  tLamp: {value: null}, lampOn: {value: 0}, // street lights, seen from above
   // The sun does not move, so every shadow on the stretch is drawn once, in strips side by side across the light.
   tShadow: {value: null}, shadowOn: {value: 0}, shRight: {value: v(1, 0, 0)}, shUp: {value: v(0, 1, 0)}, shRow: {value: Array.from({length: STRIPS}, () => new THREE.Vector4())}, shBox: {value: new THREE.Vector4()}, shDepth: {value: new THREE.Vector4()},
   tNoise: {value: null}, pix: {value: .001} // width of one pixel, seen from one metre
 }
-export function bindMaps() { U.tPlace.value = maps.place; U.tLand.value = maps.land; U.tSun.value = maps.sun; U.tCover.value = maps.cover }
+/** The colours of the morning by how high the sun is, in degrees: sun, overhead, horizon, glow, the band opposite, light off the ground, cloud, and how far the eye opens. */
+const MORNING = [
+  [-3.2, [0, 0, 0], [.034, .062, .165], [.135, .135, .215], [.62, .20, .085], [.050, .026, .045], [.013, .012, .013], [.24, .16, .19], 3.6],
+  [-1.2, [0, 0, 0], [.070, .125, .30], [.31, .28, .36], [1.35, .46, .16], [.15, .062, .085], [.032, .028, .026], [.66, .40, .38], 2.0],
+  [.6, [3.6, 1.35, .42], [.120, .225, .48], [.56, .53, .58], [1.95, .72, .23], [.21, .085, .10], [.070, .055, .040], [1.02, .72, .62], 1.32],
+  [2.8, [7.2, 4.1, 1.9], [.155, .295, .60], [.67, .70, .74], [1.75, .74, .27], [.21, .09, .105], [.092, .076, .050], [1.05, .88, .80], 1.1],
+  [6.14, [9.0, 6.4, 4.0], [.17, .33, .66], [.72, .80, .86], [1.5, .72, .30], [.20, .09, .11], [.105, .088, .058], [1.02, .93, .90], 1]
+]
+export let opened = 1
+function morning(alt) {
+  const j = Math.max(1, Math.min(MORNING.length - 1, MORNING.findIndex(m => m[0] >= alt) < 0 ? 9 : MORNING.findIndex(m => m[0] >= alt))), a = MORNING[j - 1], b = MORNING[j], t = Math.min(1, Math.max(0, (alt - a[0]) / (b[0] - a[0])))
+  ;['sunCol', 'zenith', 'horizon', 'glow', 'belt', 'bounce', 'cloud'].forEach((k, i) => U[k].value.set(...a[i + 1].map((v, n) => v + (b[i + 1][n] - v) * t))); opened = a[8] + (b[8] - a[8]) * t
+}
+export function bindMaps() {
+  for (const [k, t] of [['tPlace', 'place'], ['tLand', 'land'], ['tSun', 'sun'], ['tCover', 'cover'], ['tKind', 'kind']]) U[k].value = maps[t]
+  U.sun.value.copy(seasonSun); morning(data.sun[1]); U.mist.value = data.mist ?? .6; U.haze.value = data.haze ?? .0011; U.straw.value = data.straw ?? 0; U.bare.value = data.bare ?? 0
+  BRIDGE ? U.deck.value.set(BRIDGE.x0, BRIDGE.x1, BRIDGE.z) : U.deck.value.set(9e3, 8e3, 9e3)
+}
 
 export const COMMON = /* glsl */`
 precision highp float; precision highp sampler2DShadow;
-uniform vec3 sun,sunCol,zenith,horizon,glow; uniform float haze,mist,exposure,time,clipY,sunMap,reflecting;
-uniform sampler2D tPlace,tLand,tSun,tCover,tNoise; uniform sampler2DShadow tShadow; uniform float shadowOn,pix; uniform vec3 shRight,shUp; uniform vec4 shRow[${STRIPS}],shBox,shDepth;
+uniform vec3 sun,sunCol,zenith,horizon,glow,belt,bounce,cloud; uniform float straw,bare,haze,mist,exposure,time,clipY,sunMap,reflecting;
+uniform sampler2D tPlace,tLand,tSun,tCover,tNoise,tKind,tLamp; uniform vec3 deck; uniform float lampOn; uniform sampler2DShadow tShadow; uniform float shadowOn,pix; uniform vec3 shRight,shUp; uniform vec4 shRow[${STRIPS}],shBox,shDepth;
 #define HALF ${HALF.toFixed(1)}
 float hash1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash1(i),hash1(i+vec2(1,0)),f.x),mix(hash1(i+vec2(0,1)),hash1(i+1.),f.x),f.y);}
@@ -26,19 +46,20 @@ float fbm(vec2 p){float a=0.,w=.5;for(int i=0;i<4;i++){a+=w*vnoise(p);p=p*2.07+1
 // Steps that may run downhill, which the built-in smoothstep does not promise.
 float ss(float a,float b,float x){float t=clamp((x-a)/(b-a),0.,1.);return t*t*(3.-2.*t);}
 vec2 mapUV(vec3 p){return clamp((p.xz+HALF)/(2.*HALF),.001,.999);}
+float beyond(vec3 p){vec2 a=abs(p.xz);return step(HALF,max(a.x,a.y));} // past the edge of the maps nothing is in the shade
 vec3 skyBase(vec3 d){
   float h=max(d.y,0.),mu=dot(d,sun);float az=dot(normalize(d.xz+1e-5),normalize(sun.xz));
   vec3 c=mix(horizon,zenith,1.-exp(-h*3.1));
   c+=glow*exp(-h*6.5)*pow(max(az*.5+.5,0.),4.)*.85;
-  c+=vec3(.20,.09,.11)*exp(-h*7.)*smoothstep(.1,-1.,az);
+  c+=belt*exp(-h*7.)*smoothstep(.1,-1.,az);
   c+=sunCol*(.05*pow(max(mu,0.),22.)+.012*pow(max(mu,0.),4.));
   return c;
 }
-float skyVis(vec3 p){float g=texture(tLand,mapUV(p)).b,top=texture(tPlace,mapUV(p)).g*25.5;return mix(g,1.,smoothstep(.3,1.05,(p.y-.4)/max(top,2.5)));}
+float skyVis(vec3 p){float g=texture(tLand,mapUV(p)).b,top=texture(tPlace,mapUV(p)).g*25.5,up=texture(tSun,mapUV(p)).a*16.;return max(beyond(p),mix(g,1.,smoothstep(.3,1.05,(p.y-up-.4)/max(top,2.5))));}
 float farSun(vec3 p){
-  vec3 s=texture(tSun,mapUV(p)).rgb;float top=texture(tPlace,mapUV(p)).g*25.5;
-  float a=p.y<4.?mix(s.r,s.g,smoothstep(.8,4.,p.y)):mix(s.g,s.b,smoothstep(4.,8.,p.y));
-  return mix(mix(.3,a,sunMap),1.,smoothstep(.72,1.02,p.y/max(top,3.)));
+  vec4 s=texture(tSun,mapUV(p));float top=texture(tPlace,mapUV(p)).g*25.5,y=p.y-s.a*16.; // alpha is the height of the ground, where it is not flat
+  float a=y<4.?mix(s.r,s.g,smoothstep(.8,4.,y)):mix(s.g,s.b,smoothstep(4.,8.,y));
+  return max(beyond(p),mix(mix(.3,a,sunMap),1.,smoothstep(.72,1.02,y/max(top,3.))));
 }
 // One look at the shadow sheet. Each strip has its own height range, because the trail wanders toward and away from the sun.
 float strip(vec3 p,out vec3 q){
@@ -82,8 +103,8 @@ vec3 lightOn(vec3 n,vec3 v,float sv,float ao,float s,float thru){
   float nl=max(dot(n,sun),0.);vec3 e=normalize(vec3(sun.x,0.,sun.z));
   vec3 sky=mix(horizon*.55,zenith*.9+horizon*.35,clamp(n.y*.5+.5,0.,1.))+glow*.5*pow(max(dot(n,e)*.6+.4,0.),2.);
   sky*=mix(vec3(1.10,1.02,.88),vec3(1.),sv*sv);
-  vec3 bounce=vec3(.105,.088,.058)*(1.-n.y*.6)*(.35+.65*sv);
-  return (sky*sv+bounce*ao)*1.05+sunCol*s*nl*.34+vec3(.92,1.2,.55)*sunCol*s*thru*(.065+.26*pow(max(dot(-v,sun),0.),5.));
+  vec3 back=bounce*(1.-n.y*.6)*(.35+.65*sv);
+  return (sky*sv+back*ao)*1.05+sunCol*s*nl*.34+vec3(.92,1.2,.55)*sunCol*s*thru*(.065+.26*pow(max(dot(-v,sun),0.),5.));
 }
 vec2 opening(vec3 p){vec2 uv=mapUV(p);float g0=texture(tLand,uv).b;return vec2(texture(tLand,uv+vec2(7./(2.*HALF),0.)).b-g0,texture(tLand,uv+vec2(0.,7./(2.*HALF))).b-g0);}
 float openSide(vec3 p,vec3 n){return clamp(1.+dot(n.xz,opening(p))*5.,.45,1.7);} // light under trees comes in from the side that is more open
@@ -135,18 +156,22 @@ export function noiseTexture() {
 }
 
 const COLS = 2, ROWS = STRIPS / COLS, PAD = .006
-/** Shadows for the whole stretch, about 4 cm across the light. Nothing is redrawn while you run. */
+/** Shadows for a whole stretch, about 4 cm across the light. Nothing is redrawn while you run. */
 export class Shadow {
-  constructor(renderer, points, width = 4096) {
-    this.r = renderer; this.scene = new THREE.Scene(); const s = U.sun.value, R = this.right = v(-s.z, 0, s.x).normalize(), Y = this.up = R.clone().cross(s).normalize(); if (Y.y < 0) { R.negate(); Y.negate() }
+  constructor(renderer, width = 4096) {
+    this.r = renderer; this.scene = new THREE.Scene(); const w = width, h = Math.round(w * 5 / 32) * ROWS
+    this.target = new THREE.WebGLRenderTarget(w, h, {depthBuffer: true, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false})
+    const d = this.target.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedShortType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; U.tShadow.value = d
+  }
+  /** Lays the strips out for the points along one stretch and where the sun is there. */
+  fit(points) {
+    U.shadowOn.value = 0; const w = this.target.width, s = U.sun.value, R = this.right = v(-s.z, 0, s.x).normalize(), Y = this.up = R.clone().cross(s).normalize(); if (Y.y < 0) { R.negate(); Y.negate() }
     const across = points.map(p => p[0] * R.x + p[1] * R.z), along = points.map(p => p[0] * Y.x + p[1] * Y.z), REACH = 41
     this.x0 = Math.min(...across) - REACH; this.wide = (Math.max(...across) + REACH - this.x0) / STRIPS; const near = points.map(p => p[0] * s.x + p[1] * s.z); this.front = Math.max(...near) + 150; this.back = Math.min(...near) - 60
     this.low = []; let tall = 0
     for (let i = 0; i < STRIPS; i++) { const a = this.x0 + i * this.wide - REACH, b = a + this.wide + REACH * 2; let lo = 1e9, hi = -1e9; across.forEach((x, k) => { if (x > a && x < b) { lo = Math.min(lo, along[k]); hi = Math.max(hi, along[k]) } }); const m = REACH * Math.hypot(Y.x, Y.z); if (lo > hi) lo = hi = 0; this.low.push([lo - m - 1, hi + m + 13]); tall = Math.max(tall, hi - lo + 2 * m + 14) }
-    this.tall = tall; const w = width, cell = Math.round(w * 5 / 32), h = cell * ROWS
-    this.target = new THREE.WebGLRenderTarget(w, h, {depthBuffer: true, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false})
-    const d = this.target.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedShortType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter
-    U.tShadow.value = d; U.shRight.value.copy(R); U.shUp.value.copy(Y); U.shBox.value.set(this.x0, this.wide, 1 / COLS, 1 / ROWS); U.shDepth.value.set(this.front, this.front - this.back, PAD, 1 / w); U.shRow.value.forEach((r, i) => r.set((i % COLS) / COLS, Math.floor(i / COLS) / ROWS, this.low[i][0], tall)); this.first = true
+    this.tall = tall
+    U.shRight.value.copy(R); U.shUp.value.copy(Y); U.shBox.value.set(this.x0, this.wide, 1 / COLS, 1 / ROWS); U.shDepth.value.set(this.front, this.front - this.back, PAD, 1 / w); U.shRow.value.forEach((r, i) => r.set((i % COLS) / COLS, Math.floor(i / COLS) / ROWS, this.low[i][0], tall))
   }
   /** Draws one strip. `fill` readies the trees that can throw a shadow into it. */
   draw(i, fill) {

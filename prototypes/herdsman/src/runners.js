@@ -30,9 +30,9 @@ const runnerMaterial = (bones, look, tex) => material({uniforms: {bones: {value:
 const BLOT = {}, blot = () => material({transparent: true, depthWrite: false, vertex: 'out vec2 vUv;void main(){vUv=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragment: 'in vec2 vUv;void main(){float r=length(vUv)*2.;outColor=vec4(0.,0.,0.,.5*pow(max(0.,1.-r),1.5));}'})
 
 class Runner {
-  constructor(look, tex, scene, phase, lane, gap, branches) {
+  constructor(look, tex, scene, phase, lane, gap) {
     this.phase = phase; this.lane = lane; this.gap = gap; this.v = 0; this.yaw = null; this.look = 0; this.time = phase * 7; this.root = new THREE.Matrix4(); this.up = null
-    this.rig = new Rig(look.body, look.style); this.pace = look.pace; this.way = branches.line(lane, this.rig.tall); this.drift = 0; this.mesh = new THREE.Mesh(geometry(look.body), runnerMaterial(this.rig.mats, look, tex)); this.mesh.frustumCulled = false; scene.add(this.mesh)
+    this.rig = new Rig(look.body, look.style); this.pace = look.pace; this.drift = 0; this.mesh = new THREE.Mesh(geometry(look.body), runnerMaterial(this.rig.mats, look, tex)); this.mesh.frustumCulled = false; scene.add(this.mesh)
     this.blot = new THREE.Mesh(BLOT.geo ??= new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), BLOT.mat ??= blot()); this.blot.renderOrder = 2; scene.add(this.blot)
   }
   pose(dt, s, eye) {
@@ -52,7 +52,9 @@ class Runner {
   }
 }
 export class Bunch {
-  constructor(tex, scene, mate, limbs) { this.branches = new Branches(limbs); this.mine = this.branches.line(0, 1.78); this.list = LOOKS.map((l, i) => new Runner(l, tex, scene, i * .37, [-.55, .5, -.15][i], [15, 17.5, 23][i], this.branches)); if (mate) this.list.push(new Runner(MATE, tex, scene, .2, .72, 5, this.branches)); this.s = this.list.map(r => 70 + r.gap) }
+  constructor(tex, scene, mate) { this.list = LOOKS.map((l, i) => new Runner(l, tex, scene, i * .37, [-.55, .5, -.15][i], [15, 17.5, 23][i])); if (mate) this.list.push(new Runner(MATE, tex, scene, .2, .72, 5)) }
+  /** Each of them picks a line past the branches of this stretch. */
+  learn(limbs) { const b = new Branches(limbs); this.mine = b.line(0, 1.78); for (const r of this.list) r.way = b.line(r.lane, r.rig.tall) }
   /** They hold a gap ahead of you, slow down when you stop, and never vanish round every bend. */
   update(dt, me, speed, limit, eye) {
     this.list.forEach((r, i) => {

@@ -146,7 +146,7 @@ const flatMaterial = ([A, B], edge, K) => material({
     vec3 n=normalize(vec3(b.x,sqrt(max(0.,1.-dot(b.xy,b.xy)))*b.z,b.y));float thru=b.z*.75;
     c*=mix(vec3(.74+.52*vT),mix(vec3(.52,.62,.42),vec3(.86,.90,.56),vT),smoothstep(.1,.5,b.z));
     float sv=vSv,nl=max(dot(n,vSun),0.);vec3 sky=mix(horizon*.55,zenith*.9+horizon*.35,n.y*.5+.5)+glow*.5*pow(max(dot(n,vE)*.6+.4,0.),2.);sky*=mix(vec3(1.10,1.02,.88),vec3(1.),sv*sv);
-    vec3 col=c*((sky*sv+vec3(.105,.088,.058)*(1.-n.y*.6)*(.35+.65*sv))*1.05+sunCol*vSl*nl*.34+vec3(.92,1.2,.55)*sunCol*vSl*thru*(.065+.26*pow(max(dot(-vW,sun),0.),5.)));
+    vec3 col=c*((sky*sv+bounce*(1.-n.y*.6)*(.35+.65*sv))*1.05+sunCol*vSl*nl*.34+vec3(.92,1.2,.55)*sunCol*vSl*thru*(.065+.26*pow(max(dot(-vW,sun),0.),5.)));
     outColor=vec4(film(mix(col,vH.rgb,vH.a)),al);}`
 })
 
@@ -157,22 +157,13 @@ function sightings(n, sum) {
   for (let i = 0; i < count; i++) posts.push({x: d.getFloat32(12 + i * 8, true), z: d.getFloat32(16 + i * 8, true), water: d.getUint16(12 + count * 8 + i * 2, true), bits: [0, 1].map(k => seen.subarray(12 + count * 10 + (i * 2 + k) * row, 12 + count * 10 + (i * 2 + k + 1) * row))})
   return posts
 }
-const PAPER = 8, GUM = 3
+const PAPER = 8, GUM = 3, ROUND = 3, MOST = 9000
 export class Forest {
-  constructor(renderer, list, tex, scene, shadow, mirror) {
-    const R = random(5); this.shadow = shadow; this.reach = 9; this.extra = []
-    this.trees = list.map((t, i) => {
-      const k = t.kind ? PAPER + Math.floor(R() * GUM) : Math.floor(R() * PAPER)
-      // Trees a few metres back lean over the trail and close above it. The nearest ones lean away, clear of runners.
-      let rot = R() * 6.283
-      const d = pathDistance(t.x, t.z)
-      if (d < 7) { const e = .8, gx = pathDistance(t.x + e, t.z) - pathDistance(t.x - e, t.z), gz = pathDistance(t.x, t.z + e) - pathDistance(t.x, t.z - e); if (Math.hypot(gx, gz) > .1) rot = (d < 3.6 ? Math.atan2(-gz, gx) : Math.atan2(gz, -gx)) + (R() - .5) * 1.1 }
-      return {...t, y: height(t.x, t.z) - .04, k, rot, s: t.h / 9.6, tint: R(), r: t.h * .6, across: shadow.across(t.x, t.z), path: d, i, d: 0}
-    })
-    this.sum = this.trees.reduce((s, t) => (s * 31 + Math.round(t.x * 100) * 7 + Math.round(t.z * 100)) >>> 0, 7); this.known = sightings(this.trees.length, this.sum)
-    const look = [{map: tex.paperbark, tint: [1.28, 1.26, 1.20], sat: .28}, {map: tex.gumbark, tint: [4.3, 3.9, 3.5], sat: .20}]
+  constructor(renderer, tex, scene, shadow, mirror) {
+    this.shadow = shadow; this.reach = 9; this.trees = []; this.extra = []; this.beyond = []
+    const look = [{map: tex.paperbark, tint: [1.28, 1.26, 1.20], sat: .28}, {map: tex.gumbark, tint: [4.3, 3.9, 3.5], sat: .20}, {map: tex.paperbark, tint: [.80, .76, .70], sat: .4}]
     const bark = look.map(b => barkMaterial(b.map, tex.bark_n, b.tint, b.sat)), thin = look.map(b => barkMaterial(b.map, tex.bark_n, b.tint, b.sat, .05, true)), leaves = leafMaterial(tex.atlas), dw = depthMaterial(), dl = depthMaterial(tex.atlas)
-    const geos = this.geos = Array.from({length: PAPER + GUM}, (_, k) => { const kind = k < PAPER ? 0 : 1, sk = skeleton(kind, k + 1), m = meshes(sk, tex.atlas.userData.cut); return {kind, wood: sk.wood, near: geometry(m.near), far: geometry(m.far), leaf: geometry(m.leaf)} })
+    const geos = this.geos = Array.from({length: PAPER + GUM + ROUND}, (_, k) => { const kind = k < PAPER ? 0 : k < PAPER + GUM ? 1 : 2, sk = skeleton(kind, k + 1), m = meshes(sk, tex.atlas.userData.cut); return {kind, wood: sk.wood, near: geometry(m.near), far: geometry(m.far), leaf: geometry(m.leaf)} })
     this.kinds = geos.map(g => {
       const o = {near: new Batch(g.near, bark[g.kind], 80), full: new Batch(g.leaf, leaves, 80), far: new Batch(g.far, thin[g.kind], 160), some: new Batch(g.leaf, leaves, 90, .74), few: new Batch(g.leaf, leaves, 120, .44), sw: new Batch(g.far, dw, 700), sl: new Batch(g.leaf, dl, 700, .35)}
       scene.add(o.near.mesh, o.far.mesh, o.full.mesh, o.some.mesh, o.few.mesh); shadow.scene.add(o.sw.mesh, o.sl.mesh); return o
@@ -180,10 +171,23 @@ export class Forest {
     // Every tree also has a picture, cut to its outline in eight bands, so light and haze can change with height.
     const p = [], n = [], uv = [], idx = []; for (let j = 0; j <= ROWS; j++) for (const x of [0, 1]) { p.push(x, BOX.y0 + (BOX.y1 - BOX.y0) * j / ROWS, j); n.push(0, 1, 0); uv.push(x, .003 + j / ROWS * .994) } for (let j = 0; j < ROWS; j++) idx.push(j * 2, j * 2 + 1, j * 2 + 3, j * 2, j * 2 + 3, j * 2 + 2)
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx)
-    this.flat = new Batch(g, flatMaterial(portraits(renderer, geos, tex, look), outlines(geos), PAPER + GUM), this.trees.length); scene.add(this.flat.mesh)
+    this.flat = new Batch(g, flatMaterial(portraits(renderer, geos, tex, look), outlines(geos), geos.length), MOST); scene.add(this.flat.mesh)
     // The lake mirrors pictures only, near trees included, so it has a list of its own.
-    this.still = new Batch(g, this.flat.mesh.material, this.trees.length); this.still.mesh.layers.set(mirror); scene.add(this.still.mesh)
+    this.still = new Batch(g, this.flat.mesh.material, MOST); this.still.mesh.layers.set(mirror); scene.add(this.still.mesh)
     this.materials = {bark, leaves, dw, dl}; this.pale = barkMaterial(tex.sand, tex.sand_n, [.74, .72, .70], .8, .1)
+  }
+  /** Puts the trees of one stretch in the ground. */
+  plant(list, far = []) {
+    const R = random(5); this.extra = []; this.beyond = far
+    this.trees = list.map((t, i) => {
+      const k = t.kind === 2 ? PAPER + GUM + Math.floor(R() * ROUND) : t.kind ? PAPER + Math.floor(R() * GUM) : Math.floor(R() * PAPER)
+      // Trees a few metres back lean over the trail and close above it. The nearest ones lean away, clear of runners.
+      let rot = R() * 6.283
+      const d = pathDistance(t.x, t.z)
+      if (d < 7) { const e = .8, gx = pathDistance(t.x + e, t.z) - pathDistance(t.x - e, t.z), gz = pathDistance(t.x, t.z + e) - pathDistance(t.x, t.z - e); if (Math.hypot(gx, gz) > .1) rot = (d < 3.6 ? Math.atan2(-gz, gx) : Math.atan2(gz, -gx)) + (R() - .5) * 1.1 }
+      return {...t, y: height(t.x, t.z) - .04, k, rot, s: t.h / 9.6, tint: R() * (t.kind === 2 ? .45 : 1), r: t.h * .6, across: this.shadow.across(t.x, t.z), path: d, i, d: 0}
+    })
+    this.sum = this.trees.reduce((s, t) => (s * 31 + Math.round(t.x * 100) * 7 + Math.round(t.z * 100)) >>> 0, 7); this.known = sightings(this.trees.length, this.sum); if (list.length > MOST) console.warn('More trees than the sheet holds', list.length)
   }
   /** Every limb of the trees near the trail, as points in the world. The bridge adds its own trees to `extra`. */
   limbs() {
@@ -205,6 +209,8 @@ export class Forest {
       if (t.d > FLAT[0] - 1.2 && shows(t, 0)) this.flat.push(t.x, t.y, t.z, t.rot, t.s, t.tint, t.k)
       if (mirrored && shows(t, 1)) this.still.push(t.x, t.y, t.z, t.rot, t.s, t.tint, t.k)
     }
+    // Past the edge of the maps every tree is only a picture. They stay in the order they came, nearest to the trail first.
+    for (const t of this.beyond) { s.center.set(t.x, t.h * .5, t.z); s.radius = t.h * .7; if (ahead.every(i => f.planes[i].distanceToPoint(s.center) > -s.radius)) { this.flat.push(t.x, t.y, t.z, t.rot, t.s, t.tint, t.k); if (mirrored && t.near) this.still.push(t.x, t.y, t.z, t.rot, t.s, t.tint, t.k) } }
     for (const o of this.kinds) { o.near.flush(); o.full.flush(); o.far.flush(); o.some.flush(); o.few.flush() } this.flat.flush(); this.still.flush()
   }
   /** Trees that can throw a shadow into one strip of the shadow sheet. */

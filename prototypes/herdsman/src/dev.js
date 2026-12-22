@@ -3,7 +3,7 @@ import * as THREE from 'three'
 window.THREE = THREE
 import {createScene} from './scene.js'
 const canvas = document.querySelector('canvas')
-window.ready = createScene(canvas).then(w => { window.world = w; window.look = (x, y, z, yaw, pitch = 0, fov = 62) => { w.camera.fov = fov; w.camera.position.set(x, y, z); w.aim(yaw * Math.PI / 180, pitch * Math.PI / 180); w.settle(); return w.stats() } })
+window.ready = createScene(canvas).then(async w => { await w.show(new URLSearchParams(location.search).get('stretch') || window.stretch || 'woods'); window.world = w; window.look = (x, y, z, yaw, pitch = 0, fov = 62) => { w.camera.fov = fov; w.camera.position.set(x, y, z); w.aim(yaw * Math.PI / 180, pitch * Math.PI / 180); w.settle(); return w.stats() } })
 // Same place at the end of the day, when the photographs were taken.
 window.evening = (az, alt) => { const r = Math.PI / 180, U = world.U; U.sun.value.set(Math.sin(az * r) * Math.cos(alt * r), Math.sin(alt * r), -Math.cos(az * r) * Math.cos(alt * r)); U.sunMap.value = 0 }
 window.mirror = () => { const {renderer, target} = world, w = target.width, h = target.height, c = new Float32Array(w * h * 4); renderer.readRenderTargetPixels(target, 0, 0, w, h, c); const k = document.createElement('canvas'); k.width = w; k.height = h; const g = k.getContext('2d'), im = g.createImageData(w, h); for (let i = 0; i < c.length; i++) im.data[i] = Math.min(255, c[i] * 255); g.putImageData(im, 0, 0); return k.toDataURL('image/jpeg') }
