@@ -2,6 +2,8 @@
 import * as THREE from 'three'
 window.THREE = THREE
 import {createScene} from './scene.js'
+import {looks} from './story.js'
+window.looks = looks
 const canvas = document.querySelector('canvas')
 window.ready = createScene(canvas).then(async w => { await w.show(new URLSearchParams(location.search).get('stretch') || window.stretch || 'woods'); window.world = w; w.signs.forEach(g => g.set(null)); window.look = (x, y, z, yaw, pitch = 0, fov = 62) => { w.camera.fov = fov; w.camera.position.set(x, y, z); w.aim(yaw * Math.PI / 180, pitch * Math.PI / 180); w.settle(); return w.stats() } })
 // Same place at the end of the day, when the photographs were taken.

@@ -80,8 +80,9 @@ PLACE = dict(
                    (-833.2, -664), (-839.8, -664), (-842.4, -640), (-849, -628), (-861.4, -625.6)]),
         (SAND, SANDPIT),
     ],
-    # Nothing is sown in the shed, or in the lane beside it.
-    grass=[(0, [[(-955.4, -850), (-887, -850), (-887, -755), (-938.6, -755), (-939.2, -736.5), (-955.4, -738)]])],
+    # Nothing is sown in the shed, on the lane or on the roads. The islands in them keep their grass.
+    grass=[(0, [beside(PEARSON, 4.1) + beside(PEARSON, -4.1)[::-1], WEST + EAST + [(-925, -728), (-937, -724), (-951, -717)],
+                [(-966, -755), (-920.6, -755), (-920.6, -731), (-937, -726.4), (-954, -717), (-966, -710)]]), (1, VERGES + [BED, SPLIT]), (0, [[(-955.4, -850), (-887, -850), (-887, -755), (-938.6, -755), (-939.2, -736.5), (-955.4, -738)]])],
     islands=VERGES + [BED, SPLIT, [(-938.3, -749.6), (-936.2, -749.6), (-936.2, -738.4), (-938.3, -737.2)]],
     plant=[(-921.3, -713.5, 7.6, ROUND)]
           # The gums down the middle of the drive.

@@ -41,11 +41,11 @@ export default function lane({here}) {
       // The drawing is a few centimetres to the dot, so its edges are roughened by a finer noise as you come near.
       vec4 F=texture(tNoise,p*1.9),G=texture(tNoise,p*6.7+.3),C=texture(tNoise,p*.23);vec2 off=(vec2(F.r,F.g)-.5)*.05*mid;vec3 m=texture(plan,uv+off/box.zw).rgb;
       float stones=G.b*.6+texture(tNoise,p*15.3).b*.4,bare_=smoothstep(.30,.62,m.g+(F.b-.5)*.34*mid),crack=smoothstep(.16,.52,m.b+(G.r-.5)*.16*near);
-      vec3 a=mix(vec3(.170,.167,.160),vec3(.235,.231,.220),C.a*.6+F.b*.4)*(.42+m.r*1.16);a*=mix(1.,.62+.76*stones,.35+.65*near);
+      vec3 a=mix(vec3(.169,.172,.152),vec3(.233,.238,.208),C.a*.6+F.b*.4)*(.42+m.r*1.16);a*=mix(1.,.62+.76*stones,.35+.65*near);
       // Bare concrete is pale, with the round stones showing in it.
-      vec3 q=mix(vec3(.225,.210,.186),vec3(.300,.282,.250),F.r)*(.55+m.r*.9);float peb=vnoise(p*61.)*.6+vnoise(vec2(p.x-p.y,p.x+p.y)*37.)*.4;float laid=smoothstep(hall.x+2.5,hall.x+2.7,p.x);q*=mix(1.,.84+.26*smoothstep(.34,.60,peb),near*laid);q=mix(q,vec3(.11,.100,.092),smoothstep(.60,.72,vnoise(p*83.+9.))*.42*near*laid);q=mix(q,vec3(.42,.41,.39),smoothstep(.74,.82,texture(tNoise,p*.9+.6).g)*.5);a=mix(a,q,bare_);
+      vec3 q=mix(vec3(.225,.210,.186),vec3(.300,.282,.250),F.r)*(.55+m.r*.9);float peb=vnoise(p*61.)*.6+vnoise(vec2(p.x-p.y,p.x+p.y)*37.)*.4;vec2 w2=fwidth(p);float laid=smoothstep(hall.x+2.5,hall.x+2.7,p.x)*smoothstep(.85,.30,max(w2.x,w2.y)*61.);q*=mix(1.,.84+.26*smoothstep(.34,.60,peb),near*laid);q=mix(q,vec3(.11,.100,.092),smoothstep(.60,.72,vnoise(p*83.+9.))*.42*near*laid);q=mix(q,vec3(.42,.41,.39),smoothstep(.74,.82,texture(tNoise,p*.9+.6).g)*.5);a=mix(a,q,bare_);
       a=mix(a,vec3(.035,.033,.031),crack*(.35+.5*smoothstep(.35,.6,F.g)));float dust=smoothstep(.55,.8,C.g)*.12;a=mix(a,vec3(.30,.27,.22),dust*(1.-bare_));
-      vec2 e=vec2(.011,0.);float h=texture(tNoise,p*6.7+.3).b;vec3 n=normalize(vec3((h-texture(tNoise,(p+e)*6.7+.3).b)*.26*near,1.,(h-texture(tNoise,(p+e.yx)*6.7+.3).b)*.26*near));
+      vec2 e=vec2(.011,0.);float h=texture(tNoise,p*6.7+.3).b;vec3 n=normalize(vec3((h-texture(tNoise,(p+e)*6.7+.3).b)*.15*near,1.,(h-texture(tNoise,(p+e.yx)*6.7+.3).b)*.15*near));
       vec3 col=shade(a,n,vP,1.-.35*crack,0.,.16);${OUT}
       vec2 d=min(uv,1.-uv)*box.zw;float edge=min(d.x+step(.5,uv.x)*9.,d.y);outColor.a=smoothstep(.0,.9,edge+(F.r-.5)*.5)*step(0.,max(p.x-hall.x,p.y-hall.y));}`})); m.renderOrder = 1; m.material.userData.picture = map; here.add(m); return m
 }
