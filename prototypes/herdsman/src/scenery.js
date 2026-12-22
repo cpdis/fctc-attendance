@@ -1,4 +1,4 @@
-// Sky, distant tree line, the road and the workshops behind the trees.
+// Sky and distant tree line.
 import * as THREE from 'three'
 import {clamp, data, random} from './world.js'
 import {material, OUT} from './light.js'
@@ -27,18 +27,4 @@ export function treeline(scene, mirror) {
     fragment: `in vec3 vP,vN;in float vD;void main(){if(vP.y<clipY)discard;float a=atan(vP.x,vP.z)*260.;float t=vnoise(vec2(a,vP.y*.6));vec3 alb=mix(vec3(.030,.040,.022),vec3(.085,.095,.045),t);
       vec3 n=normalize(vN);float s=max(dot(n,sun),0.);vec3 col=alb*(horizon*.9+sunCol*s*.30);vec3 d=normalize(vP-cameraPosition);col=mix(col,skyBase(vec3(d.x,.015,d.z))*.92,1.-exp(-vD*.00052));outColor=vec4(film(col),1.);}`}))
   m.layers.enable(mirror); m.frustumCulled = false; scene.add(m)
-}
-export function town(scene) {
-  const p = [], n = [], uv = [], c = [], idx = [], R = random(11)
-  const quad = (a, b, d, e, nn, col) => { const i = p.length / 3; for (const q of [a, b, d, e]) { p.push(...q); n.push(...nn); c.push(...col) } uv.push(0, 0, 1, 0, 1, 1, 0, 1); idx.push(i, i + 1, i + 2, i, i + 2, i + 3) }
-  for (const [h, ring] of data.blocks) {
-    const tone = R(), col = tone < .4 ? [.52, .50, .46] : tone < .7 ? [.36, .37, .38] : [.42, .33, .27], y = .6
-    for (let i = 0; i < ring.length - 1; i++) { const [ax, az] = ring[i], [bx, bz] = ring[i + 1], l = Math.hypot(bx - ax, bz - az); if (l < .3) continue; quad([ax, y, az], [bx, y, bz], [bx, y + h, bz], [ax, y + h, az], [(bz - az) / l, 0, -(bx - ax) / l], col) }
-    const s = new THREE.Shape(ring.slice(0, -1).map(q => new THREE.Vector2(q[0], q[1]))), t = new THREE.ShapeGeometry(s), q = t.attributes.position, o = p.length / 3
-    for (let i = 0; i < q.count; i++) { p.push(q.getX(i), y + h, q.getY(i)); n.push(0, 1, 0); uv.push(0, 0); c.push(.55, .55, .55) } for (const i of t.index.array) idx.push(o + i)
-  }
-  for (const [kind, line] of data.roads) { const w = kind === 'secondary' || kind === 'tertiary' ? 3.7 : 3.2; for (let i = 0; i < line.length - 1; i++) { const [ax, az] = line[i], [bx, bz] = line[i + 1], l = Math.hypot(bx - ax, bz - az) || 1, x = -(bz - az) / l * w, z = (bx - ax) / l * w, y = .95; quad([ax + x, y, az + z], [ax - x, y, az - z], [bx - x, y, bz - z], [bx + x, y, bz + z], [0, 1, 0], [.085, .085, .09]) } }
-  const g = new THREE.BufferGeometry(); for (const [k, a, s] of [['position', p, 3], ['normal', n, 3], ['uv', uv, 2], ['tone', c, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); g.setIndex(idx)
-  scene.add(new THREE.Mesh(g, material({side: THREE.DoubleSide, vertex: 'in vec3 tone;out vec3 vP,vN,vC;void main(){vP=position;vN=normal;vC=tone;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
-    fragment: `in vec3 vP,vN,vC;void main(){vec3 n=normalize(vN);vec3 a=vC;if(abs(n.y)<.5){float u=dot(vP.xz,vec2(-n.z,n.x));float y=vP.y-.6;a*=.93+.07*step(.12,fract(u*.33));if(y>1.&&y<2.4)a=mix(a,vec3(.05,.07,.08),step(.25,fract(u*.21)));if(y<.35)a*=.6;}vec3 col=shade(a,n,vP,1.,0.,.05);${OUT}}`})))
 }

@@ -1,7 +1,8 @@
 // What stands beyond the maps: the rest of the lake and its reeds, the streets round it, and the city on the skyline.
 import * as THREE from 'three'
 import {HALF, clamp, data, height, lerp, noise, pixels, random, reeds, smooth} from './world.js'
-import {CORNER, FINISH, PIXEL, material, OUT} from './light.js'
+import {CORNER, FINISH, PIXEL, material} from './light.js'
+import {level} from './town.js'
 
 const REACH = 1400
 const buffer = (p, n, more, idx) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.length / 3 * 2), 2)); for (const [k, a, s] of more) g.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); g.setIndex(idx); return g }
@@ -22,7 +23,7 @@ export async function farLand(scene, mirror) {
     const k = j * (K + 1) + i; if (ids[k] >= 0) return ids[k]
     const x = -REACH + i * STEP, z = -REACH + j * STEP; let water = 0, bed = 0; for (const a of [-5, 0, 5]) for (const b of [-5, 0, 5]) { const t = at(x + a, z + b); if (t > 1.5) bed++; else if (t > .5) water++ }
     const m = clamp((z + REACH) / 10 | 0, 0, N - 1) * N + clamp((x + REACH) / 10 | 0, 0, N - 1)
-    p.push(x, water > 4 ? -.8 : bed > 4 ? 1.55 + noise(x * .05, z * .05) * .5 : .7, z); nor.push((noise(x * .1, z * .1) - .5) * .3, 1, (noise(x * .1 + 9, z * .1) - .5) * .3); c.push(...[0, 1, 2].map(i => (tone[m * 4 + i] / 255) ** 2)); reed.push(bed / 9)
+    p.push(x, water > 4 ? -.8 : bed > 4 ? 1.55 + noise(x * .05, z * .05) * .5 : water + bed > 0 ? .7 : level(x, z), z); nor.push((noise(x * .1, z * .1) - .5) * .3, 1, (noise(x * .1 + 9, z * .1) - .5) * .3); c.push(...[0, 1, 2].map(i => (tone[m * 4 + i] / 255) ** 2)); reed.push(bed / 9)
     return ids[k] = p.length / 3 - 1
   }
   for (let j = 0; j < K; j++) for (let i = 0; i < K; i++) {
@@ -38,22 +39,6 @@ export async function farLand(scene, mirror) {
       float r=smoothstep(.35,.65,vR),tuft=mix(.5,N.b*.6+N.r*.4,near);vec3 s=mix(vec3(.115,.135,.050),vec3(.265,.215,.110),clamp(straw*.85+(M.a-.5)*.9,0.,1.))*mix(.80,.42+1.05*tuft,near);
       vec3 a=mix(vC*(.8+.4*N.g)*mix(1.,.86+.3*M.r,near),s,r);vec3 col=shadeFast(a,normalize(normalize(vN)+vec3(N.r-.5,0.,N.g-.5)*.8*near),vP,1.,vBase,.02);${FINISH}}`
   })); m.frustumCulled = false; m.layers.enable(mirror); scene.add(m)
-}
-/** Houses and sheds out there: walls, and a hipped roof on the small ones. */
-export function farTown(scene) {
-  const raw = whole(data.far.blocks), R = random(5), p = [], n = [], c = [], idx = []; if (!raw.length) return
-  const face = (q, col) => { const o = p.length / 3, u = q[1].map((v, i) => v - q[0][i]), w = q[2].map((v, i) => v - q[0][i]), m = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...m) || 1; for (const v of q) { p.push(...v); n.push(...m.map(a => a / l)); c.push(...col) } for (let i = 2; i < q.length; i++) idx.push(o, o + i - 1, o + i) }
-  for (let i = 0; i < raw.length; i += 6) {
-    let [x, z, w, d, a, h] = [raw[i] / 10, raw[i + 1] / 10, raw[i + 2] / 10, raw[i + 3] / 10, raw[i + 4] / 1000, raw[i + 5] / 10]; if (d > w) [w, d, a] = [d, w, a + Math.PI / 2]
-    const small = w * d < 520, C = Math.cos(a), S = Math.sin(a), at = (u, y, v) => [x + u * C - v * S, y, z + u * S + v * C], t = R(), wall = t < .4 ? [.46, .42, .35] : t < .7 ? [.36, .24, .17] : [.50, .49, .47], q = R(), roof = small ? q < .45 ? [.26, .12, .075] : q < .75 ? [.17, .165, .16] : [.33, .33, .33] : [.42, .43, .44], y = .5, H = small ? 2.7 + (h > 6.5 ? 2.6 : 0) : Math.max(4.5, h), e = small ? .6 : 0, W = w / 2, D = d / 2
-    for (const [u0, v0, u1, v1] of [[-W, -D, W, -D], [W, -D, W, D], [W, D, -W, D], [-W, D, -W, -D]]) face([at(u0, y, v0), at(u1, y, v1), at(u1, y + H, v1), at(u0, y + H, v0)], wall)
-    const A = at(-W - e, y + H, -D - e), B = at(W + e, y + H, -D - e), E = at(W + e, y + H, D + e), F = at(-W - e, y + H, D + e)
-    if (small) { const up = y + H + D * .44, r = Math.max(0, W - D), P = at(-r, up, 0), Q = at(r, up, 0); face([A, P, Q, B], roof); face([E, Q, P, F], roof); face([B, Q, E], roof); face([F, P, A], roof) } else face([A, F, E, B], roof)
-  }
-  const m = new THREE.Mesh(buffer(p, n, [['tone', c, 3]], idx), material({
-    side: THREE.DoubleSide, vertex: 'in vec3 tone;out vec3 vP,vN,vC;void main(){vP=position;vN=normal;vC=tone;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
-    fragment: `in vec3 vP,vN,vC;void main(){vec3 n=normalize(vN)*(gl_FrontFacing?1.:-1.);vec3 a=vC;if(abs(n.y)<.3){float u=dot(vP.xz,vec2(-n.z,n.x));a=mix(a,vec3(.05,.06,.07),step(.62,fract(u*.24))*step(1.4,vP.y)*step(fract(vP.y*.36),.42)*.85);}vec3 col=shade(a,n,vP,1.,0.,.04);${OUT}}`
-  })); scene.add(m)
 }
 // The city, 7 km to the south-east. Places and heights of its tallest towers, metres from the timber bridge.
 const TOWERS = [[4196, 4310, 249, 42], [3926, 4478, 244, 40], [4262, 4377, 214, 38], [3582, 4377, 163, 44], [4035, 4420, 162, 40], [4120, 4250, 146, 46], [3860, 4560, 171, 40], [4330, 4460, 140, 44], [3990, 4290, 132, 50], [4080, 4590, 128, 46], [4420, 4330, 118, 48], [3740, 4460, 116, 50], [4210, 4540, 108, 52], [3660, 4300, 96, 60], [4500, 4480, 92, 60], [3820, 4330, 88, 64], [4560, 4260, 80, 60], [3500, 4460, 78, 66]]
