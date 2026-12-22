@@ -113,6 +113,8 @@ def bake(name, refs, gpx):
         wet = np.minimum(wet, d)
     for line, w in C.get('stream', []):  # a creek the map does not have
         wet = np.minimum(wet, distance(even(line, 0), gx, gz) - (w + .9 * np.sin(gx * .31) * np.sin(gz * .23)))
+    for x, z, r in C.get('isles', []):  # a hump of roots and reeds in open water
+        wet = np.maximum(wet, np.minimum(1.6, (r - np.hypot(gx - x, gz - z) + wob * .25) * .8))
     marsh = wild & ~lake & (wet > -.4) & (dline > C.get('reed_gap', 3)) & ~poly(C.get('meadow', []))
     for deep, ps in C.get('beds', []):  # reeds the map leaves out, from the shore to so many metres into the water
         m = poly([ps]) & (wet > -deep) & (wet < 3.2) & (dline > 1.9)
@@ -176,7 +178,7 @@ def bake(name, refs, gpx):
             lay(distance(np.array(shape, float), gx, gz) - w[0] / 2, c)
         else:
             m = poly([shape])
-            lay(np.where(m, -nd.distance_transform_edt(m) + .5, nd.distance_transform_edt(~m) - .5), c)
+            lay(np.where(m, -1, 1) * distance(np.array([*shape, shape[0]], float), gx, gz), c)  # measured to the outline itself, so kerbs run smooth
     # Sand does not run on beside a sealed path.
     dpath = np.where((pave > -.8) & (pave < 2.4), np.maximum(dpath, 1.9), dpath)
     flat = smooth(1.2, -.4, pave)
