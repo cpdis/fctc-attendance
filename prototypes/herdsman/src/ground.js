@@ -79,7 +79,7 @@ function groundMaterial(tex) {
       float seal=0.,brown=0.;if(laid>0.){float c=floor(texelFetch(tKind,ivec2(mapUV(vP)*vec2(textureSize(tKind,0))),0).a*255./64.+.5),old=fract(texelFetch(tKind,ivec2(mapUV(vP)*vec2(textureSize(tKind,0))),0).a*255./32.),grain=mix(1.,.45+1.25*stone,near*.8+.1);vec3 q;
         // Sun and tyres take the black off asphalt, and the lake path is laid with red stone that has gone a dull brown. Sand and leaves gather along the sides.
         float line=abs(M.g-.5+(n2-.5)*.035+(T2.b-.47)*.05+(T.b-.47)*.012),crack=smoothstep(.0075,.0015,line)*smoothstep(.62,.80,M.r+n*.25)*near,side_=smoothstep(-.42,.0,pv+(n-.5)*.34+(n2-.5)*.2)*(.55+.45*stone);vec3 dust=dot(s0,vec3(.35,.45,.2))*vec3(1.10,.94,.70);
-        if(c<.5){q=mix(vec3(.128,.118,.101),vec3(.176,.163,.139),clamp(old*2.,0.,1.))*(.80+.40*big)*grain;q=mix(q,vec3(.034),crack*.7);q=mix(q,dust*.75,side_*.40);}
+        if(c<.5){q=mix(vec3(.128,.118,.101),vec3(.190,.188,.160),clamp(old*2.,0.,1.))*(.80+.40*big)*grain;q=mix(q,vec3(.034),crack*.7);q=mix(q,dust*.75,side_*.40);}
         else if(c<1.5){q=mix(vec3(.186,.106,.076),vec3(.252,.158,.117),clamp(big*1.3-.2+(n-.5)*.4,0.,1.))*grain;q=mix(q,vec3(.050,.034,.028),crack*.75);q=mix(q,dust*vec3(.80,.66,.55),side_*.55);brown=step(.1,old);q=mix(q,vec3(.112,.080,.068)*(.80+.34*big)*grain,brown);} // some streets are laid with red-brown bitumen
         else if(c<2.5)q=vec3(.40,.385,.35)*(.72+.2*n2+.3*big)*mix(1.,grain,.3);
         else if(c<3.5)q=vec3(.60,.55,.46)*(.8+.25*n2+.2*n);

@@ -61,10 +61,10 @@ PLACE = dict(
     centre=(-950, -575), run=(None, 262), wide=1.4, green=.34, bumps=.5, rise=(4.5, 3, 70), mix=(.12, .62),
     straw=.35, mist=.35, sun=(103.3, -2.35), drawn_roads=True, kerb=.1, props=dict(north=NORTH, south=SOUTH, pearson=PEARSON, lights=LIGHTS, sand=SANDPIT, verges=VERGES, west=WEST, east=EAST, split=SPLIT, bed=BED),
     long=(0, .7), gold=.35, shrub=[(.10, SHORE, 3)] + [(m, SHORE[a:b], w) for a, b, m, w in ((2, 4, .5, 2.6), (5, 7, .7, 3), (9, 12, .5, 3), (14, 16, .8, 3.4), (17, 21, .45, 3), (22, 26, .7, 3.6))],
-    signs=[(112, -1), (206, 1), (262, 1), (330, 1)],
+    signs=[(115, -1), (209, 1), (265, 1), (333, 1)],
     # The shed and its neighbour across the lane are modelled one by one in src/sets/filament.js: wall height, then outline.
     own=[(4.2, [(-929.9, -801.5), (-929.9, -849.4), (-955.3, -848.9), (-954.2, -744.4), (-943.1, -744.4), (-943.1, -801)]),
-         (4.8, [(-887.8, -818.1), (-911.7, -817.6), (-911.7, -800.5), (-939, -800), (-938.5, -755), (-925.3, -755), (-925.8, -772.2), (-921.8, -772.2),
+         (5.7, [(-887.8, -818.1), (-911.7, -817.6), (-911.7, -800.5), (-939, -800), (-938.5, -755), (-925.3, -755), (-925.8, -772.2), (-921.8, -772.2),
           (-921.8, -767.7), (-912.7, -767.7), (-912.2, -765.1), (-894.9, -765.1), (-894.9, -767.7), (-887.3, -768.2)])],
     pave=[
         (BARK, MEDIAN),
@@ -80,6 +80,9 @@ PLACE = dict(
                    (-833.2, -664), (-839.8, -664), (-842.4, -640), (-849, -628), (-861.4, -625.6)]),
         (SAND, SANDPIT),
     ],
+    # Nothing is sown in the shed, on the lane or on the roads. The islands in them keep their grass.
+    grass=[(0, [beside(PEARSON, 4.1) + beside(PEARSON, -4.1)[::-1], WEST + EAST + [(-925, -728), (-937, -724), (-951, -717)],
+                [(-966, -755), (-920.6, -755), (-920.6, -731), (-937, -726.4), (-954, -717), (-966, -710)]]), (1, VERGES + [BED, SPLIT]), (0, [[(-955.4, -850), (-887, -850), (-887, -755), (-938.6, -755), (-939.2, -736.5), (-955.4, -738)]])],
     islands=VERGES + [BED, SPLIT, [(-938.3, -749.6), (-936.2, -749.6), (-936.2, -738.4), (-938.3, -737.2)]],
     plant=[(-921.3, -713.5, 7.6, ROUND)]
           # The gums down the middle of the drive.

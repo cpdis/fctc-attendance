@@ -13,7 +13,18 @@ const ORDER = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulde
 const parent = BONES.map(b => at[PARENT[b]] ?? -1)
 const NEXT = {LeftUpLeg: 'LeftLeg', LeftLeg: 'LeftFoot', RightUpLeg: 'RightLeg', RightLeg: 'RightFoot', LeftArm: 'LeftForeArm', LeftForeArm: 'LeftHand', RightArm: 'RightForeArm', RightForeArm: 'RightHand'}
 
-export function geometry(name) {
+/** Where a body has its head, and its left wrist with the way from there to the elbow. */
+export const marks = name => { const j = meta.people[name].joints, h = V(...j[at.LeftHand]); return {head: V(...j[at.Head]), wrist: h, along: V(...j[at.LeftForeArm]).sub(h).normalize()} }
+/** One body with the hair of another, moved and sized to sit on its head. Brows stay its own. */
+function mane(g, name, from) {
+  const h = geometry(from), a = marks(name).head, b = marks(from).head, k = meta.people[name].height / meta.people[from].height, n = g.attributes.position.count, own = q => { const T = q.attributes.tone.array, U = q.attributes.uv.array; return i => T[i * 2] === 5 && U[i * 2] / 65535 >= .4 }
+  const out = new THREE.BufferGeometry(), part = (q, keep) => { const I = q.index.array, f = own(q), r = []; for (let i = 0; i < I.length; i += 3) if (f(I[i]) === keep) r.push(I[i], I[i + 1], I[i + 2]); return r }
+  for (const key of Object.keys(g.attributes)) { const p = g.attributes[key], q = h.attributes[key], arr = new p.array.constructor(p.array.length + q.array.length); arr.set(p.array); arr.set(q.array, p.array.length); out.setAttribute(key, new THREE.BufferAttribute(arr, p.itemSize, p.normalized)) }
+  const P = out.attributes.position.array; for (let i = n; i < P.length / 3; i++) for (const [j, c] of ['x', 'y', 'z'].entries()) P[i * 3 + j] = ((P[i * 3 + j] / 1e4 - b[c]) * k + a[c]) * 1e4
+  out.setIndex([...part(g, false), ...part(h, true).map(i => i + n)]); return out
+}
+export function geometry(name, hair) {
+  if (hair && hair !== name) return mane(geometry(name), name, hair)
   const p = meta.people[name], n = p.verts, g = new THREE.BufferGeometry(), a = (k, T, size, norm) => g.setAttribute(k[0], new THREE.BufferAttribute(new T(buf, O + p[k[1]], n * size), size, norm))
   a(['position', 'position'], Int16Array, 3); a(['normal', 'normal'], Int8Array, 4, true); a(['uv', 'uv'], Uint16Array, 2, true); a(['bone', 'bone'], Uint8Array, 4); a(['weight', 'weight'], Uint8Array, 4, true); a(['tone', 'tone'], Uint8Array, 2)
   if (TAIL[name]) { // hair behind the band hangs from it

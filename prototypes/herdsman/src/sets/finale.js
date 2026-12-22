@@ -4,7 +4,7 @@ import * as W from '../world.js'
 import {flatDepth} from '../bridge.js'
 import {material} from '../light.js'
 import {NB, Rig, at as bone, geometry as body} from '../people.js'
-import {LOOK, LOOKS, MATE, runnerMaterial} from '../runners.js'
+import {LOOKS, MATE, runnerMaterial, wear} from '../runners.js'
 import {Solid, solidMaterial} from '../solid.js'
 
 const {clamp, lerp, noise, smooth} = W, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), Z = V(0, 0, 1), Y = V(0, 1, 0)
@@ -22,7 +22,7 @@ class Person {
     this.mesh = new THREE.Mesh(g, this.material); this.mesh.frustumCulled = false; here.add(this.mesh); this.p = V(); this.yaw = 0; this.seed = Math.random() * 0 + here.children.length * .37
     if (!arms) this.blot = under(here, .78, .66)
   }
-  wear(look) { this.material.uniforms.tint.value = LOOK(look) }
+  wear(look) { wear(this.mesh, look) }
   show(on) { this.mesh.visible = on; if (this.blot) this.blot.visible = on }
   /** Bends one arm so the wrist reaches a point in the figure's own frame. `pole` is the way the elbow points, `w` how much of it to do, `roll` turns the hand about the forearm. */
   reach(side, to, pole, w = 1, roll = 0) {
@@ -70,11 +70,11 @@ function keg(S, x, y, z) {
 
 // Those who got here first. Each has a place round the crates (left of whoever stands there, then out in front), and a way of holding a glass.
 const GUESTS = [
-  {look: {...LOOKS[0], top: [.62, .10, .18], trim: [.05, .052, .058], shorts: [.05, .052, .06], hair: [.42, .30, .17], style: {}}, at: [1.55, .62], hold: 'Right', high: 1.12},
-  {look: {...LOOKS[1], top: [.05, .052, .058], trim: [.62, .10, .18], shorts: [.10, .12, .17], hair: [.085, .06, .045], skin: [.72, .60, .50], style: {}}, at: [-1.55, 1.30], hold: 'Left', high: 1.22},
-  {look: {...LOOKS[2], top: [.30, .34, .40], trim: [.05, .05, .055], hair: [.30, .29, .28], style: {}}, at: [1.6, 1.85], hold: 'Left', high: 1.06},
-  {look: {...LOOKS[1], top: [.70, .69, .66], trim: [.62, .10, .18], shorts: [.035, .038, .05], hair: [.50, .36, .20], style: {}}, at: [-1.02, -1.40], hold: 'Right', high: 1.16},
-  {look: {...LOOKS[0], top: [.05, .052, .058], trim: [.62, .10, .18], hair: [.05, .04, .035], skin: [.52, .38, .29], style: {}}, at: [-1.38, .12], hold: 'Right', high: 1.13}
+  {look: {...LOOKS[0], top: [.62, .10, .18], trim: [.05, .052, .058], shorts: [.05, .052, .06], hair: [.42, .30, .17], style: {}}, at: [1.38, 1.15], hold: 'Right', high: 1.12},
+  {look: {...LOOKS[1], top: [.05, .052, .058], trim: [.62, .10, .18], shorts: [.10, .12, .17], hair: [.085, .06, .045], skin: [.72, .60, .50], style: {}}, at: [-1.5, 1.85], hold: 'Left', high: 1.22},
+  {look: {...LOOKS[2], top: [.30, .34, .40], trim: [.05, .05, .055], hair: [.30, .29, .28], style: {}}, at: [1.95, -.35], hold: 'Left', high: 1.06},
+  {look: {...LOOKS[1], top: [.70, .69, .66], trim: [.62, .10, .18], shorts: [.035, .038, .05], hair: [.50, .36, .20], style: {}}, at: [.12, -3.35], hold: 'Right', high: 1.16},
+  {look: {...LOOKS[0], top: [.05, .052, .058], trim: [.62, .10, .18], hair: [.05, .04, .035], skin: [.52, .38, .29], style: {}}, at: [.75, -5.0], hold: 'Right', high: 1.13}
 ]
 // The two who can be on the crates. A name always gets the same one, so no names are needed here; a look from runners.js works too.
 const HOSTS = [{...MATE, top: [.62, .10, .18], trim: [.05, .052, .058], shorts: [.055, .07, .11], hair: [.36, .26, .16]}, MATE], hosted = who => typeof who === 'object' && who ? {...MATE, ...who} : HOSTS[who ? [...String(who)].reduce((a, c) => a + c.codePointAt(0), 0) % 2 : 1]
@@ -83,15 +83,15 @@ export default function finale({here, shade, tex, mirror, lane}) {
   const {crates: C, facing} = lane, f = V(Math.sin(facing), 0, Math.cos(facing)), left = V().crossVectors(Y, f), yaw = Math.atan2(f.x, f.z), ground = (x, z) => W.floor(x, z)
   // Everything below is said from the crates: `a` to the left of whoever stands on them, `b` out in front.
   const spot = (a, b, y = 0) => { const x = C.x + left.x * a + f.x * b, z = C.z + left.z * a + f.z * b; return V(x, ground(x, z) + y, z) }, toward = (p, q) => Math.atan2(q.x - p.x, q.z - p.z), local = (p, e, out = V()) => out.copy(e).sub(p.p).applyAxisAngle(Y, -p.yaw)
-  const S = new Solid(), put = (a, b, y, turn, colour) => crate(S, new THREE.Matrix4().makeRotationY(yaw + turn).setPosition(spot(a, b, y)), colour), BLUE = [.045, .10, .26], BLACK = [.030, .031, .034], RED = [.33, .045, .04], GREEN = [.03, .15, .075]
-  put(.172, 0, 0, .03, BLUE); put(-.172, .01, 0, -.02, BLACK); put(1.02, -.12, 0, .4, RED); put(1.02, -.10, CRATE, .22, BLUE); put(-1.78, .70, 0, -.5, GREEN); put(1.72, -.55, 0, .25, BLACK)
+  const S = new Solid(), put = (a, b, y, turn, colour) => crate(S, new THREE.Matrix4().makeRotationY(yaw + turn).setPosition(spot(a, b, y)), colour), RED = [.34, .034, .023], WORN = [.29, .042, .032]
+  put(.172, 0, 0, .03, RED); put(-.172, .01, 0, -.02, WORN); put(1.02, -.12, 0, .4, WORN); put(1.02, -.10, CRATE, .22, RED); put(-1.40, .55, 0, -.5, RED); put(.62, -2.62, 0, .25, RED); put(.60, -2.60, CRATE, .05, WORN)
   const at = spot(1.02, -.10, CRATE * 2); keg(S, at.x, at.y, at.z)
   const things = new THREE.Mesh(S.geometry(), solidMaterial(.28)); things.layers.enable(mirror); here.add(things); shade.add(new THREE.Mesh(things.geometry, flatDepth()))
   // Soft shade where the crates meet the ground.
-  for (const [a, b, w, d] of [[0, 0, 1.12, .78], [1.02, -.11, .74, .74], [-1.78, .70, .74, .74], [1.72, -.55, .72, .72]]) { const m = under(here, w, d); m.position.copy(spot(a, b, .03)); m.rotation.y = yaw }
+  for (const [a, b, w, d] of [[0, 0, 1.12, .78], [1.02, -.11, .74, .74], [-1.40, .55, .74, .74], [.62, -2.62, .72, .72]]) { const m = under(here, w, d); m.position.copy(spot(a, b, .03)); m.rotation.y = yaw }
   const glass = cup(), shine = solidMaterial(.7), cups = [], serve = () => { const m = new THREE.Mesh(glass, shine); here.add(m); cups.push(m); return m }
   // His own glass waits beside him while he talks, and a full one stands ready for you.
-  serve().position.copy(spot(-1.80, .74, CRATE)); serve().position.copy(spot(-1.72, .64, CRATE)); serve().position.copy(spot(1.13, .02, CRATE * 2))
+  serve().position.copy(spot(-1.42, .59, CRATE)); serve().position.copy(spot(-1.34, .49, CRATE)); serve().position.copy(spot(1.13, .02, CRATE * 2))
 
   const crew = GUESTS.map(g => { const p = new Person(g.look, tex, here); p.p.copy(spot(...g.at)); p.g = g; p.cup = serve(); p.turn = p.yaw = toward(p.p, spot(0, .4)); return p }), host = new Person(MATE, tex, here), me = new Person({...LOOKS[0], style: {}}, tex, here, {arms: true}); me.show(false)
   let k = 0, time = 0, near = false
@@ -100,10 +100,10 @@ export default function finale({here, shade, tex, mirror, lane}) {
   /** Where you are and what you look at. k runs from 0 to 1 over SECONDS. */
   function view(q = k) {
     const s = (a, b) => smooth(a, b, q), close = s(.18, .43), back = s(.70, .88), hug = close * (1 - back), t = time
-    // On a tall phone the view is narrow, so it stays closer to his head.
+    // On a tall phone the view is narrow, so it stays closer to his head. On a wide screen it is low, so it starts a little down, with the crates in it.
     // In: up to his shoulder, head to one side, with a little sway while it lasts. Out: a pace or two back, until everyone is in front of you.
     const a = -.20 * s(.16, .34) * (1 - back) + back * .22 + hug * Math.sin(t * 1.3) * .012, b = lerp(3.3, .92 + arms + .02, close) + back * 1.95, y = lerp(1.64, 1.615, hug) + Math.sin(q * 62) * .012 * close * (1 - close) * 4
-    const face = spot(0, lerp(.02, .92, s(.08, .30)), lerp(1.62 + CRATE, 1.60, s(.06, .28))), over = spot(lerp(-.46, -.66, clamp((innerWidth / innerHeight - .5) / 1.2)), -1.1, 1.44), all = spot(0, .5, 1.36), turn = s(.23, .37) * (1 - s(.69, .82))
+    const face = spot(0, lerp(.02, .92, s(.08, .30)), lerp(innerWidth > innerHeight ? 1.50 : 1.62 + CRATE, 1.60, s(.06, .28))), over = spot(lerp(-.46, -.66, clamp((innerWidth / innerHeight - .5) / 1.2)), -1.1, 1.44), all = spot(0, .5, 1.36), turn = s(.23, .37) * (1 - s(.69, .82))
     return {p: spot(a, b, y), look: face.lerp(over, turn).lerp(all, s(.76, .95)), roll: -.07 * hug}
   }
   const OUT = side => V(side * .9, -.55, -.15), LOW = side => V(side * .35, -1, -.25), tmp = V(), hand = (p, side, m, tilt = 0) => { p.grip(side, tmp); m.position.set(tmp.x, tmp.y - .030, tmp.z); m.rotation.set(0, 0, 0); if (tilt > .01) m.rotateOnWorldAxis(V(Math.cos(p.yaw), 0, -Math.sin(p.yaw)), -tilt) }

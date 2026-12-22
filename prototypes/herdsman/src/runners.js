@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import {clamp, data, floor, lerp, smooth, trail} from './world.js'
 import {material, OUT} from './light.js'
-import {NB, Rig, at as bone, geometry} from './people.js'
+import {NB, Rig, at as bone, geometry, marks} from './people.js'
 import {Branches} from './branches.js'
 
 // Each has their own way of running (see STYLE in people.js), and `pace` is how quick their steps are.
@@ -17,15 +17,27 @@ export const LOOKS = [
 // The one who talks to you runs a few strides ahead, to the side, and turns round to wait when you stop.
 export const MATE = {body: 'lead', style: {}, pace: 1, top: BLACK, trim: PINK, shorts: [.030, .033, .042], shoes: [1.2, .95, .85], hair: [.20, .13, .085], socks: [.10, .10, .11]}
 
-export const runnerMaterial = (bones, look, tex) => material({uniforms: {bones: {value: bones}, tint: {value: LOOK(look)}, sheet: {value: tex.people}}, side: THREE.DoubleSide, alphaToCoverage: true,
-  vertex: /* glsl */`in vec4 bone,weight;in vec2 tone;uniform mat4 bones[${NB}];uniform float tint[21];out vec3 vP,vN,vC,vD;out vec2 vUv,vK;
+/** What only some wear: a short beard, grey in the hair and a strap round the left wrist. Where they go is measured from the resting body. */
+const extras = look => { const m = marks(look.body); return {beard: new THREE.Vector4(...look.beard ?? [0, 0, 0], look.beard ? 1 : 0), strap: new THREE.Vector4(...look.watch ?? [0, 0, 0], look.watch ? 1 : 0), grey: look.grey ?? 0, plain: look.plain ? 1 : 0, headAt: m.head, wrist: m.wrist, along: m.along} }
+/** Puts another look on a figure of the same body. */
+export function wear(mesh, look) { const u = mesh.material.uniforms; u.tint.value = LOOK(look); for (const [k, v] of Object.entries(extras(look))) u[k].value = v; if ((mesh.hair ?? look.body) !== (look.mane ?? look.body)) mesh.geometry = geometry(look.body, look.mane); mesh.hair = look.mane ?? look.body }
+export const runnerMaterial = (bones, look, tex) => material({uniforms: {bones: {value: bones}, tint: {value: LOOK(look)}, sheet: {value: tex.people}, ...Object.fromEntries(Object.entries(extras(look)).map(([k, value]) => [k, {value}]))}, side: THREE.DoubleSide, alphaToCoverage: true,
+  vertex: /* glsl */`in vec4 bone,weight;in vec2 tone;uniform mat4 bones[${NB}];uniform float tint[21];out vec3 vP,vN,vC,vD,vR;out vec2 vUv,vK;
   void main(){mat4 m=bones[int(bone.x)]*weight.x+bones[int(bone.y)]*weight.y+bones[int(bone.z)]*weight.z+bones[int(bone.w)]*weight.w;
-    vP=(m*vec4(position*1e-4,1.)).xyz;vN=mat3(m)*normal;int k=int(tone.x+.5);vC=vec3(tint[k*3],tint[k*3+1],tint[k*3+2]);vD=vec3(tint[6],tint[7],tint[8]);vK=vec2(tone.x,tone.y/255.);vUv=uv;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-  fragment: /* glsl */`in vec3 vP,vN,vC,vD;in vec2 vUv,vK;uniform sampler2D sheet;
+    vP=(m*vec4(position*1e-4,1.)).xyz;vN=mat3(m)*normal;int k=int(tone.x+.5);vC=vec3(tint[k*3],tint[k*3+1],tint[k*3+2]);vD=k==4?vec3(tint[18],tint[19],tint[20]):vec3(tint[6],tint[7],tint[8]);vK=vec2(tone.x,tone.y/255.);vUv=uv;vR=position*1e-4;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+  fragment: /* glsl */`in vec3 vP,vN,vC,vD,vR;in vec2 vUv,vK;uniform sampler2D sheet;uniform vec4 beard,strap;uniform float grey,plain;uniform vec3 headAt,wrist,along;
   void main(){if(vP.y<clipY)discard;vec4 t=texture(sheet,vUv);float a=1.;vec3 c=t.rgb*t.rgb;bool hair=abs(vK.x-5.)<.5,top=abs(vK.x-1.)<.5;
     if(hair){bool brow=vUv.x<.4;a=brow?smoothstep(.05,.75,t.a):clamp((t.a-.35)/max(fwidth(t.a),.05)+.5,0.,1.);if(a<.1)discard;if(brow)c*=2.6;}
-    c*=top?mix(vD,vC,t.a):vC;vec3 n=normalize(vN)*(gl_FrontFacing?1.:-1.);
-    vec3 col=shade(c,n,vP,vK.y,vK.x<.5?.10:0.,hair?.28:vK.x<.5?.12:.05);${OUT}outColor.a=a;}`})
+    if(top&&plain>0.)c=max(c,vec3(.40)*plain);c*=top?mix(vD,vC,t.a):abs(vK.x-4.)<.5?mix(vC,vD,smoothstep(.108,.113,vR.y)):vC; // the sock is part of the shoe's own mesh
+    float gloss=hair?.28:vK.x<.5?.12:.05;
+    if(hair&&grey>0.){float strand=vnoise(vec2(vR.x*420.+vR.z*330.,vR.y*46.+vR.z*60.))*.6+vnoise(vec2(vR.z*510.-vR.x*260.,vR.y*70.))*.4;strand=mix(strand,.53,smoothstep(.25,.9,length(fwidth(vR))*420.));c=mix(c,vec3(.19,.178,.16)*(.3+1.1*t.r),grey*smoothstep(.42,.72,strand)*(.45+.55*smoothstep(.02,.075,abs(vR.x))));}
+    if(vK.x<.5&&beard.a>0.){ // a short beard: down from the ears along the jaw, round the mouth, and under the chin
+      vec3 r=vR-headAt;float s=abs(r.x)/.075,strand=mix(vnoise(vec2(r.x*900.+r.z*640.,r.y*260.))*.6+vnoise(vec2(r.z*980.-r.x*420.,r.y*330.))*.4,.55,smoothstep(.25,.9,length(fwidth(vR))*620.)),rough=(strand-.5)*.014,up=-.013-.024*smoothstep(.40,.68,s)+.085*smoothstep(.048,.020,r.z);
+      float m=smoothstep(up+.004,up-.005,r.y+rough)*smoothstep(-.012,.004,r.y+rough+mix(.050,.098,smoothstep(.010,.085,r.z)))*smoothstep(.004,.014,r.z+rough)*smoothstep(.72,1.15,length(vec2(r.x/.026,(r.y+.0365)/.0085)));
+      vec3 w=mix(beard.rgb,vec3(.23,.205,.175),grey*smoothstep(.40,.66,strand+.16*smoothstep(-.05,-.09,r.y)));c=mix(c,w*(.6+.8*strand),m*(.66+.30*smoothstep(.25,.6,strand)));gloss*=1.-.7*m;}
+    if(vK.x<.5&&strap.a>0.){vec3 r=vR-wrist;float l=dot(r,along);vec3 o=r-along*l;if(length(r)<.09){float d=dot(normalize(o),normalize(vec3(.8,.6,0.)-along*dot(vec3(.8,.6,0.),along))),w=mix(.0095,.0185,smoothstep(.72,.80,d));float m=smoothstep(w,w-.0015,abs(l-.030));c=mix(c,mix(strap.rgb,vec3(.012),smoothstep(.80,.84,d)*smoothstep(.0165,.0150,abs(l-.030))),m);gloss=mix(gloss,.6,m*smoothstep(.78,.84,d));}}
+    vec3 n=normalize(vN)*(gl_FrontFacing?1.:-1.);
+    vec3 col=shade(c,n,vP,vK.y,vK.x<.5?.10:0.,gloss);${OUT}outColor.a=a;}`})
 // Soft shade under the feet.
 const BLOT = {}, blot = () => material({transparent: true, depthWrite: false, vertex: 'out vec2 vUv;void main(){vUv=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragment: 'in vec2 vUv;void main(){float r=length(vUv)*2.;outColor=vec4(0.,0.,0.,.5*pow(max(0.,1.-r),1.5));}'})
 
@@ -89,6 +101,8 @@ export class Bunch {
     for (const {torch, mesh, rig, yaw: way} of this.list) if (torch) { if (dark && mesh.visible) torch.shine(LAMP.set(0, .115, .115).add(rig.rest[bone.Head]).applyMatrix4(rig.mats[bone.Head]), way, me); torch.see(dark && mesh.visible) }
     if (dark) this.torch.shine(me, Math.PI - yaw); this.torch.power.value = 0; this.torch.see(dark)
   }
+  /** Puts a look on whoever runs beside you. */
+  wear(look) { const r = this.list[3]; if (r) wear(r.mesh, {...MATE, ...look}) }
   /** Each of them picks a line past the branches of this stretch. */
   learn(limbs) { const b = new Branches(limbs); this.mine = b.line(0, 1.78); for (const r of this.list) r.way = b.line(r.lane, r.rig.tall) }
   /** They hold a gap ahead of you, slow down when you stop, and never vanish round every bend. Where there is a last scene, they race

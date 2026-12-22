@@ -14,6 +14,8 @@ export {club}
 
 /** Who is talking, and whether they are running with you or on the radio. */
 export const who = () => 'Pop', inPerson = false
+/** What somebody in the story wears, by the name they go by, in the terms of runners.js. The real ones are kept with the private words. */
+export const looks = {}
 
 export const NTH = {50: 'Fiftieth', 100: 'Hundredth', 150: 'Hundred and fiftieth', 200: 'Two hundredth'}
 const people = asides.people ?? {}

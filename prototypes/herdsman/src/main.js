@@ -11,7 +11,7 @@ import {clock, keep, km, lapAt, saved, seats, stop, stops, store} from './lap.js
 import {Card, Chart} from './map.js'
 import {drawBook, logbook, page} from './page.js'
 import {Sound} from './sound.js'
-import {afterBook, arrived, atSign, callOf, club, detour, finale as lastWords, inPerson, leftBook, nearSign, script, spotLine, spotted, who} from './story.js'
+import {afterBook, arrived, atSign, callOf, club, detour, finale as lastWords, inPerson, leftBook, looks, nearSign, script, spotLine, spotted, who} from './story.js'
 
 const face = (f, w, d) => `@font-face{font-family:"${f}";font-weight:${w};font-display:block;src:url(data:font/woff2;base64,${d}) format("woff2")}`
 document.head.append(Object.assign(document.createElement('style'), {textContent: face('National Park', 500, np500) + face('National Park', 700, np700) + face('Reenie Beanie', 400, hand) + css}))
@@ -71,12 +71,14 @@ const jump = s => black(() => { go(false); put(s) })
 
 /** What there was to spot. The crates get a word too, but they don't count. */
 const animals = () => { for (const t of world.targets) if (t.id !== 'crates') trip.animals[t.id] = t.name }
+/** Gives whoever runs with you, and whoever waits at the end, their own clothes. */
+const dressed = () => { const host = lastWords(me).who; run.finale?.dress?.(looks[host] ?? host); world.bunch.wear(looks[who(me)] ?? {}) }
 /** Puts up one stretch. Nothing of this shows: the map card is in front. */
 async function load(to) {
   loading = true; await world.show(to.id); at = to; $('skip').lastChild.textContent = next() ? 'to ' + next().short : 'to the end'
   junction = 0; if (side) { let best = 1e9; const [x, z] = side.at(0); for (let i = START; i < END; i++) { const p = trail.at(i), d = Math.hypot(p[0] - x, p[1] - z); if (d < best) { best = d; junction = i } } }
   animals()
-  run.finale = world.dress?.finale ?? null; world.bunch.home = run.finale?.at ?? 1e9; run.finale?.dress?.(lastWords(me).who); run.finale?.set?.(0); if (world.hide) drawBook(world.hide); sound.place(at.id); seat()
+  run.finale = world.dress?.finale ?? null; world.bunch.home = run.finale?.at ?? 1e9; dressed(); run.finale?.set?.(0); if (world.hide) drawBook(world.hide); sound.place(at.id); seat()
 }
 /** Paints everyone's name on the signs of this stretch. A sign with nobody on it is waiting for someone. */
 function seat() { world.signs.forEach((g, i) => { const p = plan.find(q => q.stop === at && q.i === i)?.person ?? null; if (g.person !== p) g.set(p) }) }
@@ -282,7 +284,7 @@ async function begin(p, was = null) {
   trip = fresh(); if (was) for (const k in trip) trip[k] = was[k] ?? trip[k]; radio.said.length = 0; hush(); radio.until = 1.2; run.ended = false; run.go = false; run.pace = was?.pace ?? run.pace; pace()
   const to = was ? stop(was.stop) : stops[0], s = was?.s ?? to.start
   if (!ready || at !== to) { if (!was) await travel(to, s, {from: lapAt(to, s)}); else await travel(to, s, {from: lapAt(to, s)}) }
-  else { seat(); animals(); run.finale?.dress?.(lastWords(me).who); run.finale?.set?.(0); put(s); blendFrom(1.4); $('title').classList.add('gone'); $('hud').hidden = false }
+  else { seat(); animals(); dressed(); run.finale?.set?.(0); put(s); blendFrom(1.4); $('title').classList.add('gone'); $('hud').hidden = false }
   go(false); hint('Press Run when you’re ready.', 0); canvas.focus({preventScroll: true})
 }
 on('start', () => begin(me, saved(me.name))); on('over', () => begin(me)); on('guest', () => { choose(null); begin(null) })

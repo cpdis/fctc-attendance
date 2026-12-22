@@ -48,7 +48,7 @@ Lamps are not here: a set hands them back as `lamps`: [{at: [x, y, z], col: [r, 
 """
 
 # From the warehouse door to the lake path, as it was drawn for this lap: down the lane, across Pearson Way, over Jon Sanders Drive.
-APPROACH = [(-942.5, -766), (-941.3, -760), (-940.9, -750), (-941, -740), (-940.4, -733), (-936.5, -725), (-930.4, -718.4), (-924.8, -711.2),
+APPROACH = [(-952.9, -759.7), (-949, -759.3), (-945.4, -758.2), (-943.1, -757.4), (-941.6, -756.6), (-940.8, -755.1), (-940.6, -752.8), (-940.8, -748), (-941, -740), (-940.4, -733), (-936.5, -725), (-930.4, -718.4), (-924.8, -711.2),
             (-921.2, -703.6), (-916.9, -697), (-910.9, -689.2), (-904, -681), (-898.5, -672.5), (-895, -663), (-892, -650), (-890.3, -638), (-890.8, -625),
             (-896, -613), (-902.6, -604)]
 # Where the approach meets the Cup track, and how far that is from the door.
