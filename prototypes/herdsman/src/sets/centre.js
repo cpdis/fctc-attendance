@@ -124,7 +124,7 @@ function hedge(forest, tex, here, shade, from, to, off) {
 function egretShape() {
   const W = [.78, .78, .74], K = [.022, .021, .02], body = new Solid(), neck = new Solid()
   body.loft([[0, .455, -.31, .012, .006], [0, .47, -.20, .055, .035], [0, .52, -.04, .088, .078], [0, .575, .10, .062, .062], [0, .61, .165, .034, .036]], 14, W); for (const s of [-1, 1]) { body.loft([[s * .035, .47, -.27, .012, .02], [s * .068, .52, -.10, .03, .07], [s * .06, .56, .06, .022, .05]], 9, W.map(v => v * .94)); body.loft([[s * .032, .50, -.02, .013, .013], [s * .034, .26, -.035, .0075, .0075], [s * .034, .245, -.035, .010, .010], [s * .034, .0, .0, .006, .006]], 6, K); body.loft([[s * .034, .004, -.03, .004, .004], [s * .034, .004, .075, .003, .003]], 5, K) }
-  neck.loft([[0, 0, 0, .034, .034], [0, .055, .045, .026, .027], [0, .125, .055, .020, .021], [0, .20, .02, .017, .018], [0, .265, -.012, .0155, .0165], [0, .325, .0, .0155, .016], [0, .365, .035, .020, .019], [0, .372, .075, .019, .0175], [0, .366, .105, .011, .011]], 11, W)
+  neck.loft([[0, 0, 0, .040, .040], [0, .055, .050, .031, .033], [0, .125, .062, .024, .026], [0, .20, .022, .020, .021], [0, .265, -.018, .018, .019], [0, .325, -.004, .017, .018], [0, .365, .035, .020, .019], [0, .372, .075, .019, .0175], [0, .366, .105, .011, .011]], 11, W)
   neck.loft([[0, .367, .098, .0095, .010], [0, .360, .150, .007, .0075], [0, .350, .225, .0018, .002]], 8, [.78, .46, .05]); for (const s of [-1, 1]) neck.ball(s * .017, .377, .083, .003, .004, .004, K, 4, 6)
   return [body.geometry(), neck.geometry()]
 }
@@ -138,12 +138,17 @@ function muskDuckShape() {
 }
 /** A tawny frogmouth by day: bolt upright, eyes shut, sure that it is a broken branch. */
 function frogmouthShape() {
-  const S = new Solid(), g = k => [.215 * k, .195 * k, .168 * k], R = random(5)
-  S.loft([[0, -.20, -.075, .026, .010, g(.7)], [0, -.10, -.062, .042, .022, g(1)], [0, -.01, -.03, .066, .050, g(.62)], [0, .07, 0, .082, .072, g(1.1)], [0, .15, .012, .086, .077, g(.72)], [0, .22, .012, .078, .072, g(1.15)], [0, .28, .014, .073, .070, g(.8)], [0, .335, .026, .070, .068, g(1.05)], [0, .375, .036, .052, .054, g(.7)], [0, .395, .042, .022, .028, g(.9)]], 14, g(1), {side: [1, 0, 0]})
+  const S = new Solid(), g = k => [.135 * k, .122 * k, .108 * k], R = random(5)
+  S.loft([[0, -.20, -.075, .026, .010, g(.7)], [0, -.10, -.062, .042, .022, g(1)], [0, -.01, -.03, .066, .050, g(.62)], [0, .07, 0, .082, .072, g(1.1)], [0, .15, .012, .086, .077, g(.72)], [0, .22, .012, .078, .072, g(1.15)], [0, .28, .016, .080, .074, g(.8)], [0, .335, .028, .082, .074, g(1.05)], [0, .378, .036, .060, .058, g(.7)], [0, .400, .042, .024, .030, g(.9)]], 14, g(1), {side: [1, 0, 0]})
   for (const s of [-1, 1]) S.loft([[s * .058, .24, -.005, .020, .040, g(.6)], [s * .076, .12, -.015, .022, .052, g(1.2)], [s * .062, -.02, -.045, .018, .036, g(.55)], [s * .03, -.13, -.07, .008, .014, g(.8)]], 9, g(.8), {side: [1, 0, 0]})
-  S.loft([[0, .335, .075, .050, .022, g(.62)], [0, .362, .112, .036, .016, g(.85)], [0, .385, .138, .012, .007, g(.5)]], 10, g(.7)); for (let i = 0; i < 9; i++) { const x = (i - 4) * .010; S.loft([[x, .368, .085, .0035, .003], [x * 1.7, .415 + R() * .022, .100 + R() * .02, .001, .001]], 4, g(.6 + R() * .9)) }
+  S.loft([[0, .325, .070, .062, .026, g(.62)], [0, .352, .118, .046, .019, g(.95)], [0, .380, .150, .014, .008, g(.5)]], 10, g(.7)); for (let i = 0; i < 9; i++) { const x = (i - 4) * .010; S.loft([[x, .368, .085, .0035, .003], [x * 1.7, .415 + R() * .022, .100 + R() * .02, .001, .001]], 4, g(.6 + R() * .9)) }
   for (const s of [-1, 1]) S.loft([[s * .030, .366, .079, .003, .002], [s * .052, .358, .060, .003, .002]], 5, g(.12)); return S.geometry()
 }
+/** Feathers that pass for bark: grey, with dark streaks running down and pale flecks between them. */
+const barky = () => solidMaterial(.03, {
+  vertex: 'in vec3 tone;out vec3 vP,vN,vC,vO;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=mat3(modelMatrix)*normal;vC=tone;vO=position;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
+  fragment: `in vec3 vP,vN,vC,vO;void main(){float a=atan(vO.x,vO.z)*1.9,s=texture(tNoise,vec2(a*1.6+vO.y*.6,vO.y*1.1)).b,f=texture(tNoise,vec2(a*3.1,vO.y*5.)).g;vec3 c=vC*mix(.38,1.35,smoothstep(.30,.62,s))*(.75+.5*f);c=mix(c,vec3(.36,.34,.31),smoothstep(.68,.82,f)*.55);vec3 col=shade(c,normalize(vN),vP,1.,0.,.03);${OUT}}`
+})
 /** A thick, nearly level limb a few metres from the way round, at a height where you can see what sits on it. */
 function perch(forest) {
   let best = null, score = 1e9; const P = Array.from({length: 110}, (_, i) => side.at(i))
@@ -159,12 +164,12 @@ function perch(forest) {
   }
   return best
 }
-/** Standing water beside the boards with no trunk in the way. */
+/** Shallow water beside the boards, with nothing between it and you while you come up to it. */
 function shallows(from, to) {
-  let best = null, score = 1e9; const list = trees()
-  for (let s = from; s < to; s++) { const [x, z] = side.at(s), h = side.heading(s); for (const e of [-1, 1]) for (let d = 3; d < 7.5; d += .5) {
-    const X = x + Math.cos(h) * d * e, Z = z + Math.sin(h) * d * e, w = wet(X, Z); if (w > -.35 || w < -3) continue; let near = 9; for (const t of list) near = Math.min(near, Math.hypot(t.x - X, t.z - Z)); if (near < 1.1) continue
-    const k = Math.abs(d - 4.6) + Math.max(0, 2.2 - near) + Math.abs(w + 1.1) * .5; if (k < score) { score = k; best = {p: V(X, 0, Z), turn: Math.atan2(x - X, z - Z), s} } } }
+  let best = null, score = 1e9; const list = trees().filter(t => Math.abs(t.x - 50) < 60 && t.z < -30), clear = (a, b, c, d) => { let k = 0; const l = Math.hypot(c - a, d - b); for (const t of list) { const u = Math.min(1, Math.max(0, ((t.x - a) * (c - a) + (t.z - b) * (d - b)) / l / l)); k += smooth(.5 + t.h * .24, .4, Math.hypot(t.x - a - (c - a) * u, t.z - b - (d - b) * u)) } return k }
+  for (let s = from; s < to; s++) { const [x, z] = side.at(s), h = side.heading(s); for (const e of [-1, 1]) for (let d = 3.5; d < 8; d += .5) {
+    const X = x + Math.cos(h) * d * e, Z = z + Math.sin(h) * d * e, w = wet(X, Z); if (w > -.3 || w < -5) continue
+    const k = Math.abs(d - 4.8) * .5 + Math.abs(w + 1.1) * .4 + [-9, -5, 0].reduce((q, b) => q + clear(...side.at(s + b), X, Z), 0) * 2; if (k < score) { score = k; best = {p: V(X, 0, Z), turn: Math.atan2(x - X, z - Z), s} } } }
   return best
 }
 
@@ -174,7 +179,7 @@ export default function dress({here, shade, tex, forest, mirror}) {
   const frame = (x, z, turn = 0, y = null) => { const [X, Z] = w(x, z), c = Math.cos(turn * rad), s = Math.sin(turn * rad), g = y ?? height(X, Z); return (a, h, b) => [X + a * c - b * s, g + h, Z + a * s + b * c] }
   const add = (g, m, cast = true, seen = true) => { const o = new THREE.Mesh(g, m); if (seen) o.layers.enable(mirror); here.add(o); if (cast) shade.add(new THREE.Mesh(g, flatDepth())); return o }
   // Timber that stands in water is cut off at the surface when the water is what is looking.
-  const wood = tint => { const m = timberMaterial(tex, tint); m.fragmentShader = m.fragmentShader.replace('void main(){', 'void main(){if(vP.y<clipY)discard;'); return m }
+  const wood = tint => { const m = timberMaterial(tex, tint); m.uniforms.clipY = {value: 0}; m.fragmentShader = m.fragmentShader.replace('void main(){', 'void main(){if(vP.y<clipY)discard;'); return m }
 
   // ------------------------------------------------ the boardwalk
   const T = new Timber(), [walk, spur] = decks.filter(d => d.kind === 'boards'), P = walk.points, half = walk.width / 2, J = P.findIndex(p => Math.hypot(p[0] - spur.points[0][0], p[1] - spur.points[0][1]) < .1)
@@ -264,13 +269,13 @@ export default function dress({here, shade, tex, forest, mirror}) {
   const weed = new THREE.PlaneGeometry(150, 125, 1, 1); weed.rotateX(-Math.PI / 2); const W = add(weed, weedMaterial(), false, false); W.position.set(85, .012, -98)
 
   // ------------------------------------------------ things to spot
-  const feather = solidMaterial(.1, {}), targets = []
-  const [eb, en] = egretShape(), wade = shallows(131, 152) ?? {p: V(40, 0, -80), turn: 0}, egret = new THREE.Group(), neck = new THREE.Mesh(en, feather); egret.add(new THREE.Mesh(eb, feather), neck); neck.position.set(0, .595, .15); egret.position.copy(wade.p).setY(-.10); for (const m of egret.children) m.layers.enable(mirror); here.add(egret)
+  const float = {uniforms: {clipY: {value: 0}}}, feather = solidMaterial(.1, float), targets = []
+  const [eb, en] = egretShape(), wade = shallows(222, side.length - 6) ?? {p: V(40, 0, -80), turn: 0}, egret = new THREE.Group(), neck = new THREE.Mesh(en, feather); egret.add(new THREE.Mesh(eb, feather), neck); neck.position.set(0, .595, .15); egret.position.copy(wade.p).setY(-.10); for (const m of egret.children) m.layers.enable(mirror); here.add(egret)
   targets.push({id: 'egret', name: 'Great egret', at: () => egret.position.clone().setY(.6), range: 16, live: () => true})
-  const duck = new THREE.Mesh(muskDuckShape(), solidMaterial(.3)); duck.layers.enable(mirror); here.add(duck); let under = false
+  const duck = new THREE.Mesh(muskDuckShape(), solidMaterial(.2, float)); duck.layers.enable(mirror); here.add(duck); let under = false
   targets.push({id: 'muskduck', name: 'Musk duck', at: () => duck.position, range: 26, live: () => !under})
   const roost = perch(forest); if (roost) {
-    const bird = new THREE.Mesh(frogmouthShape(), solidMaterial(.03)); bird.position.copy(roost.p); bird.rotation.set(-.10, roost.turn, .06, 'YXZ'); bird.scale.setScalar(1.12); here.add(bird)
+    const bird = new THREE.Mesh(frogmouthShape(), barky()); bird.position.copy(roost.p); bird.rotation.set(-.10, roost.turn, .06, 'YXZ'); bird.scale.setScalar(1.12); here.add(bird)
     const eyes = new Solid(); for (const s of [-1, 1]) eyes.ball(s * .044, .362, .072, .010, .007, .008, [.85, .42, .04], 5, 8).ball(s * .046, .362, .078, .0045, .0055, .004, [.01, .01, .01], 4, 6); const eye = new THREE.Mesh(eyes.geometry(), solidMaterial(.7)); bird.add(eye); dress.eye = eye
     targets.push({id: 'frogmouth', name: 'Tawny frogmouth', at: () => roost.p, range: 11, live: () => true})
   }
@@ -281,8 +286,8 @@ export default function dress({here, shade, tex, forest, mirror}) {
       // The egret hunts with its neck out, and stands tall when somebody comes close.
       const d = from.distanceTo(egret.position), k = 1 - Math.exp(-dt * 2.2); alert += (smooth(8, 4.5, d) - alert) * k; const hunt = smooth(.1, .5, Math.sin(t * .23)) * (1 - alert); neck.rotation.set(.12 + hunt * .62 - alert * .10, Math.sin(t * .31) * .35 * (1 - hunt), 0); neck.scale.setScalar(1).y = 1 + alert * .16 - hunt * .05; egret.rotation.y = wade.turn + 1.1 + Math.sin(t * .05) * .3
       // The musk duck idles round the open pool. It slips under without a splash and comes up somewhere else.
-      const c = t % 34, dive = smooth(20, 21.2, c) - smooth(27, 28, c), a = t * .055 + Math.floor((t + 10) / 34) * 1.9, x = 76 + Math.cos(a) * 5.2, z = -133.2 + Math.sin(a) * 2.4; under = dive > .5
-      duck.position.set(x, -.018 + Math.sin(t * 1.7) * .005 - dive * .42, z); duck.rotation.set(dive * .8, Math.atan2(-Math.sin(a) * 5.2, Math.cos(a) * 2.4), 0, 'YXZ'); duck.visible = dive < .98
+      const c = t % 34, dive = smooth(20, 21.2, c) - smooth(27, 28, c), a = t * .055 + Math.floor((t + 10) / 34) * 1.9, x = 71.2 + Math.cos(a) * 4.6, z = -131.4 + Math.sin(a) * 2.1; under = dive > .5
+      duck.position.set(x, -.018 + Math.sin(t * 1.7) * .005 - dive * .42, z); duck.rotation.set(dive * .8, Math.atan2(-Math.sin(a) * 4.6, Math.cos(a) * 2.1), 0, 'YXZ'); duck.visible = dive < .98
       if (dress.eye && roost) { const n = from.distanceTo(roost.p); lid += (smooth(7, 4.5, n) * smooth(.35, .5, noise(t * .4, 2)) - lid) * (1 - Math.exp(-dt * 5)); dress.eye.scale.set(1, 1, 1); dress.eye.visible = lid > .06; dress.eye.scale.y = Math.max(.05, lid); dress.eye.position.y = .362 * (1 - dress.eye.scale.y) }
     }
   }
