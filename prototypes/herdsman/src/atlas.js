@@ -70,7 +70,8 @@ export function atlas(size = 1024) {
     for (let y = top; y <= foot; y += 2) { const b = Math.min(BANDS - 1, Math.floor((y - top) / (foot - top + 1) * BANDS)); for (let x = 0; x < size; x += 2) if (solid(x, y)) { lo[b] = Math.min(lo[b], x); hi[b] = Math.max(hi[b], x) } }
     return Array.from({length: BANDS + 1}, (_, i) => { const a = Math.max(0, i - 1), b = Math.min(BANDS - 1, i), P = .012; return {v: Math.min(.996, Math.max(.004, (top + (foot - top) * i / BANDS) / size + (i ? i === BANDS ? P : 0 : -P))), a: Math.max(.006, Math.min(lo[a], lo[b]) / size - P), b: Math.min(.994, Math.max(hi[a], hi[b]) / size + P)} })
   })
-  // A small closed patch of leaves in a corner that no spray reaches, for the inside of dense crowns.
+  // A small closed patch of leaves in a corner, for the inside of dense crowns. The cards are cut clear of it, or it would show on them as a dark tile.
+  cut[0][BANDS].a = Math.max(cut[0][BANDS].a, .15)
   const P = Math.round(size * .085), y0 = size - P - 4; { let s = [0, 0, 0], w = 0; for (let y = 0; y < size; y += 5) for (let x = 0; x < size; x += 5) { const k = (y * n + x) * 4; if (d[k + 3] > 200) { for (let i = 0; i < 3; i++) s[i] += d[k + i]; w++ } } for (let y = -6; y < P + 4; y++) for (let x = 0; x < P + 10; x++) { const k = ((y + y0) * n + x) * 4, f = .75 + .9 * noise(x * .22, y * .22) * noise(x * .07 + 5, y * .07); for (let i = 0; i < 3; i++) d[k + i] = Math.min(255, s[i] / w * f); d[k + 3] = 255 } }
   const t = new THREE.DataTexture(new Uint8Array(d.buffer), n, n, THREE.RGBAFormat); t.userData.cut = cut; t.userData.solid = [6 / n, (y0 + 2) / n, (P - 4) / n]
   t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true

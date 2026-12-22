@@ -23,17 +23,18 @@ void place(vec3 p,vec3 n,float sway){
 }`
 export const barkMaterial = (map, normal, tint, sat = 1, gloss = .05, distant = false) => material({
   uniforms: {map: {value: map}, nmap: {value: normal}, tint: {value: new THREE.Vector3(...tint)}, sat: {value: sat}}, side: THREE.DoubleSide, alphaToCoverage: distant, lit: true,
-  vertex: `${PLACE}\n${CORNER}${distant ? 'out float vA;' : 'out float vNear,vSoft;'}void main(){float d=away();
-    ${distant ? // Twigs thinner than a pixel fade instead of glittering, and the whole tree slims away behind its own picture.
+  vertex: `${PLACE}\n${CORNER}${distant ? 'out float vA;' : 'out float vNear;'}void main(){float d=away();
+    ${distant ? // Both sets of limbs look up the sun at every dot, so a trunk is lit the same before and after one takes over from the other.
+      // Twigs thinner than a pixel fade instead of glittering, and the whole tree slims away behind its own picture.
       'float r=rad*(1.-smoothstep(FLAT.z,FLAT.w,d)),w=max(r,d*pix*.55/iB.x);vA=clamp(r/w,0.,1.);place(position+normal*(w-rad),normal,.4);' : 'vNear=smoothstep(SIMPLE,10.,d);place(mix(position,far,smoothstep(9.5,SIMPLE,d)),normal,.4);'}
-    corner(vP);${distant ? 'vBase' : 'vSoft'}=sunlight1(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-  fragment: `in vec3 vP,vN;in vec2 vUv;in float vS,vT;${distant ? 'in float vA;' : 'in float vNear,vSoft;'}${PIXEL}uniform sampler2D map,nmap;uniform vec3 tint;uniform float sat;
+    corner(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+  fragment: `in vec3 vP,vN;in vec2 vUv;in float vS,vT;${distant ? 'in float vA;' : 'in float vNear;'}${PIXEL}uniform sampler2D map,nmap;uniform vec3 tint;uniform float sat;
   void main(){if(vP.y<clipY)discard;${distant ? 'if(vA<.06)discard;' : ''}
     vec3 n=normalize(vN),t=normalize(cross(vec3(0,1,0)+n.yzx*.01,n)),b=cross(n,t);
     vec3 m=texture(nmap,vUv*vec2(1.,1.35)).xyz*2.-1.;n=normalize(n+(t*m.x+b*m.y)*.9);
     vec3 alb=texture(map,vUv*vec2(1.,1.35)).rgb;alb*=alb;alb*=.62+1.1*dot(alb,vec3(.6,.9,.5));alb=mix(vec3(dot(alb,vec3(.3,.5,.2))),alb,sat)*tint*(.74+.52*vT);
     alb=mix(alb*vec3(.42,.38,.33),alb,smoothstep(-.05,.9,vP.y));
-    vec3 col=shadeFast(alb,n,vP,min(vS,1.),${distant ? 'vBase' : 'vNear>0.?mix(vSoft,sunlight4(vP,normalize(vN),vBase,1.),vNear):vSoft'},${gloss.toFixed(2)});${FINISH}${distant ? 'outColor.a=vA;' : ''}}`
+    vec3 col=shadeFast(alb,n,vP,min(vS,1.),${distant ? 'sunlight1(vP)' : 'vNear>=1.?sunlight4(vP,normalize(vN),vBase,1.):vNear>0.?mix(sunlight1(vP),sunlight4(vP,normalize(vN),vBase,1.),vNear):sunlight1(vP)'},${gloss.toFixed(2)});${FINISH}${distant ? 'outColor.a=vA;' : ''}}`
 })
 // How fast leaves thin out with distance. A wood hides it, a tree on its own does not, so it depends on how many trees there are.
 const THIN = {value: .085}, share = d => Math.min(1, 1.14 / Math.pow(1 + (d - 10) * THIN.value, 1.1) + .02)
