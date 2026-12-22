@@ -138,7 +138,7 @@ function car(pile, [x, y, z], turn, line, R) {
     for (const side of [-1, 1]) { const q = ring.map(([u, h], k) => P(u, h, side * edge(k))); if (side < 0) q.reverse(); const uv = ring.map(([u, h]) => [u + 3.5, h - .95 * tall]); pile.face(q, side < 0 ? uv.reverse() : uv, skin) }
     ring.forEach(([u, h], k) => { const j = (k + 1) % ring.length, [a, b] = ring[j]; if (ring === hull && !k || ring === cab && !k) return; pile.face([P(u, h, -edge(k)), P(u, h, edge(k)), P(a, b, edge(j)), P(a, b, -edge(j))].reverse(), [[0, 0], [1.4, 0], [1.4, .62], [0, .62]], ring === cab && k !== 2 ? glass : o) })
   }
-  for (const u of [-1.4, 1.35]) for (const v of [-.8, .8]) { const p = P(u, 0, v); pile.box(p, .62, .62, .2, turn, {wall: [.012, .012, .013], line}) }
+  for (const u of [-1.4, 1.35]) for (const side of [-1, 1]) for (const [r, tone, o] of [[.36, [.010, .010, .011], .01], [.2, [.20, .20, .21], .02]]) { const q = Array.from({length: 8}, (_, k) => P(u + Math.cos(k * .7854) * r, .33 + Math.sin(k * .7854) * r, side * (.9 + o))); pile.face(side < 0 ? q.reverse() : q, q.map(() => [0, 9]), {wall: tone, line}) }
 }
 /** Palms, pencil pines and clipped hedges, which no tree of the forest looks like. */
 function plant(pile, [kind, x, z, h], [cx, cz], line) {
@@ -146,14 +146,14 @@ function plant(pile, [kind, x, z, h], [cx, cz], line) {
   if (kind === 'pencil') { const w = h * .085, k = .9 + R() * .2; pile.turned([X, y, Z], [[w * .7, .1], [w, h * .12], [w * 1.05, h * .4], [w * .85, h * .7], [w * .45, h * .92], [0, h]].map(([r, q]) => [r * k, q]), 9, {wall: [.030, .042, .022], kind: HEDGE, line}); return }
   const fan = kind === 'fan', trunk = fan ? .2 : .15, lean = (R() - .5) * .05, crown = [X + lean * h, y + h * (fan ? .9 : .72), Z], up = crown[1] - y
   pile.turned([X, y - .2, Z], [[trunk * 1.25, 0], [trunk, .8], [trunk * .9, up + .2]], 6, {wall: [.17, .145, .115], kind: BOARDS, line})
-  if (fan) pile.turned([crown[0], crown[1] - 2.6, Z], [[.25, 0], [.62, .5], [.7, 1.6], [.3, 2.6]], 7, {wall: [.15, .11, .065], kind: HEDGE, line}) // the skirt of dead leaves
-  const n = fan ? 22 : 13, reach = fan ? 1.25 : h * .27
+  if (fan) pile.turned([crown[0], crown[1] - 2.6, Z], [[.2, .3], [.45, .8], [.55, 1.7], [.3, 2.6]], 7, {wall: [.105, .080, .050], kind: HEDGE, line}) // the skirt of dead leaves
+  const n = fan ? 30 : 19, reach = fan ? 1.7 : h * .27
   for (let i = 0; i < n; i++) { // each frond bends over in four steps
-    const a = i * 2.4 + R() * .5, lift = fan ? 1.35 - i / n * 2 : 1.25 - i / n * 1.15, c = Math.cos(a), s = Math.sin(a), L = reach * (.85 + R() * .3), N = 4, at = []; let r = .05, q = 0, t = lift
+    const a = i * 2.4 + R() * .5, lift = fan ? 1.35 - i / n * 2 : 1.35 - i / n * 1.55, tone = green.map(v => v * (.75 + .5 * R())), c = Math.cos(a), s = Math.sin(a), L = reach * (.85 + R() * .3), N = 4, at = []; let r = .05, q = 0, t = lift
     for (let k = 0; k <= N; k++) { at.push([r, q, t]); r += Math.cos(t) * L / N; q += Math.sin(t) * L / N; t -= (fan ? .35 : .55) * (k / N + .55) }
-    const wide = k => (fan ? [.1, .55, .7, .5, .12] : [.12, .42, .48, .36, .06])[k] * (fan ? 1 : h * .085)
+    const wide = k => (fan ? [.08, .35, .75, .6, .15] : [.10, .30, .36, .28, .05])[k] * (fan ? 1 : h * .085)
     for (let k = 0; k < N; k++) for (const side of [-1, 1]) {
-      const [r0, q0, t0] = at[k], [r1, q1, t1] = at[k + 1], P = (r, q, w, sag) => [crown[0] + c * r - s * w * side, crown[1] + q - w * sag, Z + s * r + c * w * side], w0 = wide(k), w1 = wide(k + 1), sag = fan ? .15 : .55, d = k / N * L, e = (k + 1) / N * L, tone = green.map(v => v * (fan ? 1.05 : .95) * (.8 + .4 * R()))
+      const [r0, q0, t0] = at[k], [r1, q1, t1] = at[k + 1], P = (r, q, w, sag) => [crown[0] + c * r - s * w * side, crown[1] + q - w * sag, Z + s * r + c * w * side], w0 = wide(k), w1 = wide(k + 1), sag = fan ? .15 : .9, d = k / N * L, e = (k + 1) / N * L
       pile.face([P(r0, q0, 0, 0), P(r1, q1, 0, 0), P(r1, q1, w1, sag), P(r0, q0, w0, sag)], [[d, 0], [e, 0], [e, w1], [d, w0]], {wall: tone, kind: FROND, bay: Math.max(.1, w0, w1), line})
     }
   }
@@ -263,10 +263,10 @@ const surface = () => material({
     if(gloss>.05){vec3 h=normalize(v+sun);col+=sunCol*s*max(dot(n,sun),0.)*gloss*pow(max(dot(n,h),0.),24.)*.2+skyBase(reflect(-v,n))*pow(1.-max(dot(n,v),0.),5.)*gloss*sv*.6;}
     if(glass>.002){
       float h1=mix(hash1(cell+.5),.5,smoothstep(.3,.8,small)),h2=mix(hash1(cell*1.7+9.),.5,smoothstep(.3,.8,small)),office=step(1.5,K);
-      vec3 r=reflect(-v,normalize(n+vec3(h1-.5,(h2-.5)*.6,.5-h1)*.05));r.y=abs(r.y);float fr=mix(.07,.20,office)+.80*pow(1.-max(dot(n,v),0.),5.);
+      vec3 r=reflect(-v,normalize(n+vec3(h1-.5,(h2-.5)*.6,.5-h1)*.10));r.y=abs(r.y);float fr=mix(.07,.20,office)+.80*pow(1.-max(dot(n,v),0.),5.);
       // The panes give back the sky, and lower down the dark trees across the road. Blinds are drawn behind some.
       vec3 g=skyBase(r)*mix(vec3(.30),vec3(1.),smoothstep(.015,.16,r.y))*fr*mix(vec3(1.),vT*3.2+.35,office)*max(sv,.35)+mix(vec3(.012,.014,.016),vT*.35,office)*(horizon+zenith)*.5+vec3(.30,.28,.24)*step(.72,h2)*(1.-office)*sv*horizon*.35;
-      g+=sunCol*smoothstep(.9965,.9998,dot(r,sun))*s*1.6;g+=vec3(1.,.60,.27)*(.16+.30*h2)*step(1.-lit*mix(1.,.5,office),h1)/max(exposure,.6);
+      g+=sunCol*smoothstep(.9982,.9998,dot(r,sun))*s*1.6;g+=vec3(1.,.60,.27)*(.16+.30*h2)*step(1.-lit*mix(1.,.5,office),h1)/max(exposure,.6);
       col=mix(col,g,glass);
     }
     ${OUT}outColor.a=alpha;}`,

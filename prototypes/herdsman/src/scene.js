@@ -60,7 +60,7 @@ export async function createScene(canvas, {quality = 1, progress = () => {}} = {
       if (side) for (let i = 0; i < side.length; i += 2) { const [x, z] = side.at(i); if (Math.hypot(t.x - x, t.z - z) < 1.9) return false } return true
     }); W.buildCover(list); bindMaps()
     const along = []; for (const line of side ? [trail, side] : [trail]) for (let i = 0; i <= line.length; i += 2) { const p = line.at(i); along.push([...p, Math.max(0, W.height(...p) - 2)]) }
-    shadow.fit(along); forest.plant(list, farTrees())
+    shadow.fit(along); const close = [], far = farTrees(close); forest.plant([...list, ...close], far)
     await step(.5, 'Laying the trail'); town({here, mirror: MIRROR, ground: (x, z) => lie(x, z) - drop(x, z)}); farLand(here, MIRROR); farCrowns(here, MIRROR); farHomes(here, MIRROR); city(here, MIRROR); poles(here, MIRROR); ground(tex, here, MIRROR)
     await step(.6, 'Planting the reeds'); reedBed(here, MIRROR); set.scatter = new Scatter(tex, here, MIRROR, shade)
     await step(.7, 'Building the bridge'); if (W.BRIDGE) bridge(tex, here, shade, forest)

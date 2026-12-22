@@ -300,12 +300,12 @@ def main(refs, gpx):
     for z in range(-895, 1915, 10):
         for x in range(-1755, 295, 10):
             c = look(x, z); v = (c[3] - c[0]) / (c[3] + c[0])
-            if v < .27: continue
-            for _ in range(2 if v > .36 else 1):
+            if v < .25: continue
+            for _ in range(1 + (v > .29) + (v > .38)):
                 for _ in range(8):  # a free spot in this square of the picture, against a wall rather than out on the lawn
                     a, b = x + rng.uniform(-5, 5), z + rng.uniform(-5, 5); p = int(b + 900), int(a + 1760)
                     if .9 < near_house[p] < 7 and not street[p] and taken[p] > 2.5:
-                        garden.append((a, b, float(rng.uniform(1.2, 2.2) + 3.2 * max(0, v - .27) / .3), 0)); taken[p[0] - 2:p[0] + 3, p[1] - 2:p[1] + 3] = 0
+                        garden.append((a, b, float(rng.uniform(1.4, 3.4) + 4.5 * max(0, v - .27) / .3), 0)); taken[p[0] - 2:p[0] + 3, p[1] - 2:p[1] + 3] = 0
                         break
     garden += [(x, z, h, k) for x, z, h, k in looks.GROWN]
     garden = [g for g in garden if min(line_.distance(Point(g[:2])) for line_ in line) > 9 and min(math.hypot(g[0] - e[0], g[1] - e[1]) for e in RUNS_MIDS) < 640]
