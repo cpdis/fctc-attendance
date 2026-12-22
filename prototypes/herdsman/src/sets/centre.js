@@ -1,12 +1,13 @@
 // The branch drain with its blue footbridge, the Wildlife Centre, its car park and shelter, and the boardwalk through the flooded paperbarks.
 // Shapes, sizes and colours are read by eye from the club's photographs and from the street. Places come from the map.
 import * as THREE from 'three'
-import {data, decks, height, lerp, noise, random, side, smooth, trail, trees, wet} from '../world.js'
+import {data, decks, floor, height, lerp, noise, onDeck, random, reeds, side, smooth, trail, trees, wet} from '../world.js'
 import {material, OUT} from '../light.js'
 import {Timber, flatDepth, timberMaterial} from '../bridge.js'
 import {Solid, solidMaterial} from '../solid.js'
 import {Batch, geometry} from '../forest.js'
 import {meshes} from '../grow.js'
+import {Beds, blades, clump} from '../ground.js'
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), rad = Math.PI / 180
 const PLAIN = 0, BOARDS = 1, IRON = 2, GLASS = 3, PAINT = 4, STONE = 5
@@ -119,6 +120,17 @@ function hedge(forest, tex, here, shade, from, to, off) {
   sets.forEach((b, k) => { b.flush(); (k ? shade : here).add(b.mesh) })
 }
 
+/** Bulrushes close to the boards, where a sparse bed would show the mud between its stems. The deck looks down on the solid heart of each bed, so tips stand on that too. */
+function rushes(P, here) {
+  const R = random(31), front = [], heart = [], taken = new Set(), spots = []; P.slice(1).forEach((p, i) => { const q = P[i], l = Math.hypot(p[0] - q[0], p[1] - q[1]); for (let s = 0; s < l; s += .5) spots.push([lerp(q[0], p[0], s / l), lerp(q[1], p[1], s / l)]) })
+  for (let i = 0; i < 40000; i++) {
+    const [a, b] = spots[Math.floor(R() * spots.length)], g = R() * 6.283, d = 1.4 + R() * 27, x = a + Math.cos(g) * d, z = b + Math.sin(g) * d, r = reeds(x, z), k = Math.round(x * 1.25) + ',' + Math.round(z * 1.25)
+    if (r < -.7 || taken.has(k) || onDeck(x, z, .55, .6)) continue; taken.add(k); if (noise(x * .3, z * .3) < (r < 3 ? .24 : .1)) continue
+    const t = R(), up = smooth(3.4, 7.5, r); if (r < 4) front.push([x, Math.max(-.3, height(x, z)) - .05, z, R() * 6.283, (.62 + R() * .46) * (r < 0 ? .8 : 1), t, t]); else heart.push([x, lerp(0, 1.15, up) + noise(x * .21, z * .21) * .5 * up, z, R() * 6.283, .75 + R() * .4, t, t])
+  }
+  const look = wide => blades([.03, .03, .014], [.13, .155, .05], [.30, .235, .10], wide, 23, 34, 1); return [new Beds(clump(24, 2.05, .42, .0075, 9, .12), look(.0075), front, here, 34, 2.8), new Beds(clump(13, 1.25, .62, .010, 10, .22), look(.010), heart, here, 34, 1.8)]
+}
+
 // ---------------------------------------------------------------- things to spot
 /** A great egret, standing 0.95 m. The neck and head are apart from the body, so that it can lean out and look. */
 function egretShape() {
@@ -149,6 +161,12 @@ const barky = () => solidMaterial(.03, {
   vertex: 'in vec3 tone;out vec3 vP,vN,vC,vO;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=mat3(modelMatrix)*normal;vC=tone;vO=position;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
   fragment: `in vec3 vP,vN,vC,vO;void main(){float a=atan(vO.x,vO.z)*1.9,s=texture(tNoise,vec2(a*1.6+vO.y*.6,vO.y*1.1)).b,f=texture(tNoise,vec2(a*3.1,vO.y*5.)).g;vec3 c=vC*mix(.38,1.35,smoothstep(.30,.62,s))*(.75+.5*f);c=mix(c,vec3(.36,.34,.31),smoothstep(.68,.82,f)*.55);vec3 col=shade(c,normalize(vN),vP,1.,0.,.03);${OUT}}`
 })
+/** Turns the trees along the way round so that no limb lies across it at the height of a person. One that is in the way however it stands is left out. */
+function makeWay(forest) {
+  const way = new Map(); for (let s = 0; s <= side.length; s += .4) { const [x, z] = side.at(s), y = floor(x, z); for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) way.set(Math.round(x * 2.5) + i + ',' + (Math.round(z * 2.5) + j), y) }
+  const blocked = (t, rot) => { const c = Math.cos(rot), q = Math.sin(rot), k = t.s; let hits = 0; for (const w of forest.geos[t.k].wood) for (let i = 1; i < w.pts.length; i++) for (const f of [0, .5]) { const a = w.pts[i - 1], b = w.pts[i], g = n => lerp(a.p[n], b.p[n], f) * k, y = way.get(Math.round((g(0) * c + g(2) * q + t.x) * 2.5) + ',' + Math.round((-g(0) * q + g(2) * c + t.z) * 2.5)); if (y !== undefined && g(1) + t.y > y - .2 && g(1) + t.y < y + 1.95) hits++ } return hits }
+  forest.trees = forest.trees.filter(t => { if (t.path > 6.5) return true; for (let i = 0; i < 9; i++) { const rot = t.rot + i * .698; if (!blocked(t, rot)) { t.rot = rot; return true } } return false })
+}
 /** A thick, nearly level limb a few metres from the way round, at a height where you can see what sits on it. */
 function perch(forest) {
   let best = null, score = 1e9; const P = Array.from({length: 110}, (_, i) => side.at(i))
@@ -174,12 +192,12 @@ function shallows(from, to) {
 }
 
 export default function dress({here, shade, tex, forest, mirror}) {
-  const [cx, cz] = data.centre, w = (x, z) => [x - cx, z - cz], B = new Built(), D = new Built()
+  makeWay(forest); const [cx, cz] = data.centre, w = (x, z) => [x - cx, z - cz], B = new Built(), D = new Built()
   /** A frame that sits on the map: metres along, height above the ground there, metres across. At 0 degrees `a` is east and `b` is south. */
   const frame = (x, z, turn = 0, y = null) => { const [X, Z] = w(x, z), c = Math.cos(turn * rad), s = Math.sin(turn * rad), g = y ?? height(X, Z); return (a, h, b) => [X + a * c - b * s, g + h, Z + a * s + b * c] }
   const add = (g, m, cast = true, seen = true) => { const o = new THREE.Mesh(g, m); if (seen) o.layers.enable(mirror); here.add(o); if (cast) shade.add(new THREE.Mesh(g, flatDepth())); return o }
   // Timber that stands in water is cut off at the surface when the water is what is looking.
-  const wood = tint => { const m = timberMaterial(tex, tint); m.uniforms.clipY = {value: 0}; m.fragmentShader = m.fragmentShader.replace('void main(){', 'void main(){if(vP.y<clipY)discard;'); return m }
+  const wood = tint => { const m = timberMaterial(tex, tint); m.uniforms.clipY = {value: 0}; m.fragmentShader = m.fragmentShader.replace('void main(){', 'void main(){if(vP.y<clipY)discard;').replace('a*=mix(.35,1.,smoothstep(.07,.15,ed)*smoothstep(.93,.85,ed));', 'a*=mix(mix(.35,1.,smoothstep(.07,.15,ed)*smoothstep(.93,.85,ed)),.84,smoothstep(.10,.42,fwidth(vUv.x)*9.));'); return m } // far off, the dark edge of each board melts into its colour
 
   // ------------------------------------------------ the boardwalk
   const T = new Timber(), [walk, spur] = decks.filter(d => d.kind === 'boards'), P = walk.points, half = walk.width / 2, J = P.findIndex(p => Math.hypot(p[0] - spur.points[0][0], p[1] - spur.points[0][1]) < .1)
@@ -204,7 +222,7 @@ export default function dress({here, shade, tex, forest, mirror}) {
   bin(-726.6, 1651, 60, [.022, .055, .030])
 
   // ------------------------------------------------ the Discovery Centre
-  const olive = [.285, .262, .160], trim = [.045, .062, .045], wall = [.052, .029, .022], post = [.15, .18, .145]
+  const olive = [.235, .245, .135], trim = [.045, .062, .045], wall = [.052, .029, .022], post = [.15, .18, .145]
   { const f = frame(-649.1, 1545.1, 2.4, height(...w(-649.1, 1553)) + .08), H = 7.4, W1 = 9.35, deck = [.16, .135, .11]
     B.hip(f, -17.1, -.6, -6.9, 6.9, 3.0, 5.9, olive, trim).hip(f, -2.4, 17.1, -H, H, 3.25, 6.85, olive, trim)
     B.box(f, -17, 17, -.6, .06, -6.6, 7.2, deck) // the floor runs out under the veranda
@@ -264,6 +282,7 @@ export default function dress({here, shade, tex, forest, mirror}) {
   // Red and white hoops keep cars off the path where it crosses the drive.
   for (const [x, z, turn] of [[-697.9, 1657.7, 82], [-705.6, 1651.9, 82]]) { const f = frame(x, z, turn), p = [[-.22, 0], [-.22, .22], [-.22, .44], [-.22, .66], [-.12, .82], [.12, .82], [.22, .66], [.22, .44], [.22, .22], [.22, 0]]; p.slice(1).forEach(([a, y], i) => B.bar(f(p[i][0], p[i][1], 0), f(a, y, 0), .032, .032, i % 2 ? [.55, .54, .52] : [.42, .03, .025], 8)) }
 
+  const beds = rushes(P.slice(3, 16), here)
   hedge(forest, tex, here, shade, 142, 190, -3.05)
   add(B.geometry(), builtMaterial()); add(D.geometry(), barsMaterial(), false)
   const weed = new THREE.PlaneGeometry(150, 125, 1, 1); weed.rotateX(-Math.PI / 2); const W = add(weed, weedMaterial(), false, false); W.position.set(85, .012, -98)
@@ -283,6 +302,7 @@ export default function dress({here, shade, tex, forest, mirror}) {
   return {
     targets, perch: roost, wade,
     update(t, dt, from) {
+      for (const b of beds) b.update(from.x, from.z)
       // The egret hunts with its neck out, and stands tall when somebody comes close.
       const d = from.distanceTo(egret.position), k = 1 - Math.exp(-dt * 2.2); alert += (smooth(8, 4.5, d) - alert) * k; const hunt = smooth(.1, .5, Math.sin(t * .23)) * (1 - alert); neck.rotation.set(.12 + hunt * .62 - alert * .10, Math.sin(t * .31) * .35 * (1 - hunt), 0); neck.scale.setScalar(1).y = 1 + alert * .16 - hunt * .05; egret.rotation.y = wade.turn + 1.1 + Math.sin(t * .05) * .3
       // The musk duck idles round the open pool. It slips under without a splash and comes up somewhere else.
