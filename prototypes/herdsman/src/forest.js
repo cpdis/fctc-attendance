@@ -46,20 +46,24 @@ vec3 card(float d,float gone){
 export const leafMaterial = map => material({
   lit: true, uniforms: {map: {value: map}, thin: THIN}, side: THREE.DoubleSide, alphaToCoverage: true,
   vertex: `${PLACE}uniform float thin;${CARD}
-  out vec3 vL;out vec4 vH;out float vF;
+  out vec3 vL;out vec4 vH;out float vF;flat out float vIn;
   void main(){float d=away();vec3 p=card(d,iB.z>.5?0.:smoothstep(FLAT.z,FLAT.w,d));place(p,normal,1.);
     vP+=vec3(sin(time*2.3+position.x*3.+iA.z),sin(time*2.9+position.z*4.),cos(time*2.1+position.y*3.))*.012;
     // Light and haze change slowly across a card, so its corners are enough.
     vec3 v=normalize(cameraPosition-vP),n=normalize(vN);float thru=uv.x<.5&&uv.y>.5?.15:.75;vL=lightOn(n,v,skyShare(vP,n,vS,thru),vS,sunlight1(vP),thru)+lamps(vP,n,thru);vH=hazeAt(vP);
     // Nothing hangs in the runner's face: the trail is kept trimmed to head height.
     vF=smoothstep(.7,1.9,length(vP-cameraPosition))*mix(1.,smoothstep(1.2,2.2,texture(tPlace,mapUV(vP)).r*12.75),smoothstep(3.6,2.7,vP.y));
+    // The dark inside of a billow goes before the leaves that hide it do.
+    vIn=dot(far,far)<1e-6?1.:0.;if(vIn>.5)vF=smoothstep(1.6,3.4,length(vP-cameraPosition))*mix(1.,smoothstep(1.9,3.4,texture(tPlace,mapUV(vP)).r*12.75),smoothstep(4.6,3.2,vP.y));
     gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-  fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vF;uniform sampler2D map;
+  fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vF;flat in float vIn;uniform sampler2D map;
   void main(){if(vP.y<clipY)discard;
     vec4 t=texture(map,vUv);vec2 q=vUv*2048.;float lod=max(0.,.5*log2(max(dot(dFdx(q),dFdx(q)),dot(dFdy(q),dFdy(q)))));
     // Close leaves have crisp edges. Farther ones thin out into a veil, as needles do.
-    float a=clamp((t.a-mix(1.05,.45,vF))/max(fwidth(t.a),.08)+.5,0.,1.);a=mix(a,t.a*1.05*smoothstep(0.,.7,vF),smoothstep(.6,2.4,lod));if(a<.12)discard;
-    vec3 alb=mix(vec3(dot(t.rgb,vec3(.3,.6,.1))),t.rgb,.74)*mix(vec3(.52,.62,.42),vec3(.86,.90,.56),vT);
+    float a=clamp((t.a-mix(1.05,.45,vF))/max(fwidth(t.a),.08)+.5,0.,1.);a=mix(a,t.a*1.05*smoothstep(0.,.7,vF),smoothstep(.6,2.4,lod));float leafy=1.;
+    if(vIn>.5){vec3 w=abs(vN);vec2 c=w.y>.6?vP.xz:w.x>w.z?vP.zy:vP.xy;float q=texture(tNoise,c*1.9).b*.55+texture(tNoise,c*.61).g*.45;a=clamp((q+vF*1.5-1.05)/.10,0.,1.);q=mix(q,texture(tNoise,c*4.3).r,.45);leafy=mix(.8,.10+1.35*q,smoothstep(.09,.03,length(fwidth(c))));}
+    if(a<.12)discard;
+    vec3 alb=mix(vec3(dot(t.rgb,vec3(.3,.6,.1))),t.rgb,.74)*mix(vec3(.52,.62,.42),vec3(.86,.90,.56),vT)*leafy;
     outColor=vec4(film(mix(alb*vL,vH.rgb,vH.a)),a);}`
 })
 export const depthMaterial = map => new THREE.RawShaderMaterial({
