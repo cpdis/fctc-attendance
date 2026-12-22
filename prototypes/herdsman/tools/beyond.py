@@ -175,7 +175,13 @@ def main(refs, gpx):
     share = nd.uniform_filter((canopy > 3).astype('float32'), 5)
     rng = np.random.default_rng(9)
     T = np.c_[i * 5 - R + 2.5 + rng.uniform(-2, 2, len(i)), j * 5 - R + 2.5 + rng.uniform(-2, 2, len(i)), canopy[j, i], share[j, i]]
-    print(len(T), 'crowns')
+    # The survey is some years old and misses many garden trees. Where this October's picture is green but dark, which lawns are not, and houses
+    # stand near, there is a tree of ordinary height.
+    top = lambda g, s: g.reshape(1800, s, 1800, s).max((1, 3))
+    homes_ = nd.maximum_filter(top(np.array(im), 2) > 0, 7) & (top(np.array(im), 2) == 0)
+    j, i = np.where((nir - colour[..., 0] > .3 * (nir + colour[..., 0])) & (colour[..., 1] < .09) & homes_ & (nd.maximum_filter(top(canopy, 2), 3) < 3.2))
+    T = np.r_[T, np.c_[i * 10 - R + 5 + rng.uniform(-4, 4, len(i)), j * 10 - R + 5 + rng.uniform(-4, 4, len(i)), 4.5 + (.09 - colour[j, i, 1]) * 70 + rng.uniform(-1, 1.5, len(i)), np.full(len(i), .12)]]
+    print(len(T), 'crowns, of which', len(i), 'from the picture')
 
     def shows(eye, X, Z, H, half, start, margin):
         """Whether the top of each thing clears the land, trees and roofs before it."""

@@ -67,6 +67,7 @@ WALLS = {
     (-1259, 87): ('white', 2, 'balcony'), (-1233, 95): ('white', 2, 'balcony'), (-1274, 156): ('beige', 2, ''), (-1342, 194): ('beige', 2, ''),
     (-1231, -9): ('white', 2, ''), (-1224, -22): ('white', 2, ''), (-1639, 446): ('stone', 1, 'posts'), (-698, -537): ('brown', 1, 'posts'),
     # South of the Wildlife Centre, from the path in front of them.
+    (-1270, 132): ('cream', 1, ''),
     (-535, 1646): ('clinker', 2, 'balcony'), (-555, 1655): ('beige', 2, 'posts'), (-569, 1662): ('cream', 2, 'posts'), (-593, 1671): ('cream', 2, ''), (-606, 1685): ('stone', 2, ''),
     (-681, 1683): ('butter', 2, ''), (-682, 1700): ('pink', 2, ''), (-683, 1732): ('butter', 2, ''), (-646, 1695): ('stone', 2, ''),
     # By the western bridge.
@@ -113,16 +114,17 @@ BIG = {
     (620, -30): [(0, 0, 25, 'bands', 'white', 'black', 3.6, 3), (9, 25, 28, 'blank', 'pale', 'grey', 3, 6)],
     # Metal sheds and offices round the edge of the industrial area.
     (-979, -765): [(0, 0, 7.4, 'shed', 'silver', 'grey', 7.4, 10)],
-    (-874, -834): [(0, 0, 7, 'shed', 'white', 'dark', 7, 9)], (-878, -777): [(0, 0, 7.2, 'shed', 'white', 'dark', 7.2, 9)],
+    (-874, -834): [(0, 0, 7, 'shed', 'white', 'dark', 7, 9)], (-878, -777): [(0, 0, 4.6, 'glass', 'white', 'black', 4.6, 3.2), (0, 4.6, 8.6, 'glass', 'white', 'black', 4, 3.2), (0, 8.6, 9.3, 'blank', 'white', 'white', .7, 9)],
     (-862, -792): [(0, 0, 7.3, 'shed', 'brown', 'dark', 7.3, 9)],
-    (-782, -707): [(0, 0, 6.4, 'bands', 'pale', 'dark', 6.4, 5)], (-796, -785): [(0, 0, 7, 'shed', 'white', 'grey', 7, 10)], (-796, -872): [(0, 0, 7, 'shed', 'white', 'grey', 7, 10)],
+    # A blank grey hall along the drive.
+    (-782, -707): [(0, 0, 5.8, 'blank', 'grey', 'dark', 5.8, 7.5)], (-796, -785): [(0, 0, 7, 'shed', 'white', 'grey', 7, 10)], (-796, -872): [(0, 0, 7, 'shed', 'white', 'grey', 7, 10)],
     (-232, -632): [(0, 0, 13.5, 'bands', 'pale', 'blue', 3.4, 3.6)], (-267, -462): [(0, 0, 9.5, 'bands', 'pale', 'black', 3.2, 3.6)],
     # The television building: white panels and sea-green glass under a wide white roof.
     (27, -301): [(0, 0, 4.2, 'shops', 'white', 'teal', 4.2, 4.8), (0, 4.2, 11.4, 'bands', 'white', 'teal', 3.6, 4.2), (2.6, 11.4, 12.1, 'awning', 'white', 'white', 1, 1), (0, 11.4, 12.1, 'blank', 'white', 'grey', .7, 6)],
     (-64, -324): [(0, 0, 9.4, 'bands', 'pale', 'black', 3.15, 3.6)], (-211, -514): [(0, 0, 7.6, 'shed', 'pale', 'grey', 7.6, 9)],
     (-299, -562): [(0, 0, 8, 'bands', 'pale', 'black', 4, 3.6)], (-313, -509): [(0, 0, 7, 'shed', 'pale', 'grey', 7, 9)],
     (-581, -487): [(0, 0, 3.1, 'shed', 'pale', 'grey', 3.1, 11)],
-    (-942, -788): [(0, 0, 5.8, 'shed', 'blue', 'grey', 5.8, 10)], (-912, -781): [(0, 0, 6.2, 'shed', 'tan', 'grey', 6.2, 10)]}
+    (-942, -788): [(0, 0, 5.8, 'shed', 'blue', 'grey', 5.8, 10)], (-912, -781): [(0, 0, 6.2, 'shed', 'dark', 'grey', 6.2, 10)]}
 # Blocks that the map draws as one outline and are really two: a point on the cut, which way the second part lies, and the parts of each.
 SPLITS = {
     # Three storeys of dark blue glass with thin white floors, sunshades along the top, and a blank panelled tower at its east end.
@@ -140,11 +142,14 @@ OWN = dict(door=[(-942, -788), (-912, -781)], home=[(-942, -788), (-912, -781)],
 
 # Things seen from the path that the map does not have: outline or (middle, radius), parts, roof.
 MADE = [
+    # The charcoal showrooms that look over the car park beside the shed, taller in the middle, with a white awning.
+    ([(-922.4, -764.2), (-889.4, -764.2), (-889.4, -765.1), (-922.4, -765.1)], [(0, 0, 3.5, 'shops', 'dark', 'black', 3.5, 5.5), (0, 3.5, 6.9, 'blank', 'dark', 'dark', 3.4, 5.5), (1.5, 3.05, 3.3, 'awning', 'white', 'white', 1, 1, 180)], 'G'),
+    ([(-913, -763.9), (-905.4, -763.9), (-905.4, -765.2), (-913, -765.2)], [(0, 3.5, 7.9, 'rooms', 'dark', 'white', 4.4, 7.6)], 'G'),
     (((-26, -276), 6.8), [(0, 0, 13.8, 'shed', 'grey', 'zinc', 13.8, 1)], 'G'), (((-37, -286), 4.6), [(0, 0, 11.2, 'shed', 'grey', 'zinc', 11.2, 1)], 'G'),
 ]
 # Fences and walls: kind, height, and the points along it. The kinds are in town.js.
 FENCES = [
-    ('brick', 1.9, [(-1256, 122), (-1256, 165)]), ('paling', 1.8, [(-1256, 165), (-1256, 190), (-1301, 210)]),
+    ('hedge', 1.7, [(-1256, 124), (-1256, 146)]), ('brick', 1.9, [(-1256, 146), (-1256, 179)]), ('paling', 1.8, [(-1256, 179), (-1256, 190), (-1301, 210)]),
     ('low', .95, [(-1240, 70), (-1213, 70), (-1213, 109)]),
     ('redbrick', 2.2, [(-533, 1636), (-554, 1643)]), ('hedge', .55, [(-534, 1635), (-553, 1641.5)]), ('pine', 1.8, [(-671, 1685), (-671, 1670), (-689, 1670), (-689, 1692)]),
     ('limestone', 1.0, [(-668, 1687), (-676, 1683)]), ('pickets', 1.1, [(-736, 1636), (-738, 1602), (-756, 1602)]),
@@ -160,7 +165,8 @@ PLANTS = [
     ('fan', -1577, 588, 16), ('fan', -1580, 590, 12.7), ('cocos', -1576.1, 577.1, 12.5), ('cocos', -1574.6, 574.4, 12), ('cocos', -1574.4, 571.8, 11.5), ('cocos', -1575.5, 567, 14.5),
     ('cocos', -556, -648, 9), ('cocos', -549, -646.5, 8.4), ('cocos', -541, -645, 9.3)]
 # Trees seen in Street View that the survey of tree heights misses or is too old for: x, z, height, kind (0 round, 1 gum, 2 paperbark).
-GROWN = [(-547.6, 1636.5, 7, 1), (-557, 1640, 8, 1), (-521, 1640, 9, 1), (-672, 1676, 4.5, 0), (-692, 1675, 5, 0),
+GROWN = [(-839, -688, 4.6, 0), (-833.5, -688.5, 3.6, 2), (-831, -688, 4, 1), (-828, -688.5, 4.5, 2), (-825, -688, 5, 1),
+         (-547.6, 1636.5, 7, 1), (-557, 1640, 8, 1), (-521, 1640, 9, 1), (-672, 1676, 4.5, 0), (-692, 1675, 5, 0),
          (-1592.6, 555, 12, 0), (-1563, 549, 8.3, 0), (-1553.5, 540, 9, 1)]
 # Rows of parked cars: middle, which way the row runs in degrees from east, how many places, metres between them.
 CARS = [(-1016, -696, 0, 8, 2.8), (-637, -645, 12, 7, 2.8), (-545, -640, 8, 9, 2.9), (-388, -511, 24, 8, 2.8), (-70, -272, 10, 12, 2.7), (-66, -258, 10, 11, 2.7), (-36, -244, 10, 8, 2.7)]
