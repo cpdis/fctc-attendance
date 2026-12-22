@@ -6,11 +6,14 @@ import {fileURLToPath, pathToFileURL} from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url)), at = (...p) => join(here, ...p)
 const outdir = at('dist'); mkdirSync(outdir, {recursive: true})
 await build({entryPoints: [at('tools/club.js')], bundle: true, platform: 'node', format: 'esm', outfile: at('dist/club.mjs'), nodePaths: [at('node_modules')], logLevel: 'warning'})
-const club = (await import(pathToFileURL(at('dist/club.mjs')))).club(at('../../public/data/2026.csv'), 2026, '2026-10-14')
+const club = (await import(pathToFileURL(at('dist/club.mjs')))).club(at('../../public/data/2026.csv'), 2026, '2026-10-14', [[at('../../public/data/2025.csv'), 2025]])
+// Club moments for Pop. They come from the group's own chat, so the file stays out of git.
+const asides = existsSync(at('private/story.json')) ? readFileSync(at('private/story.json'), 'utf8') : '{}'
 if (process.argv.includes('--club')) { console.log(JSON.stringify(club, null, 1)); process.exit() }
 const embed = {name: 'embed', setup(b) {
   b.onLoad({filter: /src\/textures\.js$/}, () => ({contents: 'export default ' + JSON.stringify(Object.fromEntries(readdirSync(at('textures')).map(f => [f.replace('.webp', ''), readFileSync(at('textures', f)).toString('base64')])))}))
   b.onLoad({filter: /src\/club\.js$/}, () => ({contents: 'export default ' + JSON.stringify(club)}))
+  b.onLoad({filter: /src\/asides\.js$/}, () => ({contents: 'export default ' + asides}))
 }}
 const dev = process.argv.includes('--dev'), entry = dev ? 'dev' : 'main'
 const js = (await build({entryPoints: [at('src', entry + '.js')], bundle: true, write: false, minify: !dev, format: dev ? 'iife' : 'esm', target: 'es2022', loader: {'.json': 'json', '.css': 'text', '.woff2': 'base64', '.svg': 'text'}, plugins: [embed], logLevel: 'warning'})).outputFiles[0].text.replaceAll('</script', '<\\/script')

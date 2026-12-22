@@ -1,2 +1,3 @@
 data/*.npy
 dist/
+private/

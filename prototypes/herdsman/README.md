@@ -15,11 +15,14 @@ node build.mjs --club   # print each person's year as the page will show it
 
 `dist/` holds names and results, so it stays out of git. Route photos, field notes and map downloads do too.
 
+Pop also tells club moments that are not in the attendance sheet. They live in `private/story.json`, which stays
+out of git. Without that file the page still builds, with Pop's general lines only.
+
 ## Where things are
 
 | File | What it does |
 | --- | --- |
-| `tools/club.js` | Each person's year, from `public/data/2026.csv` with the dashboard's own functions |
+| `tools/club.js` | Each person's year, from `public/data/2026.csv` with the dashboard's own functions; 2025 counts towards milestones |
 | `tools/bake.py` | Ground, lake, path, trees, light and skyline, written to `data/stretch.json` |
 | `tools/textures.py` | Tints the source textures |
 | `src/world.js` | Path, heights and water as functions of position |
@@ -27,7 +30,7 @@ node build.mjs --club   # print each person's year as the page will show it
 | `src/grow.js`, `forest.js`, `atlas.js` | Trees, reeds and leaves |
 | `src/bridge.js`, `sign.js`, `hide.js` | Timber bridge, signs, bird hide |
 | `src/creatures.js`, `runners.js`, `sound.js` | Birds and turtle, runners ahead, all sound |
-| `src/story.js` | Everything Pop says |
+| `src/story.js` | Everything Pop says, with club moments filled in through `src/asides.js` |
 | `src/main.js` | Running, looking, radio, signs, photo mode |
 
 Units are metres. The origin is the timber bridge (-31.914825, 115.811812), +x is east, +z is south and y = 0 is
