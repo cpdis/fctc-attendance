@@ -18,6 +18,7 @@ function parts(line, keep) { const out = []; let run = null; for (const p of eve
 const SHAPES = {
   sedan: {wheels: [1.4, -1.36], r: .325, at: [[2.33, .42, .60, .64, .74, .62], [2.22, .24, .68, .74, .85, .74], [1.25, .21, .82, .91, .90, .78], [.92, .20, .87, .95, .905, .74, 1], [.14, .20, .91, 1.40, .91, .60, 2], [-.42, .20, .92, 1.44, .91, .60, 0], [-.50, .20, .92, 1.44, .91, .60, 2], [-1.12, .20, .93, 1.36, .905, .58, 1], [-1.72, .22, .94, 1.02, .89, .70], [-2.22, .28, .90, .98, .86, .72], [-2.33, .42, .74, .80, .78, .64]]},
   wagon: {wheels: [1.48, -1.38], r: .40, at: [[2.46, .55, .92, .98, .82, .70], [2.36, .36, 1.04, 1.10, .93, .80], [1.30, .34, 1.12, 1.20, .97, .84], [1.08, .34, 1.14, 1.22, .975, .80, 1], [.52, .34, 1.16, 1.84, .975, .68, 2], [-.26, .34, 1.17, 1.89, .975, .69, 0], [-.35, .34, 1.17, 1.89, .975, .69, 2], [-1.30, .34, 1.17, 1.88, .975, .69, 0], [-1.39, .34, 1.17, 1.88, .975, .69, 2], [-2.18, .36, 1.17, 1.84, .965, .68, 1], [-2.40, .40, 1.14, 1.20, .95, .82], [-2.46, .52, .96, 1.0, .88, .74]]},
+  van: {wheels: [1.36, -1.34], r: .315, at: [[2.22, .40, .60, .66, .76, .62], [2.13, .24, .80, .86, .87, .76], [1.30, .21, 1.00, 1.08, .90, .79], [1.04, .21, 1.06, 1.14, .90, .77, 1], [.24, .21, 1.12, 1.73, .90, .69, 2], [-.36, .21, 1.13, 1.82, .90, .73, 0], [-.44, .21, 1.13, 1.82, .90, .73], [-2.04, .22, 1.13, 1.80, .895, .71], [-2.19, .40, 1.10, 1.72, .88, .69]]},
   hatch: {wheels: [1.22, -1.24], r: .31, at: [[1.98, .42, .62, .66, .70, .58], [1.88, .24, .72, .78, .82, .70], [1.12, .21, .88, .98, .865, .74], [.88, .20, .92, 1.01, .87, .70, 1], [.12, .20, .95, 1.47, .875, .58, 2], [-.45, .20, .96, 1.51, .875, .58, 0], [-.53, .20, .96, 1.51, .875, .58, 2], [-1.35, .20, .97, 1.44, .87, .56, 1], [-1.86, .24, .96, 1.04, .84, .68], [-1.95, .40, .80, .86, .76, .60]]}
 }
 function car(K, kind, paint, on = false) {
@@ -156,20 +157,20 @@ export default function dress(stage) {
   const {here, shade} = stage, P = data.props, K = new Kit(), Q = new Kit(), F = new Kit(), lamps = [], lane = filament(stage)
   roads(K, F, P); furniture(K, F, P, lamps); yard(K, F); park(Q, F, P)
   palm(K, -958.2, -735.8, 7.4); for (let k = 0; k < 7; k++) agave(K, -920.4 + k * 1.6, -737.6 + k * .55 + (k % 2) * .5, .55 + (k * 7 % 4) * .1, k + 3); for (let k = 0; k < 5; k++) agave(K, -960.6 + k * 1.15, -734.2 + (k % 2) * .8, .5, k + 20)
-  parked(K, -948.6, -741.6, 2, 'wagon', [.46, .46, .45]); parked(K, -953.9, -741, 4, 'sedan', [.03, .033, .038]); parked(K, -918.3, -714.6, 62, 'sedan', [.17, .175, .18]); parked(K, -914.9, -711.6, 55, 'hatch', [.02, .045, .10]); parked(Q, -871.4, -621.6, -101, 'wagon', [.20, .21, .20])
-  bike(K, -942.73, -752.4, Math.PI / 2)
+  parked(K, -946.35, -742.75, 1, 'van', [.62, .62, .61]); parked(K, -952.9, -741.2, 4, 'sedan', [.03, .033, .038]); parked(K, -918.3, -714.6, 62, 'sedan', [.17, .175, .18]); parked(K, -914.9, -711.6, 55, 'hatch', [.02, .045, .10]); parked(Q, -871.4, -621.6, -101, 'wagon', [.20, .21, .20])
+  bike(K, -942.62, -748.4, Math.PI / 2)
   const solid = [K, Q].map(k => new THREE.Mesh(k.geometry(), kitMaterial())), paint = new THREE.Mesh(F.geometry(), paintMaterial()); here.add(...solid, paint); for (const m of solid) shade.add(new THREE.Mesh(m.geometry, flatDepth()))
-  // The flood light over the shed door, and what spills out of the door itself.
-  lamps.push({at: [-942.7 - gx, lane.floor + 3.45, -768.75 - gz], col: [1.5, 1.45, 1.28], reach: 12, size: .3}, {at: [-941.9 - gx, lane.floor + 1.9, -763.9 - gz], col: [1.5, .88, .40], reach: 7.5, size: 0})
+  // The flood lights at the corner of the shed, and what spills out of the open door.
+  lamps.push({at: [-942.7 - gx, lane.floor + 3.38, -744.85 - gz], col: [.92, .86, .72], reach: 10, size: .3}, {at: [-942.3 - gx, lane.floor + 2.0, -756.7 - gz], col: [1.5, .92, .46], reach: 7.5, size: 0})
 
   // A magpie sings from the end pillar of the terracotta wall; galahs feed on the mown verge past the drive.
   const feathers = solidMaterial(.14), add = (g, x, z, y, turn, k = 1) => { const m = new THREE.Mesh(g, feathers); m.position.set(x - gx, land(x, z) + y, z - gz); m.rotation.y = turn; m.scale.setScalar(k); here.add(m); return m }
-  const mag = add(magpie(), -939.2, -736.1, 1.72, 2.5, 1.12), g = galah(), flock = [[-884.6, -661.4], [-883.5, -660.6], [-885.4, -659.9], [-886.5, -662.3], [-882.6, -662.2], [-884.1, -658.8]].map(([x, z], k) => ({m: add(g, x, z, 0, k * 2.2, 1.15), x: x - gx, z: z - gz, turn: k * 2.2, k})), cross = new Crossing(here, P)
+  const mag = add(magpie(), -939.2, -736.1, 2.15, 2.5, 1.12), g = galah(), flock = [[-884.6, -661.4], [-883.5, -660.6], [-885.4, -659.9], [-886.5, -662.3], [-882.6, -662.2], [-884.1, -658.8]].map(([x, z], k) => ({m: add(g, x, z, 0, k * 2.2, 1.15), x: x - gx, z: z - gz, turn: k * 2.2, k})), cross = new Crossing(here, P)
   const v = (x, y, z) => { const p = new THREE.Vector3(x - gx, land(x, z) + y, z - gz); return () => p }
   return {
     lane, lamps, targets: [
       {id: 'magpie', name: 'Magpie', at: () => mag.position, range: 24, live: () => true},
-      {id: 'bike', name: 'Somebody rode here', at: v(-942.7, .6, -752.4), range: 14, live: () => true},
+      {id: 'bike', name: 'Somebody rode here', at: v(-942.6, .6, -748.4), range: 14, live: () => true},
       {id: 'galahs', name: 'Galahs', at: () => flock[0].m.position, range: 30, live: () => true}
     ],
     crossing: cross.cars.map(c => c.kerb),

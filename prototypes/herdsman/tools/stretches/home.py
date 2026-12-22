@@ -29,6 +29,6 @@ EAST = [(ASPHALT, CLUB, 5), (ASPHALT, [(-625.3, -513.7), (-716.1, -578.3), (-728
         (RED, [(-690, -607.5), (-644.8, -579.4), (-596.5, -549.9), (-500, -490.9)], 3), (ASPHALT, [(-553.9, -577.8), (-587.5, -598.9), (-593, -615.9), (-592, -646), (-591, -707.6)], 6.8)]
 try:
     from .door import PLACE as OUT
-    PLACE |= {k: OUT[k] for k in ('drawn_roads', 'kerb', 'own', 'plant', 'clear', 'unworn', 'props', 'lamps') if k in OUT} | dict(pave=OUT['pave'] + EAST, grass=PLACE['grass'] + [(1, [STREET])])
+    PLACE |= {k: OUT[k] for k in ('drawn_roads', 'kerb', 'own', 'plant', 'clear', 'unworn', 'props', 'lamps') if k in OUT} | dict(pave=OUT['pave'] + EAST, grass=PLACE['grass'] + [(1, [STREET])] + OUT['grass'])
 except ImportError:
     pass

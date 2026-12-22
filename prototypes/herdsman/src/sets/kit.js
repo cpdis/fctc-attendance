@@ -4,7 +4,7 @@ import {data, height, random} from '../world.js'
 import {OUT, material} from '../light.js'
 
 // What a surface is made of. The shader draws the pattern in real metres and lets it fade before it gets finer than the pixels.
-export const PLAIN = 0, RIBS = 1, BRICK = 2, SLATS = 3, PAINTED = 4, GLASS = 5, LIT = 6, LITRIBS = 7, LEAF = 8, PAINT = 9, STONE = 10, SHINY = 11, SPRAY = 12
+export const PLAIN = 0, RIBS = 1, BRICK = 2, SLATS = 3, PAINTED = 4, GLASS = 5, LIT = 6, LITRIBS = 7, LEAF = 8, PAINT = 9, STONE = 10, SHINY = 11, SPRAY = 12, RENDER = 13, TRIM = 14
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 const unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
@@ -104,7 +104,7 @@ export class Kit {
   get empty() { return !this.i.length }
 }
 
-const VERTEX = /* glsl */`in vec3 tone;in vec4 skin;out vec3 vP,vN,vC;out vec2 vU;out float vA;flat out float vK;
+export const VERTEX = /* glsl */`in vec3 tone;in vec4 skin;out vec3 vP,vN,vC;out vec2 vU;out float vA;flat out float vK;
 void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=mat3(modelMatrix)*normal;vA=1.;if(skin.w>0.){float w=max(skin.w,distance(vP,cameraPosition)*pix*.6);vP+=vN*(w-skin.w);vA=skin.w/w;}
  vC=tone;vU=skin.xy;vK=skin.z;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`
 export const kitMaterial = (more = {}) => material({
@@ -121,13 +121,19 @@ export const kitMaterial = (more = {}) => material({
     else if(k<1.5||k>6.5&&k<7.5){float p=.0762,f=fine(vU.x,p),q=vU.x/p*6.2832,lap=hash1(vec2(floor(vU.x/.762),3.)),run=vnoise(vec2(vU.x*7.,vU.y*.35));
       n=normalize(n+T*cos(q)*.75*f);a*=mix(.88,.72+.30*sin(q),f)*(.88+.16*lap)*(.80+.34*run);a=mix(a,a*vec3(.78,.70,.62),smoothstep(.62,.9,big+.2*run)*.5);gloss=.22;}
     else if(k<2.5||k>3.5&&k<4.5){vec2 p=vec2(.24,.086);float row=floor(vU.y/p.y);vec2 q=vec2(vU.x/p.x+.5*mod(row,2.),vU.y/p.y),c=fract(q);float f=min(fine(vU.y,p.y),1.),h=hash1(vec2(floor(q.x),row)),
-      m=max(smoothstep(.055,.02,min(c.x,1.-c.x)),smoothstep(.13,.06,min(c.y,1.-c.y)))*f;vec3 one=a*(k<3.?mix(1.,.62+.72*h,f):mix(1.,.93+.12*h,f));
-      a=mix(one,k<3.?vec3(.27,.245,.215):a*.72,m*(k<3.?.8:.55));a*=.84+.30*big;n=normalize(n+B*(smoothstep(.13,.02,c.y)-smoothstep(.87,.98,c.y))*.35*f);a*=.82+.18*smoothstep(.0,.5,vU.y);}
+      m=max(smoothstep(.055,.02,min(c.x,1.-c.x)),smoothstep(k<3.?.10:.13,.05,min(c.y,1.-c.y)))*f;vec3 one=a*(k<3.?mix(1.,.80+.40*h,f):mix(1.,.93+.12*h,f));
+      a=mix(one,k<3.?vec3(.33,.285,.225):a*.72,m*(k<3.?.72:.55));if(k<3.)a=mix(a,vec3(.46,.41,.37),smoothstep(.60,.86,big*.7+small*.35)*.34);a*=.84+.30*big;n=normalize(n+B*(smoothstep(.13,.02,c.y)-smoothstep(.87,.98,c.y))*.35*f);a*=.82+.18*smoothstep(.0,.5,vU.y);}
     else if(k<3.5){float p=.086,f=fine(vU.y,p),q=vU.y/p*6.2832;n=normalize(n+B*cos(q)*.7*f);a*=mix(.88,.74+.28*sin(q),f)*(.82+.3*big);gloss=.18;}
     else if(k>7.5&&k<8.5){thru=.55;ao=.55+.45*clamp(vU.y,0.,1.);a*=.8+.4*small;}
     else if(k>8.5&&k<9.5){float wear=smoothstep(.30,.62,texture(tNoise,vP.xz*.83).r*.6+texture(tNoise,vP.xz*.21).g*.5);a=mix(vec3(.115,.115,.12),a,.42+.58*wear);}
     else if(k>9.5&&k<10.5){a*=.78+.26*small+.20*big;}
     else if(k>10.5&&k<11.5)gloss=.8;
+    else if(k>12.5&&k<13.5){ // render, put on with a round sweep of the trowel
+      vec2 c=floor(vU*vec2(2.1,2.6)),f=fract(vU*vec2(2.1,2.6))-.5+(vec2(hash1(c),hash1(c+7.))-.5)*.5;float r=length(f*vec2(1.,.8)),way=hash1(c+3.)*6.283,h=sin(r*84.+way)*smoothstep(.10,.24,r)*smoothstep(.55,.36,r)*smoothstep(.15,.75,dot(f,vec2(cos(way),sin(way)))/max(r,.05))*smoothstep(.42,.62,texture(tNoise,vU*.37).r)*fine(vU.y,.045)*near;n=normalize(n+(T*f.x+B*f.y)/max(r,.05)*h*.26);n=normalize(n+(T*(small-.5)+B*(texture(tNoise,vU*1.3+.4).b-.5))*.10*near);
+      a*=(.86+.24*big+.10*(small-.5))*(1.+.05*h);a=mix(a,a*vec3(.62,.60,.60),smoothstep(.42,.0,vU.y+small*.2)*.7);a=mix(a,vec3(.42,.33,.28),smoothstep(.70,.80,texture(tNoise,vec2(vU.x*1.3,vU.y*.22)).r)*.09);}
+    else if(k>13.5){ // sheets with flat pans and a narrow rib between them, dusty, and rusting from the foot
+      float p=.19,f=fine(vU.x,p*.6),q=fract(vU.x/p),e=smoothstep(.02,.09,q)*smoothstep(.34,.27,q),side=(smoothstep(.0,.05,q)*smoothstep(.11,.06,q)-smoothstep(.25,.30,q)*smoothstep(.36,.31,q));n=normalize(n-T*side*1.1*f);
+      float run=vnoise(vec2(vU.x*9.,vU.y*.5)),panel=hash1(vec2(floor(vU.x/.76),5.));a*=(.86+.10*panel+.16*big)*(.90+.16*run)*mix(1.,1.-.10*e-.22*abs(side),f);a=mix(a,vec3(.36,.34,.31),smoothstep(.55,.9,run)*.10);a=mix(a,vec3(.135,.062,.030),smoothstep(.20,.02,vU.y+small*.14)*.75);gloss=.2;}
     else if(k>11.5){ // a twig with leaves on both sides, cut out of a flat card; from far off it closes up
       vec2 q=vec2(abs(vU.x),vU.y);float s=(q.y-q.x*.42)*7.,f=fwidth(s),e=.92*sqrt(max(0.,sin(3.0*min(1.,q.y*.94+.08)))),w=abs(fract(s)-.5)*2.,leaf=smoothstep(.12,-.12,w-1.02*sqrt(max(0.,1.-q.x/max(e,.01))));
       cover=mix(max(leaf,smoothstep(.10,.05,q.x)*step(q.y,.9)),step(q.x,e*.8),smoothstep(.35,.9,f));if(cover<.3)discard;thru=.5;a*=.72+.5*q.x+.25*q.y;ao=.8;}
