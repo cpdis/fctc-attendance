@@ -139,7 +139,7 @@ export default function dress({here, shade, tex, mirror}) {
   const feathers = solidMaterial(.12), flock = make => { const [body, l, r] = make(), g = new THREE.Group(), [b, L_, R_] = [body, l, r].map(q => { const m = new THREE.Mesh(q, feathers); g.add(m); return m }); here.add(g); g.rotation.order = 'YXZ'; return {g, b, l: L_, r: R_} }
   const flap = (o, a, sweep = 0) => { o.l.scale.x = o.r.scale.x = 1; o.l.rotation.set(0, sweep, a); o.r.rotation.set(0, -sweep, -a) }, fold = o => { o.l.scale.x = o.r.scale.x = .78; o.l.rotation.set(0, 1.44, 0, 'YXZ'); o.r.rotation.set(0, -1.44, 0, 'YXZ') }
   const sitter = flock(beeEater), hunter = flock(beeEater), hawk = flock(kite), hen = flock(swamphen); sitter.g.scale.setScalar(1.45); hunter.g.scale.setScalar(1.45); hawk.g.scale.setScalar(1.35); hen.g.scale.setScalar(1.12)
-  const seat = new THREE.Vector3(bx - .30, by + 1.255, bz + .20), post = new THREE.Vector3(bx + .34, by + 1.665, bz - .20), off = new THREE.Vector3(), was = new THREE.Vector3(), [kx, kz] = L([-1346, 476]), [hx, hz] = L([-1322, 430.5])
+  const seat = new THREE.Vector3(bx - .30, by + 1.255, bz + .20), post = new THREE.Vector3(bx + .34, by + 1.665, bz - .20), off = new THREE.Vector3(), was = new THREE.Vector3(), [kx, kz] = L([-1346, 476]), [hx, hz] = L([-1318.6, 427.2])
   hen.l.position.set(.034, .205, 0); hen.r.position.set(-.034, .205, 0)
   let gone = -1, wait = 5, stage = {x: hx, z: hz, yaw: .6, to: [hx, hz], rest: 2, step: 0}
   const targets = [
@@ -159,7 +159,7 @@ export default function dress({here, shade, tex, mirror}) {
     const hop = Math.floor(t / 14), f = smooth(.72, 1, t / 14 % 1), spot = h => [kx + noise(h * 1.7, 1) * 34 - 17, 15.5 + noise(h * 1.3, 5) * 4, kz + noise(h * 1.9, 9) * 22 - 6], p = spot(hop), q = spot(hop + 1), glide = Math.sin(f * Math.PI)
     hawk.g.position.set(lerp(p[0], q[0], f) + Math.sin(t * .9) * .15, lerp(p[1], q[1], f) - glide * 1.2 + Math.sin(t * 1.4) * .10, lerp(p[2], q[2], f)); hawk.g.rotation.set(-.55 * (1 - glide), 1.62 + (q[2] > p[2] ? -.7 : .7) * glide, (q[2] > p[2] ? -.35 : .35) * glide); flap(hawk, lerp(.28 + Math.sin(t * 21) * .55, .24, glide), .1)
     // The swamphen feeds along the edge: a few steps, a few pecks.
-    const s = stage; if (s.rest > 0) { s.rest -= dt; if (s.rest <= 0) for (let i = 0; i < 12; i++) { const a = R() * 6.283, x = hx + Math.cos(a) * 3.2, z = hz + Math.sin(a) * 2; if (pathDistance(x, z) > 2.6 && wet(x, z) > .3) { s.to = [x, z]; break } } }
+    const s = stage; if (s.rest > 0) { s.rest -= dt; if (s.rest <= 0) for (let i = 0; i < 12; i++) { const a = R() * 6.283, x = hx + Math.cos(a) * 2.6, z = hz + Math.sin(a) * 2.2; if (pathDistance(x, z) > 2.6 && wet(x, z) > .3) { s.to = [x, z]; break } } }
     else { const dx = s.to[0] - s.x, dz = s.to[1] - s.z, d = Math.hypot(dx, dz); if (d < .12) s.rest = 2 + R() * 4; else { const want = Math.atan2(dx, dz), turn = Math.atan2(Math.sin(want - s.yaw), Math.cos(want - s.yaw)); s.yaw += turn * Math.min(1, dt * 4); const v = .42 * smooth(1.2, .2, Math.abs(turn)) * Math.min(dt, .1); s.x += Math.sin(s.yaw) * v; s.z += Math.cos(s.yaw) * v; s.step += v * 17 } }
     const eat = s.rest > 0 ? smooth(.35, .8, Math.sin(t * 1.9 + 1) * .5 + .5) : 0; hen.g.position.set(s.x, height(s.x, s.z) + .02, s.z); hen.g.rotation.set(0, s.yaw, 0); hen.b.position.set(0, eat * -.03, eat * .02); hen.b.rotation.x = eat * .52 + (s.rest > 0 ? 0 : Math.sin(s.step * 2) * .04); hen.l.rotation.x = s.rest > 0 ? 0 : Math.sin(s.step) * .55; hen.r.rotation.x = s.rest > 0 ? 0 : -Math.sin(s.step) * .55
   }

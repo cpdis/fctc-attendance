@@ -87,6 +87,8 @@ const joined = list => { // several patches as one, so that they cost one draw
   const g = new THREE.BufferGeometry(), idx = []; let o = 0; for (const q of list) { for (const i of q.index.array) idx.push(i + o); o += q.attributes.position.count }
   for (const [k, s] of [['position', 3], ['normal', 3], ['uv', 2]]) { const a = new Float32Array(o * s); let at = 0; for (const q of list) { a.set(q.attributes[k].array, at); at += q.attributes[k].array.length } g.setAttribute(k, new THREE.BufferAttribute(a, s)) } g.setIndex(idx); return g
 }
+/** Whether a metre between points follows the ground here to within two and a half centimetres. */
+const even = (x0, z0, w) => { for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) { const x = x0 + i, z = z0 + j, h = height(x, z); if (Math.abs(height(x + .5, z) - (h + height(x + 1, z)) / 2) > .025 || Math.abs(height(x, z + .5) - (h + height(x, z + 1)) / 2) > .025) return false } return true }
 export function ground(tex, scene, mirror) {
   const mat = groundMaterial(tex), T = 20, open = new Map(), later = (x, z) => { const k = Math.floor(x / 60) + ',' + Math.floor(z / 60); open.get(k)?.push(patch(x, z, T, 1, 0)) ?? open.set(k, [patch(x, z, T, 1, 0)]) }
   const coarse = new THREE.Mesh(patch(-HALF, -HALF, HALF * 2, 4, .16), mat); coarse.layers.enable(mirror); scene.add(coarse)
@@ -94,7 +96,7 @@ export function ground(tex, scene, mirror) {
     let near = 99, low = 99, high = -99, edge = false; for (let j = 0; j <= 4; j++) for (let i = 0; i <= 4; i++) { const a = x + i * T / 4, b = z + j * T / 4, h = height(a, b); near = Math.min(near, pathDistance(a, b)); low = Math.min(low, h); high = Math.max(high, h); edge ||= Math.abs(paving(a, b)) < 3 }
     if (data.name !== 'woods' && near >= 12 && (high - low > 1.6 || edge)) { later(x, z); continue }
     const mid = [x + T / 2, z + T / 2], off = data.name === 'woods' ? 0 : data.path.reduce((d, q) => Math.min(d, Math.hypot(q[0] - mid[0], q[1] - mid[1])), 99) // side paths climb away from the trail, where a metre is fine enough
-    if (near < 12 && off >= 23) later(x, z)
+    if (near < 12 && (off >= 23 || data.name !== 'woods' && even(x, z, T))) later(x, z)
     else if (near < 12) scene.add(new THREE.Mesh(patch(x, z, T, .5, 0), mat))
     else if (near < 13) { const c = [x + T / 2, z + T / 2]; let k = 99; for (const q of data.path) k = Math.min(k, Math.hypot(q[0] - c[0], q[1] - c[1])); if (k < 46) scene.add(new THREE.Mesh(patch(x, z, T, 1, 0), mat)) }
   }
@@ -122,7 +124,7 @@ export function clump(blades, tall, spread, wide, seed, lean) {
     for (let k = 0; k <= S; k++) { const t = k / S, o = [x + Math.cos(d) * b * t * t, h * t * (1 - .12 * t), z + Math.sin(d) * b * t * t], q = w * (1 - t * t) + .0006, n = [cz * .55 + Math.cos(d) * .2, .75, -cx * .55 + Math.sin(d) * .2]; rows.push([m.vertex([o[0] + cx * q, o[1], o[2] + cz * q], n, 0, t, t, o), m.vertex([o[0] - cx * q, o[1], o[2] - cz * q], n, 1, t, t, o)]); rank.push(i / blades, i / blades) }
     for (let k = 0; k < S; k++) m.quad(rows[k][0], rows[k][1], rows[k + 1][1], rows[k + 1][0])
   }
-  const g = geometry(m); g.setAttribute('mid', g.attributes.far); g.deleteAttribute('far'); g.setAttribute('rank', new THREE.Float32BufferAttribute(rank, 1)); return g
+  const g = geometry(m); g.setAttribute('mid', g.attributes.far); g.deleteAttribute('far'); g.setAttribute('rank', new THREE.Float32BufferAttribute(rank, 1)); g.userData = {blades, wide}; return g
 }
 export const blades = (dark, light, tip, wide, a, b, dry = 0) => material({
   uniforms: {dark: {value: new THREE.Vector3(...dark)}, light: {value: new THREE.Vector3(...light)}, tip: {value: new THREE.Vector3(...tip)}}, lit: true, vertex: bladeVertex(a, b).replaceAll('WIDE', wide.toFixed(4)), side: THREE.DoubleSide,
@@ -143,7 +145,7 @@ const bedMaterial = map => material({
 /** Everything of one sort in one square of ground. */
 export class Beds {
   constructor(geo, mat, points, scene, reach, tall, layer, BED = 16) {
-    this.reach = reach; this.list = []; const sort = new Map()
+    this.reach = reach; this.blades = geo.userData; this.list = []; const sort = new Map()
     for (const p of points) { const k = Math.floor(p[0] / BED) + ',' + Math.floor(p[2] / BED); sort.get(k)?.push(p) ?? sort.set(k, [p]) }
     for (const [k, ps] of sort) {
       const g = new THREE.InstancedBufferGeometry(), a = new Float32Array(ps.length * 4), b = new Float32Array(ps.length * 3), box = new THREE.Box3(); for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); g.setIndex(geo.index)
@@ -151,7 +153,14 @@ export class Beds {
       box.expandByScalar(tall); g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); const mesh = new THREE.Mesh(g, mat); if (layer) mesh.layers.enable(layer); scene.add(mesh); this.list.push({mesh, box})
     }
   }
-  update(x, z) { for (const o of this.list) { const {min, max} = o.box, dx = Math.max(min.x - x, 0, x - max.x), dz = Math.max(min.z - z, 0, z - max.z); o.mesh.visible = dx * dx + dz * dz < this.reach * this.reach } }
+  update(x, z) {
+    const {blades: n, wide} = this.blades
+    for (const o of this.list) {
+      const {min, max} = o.box, dx = Math.max(min.x - x, 0, x - max.x), dz = Math.max(min.z - z, 0, z - max.z), d = Math.hypot(dx, dz); o.mesh.visible = d < this.reach
+      // The blades that the program above has shrunk to nothing at this distance need not be sent at all. It is the same sum, for the nearest plant.
+      if (n) o.mesh.geometry.setDrawRange(0, 18 * Math.ceil(n * Math.min(1, 1.16 * 1.25 / Math.max(1.25, d * U.pix.value * .8 / wide))))
+    }
+  }
 }
 export class Scatter {
   constructor(tex, scene, mirror) {
