@@ -35,20 +35,22 @@ export const barkMaterial = (map, normal, tint, sat = 1, gloss = .05, distant = 
     alb=mix(alb*vec3(.42,.38,.33),alb,smoothstep(-.05,.9,vP.y));
     vec3 col=shadeFast(alb,n,vP,min(vS,1.),${distant ? 'vBase' : 'vNear>0.?mix(vSoft,sunlight4(vP,normalize(vN),vBase,1.),vNear):vSoft'},${gloss.toFixed(2)});${FINISH}${distant ? 'outColor.a=vA;' : ''}}`
 })
+// How fast leaves thin out with distance. A wood hides it, a tree on its own does not, so it depends on how many trees there are.
+const THIN = {value: .085}, share = d => Math.min(1, 1.14 / Math.pow(1 + (d - 10) * THIN.value, 1.1) + .02)
 // Leaves: a card shrinks to nothing as its turn comes, and the ones that stay grow to fill the gap.
 const CARD = /* glsl */`
 vec3 card(float d,float gone){
-  float keep=1./pow(1.+max(0.,d-10.)*.085,1.1),k=smoothstep(rad,rad+.12,keep*1.12*(1.-gone));
+  float keep=1./pow(1.+max(0.,d-10.)*thin,1.1),k=smoothstep(rad,rad+.12,keep*1.12*(1.-gone));
   return position+far*min(2.15,inversesqrt(keep))*k;
 }`
 export const leafMaterial = map => material({
-  lit: true, uniforms: {map: {value: map}}, side: THREE.DoubleSide, alphaToCoverage: true,
-  vertex: `${PLACE}${CARD}
+  lit: true, uniforms: {map: {value: map}, thin: THIN}, side: THREE.DoubleSide, alphaToCoverage: true,
+  vertex: `${PLACE}uniform float thin;${CARD}
   out vec3 vL;out vec4 vH;out float vF;
   void main(){float d=away();vec3 p=card(d,iB.z>.5?0.:smoothstep(FLAT.z,FLAT.w,d));place(p,normal,1.);
     vP+=vec3(sin(time*2.3+position.x*3.+iA.z),sin(time*2.9+position.z*4.),cos(time*2.1+position.y*3.))*.012;
     // Light and haze change slowly across a card, so its corners are enough.
-    vec3 v=normalize(cameraPosition-vP),n=normalize(vN);float thru=uv.x<.5&&uv.y>.5?.15:.75;vL=lightOn(n,v,skyShare(vP,n,vS,thru),vS,sunlight1(vP),thru);vH=hazeAt(vP);
+    vec3 v=normalize(cameraPosition-vP),n=normalize(vN);float thru=uv.x<.5&&uv.y>.5?.15:.75;vL=lightOn(n,v,skyShare(vP,n,vS,thru),vS,sunlight1(vP),thru)+lamps(vP,n,thru);vH=hazeAt(vP);
     // Nothing hangs in the runner's face: the trail is kept trimmed to head height.
     vF=smoothstep(.7,1.9,length(vP-cameraPosition))*mix(1.,smoothstep(1.2,2.2,texture(tPlace,mapUV(vP)).r*12.75),smoothstep(3.6,2.7,vP.y));
     gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
@@ -89,7 +91,7 @@ export class Batch {
 
 // ---------------------------------------------------------------- pictures of whole trees, for the distance
 const VIEWS = 8, CELL = [176, 224], BOX = {r: 5.6, y0: -.45, y1: 10.2}, ROWS = 8
-const KEEP = 1 / Math.pow(1 + (FLAT[2] - 10) * .085, 1.1), GROW = Math.min(2.15, 1 / Math.sqrt(KEEP))
+const KEEP = 1 / Math.pow(1 + (FLAT[2] - 10) * .02, 1.1), GROW = Math.min(2.15, 1 / Math.sqrt(KEEP))
 /** How far each tree reaches to either side, height by height and view by view, so its picture is cut close and little empty air is painted. */
 function outlines(geos) {
   const K = geos.length, px = new Uint8Array(VIEWS * K * (ROWS + 1) * 4), step = (BOX.y1 - BOX.y0) / ROWS
@@ -110,7 +112,7 @@ function portraits(renderer, geos, tex, barks) {
   // Stored as the square root of half the colour, which keeps the darks clean.
   const save = thru => `A=vec4(sqrt(clamp(c*.5,0.,1.)),1.);B=vec4(n.xz*.5+.5,${thru},1.);}`
   const wood = barks.map(({map, tint, sat}) => mat('void main(){vN=normal;vUv=uv;vS=tone;vY=position.y;gl_Position=projectionMatrix*viewMatrix*vec4(spin(position),1.);}', `uniform vec3 tint;uniform float sat;void main(){vec3 n=normalize(vN);vec3 c=texture(map,vUv*vec2(1.,1.35)).rgb;c*=c;c*=.62+1.1*dot(c,vec3(.6,.9,.5));c=mix(vec3(dot(c,vec3(.3,.5,.2))),c,sat)*tint*min(vS,1.);c=mix(c*vec3(.42,.38,.33),c,smoothstep(-.05,.9,vY));${save('0.')}`, {map: {value: map}, tint: {value: new THREE.Vector3(...tint)}, sat: {value: sat}}))
-  const leaf = mat(`void main(){vN=normal;vUv=uv;vS=tone;vY=position.y;vec3 p=position+far*${GROW.toFixed(3)}*smoothstep(rad,rad+.12,${(KEEP * 1.12).toFixed(4)});gl_Position=projectionMatrix*viewMatrix*vec4(spin(p),1.);}`, `void main(){vec4 t=texture(map,vUv);if(t.a<.42)discard;vec3 n=normalize(vN),c=mix(vec3(dot(t.rgb,vec3(.3,.6,.1))),t.rgb,.74)*vS;${save('vUv.x<.5&&vUv.y>.5?.2:1.')}`, {map: {value: tex.atlas}})
+  const leaf = mat(`void main(){vN=normal;vUv=uv;vS=tone;vY=position.y;vec3 p=position+far*${GROW.toFixed(3)}*smoothstep(rad,rad+.12,${(KEEP * 1.12).toFixed(4)});gl_Position=projectionMatrix*viewMatrix*vec4(spin(p),1.);}`, `void main(){vec4 t=texture(map,vUv);if(t.a<(vUv.x>.5&&vUv.y<.5?.60:.42))discard;vec3 n=normalize(vN),c=mix(vec3(dot(t.rgb,vec3(.3,.6,.1))),t.rgb,.74)*vS;${save('vUv.x<.5&&vUv.y>.5?.2:1.')}`, {map: {value: tex.atlas}})
   const cam = new THREE.OrthographicCamera(-BOX.r, BOX.r, BOX.y1, BOX.y0, .1, 60); cam.position.set(0, 0, 30); cam.updateMatrixWorld()
   const s = new THREE.Scene(), a = new THREE.Mesh(), b = new THREE.Mesh(); a.frustumCulled = b.frustumCulled = false; s.add(a, b)
   const copy = new THREE.RawShaderMaterial({glslVersion: THREE.GLSL3, depthTest: false, uniforms: {a: {value: row.textures[0]}, b: {value: row.textures[1]}, y: {value: 0}}, vertexShader: 'precision highp float;in vec3 position;void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'precision highp float;' + out + 'uniform sampler2D a,b;uniform float y;void main(){ivec2 q=ivec2(gl_FragCoord.xy-vec2(0.,y));A=texelFetch(a,q,0);B=texelFetch(b,q,0);}'})
@@ -125,7 +127,7 @@ function portraits(renderer, geos, tex, barks) {
 }
 const flatMaterial = ([A, B], edge, K) => material({
   lit: true, uniforms: {A: {value: A}, B: {value: B}, edge: {value: edge}}, side: THREE.DoubleSide, alphaToCoverage: true,
-  vertex: /* glsl */`in vec4 iA;in vec3 iB;uniform sampler2D edge;out vec3 vP;out vec4 vUv;out vec4 vH;flat out vec3 vSun,vE;out vec3 vW;out float vSv,vSl;flat out float vT,vSee;
+  vertex: /* glsl */`in vec4 iA;in vec3 iB;uniform sampler2D edge;out vec3 vP;out vec4 vUv;out vec4 vH;flat out vec3 vSun,vE;out vec3 vW,vLm;out float vSv,vSl;flat out float vT,vSee;
   ${HOLD}
   void main(){
     vec2 to=cameraPosition.xz-iA.xz;float d=length(to);to/=max(d,.01);
@@ -136,17 +138,17 @@ const flatMaterial = ([A, B], edge, K) => material({
     vec3 p=vec3(to.y*x,0.,-to.x*x)*${BOX.r.toFixed(2)};p.y=position.y;vP=iA.xyz+p*iB.x;
     vec2 c=vec2(clamp(x*.5+.5,.004,.996),(iB.z+uv.y)/${K}.);vUv=vec4((mod(k,${VIEWS}.)+c.x)/${VIEWS}.,(mod(k+1.,${VIEWS}.)+c.x)/${VIEWS}.,c.y,smoothstep(.32,.68,f));
     float q=cos(iA.w),s=sin(iA.w);vSun=vec3(sun.x*q-sun.z*s,sun.y,sun.x*s+sun.z*q);vec3 e=normalize(vec3(sun.x,0.,sun.z));vE=vec3(e.x*q-e.z*s,0.,e.x*s+e.z*q);
-    vW=normalize(cameraPosition-vP);vec3 out_=normalize(vec3(p.x,1.2,p.z));vSv=pow(skyVis(vP),.72)*openSide(vP,out_);vSl=sunlight1(vP);vH=hazeAt(vP);vT=iB.y;vSee=see;
+    vW=normalize(cameraPosition-vP);vec3 out_=normalize(vec3(p.x,1.2,p.z));vSv=pow(skyVis(vP),.72)*openSide(vP,out_);vSl=sunlight1(vP);vH=hazeAt(vP);vLm=lamps(vP,out_,.6);vT=iB.y;vSee=see;
     gl_Position=see<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-  fragment: /* glsl */`in vec3 vP;in vec4 vUv,vH;flat in vec3 vSun,vE;in vec3 vW;in float vSv,vSl;flat in float vT,vSee;uniform sampler2D A,B;
+  fragment: /* glsl */`in vec3 vP;in vec4 vUv,vH;flat in vec3 vSun,vE;in vec3 vW,vLm;in float vSv,vSl;flat in float vT,vSee;uniform sampler2D A,B;
   void main(){if(vP.y<clipY)discard;
     // Most of the time one picture is enough. Two are mixed only while the angle passes from one to the next.
     vec4 a=vUv.w<=0.?texture(A,vUv.xz):vUv.w>=1.?texture(A,vUv.yz):mix(texture(A,vUv.xz),texture(A,vUv.yz),vUv.w);float cut=mix(1.05,.42,vSee),al=clamp((a.a-cut)/max(fwidth(a.a),.16)+.5,0.,1.);if(al<.12)discard;
     vec3 b=(vUv.w<=0.?texture(B,vUv.xz):vUv.w>=1.?texture(B,vUv.yz):mix(texture(B,vUv.xz),texture(B,vUv.yz),vUv.w)).rgb/a.a,c=a.rgb/a.a;c*=c*2.;b.xy=b.xy*2.-1.;
     vec3 n=normalize(vec3(b.x,sqrt(max(0.,1.-dot(b.xy,b.xy)))*b.z,b.y));float thru=b.z*.75;
     c*=mix(vec3(.74+.52*vT),mix(vec3(.52,.62,.42),vec3(.86,.90,.56),vT),smoothstep(.1,.5,b.z));
-    float sv=vSv,nl=max(dot(n,vSun),0.);vec3 sky=mix(horizon*.55,zenith*.9+horizon*.35,n.y*.5+.5)+glow*.5*pow(max(dot(n,vE)*.6+.4,0.),2.);sky*=mix(vec3(1.10,1.02,.88),vec3(1.),sv*sv);
-    vec3 col=c*((sky*sv+bounce*(1.-n.y*.6)*(.35+.65*sv))*1.05+sunCol*vSl*nl*.34+vec3(.92,1.2,.55)*sunCol*vSl*thru*(.065+.26*pow(max(dot(-vW,sun),0.),5.)));
+    float sv=vSv,nl=max(dot(n,vSun),0.);vec3 sky=mix(horizon*.55,zenith*.9+horizon*.35,n.y*.5+.5)+glow*warm()*pow(max(dot(n,vE)*.6+.4,0.),2.);sky*=mix(vec3(1.10,1.02,.88),vec3(1.),sv*sv);
+    vec3 col=c*((sky*sv+bounce*(1.-n.y*.6)*(.35+.65*sv))*1.05+vLm+sunCol*vSl*nl*.34+vec3(.92,1.2,.55)*sunCol*vSl*thru*(.065+.26*pow(max(dot(-vW,sun),0.),5.)));
     outColor=vec4(film(mix(col,vH.rgb,vH.a)),al);}`
 })
 
@@ -157,13 +159,13 @@ function sightings(n, sum) {
   for (let i = 0; i < count; i++) posts.push({x: d.getFloat32(12 + i * 8, true), z: d.getFloat32(16 + i * 8, true), water: d.getUint16(12 + count * 8 + i * 2, true), bits: [0, 1].map(k => seen.subarray(12 + count * 10 + (i * 2 + k) * row, 12 + count * 10 + (i * 2 + k + 1) * row))})
   return posts
 }
-const PAPER = 8, GUM = 3, ROUND = 3, MOST = 9000
+const PAPER = 8, GUM = 3, ROUND = 2, CLEAR = 2, MOST = 9000 // paperbarks, gums, domes down to the grass, and domes on a trunk
 export class Forest {
   constructor(renderer, tex, scene, shadow, mirror) {
     this.shadow = shadow; this.reach = 9; this.trees = []; this.extra = []; this.beyond = []
-    const look = [{map: tex.paperbark, tint: [1.28, 1.26, 1.20], sat: .28}, {map: tex.gumbark, tint: [4.3, 3.9, 3.5], sat: .20}, {map: tex.paperbark, tint: [.80, .76, .70], sat: .4}]
+    const look = [{map: tex.paperbark, tint: [1.28, 1.26, 1.20], sat: .28}, {map: tex.gumbark, tint: [4.3, 3.9, 3.5], sat: .20}, {map: tex.paperbark, tint: [.80, .76, .70], sat: .4}]; look.push(look[2])
     const bark = look.map(b => barkMaterial(b.map, tex.bark_n, b.tint, b.sat)), thin = look.map(b => barkMaterial(b.map, tex.bark_n, b.tint, b.sat, .05, true)), leaves = leafMaterial(tex.atlas), dw = depthMaterial(), dl = depthMaterial(tex.atlas)
-    const geos = this.geos = Array.from({length: PAPER + GUM + ROUND}, (_, k) => { const kind = k < PAPER ? 0 : k < PAPER + GUM ? 1 : 2, sk = skeleton(kind, k + 1), m = meshes(sk, tex.atlas.userData.cut); return {kind, wood: sk.wood, near: geometry(m.near), far: geometry(m.far), leaf: geometry(m.leaf)} })
+    const geos = this.geos = Array.from({length: PAPER + GUM + ROUND + CLEAR}, (_, k) => { const kind = k < PAPER ? 0 : k < PAPER + GUM ? 1 : k < PAPER + GUM + ROUND ? 2 : 3, sk = skeleton(kind, k + 1, k === PAPER + GUM - 1 ? {stems: 4, tilt: .26, r: .15} : {}), m = meshes(sk, tex.atlas.userData.cut, tex.atlas.userData.solid); return {kind, wood: sk.wood, near: geometry(m.near), far: geometry(m.far), leaf: geometry(m.leaf)} })
     this.kinds = geos.map(g => {
       const o = {near: new Batch(g.near, bark[g.kind], 80), full: new Batch(g.leaf, leaves, 80), far: new Batch(g.far, thin[g.kind], 160), some: new Batch(g.leaf, leaves, 90, .74), few: new Batch(g.leaf, leaves, 120, .44), sw: new Batch(g.far, dw, 700), sl: new Batch(g.leaf, dl, 700, .35)}
       scene.add(o.near.mesh, o.far.mesh, o.full.mesh, o.some.mesh, o.few.mesh); shadow.scene.add(o.sw.mesh, o.sl.mesh); return o
@@ -178,14 +180,15 @@ export class Forest {
   }
   /** Puts the trees of one stretch in the ground. */
   plant(list, far = []) {
-    const R = random(5); this.extra = []; this.beyond = far
+    const R = random(5); this.extra = []; this.beyond = far; THIN.value = W.lerp(.02, .085, W.smooth(500, 1500, list.length))
+    for (const o of this.kinds) for (const [b, d] of [[o.some, SIMPLE], [o.few, SPARSE]]) b.geo.setDrawRange(0, Math.ceil(b.geo.index.count / 3 * share(d)) * 3)
     this.trees = list.map((t, i) => {
-      const k = t.kind === 2 ? PAPER + GUM + Math.floor(R() * ROUND) : t.kind ? PAPER + Math.floor(R() * GUM) : Math.floor(R() * PAPER)
+      const k = t.kind === 3 ? PAPER + GUM + ROUND + Math.floor(R() * CLEAR) : t.kind === 2 ? PAPER + GUM + Math.floor(R() * ROUND) : t.kind ? PAPER + Math.floor(R() * GUM) : Math.floor(R() * PAPER)
       // Trees a few metres back lean over the trail and close above it. The nearest ones lean away, clear of runners.
       let rot = R() * 6.283
       const d = pathDistance(t.x, t.z)
       if (d < 7) { const e = .8, gx = pathDistance(t.x + e, t.z) - pathDistance(t.x - e, t.z), gz = pathDistance(t.x, t.z + e) - pathDistance(t.x, t.z - e); if (Math.hypot(gx, gz) > .1) rot = (d < 3.6 ? Math.atan2(-gz, gx) : Math.atan2(gz, -gx)) + (R() - .5) * 1.1 }
-      return {...t, y: height(t.x, t.z) - .04, k, rot, s: t.h / 9.6, tint: R() * (t.kind === 2 ? .45 : 1), r: t.h * .6, across: this.shadow.across(t.x, t.z), path: d, i, d: 0}
+      return {...t, y: height(t.x, t.z) - .04, k, rot, s: t.h / 9.6, tint: R() * (t.kind > 1 ? .5 : 1), r: t.h * .6, across: this.shadow.across(t.x, t.z), path: d, i, d: 0}
     })
     this.sum = this.trees.reduce((s, t) => (s * 31 + Math.round(t.x * 100) * 7 + Math.round(t.z * 100)) >>> 0, 7); this.known = sightings(this.trees.length, this.sum); if (list.length > MOST) console.warn('More trees than the sheet holds', list.length)
   }

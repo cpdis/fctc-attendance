@@ -6,7 +6,7 @@ import {flatDepth} from '../bridge.js'
 import {OUT, material} from '../light.js'
 import {Solid, solidMaterial} from '../solid.js'
 import filament from './filament.js'
-import {GLASS, Kit, LEAF, LIT, PAINT, PLAIN, SHINY, STONE, aside, even, glows, kitMaterial, land, paintMaterial, pools} from './kit.js'
+import {GLASS, Kit, LEAF, LIT, PAINT, PLAIN, SHINY, STONE, aside, even, glows, kitMaterial, land, paintMaterial} from './kit.js'
 
 const LANES = 7.2, WHITE = [.66, .66, .63], STEEL = [.33, .34, .35], POLE = [.21, .17, .125], BLACK = [.02, .02, .022], GLASSY = [.012, .014, .016], PINE = [.34, .255, .15], BLUE = [.03, .10, .36]
 const [gx, gz] = [-950, -575], rel = (x, z) => [x - gx, z - gz]
@@ -51,9 +51,9 @@ function roads(K, F, P) {
 /** A flat raised surface with the outline of `q`. */
 function island(K, q, lift, tone) { K.map(0); K.face(q.map(([x, z]) => [x, land(x, z) + lift, z]), tone, STONE) }
 
-function furniture(K, F, P, glow) {
+function furniture(K, F, P, lamps) {
   // Street lights stand down the middle of the drive, each with one long arm.
-  for (const [x, z] of P.lights) { K.at(x, z, 0); const y = land(x, z), T = [.30, .31, .32]; K.tube([[0, -.1, 0], [0, 5, 0], [0, 10.6, 0], [0, 11.15, .25], [0, 11.42, .95], [0, 11.5, 2.3]], [.105, .085, .06, .05, .045, .04], T, {sides: 8}); K.box(-.2, 0, -.2, .2, .06, .2, STEEL); K.box(-.13, 11.40, 2.15, .13, 11.58, 2.95, [.25, .25, .25]); K.box(-.10, 11.36, 2.3, .10, 11.41, 2.85, [11, 5.0, 1.35], LIT); glow.push([x - gx, y + 11.3, z - gz + 2.6, 2.6, 1.15, .30, 3]) }
+  for (const [x, z] of P.lights) { K.at(x, z, 0); const y = land(x, z), T = [.30, .31, .32]; K.tube([[0, -.1, 0], [0, 5, 0], [0, 10.6, 0], [0, 11.15, .25], [0, 11.42, .95], [0, 11.5, 2.3]], [.105, .085, .06, .05, .045, .04], T, {sides: 8}); K.box(-.2, 0, -.2, .2, .06, .2, STEEL); K.box(-.13, 11.40, 2.15, .13, 11.58, 2.95, [.25, .25, .25]); K.box(-.10, 11.36, 2.3, .10, 11.41, 2.85, [11, 5.0, 1.35], LIT); lamps.push({at: [x - gx, y + 11.36, z - gz + 2.57], col: [.34, .165, .048], reach: 27, size: .6}) }
   // Timber power poles carry the wires along the north side of Pearson Way, and one line back over the roofs.
   const poles = [[-919.4, -740.5, .05, 10.6], [-873.5, -737.4, 0, 10.4], [-828, -737.6, 0, 10.6], [-782, -737.9, 0, 10.4], [-962.5, -786, .8, 11]], arm = (x, z, a, o) => [x + Math.sin(a) * o, z + Math.cos(a) * o]
   for (const [x, z, a, h] of poles) { K.at(x, z, a); K.tube([[0, -.2, 0], [0, h * .5, 0], [0, h, 0]], [.17, .145, .115], POLE, {sides: 10}); for (const y of [h - .35, h - 1.7]) { K.box(-.06, y - .06, -1.15, .06, y + .06, 1.15, POLE.map(v => v * .8)); for (const o of [-1.05, -.4, .4, 1.05]) K.tube([[0, y + .06, o], [0, y + .2, o]], .035, [.33, .22, .15], {sides: 6}) } K.tube([[.0, h - 1.6, -.9], [0, h - 2.2, 0]], .02, STEEL, {sides: 4}) }
@@ -161,20 +161,21 @@ class Crossing {
 }
 
 export default function dress(stage) {
-  const {here, shade} = stage, P = data.props, K = new Kit(), Q = new Kit(), F = new Kit(), glow = [], lane = filament(stage)
-  roads(K, F, P); furniture(K, F, P, glow); yard(K, F); park(Q, F, P)
+  const {here, shade} = stage, P = data.props, K = new Kit(), Q = new Kit(), F = new Kit(), lamps = [], lane = filament(stage)
+  roads(K, F, P); furniture(K, F, P, lamps); yard(K, F); park(Q, F, P)
   palm(K, -958.2, -735.8, 7.4); for (let k = 0; k < 7; k++) agave(K, -920.4 + k * 1.6, -737.6 + k * .55 + (k % 2) * .5, .55 + (k * 7 % 4) * .1, k + 3); for (let k = 0; k < 5; k++) agave(K, -960.6 + k * 1.15, -734.2 + (k % 2) * .8, .5, k + 20)
   parked(K, -948.6, -741.6, 2, 'wagon', [.46, .46, .45]); parked(K, -953.9, -741, 4, 'sedan', [.03, .033, .038]); parked(K, -918.3, -714.6, 62, 'sedan', [.17, .175, .18]); parked(K, -914.9, -711.6, 55, 'hatch', [.02, .045, .10]); parked(Q, -871.4, -621.6, -101, 'wagon', [.20, .21, .20])
   bike(K, -942.73, -752.4, Math.PI / 2)
   const solid = [K, Q, ...shore()].map(k => new THREE.Mesh(k.geometry(), kitMaterial())), paint = new THREE.Mesh(F.geometry(), paintMaterial()); here.add(...solid, paint); for (const m of solid) shade.add(new THREE.Mesh(m.geometry, flatDepth()))
-  glow.push([-942.7 - gx, lane.floor + 3.45, -768.75 - gz, 3.2, 3.1, 2.8, 1.3]); here.add(glows(glow), pools([-943.1 - gx, -938.6 - gx]))
+  // The flood light over the shed door, and what spills out of the door itself.
+  lamps.push({at: [-942.7 - gx, lane.floor + 3.45, -768.75 - gz], col: [1.5, 1.45, 1.28], reach: 12, size: .3}, {at: [-941.9 - gx, lane.floor + 1.9, -763.9 - gz], col: [1.5, .88, .40], reach: 7.5, size: 0})
 
   // A magpie sings from the end pillar of the terracotta wall; galahs feed on the mown verge past the drive.
   const feathers = solidMaterial(.14), add = (g, x, z, y, turn, k = 1) => { const m = new THREE.Mesh(g, feathers); m.position.set(x - gx, land(x, z) + y, z - gz); m.rotation.y = turn; m.scale.setScalar(k); here.add(m); return m }
   const mag = add(magpie(), -939.2, -736.1, 1.72, 2.5, 1.12), g = galah(), flock = [[-884.6, -661.4], [-883.5, -660.6], [-885.4, -659.9], [-886.5, -662.3], [-882.6, -662.2], [-884.1, -658.8]].map(([x, z], k) => ({m: add(g, x, z, 0, k * 2.2, 1.15), x: x - gx, z: z - gz, turn: k * 2.2, k})), cross = new Crossing(here, P)
   const v = (x, y, z) => { const p = new THREE.Vector3(x - gx, land(x, z) + y, z - gz); return () => p }
   return {
-    lane, targets: [
+    lane, lamps, targets: [
       {id: 'magpie', name: 'Magpie', at: () => mag.position, range: 24, live: () => true},
       {id: 'bike', name: 'Somebody rode here', at: v(-942.7, .6, -752.4), range: 14, live: () => true},
       {id: 'galahs', name: 'Galahs', at: () => flock[0].m.position, range: 30, live: () => true}

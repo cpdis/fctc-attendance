@@ -95,11 +95,14 @@ def bake(name, refs, gpx):
     wob = nd.gaussian_filter(rng.normal(size=(N, N)), 3.5) * 9
     wet = nd.gaussian_filter(sdf.astype(float), 2) + wob * .3
     half, main = C.get('drain', (2.2, ''))
+    ditch = np.full((N, N), 99.)
     for who, e in drains:
         w = half if who == main else 2.2
         shift = C.get('shift', 0) if who == main else 0
         d = distance(e + [shift, 0], gx, gz, reach=w + 40, none=60.)
-        wet = np.minimum(wet, d - w - .6 * np.sin(gx * .13) * np.sin(gz * .17))
+        d = d - w - .6 * np.sin(gx * .13) * np.sin(gz * .17)
+        ditch = np.minimum(ditch, d)
+        wet = np.minimum(wet, d)
     marsh = wild & ~lake & (wet > -.4) & (dline > C.get('reed_gap', 3)) & ~poly(C.get('meadow', []))
     marsh = nd.binary_opening(marsh, iterations=2)
     bed = nd.gaussian_filter(nd.distance_transform_edt(marsh) - nd.distance_transform_edt(~marsh), 1.2) + wob * .12
@@ -239,6 +242,7 @@ def bake(name, refs, gpx):
     on_deck = np.zeros((N, N), bool)
     for d in decks:
         on_deck |= distance(np.array(d['points'], float), gx, gz) < d['width'] / 2 + .35
+    wood = nd.uniform_filter((chm > 2.5).astype(float), 25)
     draws = rng.uniform(-HALF + 1, HALF - 1, (400000, 2))
     odds = rng.random((400000, 3))
     i, j = (draws[:, 0] + HALF).astype(int), (draws[:, 1] + HALF).astype(int)
@@ -251,8 +255,12 @@ def bake(name, refs, gpx):
         if not free(x + cx, z + cz, r):
             continue
         k = 1 if o[1] < gum * (2.2 if h > 11 else 1 if h > 7 else .3) else 0 if o[2] < paper / max(.01, 1 - gum) else 2
-        if bed[b_, a_] > 0 or wet[b_, a_] < .6:
+        if (bed[b_, a_] > 0 or wet[b_, a_] < .6) and wood[b_, a_] > .5:
             k = 0
+        if k == 0 and (wood[b_, a_] < .3 or dline[b_, a_] > 45):  # with room round it, or seen only from outside its stand, a paperbark is a full dome
+            k = 2
+        if k == 2 and h > 5.5 and o[2] > .62:
+            k = 3
         add(x + cx, z + cz, min(17, max(2.6, h * rng.uniform(.82, 1.08))), k, r)
     # Farther off each tree is only a picture of itself.
     far = heights(-3200, 3200, -3200, 3200, 'canopy-far10.npy', step=5., how='max').astype(float) / 10
@@ -264,7 +272,7 @@ def bake(name, refs, gpx):
     k = np.argsort(d * rng.uniform(.8, 1.25, len(d)))[:C.get('far_trees', 4200)]
     p0, g0 = C.get('far', (.4, .3))
     u = rng.random(len(k))
-    outside = np.c_[X[k] * 10, Z[k] * 10, np.minimum(H[k], 17) * 100, np.where(u < g0, 1, np.where(u < g0 + p0, 0, 2))]
+    outside = np.c_[X[k] * 10, Z[k] * 10, np.minimum(H[k], 17) * 100, np.where(u < g0, 1, np.where(u < g0 + p0 * .15, 0, np.where(u > .6, 3, 2)))]
     trees = np.array(trees)
 
     # ------------------------------------------------------------ the land beyond, and the skyline
@@ -291,12 +299,30 @@ def bake(name, refs, gpx):
     horizon = [[round(float(max(e[q, k[q]], .002)) * 1000, 1), int(d[k[q]])] for q in range(720)]
 
     # ------------------------------------------------------------ what covers the ground
+    def sown(asks, m=None):
+        """Each ask is (how much, places) for an area, or (how much, places, width) for a strip along a line. Later ones go on top."""
+        m = np.zeros((N, N)) if m is None else m
+        for v, ps, *w in asks:
+            at_ = distance(np.array(ps, float), gx, gz) < w[0] / 2 if w else poly([ps])
+            m = np.where(at_, v, m)
+        return nd.gaussian_filter(m, .7) if asks else m
     lawn = np.ones((N, N)) if not C.get('rough') else np.zeros((N, N))
     for v, ps in C.get('grass', []):
         lawn = np.where(poly(ps), v, lawn)
-    if C.get('mown'):  # a strip kept short beside the drain, on the far side from the trail
-        w0, w1 = C['mown']
-        lawn = np.where((wet > w0) & (wet < w1) & (dline > 9), 1, lawn)
+    # Long grass stands along the water where the mower does not reach: so wide by a drain, so wide by a lake.
+    reach = C.get('long', 0)
+    reach = reach if isinstance(reach, (tuple, list)) else (reach, reach)
+    uneven = nd.gaussian_filter(rng.normal(size=(N, N)), 4)
+    wide = np.where(ditch < wet + .4, reach[0], reach[1]) * np.clip(1 + uneven / uneven.std() * .22, .5, 1.6)
+    long = smooth(wide + .5, np.maximum(.1, wide - .5), wet) * smooth(-.7, -.2, wet) * (wide > 0)
+    long = sown(C.get('longs', []), long) * smooth(.4, -.6, bed) * smooth(1.45, 2.1, dpath) * smooth(5, 2.5, nd.gaussian_filter(chm, 1)) * smooth(.1, .6, pave)
+    shrub, cover, pools = [sown(C.get(k, [])) for k in ('shrub', 'cover', 'pools')]
+    long = long * (1 - .85 * smooth(.1, .5, shrub))
+    if C.get('mow'):  # the rest of the open ground is mown
+        lawn = np.ones((N, N))
+        for v, ps in C.get('grass', []):
+            lawn = np.where(poly(ps), v, lawn)
+    lawn = lawn * (1 - long) * smooth(.6, -.6, bed)
     lawn = lawn * smooth(3.4, 1.4, nd.gaussian_filter(chm, 1.5)) * smooth(.2, 1, wet) * np.maximum(smooth(1.2, 1.7, dpath), poly(C.get('unworn', [])))
     lawn = nd.gaussian_filter(lawn, 1)
 
@@ -307,18 +333,17 @@ def bake(name, refs, gpx):
         name=name, start=start, end=end, lap=round(lap0, 1), sun=[round(az, 2), round(alt, 2)], range=[low, high],
         path=move(path), signs=[dict(s=s, side=k) for s, k in C.get('signs', [])],
         decks=[{**d, 'points': move(d['points'])} for d in decks],
-        green=C.get('green', 0), long=C.get('long', 0), rough=C.get('rough', 0), eye=[round(float(v), 1) for v in eye - [cx, cz]], centre=[cx, cz],
-        **{k: C[k] for k in ('straw', 'mist', 'haze', 'bare', 'swans') if k in C},
-        # Buildings that a set draws by hand, and lamps as x, height above the ground, z, colour and reach.
+        green=C.get('green', 0), rough=C.get('rough', 0), eye=[round(float(v), 1) for v in eye - [cx, cz]], centre=[cx, cz],
+        **{k: C[k] for k in ('straw', 'mist', 'haze', 'bare', 'swans', 'birds', 'gold', 'turf', 'limbs', 'edge', 'puddles') if k in C},
+        # Buildings that a set draws by hand.
         own=[move(q) for _, q in C.get('own', [])],
-        lamps=[[round(x - cx, 2), round(float(ground[int(z - cz + HALF), int(x - cx + HALF)]) + y, 2), round(z - cz, 2), *q] for x, y, z, *q in C.get('lamps', [])],
         roads=[[k, move(e)] for k, _, _, e in roads if k in ('primary', 'secondary', 'tertiary', 'residential', 'unclassified')],
         blocks=[[h, move(q.exterior.coords)] for h, q in blocks], props=C.get('props', []), horizon=horizon,
         trees=whole(trees * [50, 50, 100, 1]), far=dict(trees=whole(outside), blocks=whole(np.array(far_blocks)), kind=png(cells(kind * 100)), tone=png(tone)),
         maps=dict(place=png(cells(dpath * 20), cells(chm * 10), cells(wet * 10 + 127.5)),
                   ground=png((h16 >> 8).astype('uint8'), (h16 & 255).astype('uint8'), cells(sky * 255)),
                   sun=png(*[cells(t * 255) for t in sun_t]),
-                  kind=png(cells(lawn * 255), cells(bed * 8 + 128), cells(np.minimum(pave, 3.9) * 32 + 128)), cloth=png(cloth)))
+                  kind=png(cells(lawn * 255), cells(bed * 8 + 128), cells(np.minimum(pave, 3.9) * 32 + 128)), cloth=png(cloth), sown=png(cells(long * 255), cells(shrub * 255), cells(cover * 255)), **(dict(pools=png(cells(pools * 255))) if pools.any() else {})))
     if side is not None:
         out['side'] = {**C.get('at_side', {}), 'path': move(side)}
     f = DATA / f'{name}.json'

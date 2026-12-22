@@ -37,14 +37,15 @@ function texture(px, n = SIZE) {
   return t
 }
 
-let place, land, kind
+let place, land, kind, sown
 export const maps = {}
 /** Reads one stretch. Everything that was built from the last one must be gone or about to go. */
 export async function load(name) {
-  data = JSON.parse(FILES[name]); const m = data.maps, [low, high] = data.range ?? [-2, 4], [p, l, s, k, c] = await Promise.all([m.place, m.ground, m.sun, m.kind, m.cloth].map(v => v && pixels(v)))
+  data = JSON.parse(FILES[name]); const m = data.maps, [low, high] = data.range ?? [-2, 4], [p, l, s, k, c, g, q] = await Promise.all([m.place, m.ground, m.sun, m.kind, m.cloth, m.sown, m.pools].map(v => v && pixels(v)))
   START = data.start; END = data.end; BRIDGE = data.bridge ?? null; trail = track(data.path); side = data.side ? {...track(data.side.path), ...data.side, path: undefined} : null; seasonSun = compass(...data.sun)
   decks = (BRIDGE ? [{points: [[BRIDGE.x0, BRIDGE.z], [BRIDGE.x1, BRIDGE.z]], width: BRIDGE.width, y: DECK}] : []).concat(data.decks ?? [])
-  place = p; kind = k; if (k) for (let i = 0; i < k.length; i += 4) k[i + 3] = c[i]
+  place = p; kind = k; sown = g; for (let i = 0; i < p.length; i += 4) p[i + 3] = q ? q[i] : 0 // where water stands after rain
+  if (k) for (let i = 0; i < k.length; i += 4) k[i + 3] = c[i] // what the paving is made of
   land = new Float32Array(SIZE * SIZE)
   for (let i = 0; i < land.length; i++) land[i] = (l[i * 4] * 256 + l[i * 4 + 1]) / 65535 * (high - low) + low
   embank(); for (const t of Object.values(maps)) t.dispose()
@@ -65,6 +66,13 @@ export const wet = (x, z) => sample(k => place[k * 4 + 2] * .1 - 12.75, x, z)
 export const lawn = (x, z) => kind ? sample(k => kind[k * 4] / 255, x, z) : 0
 export const reeds = (x, z) => kind ? sample(k => kind[k * 4 + 1] / 8 - 16, x, z) : -16
 export const paving = (x, z) => kind ? sample(k => kind[k * 4 + 2] / 32 - 4, x, z) : 4
+
+/** What the baker asks for, from 0 to 1 at each metre: long grass, low shrubs and leafy cover. */
+const sow = (c, x, z) => sown ? sample(k => sown[k * 4 + c] / 255, x, z) : 0
+export const grows = {
+  long: (x, z) => sown ? sow(0, x, z) : data.long ? (w => smooth(.1, .5, w) * smooth(data.long + 1, data.long - .4, w))(wet(x, z)) : 0,
+  shrub: (x, z) => sow(1, x, z), cover: (x, z) => sow(2, x, z)
+}
 
 // Earth is banked up to a deck at both ends, so feet step from sand to timber on the level.
 function embank() {
@@ -118,8 +126,8 @@ export function buildCover(trees) {
     // Grass hugs the trail edge and the damp ground near water. Under dense paperbarks there is only litter.
     const edge = smooth(1.35, 2.1, p) * smooth(6.5, 2.6, p) * smooth(.36, .56, n + (BRIDGE ? x < -6 ? .2 : 0 : data.green ?? 0))
     const damp = smooth(.1, .8, w) * smooth(7, 2.2, w) * smooth(.25, .45, n) * smooth(1.2, 1.9, p)
-    const open = smooth(4, 1.5, t) * lerp(smooth(.3, .5, n), 1, data.rough ?? 0) * smooth(1.3, 2, p), long = data.long ? smooth(.1, .5, w) * smooth(data.long + 1, data.long - .4, w) * smooth(1.2, 1.7, p) : 0
-    cover[k] = 255 * clamp(Math.max(edge, damp, open, long)) * bare
+    const open = smooth(4, 1.5, t) * lerp(smooth(.3, .5, n), 1, data.rough ?? 0) * smooth(1.3, 2, p), long = grows.long(x, z) * smooth(1.2, 1.7, p) * smooth(-.4, .1, w), sprout = grows.cover(x, z)
+    cover[k] = 255 * clamp(Math.max(edge, damp, open, long, sprout)) * bare
     cover[k + 1] = 255 * smooth(1.2, -.2, w)
     cover[k + 3] = 255 * long * bare
   }

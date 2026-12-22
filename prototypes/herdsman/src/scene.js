@@ -2,8 +2,10 @@ import * as THREE from 'three'
 import * as W from './world.js'
 import {STRIPS, Shadow, U, bindMaps, noiseTexture, opened} from './light.js'
 import {atlas} from './atlas.js'
+import {Lamps} from './lamps.js'
 import {Forest} from './forest.js'
-import {Scatter, floorTexture, ground, trackTexture, water} from './ground.js'
+import {floorTexture, ground, reedBed, trackTexture, water} from './ground.js'
+import {Scatter} from './plants.js'
 import {sky, town, treeline} from './scenery.js'
 import {city, farLand, farTown, farTrees} from './far.js'
 import {bridge} from './bridge.js'
@@ -42,6 +44,7 @@ export async function createScene(canvas, {quality = 1, progress = () => {}} = {
   // The set: one stretch of the trail. It is taken down before the next one is put up, while the map covers the screen.
   let set = null
   function strike() {
+    set.lamps.dispose()
     for (const g of [set.here, set.shade]) { g.removeFromParent(); g.traverse(o => { o.geometry?.dispose(); o.material?.userData.picture?.dispose() }) }
     set = null
   }
@@ -57,9 +60,10 @@ export async function createScene(canvas, {quality = 1, progress = () => {}} = {
     const along = []; for (const line of side ? [trail, side] : [trail]) for (let i = 0; i <= line.length; i += 2) along.push(line.at(i))
     shadow.fit(along); forest.plant(list, data.far ? farTrees() : [])
     await step(.5, 'Laying the trail'); treeline(here, MIRROR); town(here); if (data.far) { await farLand(here, MIRROR); farTown(here); city(here, MIRROR) } ground(tex, here, MIRROR)
-    await step(.6, 'Planting the reeds'); set.scatter = new Scatter(tex, here, MIRROR)
+    await step(.6, 'Planting the reeds'); reedBed(here, MIRROR); set.scatter = new Scatter(tex, here, MIRROR, shade)
     await step(.7, 'Building the bridge'); if (W.BRIDGE) bridge(tex, here, shade, forest)
     set.hide = hide ? birdHide(tex, here, shade) : null; set.signs = data.signs.map(p => new Sign(p, tex, here, shade)); set.creatures = new Creatures(here, MIRROR, nook ?? data.swans ?? null); set.dress = SETS[name]?.({here, shade, tex, forest, mirror: MIRROR, step}) ?? null; bunch.learn(forest.limbs())
+    set.lamps = new Lamps([...data.lamps ?? [], ...set.dress?.lamps ?? []], here)
     // The sun stands still for the whole stretch, so all its shadows are drawn now, a strip at a time.
     for (let i = 0; i < STRIPS; i++) { await step(.8 + i * .02, 'Letting the sun in'); shadow.draw(i, (a, b) => forest.cast(a, b)) }
     wetAhead = 0; render.fresh = steady.fresh = true
@@ -100,14 +104,14 @@ export async function createScene(canvas, {quality = 1, progress = () => {}} = {
   }
   const size = new THREE.Vector2(), steady = new Steady(renderer)
   function render(dt = 0) {
-    renderer.info.reset(); if (render.at?.distanceTo(camera.position) > 3) steady.fresh = true; (render.at ??= new THREE.Vector3()).copy(camera.position); exposure(dt); lists(); renderer.getDrawingBufferSize(size); lake.uniforms.screen.value.copy(size); reflect(dt); pixel(camera.fov, size.y); steady.render(scene, camera)
+    renderer.info.reset(); if (render.at?.distanceTo(camera.position) > 3) steady.fresh = true; (render.at ??= new THREE.Vector3()).copy(camera.position); exposure(dt); renderer.getDrawingBufferSize(size); pixel(camera.fov, size.y); lists(); lake.uniforms.screen.value.copy(size); reflect(dt); pixel(camera.fov, size.y); steady.render(scene, camera)
   }
   /** Draws everything there is once, in view or not, so that no texture or program is first prepared halfway round. */
   function warm() {
     const was = []; scene.traverse(o => { if (!o.isMesh) return; was.push([o, o.visible, o.frustumCulled, o.geometry.instanceCount]); o.visible = true; o.frustumCulled = false; if (o.geometry.instanceCount === 0) o.geometry.instanceCount = 1 })
     wetAhead = 1; reflect(0); steady.render(scene, camera); for (const [o, v, f, n] of was) { o.visible = v; o.frustumCulled = f; if (n === 0) o.geometry.instanceCount = 0 }
   }
-  return {renderer, scene, camera, target, bunch, shadow, forest, lake, tex, aim, render, show, U, W, get yaw() { return yaw }, get signs() { return set.signs }, get hide() { return set.hide }, get creatures() { return set.creatures }, get dress() { return set.dress }, get targets() { return [...set.creatures.targets, ...set.dress?.targets ?? []] }, get scatter() { return set.scatter },
+  return {renderer, scene, camera, target, bunch, shadow, forest, lake, tex, aim, render, show, U, W, get yaw() { return yaw }, get signs() { return set.signs }, get hide() { return set.hide }, get creatures() { return set.creatures }, get dress() { return set.dress }, get lamps() { return set.lamps }, get targets() { return [...set.creatures.targets, ...set.dress?.targets ?? []] }, get scatter() { return set.scatter },
     resize(w, h, dpr) { renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); render.fresh = true; renderer.getDrawingBufferSize(size); steady.resize(size.x, size.y) }, warm, steady,
     /** A picture that owes nothing to the one before. More `takes` make it finer, for a photograph. */
     settle(takes = 1) { camera.updateProjectionMatrix(); render.fresh = steady.fresh = true; render(99); for (let i = 1; i < takes; i++) render() },

@@ -39,6 +39,8 @@ def soft(line, closed=False, times=2):
     return [(round(x, 2), round(z, 2)) for x, z in line]
 
 
+NORTH, SOUTH, PEARSON = [soft(q, times=1) for q in (NORTH, SOUTH, PEARSON)]
+
 # The link road from Pearson Way down to the drive: its western kerb going south, its eastern kerb coming back north.
 WEST = soft([(-950, -712.6), (-944.5, -715.3), (-940, -716), (-937, -713.4), (-935.6, -708.5), (-934.7, -702.5), (-935.8, -697.4), (-939.4, -694), (-945, -692.2)])
 EAST = soft([(-906, -693.4), (-914, -693.6), (-919.4, -695.8), (-921.8, -700.6), (-923.4, -706), (-926, -711.6), (-926.4, -717), (-923.8, -722.2), (-918, -725.2), (-910, -725.8)])
@@ -74,8 +76,6 @@ PLACE = dict(
         (SAND, SANDPIT),
     ],
     islands=VERGES + [BED, SPLIT, [(-938.3, -749.6), (-936.2, -749.6), (-936.2, -738.4), (-938.3, -737.2)]],
-    lamps=[(-942.75, 3.5, -768.6, 1.0, .97, .86, 11), (-942.0, 1.9, -763.9, 1.0, .62, .30, 7)]
-          + [(x, 11.2, z, 1.0, .50, .16, 26) for x, z in LIGHTS],
     plant=[(-921.3, -713.5, 7.6, ROUND)]
           # The gums down the middle of the drive.
           + [(-901.3, -682.7, 9.2, GUM), (-941.6, -688 + 4.4, 8.4, GUM), (-932.4, -684.6, 7.6, GUM), (-917.3, -684.4, 9.6, GUM), (-910.4, -682, 8.8, GUM),

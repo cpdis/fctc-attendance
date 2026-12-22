@@ -107,13 +107,9 @@ export class Kit {
 const VERTEX = /* glsl */`in vec3 tone;in vec4 skin;out vec3 vP,vN,vC;out vec2 vU;out float vA;flat out float vK;
 void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=mat3(modelMatrix)*normal;vA=1.;if(skin.w>0.){float w=max(skin.w,distance(vP,cameraPosition)*pix*.6);vP+=vN*(w-skin.w);vA=skin.w/w;}
  vC=tone;vU=skin.xy;vK=skin.z;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`
-/** The nearest lamps light what this kit builds, until the light model does it for everything (`lampOn`). */
-const lamps = () => { const l = data.lamps ?? [], P = [], C = []; for (let k = 0; k < 8; k++) { const q = l[k]; P.push(q ? new THREE.Vector4(q[0], q[1], q[2], q[6]) : new THREE.Vector4(0, 0, 0, 0)); C.push(q ? new THREE.Vector3(q[3], q[4], q[5]) : new THREE.Vector3()) } return {lampP: {value: P}, lampC: {value: C}} }
-const LAMP = /* glsl */`uniform vec4 lampP[8];uniform vec3 lampC[8];
-vec3 lampLight(vec3 p,vec3 n){vec3 c=vec3(0.);if(lampOn>.5)return c;for(int i=0;i<8;i++){vec4 q=lampP[i];vec3 e=q.xyz-p;float r=q.w,d=dot(e,e);if(d<r*r){d/=1.;float w=1.-d/(r*r);c+=lampC[i]*r*r*.03/(1.+d)*w*max(0.,dot(n,e)/sqrt(d+.01)*.85+.15);}}return c;}`
-export const kitMaterial = (more = {}, own = LAMP) => material({
-  uniforms: lamps(), side: THREE.DoubleSide, alphaToCoverage: true, vertex: VERTEX,
-  fragment: /* glsl */`in vec3 vP,vN,vC;in vec2 vU;in float vA;flat in float vK;${own}
+export const kitMaterial = (more = {}) => material({
+  side: THREE.DoubleSide, alphaToCoverage: true, vertex: VERTEX,
+  fragment: /* glsl */`in vec3 vP,vN,vC;in vec2 vU;in float vA;flat in float vK;
   float fine(float x,float pitch){return smoothstep(.45,.18,fwidth(x)/pitch);}
   void main(){if(vP.y<clipY||vA<.08)discard;
     vec3 X=dFdx(vP),Y=dFdy(vP),g=normalize(cross(X,Y)),v=normalize(cameraPosition-vP);if(dot(g,v)<0.)g=-g;vec3 n=normalize(vN);if(dot(n,g)<0.)n=-n;
@@ -137,24 +133,14 @@ export const kitMaterial = (more = {}, own = LAMP) => material({
       cover=mix(max(leaf,smoothstep(.10,.05,q.x)*step(q.y,.9)),step(q.x,e*.8),smoothstep(.35,.9,f));if(cover<.3)discard;thru=.5;a*=.72+.5*q.x+.25*q.y;ao=.8;}
     vec3 col;
     if(k>5.5&&k<7.5)col=a*mix(1.,.86+.3*texture(tNoise,vP.xz*.23+vP.y*.2).a,step(max(a.r,a.g),1.2));
-    else{col=shade(a,n,vP,ao,thru,gloss)+a*lampLight(vP,n);
+    else{col=shade(a,n,vP,ao,thru,gloss);
       if(k>4.5&&k<5.5||k>10.5&&k<11.5){vec3 r=reflect(-v,n);r.y=abs(r.y)*.9+.04;float fr=(k<6.?.06:.03)+.8*pow(1.-max(dot(n,v),0.),4.);col+=skyBase(normalize(r))*fr*mix(.25,1.,skyVis(vP+vec3(0.,1.5,0.)));}}
     ${OUT}outColor.a=min(1.,vA*1.05)*cover;}`, ...more
 })
 /** Paint and patches lie on the road, so they are drawn a touch nearer than it. */
-export const paintMaterial = () => kitMaterial({polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6, alphaToCoverage: false}, 'vec3 lampLight(vec3 p,vec3 n){return vec3(0.);}') // pools of light lie over it
+export const paintMaterial = () => kitMaterial({polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6, alphaToCoverage: false})
 
-/** Pools of lamp light on the ground, for as long as the ground does not know about lamps itself. They only brighten what is there. */
-export function pools(lane, list = data.lamps ?? []) { // small lamps light the lane between its two walls only
-  const p = [], i = []; for (const [x, , z, , , , r] of list) { const n = 18, o = p.length / 3, e = r * 1.9 / n; for (let b = 0; b <= n; b++) for (let a = 0; a <= n; a++) { const X = r < 12 ? lane[0] + (lane[1] - lane[0]) * a / n : x + (a - n / 2) * e, Z = z + (b - n / 2) * e; p.push(X, height(X, Z) + .02, Z) } for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const k = o + b * (n + 1) + a; i.push(k, k + 1, k + n + 2, k, k + n + 2, k + n + 1) } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.map((_, k) => k % 3 === 1 ? 1 : 0), 3)); g.setIndex(i)
-  const m = new THREE.Mesh(g, material({
-    uniforms: lamps(), transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12, side: THREE.DoubleSide,
-    vertex: 'out vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
-    fragment: `in vec3 vP;${LAMP}void main(){if(lampOn>.5||reflecting>.5)discard;vec3 day=mix(horizon,zenith,.6)*.75*skyVis(vP)+.012,e=lampLight(vP,vec3(0.,1.,0.));outColor=vec4(pow(1.+e/day,vec3(.4))-1.,1.);}`
-  })); m.renderOrder = 3; return m
-}
-/** The glow of lamps in damp air. Each is [x, y, z, r, g, b, size], in metres from the middle of the stretch. */
+/** Lights that move, or are too small for src/lamps.js, glowing in damp air. Each is [x, y, z, r, g, b, size], in metres from the middle of the stretch. */
 export function glows(list) {
   const p = [], c = [], s = [], i = []; list.forEach(([x, y, z, r, g, b, size], k) => { for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { p.push(x, y, z); c.push(r, g, b); s.push(u, v, size) } i.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3) })
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.map(() => 0), 3)); g.setAttribute('tone', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('corner', new THREE.Float32BufferAttribute(s, 3)); g.setIndex(i)

@@ -1,6 +1,6 @@
 // What stands beyond the maps: the rest of the lake and its reeds, the streets round it, and the city on the skyline.
 import * as THREE from 'three'
-import {HALF, clamp, data, height, lerp, noise, pixels, random, reeds, smooth} from './world.js'
+import {HALF, clamp, data, noise, pixels, random} from './world.js'
 import {CORNER, FINISH, PIXEL, material, OUT} from './light.js'
 
 const REACH = 1400
@@ -10,7 +10,7 @@ const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0)), whole = b => 
 /** Trees past the edge of the maps, as pictures only. */
 export function farTrees() {
   const raw = whole(data.far.trees), R = random(77), out = []
-  for (let i = 0; i < raw.length; i += 4) { const x = raw[i] / 10, z = raw[i + 1] / 10, h = raw[i + 2] / 100, kind = raw[i + 3], k = kind === 1 ? 8 + Math.floor(R() * 3) : kind === 2 ? 11 + Math.floor(R() * 3) : Math.floor(R() * 8); out.push({x, z, y: .4, h, k, rot: R() * 6.283, s: h / 9.6, tint: R() * (kind === 2 ? .45 : 1), near: Math.hypot(x, z) < 620}) }
+  for (let i = 0; i < raw.length; i += 4) { const x = raw[i] / 10, z = raw[i + 1] / 10, h = raw[i + 2] / 100, kind = raw[i + 3], k = kind === 1 ? 8 + Math.floor(R() * 3) : kind > 1 ? 11 + Math.floor(R() * 4) : Math.floor(R() * 8); out.push({x, z, y: .4, h, k, rot: R() * 6.283, s: h / 9.6, tint: R() * (kind === 2 ? .45 : 1), near: Math.hypot(x, z) < 620}) }
   return out
 }
 /** The satellite picture gives the far ground its colours, and the map says what is water and what is reeds. */
@@ -29,13 +29,10 @@ export async function farLand(scene, mirror) {
     const x = -REACH + (i + .5) * STEP, z = -REACH + (j + .5) * STEP; if (Math.max(Math.abs(x), Math.abs(z)) < HALF - STEP * .5 || Math.hypot(x, z) > REACH) continue
     const a = point(i, j), b = point(i + 1, j), d = point(i, j + 1), e = point(i + 1, j + 1); idx.push(a, d, b, b, d, e)
   }
-  // Inside the maps the same reed beds stand as one solid block behind the reeds that are drawn singly.
-  const land = p.length / 3, B = 4, M = HALF * 2 / B, own = new Map(), top = (i, j) => { const k = j * 999 + i; if (own.has(k)) return own.get(k); const x = -HALF + i * B, z = -HALF + j * B, d = reeds(clamp(x, 1 - HALF, HALF - 1), clamp(z, 1 - HALF, HALF - 1)); p.push(x, lerp(-.2, 1.5 + noise(x * .21, z * .21) * .55, smooth(3.4, 7.5, d)), z); nor.push((noise(x * .4, z * .4) - .5) * .5, 1, (noise(x * .4 + 9, z * .4) - .5) * .5); c.push(.16, .14, .07); reed.push(1); own.set(k, p.length / 3 - 1); return p.length / 3 - 1 }
-  for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { let most = -9; for (const a of [0, 1]) for (const b of [0, 1]) most = Math.max(most, reeds(clamp(-HALF + (i + a) * B, 1 - HALF, HALF - 1), clamp(-HALF + (j + b) * B, 1 - HALF, HALF - 1))); if (most < 3.4) continue; const a = top(i, j), b = top(i + 1, j), d = top(i, j + 1), e = top(i + 1, j + 1); idx.push(a, d, b, b, d, e) }
   const m = new THREE.Mesh(buffer(p, nor, [['tone', c, 3], ['bed', reed, 1]], idx), material({
     lit: true, vertex: `in vec3 tone;in float bed;out vec3 vP,vN,vC;out float vR;${CORNER}void main(){vP=position;vN=normal;vC=tone;vR=bed;corner(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
     fragment: `in vec3 vP,vN,vC;in float vR;${PIXEL}void main(){if(vP.y<clipY)discard;vec2 p=vP.xz;float l=length(vP-cameraPosition),near=smoothstep(320.,60.,l);vec4 M=texture(tNoise,p*.013),N=texture(tNoise,p*.21);
-      float r=smoothstep(.35,.65,vR),tuft=mix(.5,N.b*.6+N.r*.4,near);vec3 s=mix(vec3(.115,.135,.050),vec3(.265,.215,.110),clamp(straw*.85+(M.a-.5)*.9,0.,1.))*mix(.80,.42+1.05*tuft,near);
+      float r=smoothstep(.35,.65,vR),tuft=mix(.5,N.b*.6+N.r*.4,near);vec3 s=reedTone(M.a)*mix(.62,.30+.95*tuft,near);
       vec3 a=mix(vC*(.8+.4*N.g)*mix(1.,.86+.3*M.r,near),s,r);vec3 col=shadeFast(a,normalize(normalize(vN)+vec3(N.r-.5,0.,N.g-.5)*.8*near),vP,1.,vBase,.02);${FINISH}}`
   })); m.frustumCulled = false; m.layers.enable(mirror); scene.add(m)
 }
