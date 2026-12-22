@@ -121,7 +121,8 @@ export const kitMaterial = (more = {}) => material({
     else if(k<1.5||k>6.5&&k<7.5){float p=.0762,f=fine(vU.x,p),q=vU.x/p*6.2832,lap=hash1(vec2(floor(vU.x/.762),3.)),run=vnoise(vec2(vU.x*7.,vU.y*.35));
       n=normalize(n+T*cos(q)*.75*f);a*=mix(.88,.72+.30*sin(q),f)*(.88+.16*lap)*(.80+.34*run);a=mix(a,a*vec3(.78,.70,.62),smoothstep(.62,.9,big+.2*run)*.5);gloss=.22;}
     else if(k<2.5||k>3.5&&k<4.5){vec2 p=vec2(.24,.086);float row=floor(vU.y/p.y);vec2 q=vec2(vU.x/p.x+.5*mod(row,2.),vU.y/p.y),c=fract(q);float f=min(fine(vU.y,p.y),1.),h=hash1(vec2(floor(q.x),row)),
-      m=max(smoothstep(.055,.02,min(c.x,1.-c.x)),smoothstep(k<3.?.10:.13,.05,min(c.y,1.-c.y)))*f;vec3 one=a*(k<3.?mix(1.,.80+.40*h,f):mix(1.,.93+.12*h,f));
+      wx=fwidth(vU.x)/p.x*.6,wy=fwidth(vU.y)/p.y*.6, // joints thinner than a pixel fade into the wall instead of crawling
+      m=max(smoothstep(.055+wx,.02-wx,min(c.x,1.-c.x))*.04/(.04+wx),smoothstep((k<3.?.10:.13)+wy,.05-wy,min(c.y,1.-c.y))*.08/(.08+wy))*f;vec3 one=a*(k<3.?mix(1.,.80+.40*h,f):mix(1.,.93+.12*h,f));
       a=mix(one,k<3.?vec3(.33,.285,.225):a*.72,m*(k<3.?.72:.55));if(k<3.)a=mix(a,vec3(.46,.41,.37),smoothstep(.60,.86,big*.7+small*.35)*.34);a*=.84+.30*big;n=normalize(n+B*(smoothstep(.13,.02,c.y)-smoothstep(.87,.98,c.y))*.35*f);a*=.82+.18*smoothstep(.0,.5,vU.y);}
     else if(k<3.5){float p=.086,f=fine(vU.y,p),q=vU.y/p*6.2832;n=normalize(n+B*cos(q)*.7*f);a*=mix(.88,.74+.28*sin(q),f)*(.82+.3*big);gloss=.18;}
     else if(k>7.5&&k<8.5){thru=.55;ao=.55+.45*clamp(vU.y,0.,1.);a*=.8+.4*small;}

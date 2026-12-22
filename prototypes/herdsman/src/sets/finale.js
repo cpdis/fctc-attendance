@@ -100,10 +100,10 @@ export default function finale({here, shade, tex, mirror, lane}) {
   /** Where you are and what you look at. k runs from 0 to 1 over SECONDS. */
   function view(q = k) {
     const s = (a, b) => smooth(a, b, q), close = s(.18, .43), back = s(.70, .88), hug = close * (1 - back), t = time
-    // On a tall phone the view is narrow, so it stays closer to his head.
+    // On a tall phone the view is narrow, so it stays closer to his head. On a wide screen it is low, so it starts a little down, with the crates in it.
     // In: up to his shoulder, head to one side, with a little sway while it lasts. Out: a pace or two back, until everyone is in front of you.
     const a = -.20 * s(.16, .34) * (1 - back) + back * .22 + hug * Math.sin(t * 1.3) * .012, b = lerp(3.3, .92 + arms + .02, close) + back * 1.95, y = lerp(1.64, 1.615, hug) + Math.sin(q * 62) * .012 * close * (1 - close) * 4
-    const face = spot(0, lerp(.02, .92, s(.08, .30)), lerp(1.62 + CRATE, 1.60, s(.06, .28))), over = spot(lerp(-.46, -.66, clamp((innerWidth / innerHeight - .5) / 1.2)), -1.1, 1.44), all = spot(0, .5, 1.36), turn = s(.23, .37) * (1 - s(.69, .82))
+    const face = spot(0, lerp(.02, .92, s(.08, .30)), lerp(innerWidth > innerHeight ? 1.50 : 1.62 + CRATE, 1.60, s(.06, .28))), over = spot(lerp(-.46, -.66, clamp((innerWidth / innerHeight - .5) / 1.2)), -1.1, 1.44), all = spot(0, .5, 1.36), turn = s(.23, .37) * (1 - s(.69, .82))
     return {p: spot(a, b, y), look: face.lerp(over, turn).lerp(all, s(.76, .95)), roll: -.07 * hug}
   }
   const OUT = side => V(side * .9, -.55, -.15), LOW = side => V(side * .35, -1, -.25), tmp = V(), hand = (p, side, m, tilt = 0) => { p.grip(side, tmp); m.position.set(tmp.x, tmp.y - .030, tmp.z); m.rotation.set(0, 0, 0); if (tilt > .01) m.rotateOnWorldAxis(V(Math.cos(p.yaw), 0, -Math.sin(p.yaw)), -tilt) }

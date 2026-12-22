@@ -170,7 +170,7 @@ export default function dress(stage) {
   bike(K, -942.62, -748.4, Math.PI / 2)
   const solid = [K, Q].map(k => new THREE.Mesh(k.geometry(), kitMaterial())), paint = new THREE.Mesh(F.geometry(), paintMaterial()); here.add(...solid, paint); for (const m of solid) shade.add(new THREE.Mesh(m.geometry, flatDepth()))
   // The flood lights at the corner of the shed, what spills out of the open door, and the light in the room for whoever stands there.
-  lamps.push({at: [-942.7 - gx, lane.floor + 3.38, -744.85 - gz], col: [.92, .86, .72], reach: 10, size: .3}, {at: [-942.3 - gx, lane.floor + 2.0, -756.7 - gz], col: [1.2, .74, .38], reach: 7, size: 0}, {at: [-946.2 - gx, lane.floor + 3.4, -758.2 - gz], col: [1.5, 1.08, .68], reach: 6.5, size: 0})
+  lamps.push({at: [-942.7 - gx, lane.floor + 3.38, -744.85 - gz], col: [.94, .84, .71], reach: 10, size: .14}, {at: [-942.3 - gx, lane.floor + 2.0, -756.7 - gz], col: [1.2, .74, .38], reach: 7, size: 0}, {at: [-946.2 - gx, lane.floor + 3.4, -758.2 - gz], col: [1.5, 1.08, .68], reach: 6.5, size: 0})
 
   // A magpie sings from the end pillar of the terracotta wall; galahs feed on the mown verge past the drive.
   const feathers = solidMaterial(.14), add = (g, x, z, y, turn, k = 1) => { const m = new THREE.Mesh(g, feathers); m.position.set(x - gx, land(x, z) + y, z - gz); m.rotation.y = turn; m.scale.setScalar(k); here.add(m); return m }
