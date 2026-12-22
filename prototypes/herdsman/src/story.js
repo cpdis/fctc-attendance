@@ -61,7 +61,7 @@ export function script(me) {
     ],
     home: [
       {at: 8, say: ['Mind your head. Mind the mud. Best part of the lap, this.']},
-      {at: 250, say: ['Ponies on the right. Four legs each, and still in bed.']},
+      {at: 132, say: ['Ponies on the right. Four legs each, and still in bed.']},
       {at: 440, say: ['There they go. Every week. It’s not a race, and every week it’s a race.']},
       {at: 585, say: ['Nearly there. I’ve put my good shoes on. You’ll see.']}
     ]
