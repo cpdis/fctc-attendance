@@ -1,8 +1,9 @@
 """What every stretch shares: the way out of the door, the clock, and names for paving and trees."""
 
 # From the warehouse door to the lake path, as Colin drew it: down the lane, across Pearson Way, over Jon Sanders Drive.
-APPROACH = [(-942.4, -766), (-942.4, -756), (-942.3, -746), (-940.6, -736), (-933, -726.5), (-919, -718.5), (-906, -711),
-            (-899.5, -701), (-896.6, -688), (-894.6, -672), (-892.6, -655), (-891.4, -639), (-893.6, -622), (-901, -609.5)]
+APPROACH = [(-942.5, -766), (-941.3, -760), (-940.9, -750), (-941, -740), (-940.4, -733), (-936.5, -725), (-930.4, -718.4), (-924.8, -711.2),
+            (-921.2, -703.6), (-916.9, -697), (-910.9, -689.2), (-904, -681), (-898.5, -672.5), (-895, -663), (-892, -650), (-890.3, -638), (-890.8, -625),
+            (-896, -613), (-902.6, -604)]
 # Where the approach meets the Cup track, and how far that is from the door.
 JOIN, WALK = 66, 186
 

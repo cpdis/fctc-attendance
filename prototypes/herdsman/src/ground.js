@@ -51,7 +51,7 @@ function groundMaterial(tex) {
       // The painted litter is laid twice, turned, so its repeat does not show.
       vec2 q=mat2(.79,.61,-.61,.79)*p*.71;vec3 lit=sq(mix(texture(floor_,p/2.6).rgb,texture(floor_,q/2.6+.31).rgb,smoothstep(.40,.60,M.r)));lit=mix(lit,lit*vec3(1.08,.96,.86),big)*(.67+.73*n);
       vec3 g=sq(texture(grass,p*.55).rgb)*mix(vec3(.42,.50,.42),vec3(.66,.72,.50),n);
-      if(lawn>0.)g=mix(g,sq(texture(grass,p*.83).rgb)*mix(vec3(.62,.80,.46),vec3(1.02,1.10,.62),clamp(n*.55+big*.6,0.,1.))*(.72+.56*n2),lawn);
+      if(lawn>0.)g=mix(g,sq(texture(grass,p*.83).rgb)*mix(vec3(.62,.80,.46),vec3(1.02,1.10,.62),clamp(n*.55+big*.6,0.,1.))*(.72+.56*n2),lawn);if(lawn>0.)g=mix(g,dot(g,vec3(.40,.52,.08))*vec3(1.30,1.06,.56),min(1.,straw*1.9)*lawn);
       float fall=smoothstep(.62,.80,N.b*.55+M.g*.55)*.55;
       vec3 a=mix(mix(lit,g*.8,max(smoothstep(.25,.75,cov.r+(n2-.5)*.45),lawn)),mix(s,lit,fall*(1.-worn*.75)),path);
       float mud=cov.g*(1.-path);a=mix(a,vec3(.055,.044,.032)*(.7+.6*n2),mud*.85);
@@ -59,13 +59,13 @@ function groundMaterial(tex) {
       if(bare>0.){float steep=smoothstep(.86,.70,normalize(vN).y+(n-.5)*.16)*bare*(1.-path);a=mix(a,s*vec3(1.05,1.,.92),steep*smoothstep(.36,.62,M.r*.6+n*.4));}
       a=mix(a,vec3(.050,.045,.028)*(.6+.8*n2),smoothstep(-.8,.5,bed));
       float seal=0.;if(laid>0.){float c=floor(texelFetch(tKind,ivec2(mapUV(vP)*vec2(textureSize(tKind,0))),0).a*255./64.+.5);vec3 q;
-        if(c<.5){float r=texture(tNoise,p*1.7).b;q=vec3(.060,.061,.064)*(.72+.42*big+.34*r)+smoothstep(.80,.9,r)*.045*near;q=mix(q,vec3(.030),smoothstep(.03,.0,abs(M.g-.5))*.45);}
+        if(c<.5){float r=texture(tNoise,p*1.7).b;q=vec3(.060,.061,.064)*(.72+.42*big+.34*r)+smoothstep(.80,.9,r)*.045*near;float old=fract(texelFetch(tKind,ivec2(mapUV(vP)*vec2(textureSize(tKind,0))),0).a*255./32.);q=mix(q,vec3(.030),smoothstep(.03,.0,abs(M.g-.5))*.45*step(old,.1));q=mix(q,vec3(.142,.135,.122)*(.78+.2*big+.3*r+.12*n2),old);}
         else if(c<1.5)q=vec3(.235,.085,.055)*(.74+.34*n2+.3*big);
         else if(c<2.5)q=vec3(.40,.385,.35)*(.72+.2*n2+.3*big);
         else if(c<3.5)q=vec3(.60,.55,.46)*(.8+.25*n2+.2*n);
         else q=lit*vec3(.80,.66,.52)*1.15;
         // A pale kerb along the edge of anything sealed.
-        if(c<.5){float k=smoothstep(-.17,-.14,pv)*step(pv,.06);q=mix(q,vec3(.36,.35,.32)*(.75+.4*n2),k);seal=.22;}
+        if(c<.5){float k=smoothstep(-.17,-.14,pv)*step(pv,.06)*step(fract(texelFetch(tKind,ivec2(mapUV(vP)*vec2(textureSize(tKind,0))),0).a*255./32.),.1);q=mix(q,vec3(.36,.35,.32)*(.75+.4*n2),k);seal=.22;}
         a=mix(a,q,laid);mud*=1.-laid;}
       vec3 m=mix(texture(litter_n,p*.62).xyz,texture(sand_n,p*.41).xyz,path)*2.-1.;
       vec3 nn=normalize(normalize(vN)+vec3(m.x,0.,m.y)*mix(.95,.5,path)*(.25+.75*near)+vec3(n2-.5,0.,n-.5)*.25*path*near);if(laid>0.)nn=normalize(mix(nn,normalize(vN)+vec3(n2-.5,0.,n-.5)*.10*near,laid*.85));
