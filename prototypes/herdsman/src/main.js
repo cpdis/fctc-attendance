@@ -106,7 +106,7 @@ function backToTrail() { if (side.kind === 'hide' && !trip.book) { trip.book = t
 // ---------------------------------------------------------------- the last scene, and the end
 function lastScene() {
   if (run.mode === 'finale' || busy) return; busy = true; go(false); $('drive').hidden = true
-  black(() => { leave(); run.mode = 'finale'; run.route = 'trail'; run.s = run.finale.at; run.v = 0; run.look = run.tilt = 0; run.blend = null; run.hug = {k: 0, on: false, done: false}; world.bunch.show(false); run.finale.set?.(0); $('teller').textContent = lastWords(me).who; say(lastWords(me).say, {now: true}); shown = ''; prompts(); busy = false })
+  black(() => { leave(); hint(''); run.mode = 'finale'; run.route = 'trail'; run.s = run.finale.at; run.v = 0; run.look = run.tilt = 0; run.blend = null; run.hug = {k: 0, on: false, done: false}; world.bunch.show(false); run.finale.set?.(0); $('teller').textContent = lastWords(me).who; say(lastWords(me).say, {now: true}); shown = ''; prompts(); busy = false })
 }
 function hug() { run.hug.on = true; hush(); sound.hug?.(); prompts() }
 /** Walks through the hug. With less motion asked for, it is three pictures instead: before, during and after. */
@@ -178,7 +178,7 @@ function update(dt) {
     const cadence = run.v < 1 ? run.v * 1.9 : 2.35 + run.v * .13, before = run.phase; run.phase += dt * cadence; const m = calm ? 0 : smooth(.2, 2.4, run.v), f = run.phase % 1
     if (run.v > .5 && Math.floor(run.phase) !== Math.floor(before)) { run.foot ^= 1; sound.step(onDeck(cam.p.x, cam.p.z) || run.route === 'side' && side.kind === 'hide' && run.h > side.length - 3 ? 'deck' : paving(cam.p.x, cam.p.z) < 0 ? 'road' : 'sand', run.foot, run.v) }
     if (run.mode === 'sign') { const v = run.sign.view(camera.aspect, camera.fov, beside()), [a, b] = face2(v.p, v.look); cam.p.copy(v.p); cam.yaw = a + run.look * .4; cam.pitch = b + run.tilt * .4 }
-    else if (run.mode === 'finale') { embrace(dt); const {k, on, done} = run.hug, v = run.finale.view(k), [a, b] = face2(v.p, v.look), free = on && !done ? 0 : 1; cam.p.copy(v.p); cam.yaw = a + run.look * free; cam.pitch = b + run.tilt * free; camera.userData.roll = v.roll ?? 0 }
+    else if (run.mode === 'finale') { embrace(dt); const {k, on, done} = run.hug, v = run.finale.view(k), [a, b] = face2(v.p, v.look), free = on && !done ? 0 : 1; cam.p.copy(v.p); cam.yaw = a + run.look * free; cam.pitch = b + run.tilt * free - (innerWidth < innerHeight * .8 ? .13 * (1 - smooth(.08, .3, k)) + .17 * smooth(.8, 1, k) : 0); camera.userData.roll = v.roll ?? 0 }
     else if (run.mode === 'there') { const [x, z] = side.at(side.length); if (side.kind === 'hide') { cam.p.copy(world.hide.eye); cam.yaw = world.hide.dir + run.look; cam.pitch = run.tilt - .05 } else { cam.p.set(x, floor(x, z) + 1.64, z); cam.yaw = (side.look === undefined ? side.heading(side.length) : side.look * Math.PI / 180) + run.look; cam.pitch = run.tilt - .04 } }
     else {
       const [x, y, z] = run.route === 'trail' ? eye(run.s, Math.sin(run.phase * Math.PI) * .022 * m) : (() => { const [a, b] = side.at(run.h), rise = side.kind === 'hide' ? smooth(side.length - 4, side.length - 1, run.h) * Math.max(0, world.hide.floor - height(a, b)) : 0; return [a, floor(a, b) + 1.64 + rise, b] })()

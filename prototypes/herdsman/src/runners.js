@@ -51,7 +51,7 @@ class Runner {
     this.blot.position.set(X, ground + .02, Z); this.blot.rotation.y = this.yaw; this.blot.scale.set(.75, 1, lerp(.7, 1.15, run))
   }
 }
-const RACE = 330 // metres from the end where they start to race
+const RACE = 240 // metres from the end where they start to race
 export class Bunch {
   home = 1e9
   constructor(tex, scene, mate) { this.list = LOOKS.map((l, i) => new Runner(l, tex, scene, i * .37, [-.55, .5, -.15][i], [15, 17.5, 23][i])); if (mate) this.list.push(new Runner(MATE, tex, scene, .2, .72, 5)) }

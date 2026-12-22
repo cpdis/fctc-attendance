@@ -62,7 +62,8 @@ export function script(me) {
     home: [
       {at: 8, say: ['Mind your head. Mind the mud. Best part of the lap, this.']},
       {at: 250, say: ['Ponies on the right. Four legs each, and still in bed.']},
-      {at: 560, say: ['Nearly there. I’ve put my good shoes on. You’ll see.']}
+      {at: 440, say: ['There they go. Every week. It’s not a race, and every week it’s a race.']},
+      {at: 585, say: ['Nearly there. I’ve put my good shoes on. You’ll see.']}
     ]
   }
 }
@@ -127,7 +128,7 @@ export const WILD = {
   swamphen: 'Swamphen. Red beak, big feet, no manners.', coot: 'That’s a coot. As in bald as a.', egret: 'Egret. Stands still for an hour and calls it fishing.', heron: 'Heron. Up earlier than any of us.',
   magpie: 'Magpie. It’s October, so be polite.', pelican: 'Pelican. Brings its own esky.', cormorant: 'Cormorant, hanging out the washing.', kookaburra: 'Kookaburra. I don’t know what’s so funny.', ibis: 'Ibis. Show some respect. It knows where the bins are.',
   duck: 'Ducks. Not a morning person among them.', grebe: 'Grebe. Fancy hairdo for this time of day.', horse: 'Morning, horse. Four legs and still walking.', pony: 'Morning, pony. Four legs and still walking.', frog: 'Motorbike frog. That’s it changing up a gear.', harrier: 'Harrier, out looking for breakfast.',
-  snake: 'That’s a tiger snake. Give it the whole path.'
+  crates: 'Milk crates. Best seats on the lake.', snake: 'That’s a tiger snake. Give it the whole path.'
 }
 export const spotted = {
   wagtail: 'Willie wagtail. Weighs about as much as a Tim Tam and runs the whole lake.',
