@@ -68,11 +68,13 @@ function leave() { for (const id of ['book', 'log', 'end']) $(id).hidden = true;
 const black = async act => { $('fade').classList.remove('off'); await pause(calm ? 10 : 460); act(); await pause(160); $('fade').classList.add('off') }
 const jump = s => black(() => { go(false); put(s) })
 
+/** What there was to spot. The crates get a word too, but they don't count. */
+const animals = () => { for (const t of world.targets) if (t.id !== 'crates') trip.animals[t.id] = t.name }
 /** Puts up one stretch. Nothing of this shows: the map card is in front. */
 async function load(to) {
   loading = true; await world.show(to.id); at = to; $('skip').lastChild.textContent = next() ? 'to ' + next().short : 'to the end'
   junction = 0; if (side) { let best = 1e9; const [x, z] = side.at(0); for (let i = START; i < END; i++) { const p = trail.at(i), d = Math.hypot(p[0] - x, p[1] - z); if (d < best) { best = d; junction = i } } }
-  for (const t of world.targets) trip.animals[t.id] = t.name
+  animals()
   run.finale = world.dress?.finale ?? null; world.bunch.home = run.finale?.at ?? 1e9; run.finale?.dress?.(lastWords(me).who); run.finale?.set?.(0); if (world.hide) drawBook(world.hide); sound.place(at.id); seat()
 }
 /** Paints everyone's name on the signs of this stretch. A sign with nobody on it is waiting for someone. */
@@ -105,7 +107,7 @@ function backToTrail() { if (side.kind === 'hide' && !trip.book) { trip.book = t
 
 // ---------------------------------------------------------------- the last scene, and the end
 function lastScene() {
-  if (run.mode === 'finale' || busy) return; busy = true; go(false); $('drive').hidden = true
+  if (!run.finale || run.mode === 'finale' || busy) return; busy = true; go(false); $('drive').hidden = true
   black(() => { leave(); hint(''); run.mode = 'finale'; run.route = 'trail'; run.s = run.finale.at; run.v = 0; run.look = run.tilt = 0; run.blend = null; run.hug = {k: 0, on: false, done: false}; world.bunch.show(false); run.finale.set?.(0); $('teller').textContent = lastWords(me).who; say(lastWords(me).say, {now: true}); shown = ''; prompts(); busy = false })
 }
 function hug() { run.hug.on = true; hush(); sound.hug?.(); prompts() }
@@ -115,14 +117,12 @@ function embrace(dt) {
   if (calm) { $('fade').classList.toggle('off', h.t > .3 && h.t < 2.9 || h.t > 3.3); h.k = h.t < .3 ? 0 : h.t < 3.1 ? .56 : 1 } else h.k = Math.min(1, h.t / long)
   if (h.k !== was) run.finale.set?.(h.k); if (h.k === 1 && (!calm || h.t > 3.3)) { h.done = true; run.look = run.tilt = 0; say(lastWords(me).after, {now: true}); run.ending = 16 }
 }
-/** Out of the hug and back a step, so you can see everyone. */
-function stepBack() { if (run.mode === 'finale' && run.hug.k) { blendFrom(1.4); run.hug.k = 0; run.finale.set?.(0) } }
 function finish() {
   if (run.ended) { go(false); return } run.ended = true; keep(null); go(false); if (run.mode !== 'finale') { run.mode = 'end'; run.ending = 6 }
   prompts()
 }
 function endCard() {
-  const t = trip.moving, m = Math.floor(t / 60), s = Math.round(t % 60), n = trip.seen.length, all = Object.keys(trip.animals).length, ran = trip.ran.reduce((q, [a, b]) => q + b - a, 0), missed = Object.entries(trip.animals).filter(([id]) => !trip.seen.includes(id)).map(e => e[1].toLowerCase())
+  const t = trip.moving, m = Math.floor(t / 60), s = Math.round(t % 60), n = trip.seen.filter(id => trip.animals[id]).length, all = Object.keys(trip.animals).length, ran = trip.ran.reduce((q, [a, b]) => q + b - a, 0), missed = Object.entries(trip.animals).filter(([id]) => !trip.seen.includes(id)).map(e => e[1].toLowerCase())
   const rows = [['You ran', `${km(ran)} in ${m ? m + ' min ' : ''}${s} s`], ['Signs passed', `${trip.passed.length} of ${plan.length}`], ['Spotted', all ? n === all ? `All ${all}` : `${n} of ${all}` + (missed.length && missed.length < 4 ? `. Missed: ${missed.join(', ')}` : '') : 'Nothing yet']], d = $('end-facts'); d.textContent = ''; for (const [a, b] of rows) d.append(el('dt', a), el('dd', b))
   $('end').hidden = false; hush(); prompts(); $('again').focus({preventScroll: true})
 }
@@ -178,7 +178,11 @@ function update(dt) {
     const cadence = run.v < 1 ? run.v * 1.9 : 2.35 + run.v * .13, before = run.phase; run.phase += dt * cadence; const m = calm ? 0 : smooth(.2, 2.4, run.v), f = run.phase % 1
     if (run.v > .5 && Math.floor(run.phase) !== Math.floor(before)) { run.foot ^= 1; sound.step(onDeck(cam.p.x, cam.p.z) || run.route === 'side' && side.kind === 'hide' && run.h > side.length - 3 ? 'deck' : paving(cam.p.x, cam.p.z) < 0 ? 'road' : 'sand', run.foot, run.v) }
     if (run.mode === 'sign') { const v = run.sign.view(camera.aspect, camera.fov, beside()), [a, b] = face2(v.p, v.look); cam.p.copy(v.p); cam.yaw = a + run.look * .4; cam.pitch = b + run.tilt * .4 }
-    else if (run.mode === 'finale') { embrace(dt); const {k, on, done} = run.hug, v = run.finale.view(k), [a, b] = face2(v.p, v.look), free = on && !done ? 0 : 1; cam.p.copy(v.p); cam.yaw = a + run.look * free; cam.pitch = b + run.tilt * free - (innerWidth < innerHeight * .8 ? .13 * (1 - smooth(.08, .3, k)) + .17 * smooth(.8, 1, k) : 0); camera.userData.roll = v.roll ?? 0 }
+    else if (run.mode === 'finale') {
+      // On a phone the words are at the bottom, so everyone goes a little higher, except in a photo.
+      embrace(dt); const words = innerWidth > innerHeight * .8 || run.shooting ? 0 : .13 * (1 - smooth(.08, .3, run.hug.k)) + ($('end').hidden && quiet() ? .06 : .17) * smooth(.8, 1, run.hug.k); run.low = lerp(run.low ?? words, words, calm ? 1 : 1 - Math.exp(-dt * 3))
+      const {k, on, done} = run.hug, v = run.finale.view(k), [a, b] = face2(v.p, v.look), free = on && !done ? 0 : 1; cam.p.copy(v.p); cam.yaw = a + run.look * free; cam.pitch = b + run.tilt * free - run.low; camera.userData.roll = v.roll ?? 0
+    }
     else if (run.mode === 'there') { const [x, z] = side.at(side.length); if (side.kind === 'hide') { cam.p.copy(world.hide.eye); cam.yaw = world.hide.dir + run.look; cam.pitch = run.tilt - .05 } else { cam.p.set(x, floor(x, z) + 1.64, z); cam.yaw = (side.look === undefined ? side.heading(side.length) : side.look * Math.PI / 180) + run.look; cam.pitch = run.tilt - .04 } }
     else {
       const [x, y, z] = run.route === 'trail' ? eye(run.s, Math.sin(run.phase * Math.PI) * .022 * m) : (() => { const [a, b] = side.at(run.h), rise = side.kind === 'hide' ? smooth(side.length - 4, side.length - 1, run.h) * Math.max(0, world.hide.floor - height(a, b)) : 0; return [a, floor(a, b) + 1.64 + rise, b] })()
@@ -212,7 +216,7 @@ function ring(p) { // a circle appears round an animal you have not spotted yet
   const r = $('ring'); if (!hit || busy || !$('book').hidden || !$('log').hidden || run.shooting) { r.hidden = true; run.target = null; return }
   r.hidden = false; r.style.transform = `translate(${((v3.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - v3.y) / 2 * innerHeight).toFixed(1)}px)`; if (run.target !== hit) { run.target = hit; r.lastChild.textContent = 'What’s that?'; r.setAttribute('aria-label', 'Something is moving. Tap to spot it.') }
 }
-function spot() { const t = run.target; if (!t) return; mark(trip.seen, t.id); run.target = null; $('ring').hidden = true; sound.page(); say(spotLine(spotted, t.id), {now: !radio.asked}); hint(`${t.name}, spotted. ${trip.seen.length} so far.`, 4500) }
+function spot() { const t = run.target; if (!t) return; mark(trip.seen, t.id); run.target = null; $('ring').hidden = true; sound.page(); say(spotLine(spotted, t.id), {now: !radio.asked}); hint(`${t.name}, spotted. ${trip.seen.filter(id => trip.animals[id]).length} so far.`, 4500) }
 
 // ---------------------------------------------------------------- photographs
 const saver = window.claude?.use?.('downloads') // asked for early, so the button answers quickly
@@ -249,7 +253,7 @@ on('b-log', () => { if (busy) return; if (!$('log').hidden) { $('log').hidden = 
 $('book').querySelector('.close').addEventListener('click', closeBook); $('log').querySelector('.close').addEventListener('click', () => { $('log').hidden = true })
 on('change', () => { if (busy) return; leave(); go(false); hush(); $('pop').hidden = true; radio.open = false; save(); run.mode = 'title'; run.finale?.set?.(0); world.bunch.show(true); $('hud').hidden = true; $('title').classList.remove('gone'); choose(me) })
 on('c-close', () => photo(false)); on('shutter', shutter); $('zoom').querySelector('input').addEventListener('input', e => zoom(+e.target.value)); on('p-close', () => { $('print').hidden = true }); on('p-save', keepPhoto)
-on('again', () => begin(me)); on('end-photo', () => { stepBack(); $('end').dataset.back = '1'; photo(true) }); on('end-look', () => { $('end').hidden = true; $('end').dataset.back = ''; stepBack(); if (run.mode === 'end') run.mode = 'run'; shown = ''; prompts() })
+on('again', () => begin(me)); on('end-photo', () => { $('end').dataset.back = '1'; photo(true) }); on('end-look', () => { $('end').hidden = true; $('end').dataset.back = ''; if (run.mode === 'end') run.mode = 'run'; shown = ''; prompts() })
 const RUN = new Set(['KeyW', 'ArrowUp'])
 addEventListener('keydown', e => {
   if (!ready || busy || e.metaKey || e.ctrlKey || e.altKey || run.mode === 'title') return
@@ -275,7 +279,7 @@ async function begin(p, was = null) {
   trip = fresh(); if (was) for (const k in trip) trip[k] = was[k] ?? trip[k]; radio.said.length = 0; hush(); radio.until = 1.2; run.ended = false; run.go = false; run.pace = was?.pace ?? run.pace; pace()
   const to = was ? stop(was.stop) : stops[0], s = was?.s ?? to.start
   if (!ready || at !== to) { if (!was) await travel(to, s, {from: lapAt(to, s)}); else await travel(to, s, {from: lapAt(to, s)}) }
-  else { seat(); for (const t of world.targets) trip.animals[t.id] = t.name; run.finale?.dress?.(lastWords(me).who); run.finale?.set?.(0); put(s); blendFrom(1.4); $('title').classList.add('gone'); $('hud').hidden = false }
+  else { seat(); animals(); run.finale?.dress?.(lastWords(me).who); run.finale?.set?.(0); put(s); blendFrom(1.4); $('title').classList.add('gone'); $('hud').hidden = false }
   go(false); hint('Press Run when you’re ready.', 0); canvas.focus({preventScroll: true})
 }
 on('start', () => begin(me, saved(me.name))); on('over', () => begin(me)); on('guest', () => { choose(null); begin(null) })
