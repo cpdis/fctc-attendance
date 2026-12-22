@@ -42,8 +42,9 @@ loaded.show = function (f, text) { var e = document.getElementById('load'); e.se
     </nav>
   </header>
   <button id="ring" hidden><i></i><span></span></button>
+  <button id="aside" hidden><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
   <div id="low">
-    <div id="pop" hidden title="Tap to move on"><b id="teller"></b><p id="line" aria-live="polite"></p><div id="replies"></div></div>
+    <div id="pop" hidden><b id="teller"></b><span id="tag"></span><p id="line" aria-live="polite"></p><div id="replies"></div></div>
     <div id="prompts"></div>
     <div id="drive"><button id="pace" aria-label="Change pace"><b></b><span></span></button><button id="run" class="main"><span>Run</span></button><button id="skip"><b>Skip</b><span></span></button></div>
     <p id="hint"></p>

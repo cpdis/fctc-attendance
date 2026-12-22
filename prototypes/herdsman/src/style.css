@@ -43,10 +43,12 @@ nav{display:flex;gap:8px}
 #ring i{width:42px;height:42px;border:2.500px solid var(--paper);border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.35),inset 0 0 0 1px rgba(0,0,0,.35);animation:pulse 1.600s ease-in-out infinite}
 #ring span{position:absolute;top:58px;white-space:nowrap;font-size:16px;text-shadow:0 1px 6px #000,0 0 2px #000}
 @keyframes pulse{50%{transform:scale(1.180)}}
+#aside{position:absolute;right:10px;top:38%;width:52px;height:52px;border-radius:50%;background:var(--glass);display:grid;place-items:center;border:2.500px solid var(--paper);animation:pulse 1.600s ease-in-out infinite}#aside.left{right:auto;left:10px}#aside.left svg{transform:scaleX(-1)}#aside svg{width:26px;height:26px;fill:none;stroke:var(--paper);stroke-width:2.600;stroke-linecap:round;stroke-linejoin:round}
 #low{position:absolute;left:0;right:0;bottom:0;padding:0 var(--side) var(--safe-b);display:flex;flex-direction:column;align-items:center;gap:10px}
 #pop{align-self:stretch;max-width:560px;width:100%;margin:0 auto;background:var(--glass);border-radius:10px;padding:11px 16px 13px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 #pop.wait{display:none}
 #pop b{color:var(--pink);font-size:15px;filter:brightness(1.250)}
+#tag{float:right;font-size:15px;opacity:.85}
 #pop p{font-size:19px;line-height:1.34;min-height:1.34em;text-wrap:pretty}
 #replies{display:grid;gap:8px}#replies:not(:empty){margin-top:10px}
 #replies button{text-align:left;min-height:46px;padding:8px 14px;border-radius:6px;border:1px solid var(--edge)}#replies button:hover{border-color:var(--paper);background:rgba(241,232,212,.08)}

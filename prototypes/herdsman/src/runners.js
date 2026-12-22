@@ -100,6 +100,11 @@ export class Bunch {
   }
   /** They step out of the picture for the last scene. */
   show(on) { this.off = !on; for (const r of this.list) { r.gone = false; this.see(r, on) } }
+  /** Whether one of them is between `p` and `a`. */
+  blocks(p, a) {
+    const dx = a.x - p.x, dz = a.z - p.z, D = Math.hypot(dx, dz) || 1
+    return this.list.some(r => { if (!r.mesh.visible || r.x === undefined) return false; const u = ((r.x - p.x) * dx + (r.z - p.z) * dz) / D; if (u < .3 || u > D - .3) return false; const off = Math.abs((r.x - p.x) * dz - (r.z - p.z) * dx) / D, y = p.y + (a.y - p.y) * u / D; return off < .34 && y < r.up + 1.9 })
+  }
   see(r, on) { if (r.mesh.visible !== on) r.mesh.visible = r.blot.visible = on }
   /** Lights the torches while the sun is below the horizon. You carry one too: `me` is where your eyes are and `yaw` where you run. */
   light(me, yaw) {

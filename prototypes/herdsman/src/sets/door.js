@@ -139,14 +139,14 @@ class Traffic {
 class Crossing {
   constructor(here, {north, south}) {
     const at = (line, off) => aside(line, off), hit = (line, z0) => { for (let s = 0; s < trail.length; s += .25) { const [x, z] = trail.at(s); if (z + gz > z0(x + gx)) return s } return 0 }, zAt = (line, x) => { const p = even(line, 1); return p.reduce((b, q) => Math.abs(q.x - x) < Math.abs(b.x - x) ? q : b).z }
-    this.cars = [[at(north, -1.8), at(north, -LANES / 2), 'hatch', [.24, .245, .25], 8], [at(south, 1.8).reverse(), at(south, -LANES / 2), 'wagon', [.05, .055, .065], 5]].map(([lane, edge, kind, paint, short]) => { const kerb = hit(edge, x => zAt(edge, x)), [x, z] = trail.at(kerb + 3), T = new Traffic(here, lane, kind, paint); let best = 0, d = 1e9; T.pts.forEach((p, i) => { const e = Math.hypot(p.x - gx - x, p.z - gz - z); if (e < d) { d = e; best = i } }); return {T, kerb, cross: best, s: -1, v: 0, short} }); this.at = 0; this.pace = 3
+    this.cars = [[at(north, -1.8), at(north, -LANES / 2), 'hatch', [.24, .245, .25], 6.4], [at(south, 1.8).reverse(), at(south, -LANES / 2), 'wagon', [.05, .055, .065], 6.4]].map(([lane, edge, kind, paint, short]) => { const kerb = hit(edge, x => zAt(edge, x)), [x, z] = trail.at(kerb + 3), T = new Traffic(here, lane, kind, paint); let best = 0, d = 1e9; T.pts.forEach((p, i) => { const e = Math.hypot(p.x - gx - x, p.z - gz - z); if (e < d) { d = e; best = i } }); return {T, kerb, cross: best, s: -1, v: 0, short} }); this.at = 0; this.pace = 3
   }
   update(dt, eye) {
     let best = this.at, d = 1e9; for (let s = Math.max(0, this.at - 12); s < Math.min(trail.length, this.at + 14); s += .5) { const [x, z] = trail.at(s), e = Math.hypot(x - eye.x, z - eye.z); if (e < d) { d = e; best = s } } if (d > 12) { for (let s = 0; s < trail.length; s += 2) { const [x, z] = trail.at(s), e = Math.hypot(x - eye.x, z - eye.z); if (e < d) { d = e; best = s } } }
     if (dt > 0 && dt < .5 && this.was) this.pace += (Math.min(6, Math.hypot(eye.x - this.was[0], eye.z - this.was[1]) / dt) - this.pace) * Math.min(1, dt * 1.5); this.was = [eye.x, eye.z]; this.at = best
     for (const c of this.cars) {
       const left = c.kerb - this.at
-      const due = Math.max(.6, (left - c.short) / Math.max(1.6, this.pace)), fair = v => Math.min(20, Math.max(11, v)) // it goes by while the runner is still looking
+      const due = Math.max(.6, (left - c.short) / Math.max(1.6, this.pace)), fair = v => Math.min(20, Math.max(11, v)) // it goes by while the runner is still looking, in the space between the narrator, five metres ahead, and the first of the others
       if (left > 60 || left < -140) c.s = -1 // ready for the next time round
       else if (c.s < 0 && left < 40 && left > 12) { c.v = c.want = fair(c.cross / due); c.s = Math.max(1, c.cross - c.v * due) }
       if (c.s < c.cross && left > c.short + 3) c.want = fair((c.cross - c.s) / due)
@@ -176,7 +176,7 @@ export default function dress(stage) {
       {id: 'bike', name: 'Somebody rode here', at: v(-942.7, .6, -752.4), range: 14, live: () => true},
       {id: 'galahs', name: 'Galahs', at: () => flock[0].m.position, range: 30, live: () => true}
     ],
-    crossing: cross.cars.map(c => c.kerb),
+    crossing: cross.cars.map(c => c.kerb), cars: cross.cars.map(c => c.T.g),
     update(t, dt, eye) {
       const sing = smooth(.35, .8, Math.sin(t * .7)); mag.rotation.set(-.32 * sing + Math.sin(t * 9) * .03 * sing, 2.5 + Math.round(Math.sin(t * .31) * 2) * .35, 0)
       for (const b of flock) { const q = Math.sin(t * (.9 + b.k * .13) + b.k * 1.7), peck = smooth(-.2, .35, q); b.m.rotation.set(peck * (.75 + .12 * Math.sin(t * 11 + b.k)), b.turn + Math.sin(t * .11 + b.k) * .8, 0, 'YXZ'); b.m.position.x = b.x + Math.sin(t * .07 + b.k * 2) * .5; b.m.position.z = b.z + Math.cos(t * .06 + b.k) * .5; b.m.position.y = height(b.m.position.x, b.m.position.z) }

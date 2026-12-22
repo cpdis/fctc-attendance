@@ -96,7 +96,7 @@ export function nearSign(p, me, mate) {
 export const finale = me => ({
   who: 'Pop',
   say: ['That’s me. On the crates. Shorter than I sound, I know.', 'I came down to lodge my complaint in person.', 'Then I stood here and watched you all come in. Every one of those signs set an alarm and turned up in the dark.',
-    me ? 'You’re not the noise outside my window any more. You’re Wednesday.' : 'You weren’t even in the book. You came anyway. That’s how it starts.', {text: 'So have a look at who’s standing next to you.', look: [-52, 52]}, {text: 'And then come here.', look: 0}],
+    me ? 'You’re not the noise outside my window any more. You’re Wednesday.' : 'You weren’t even in the book. You came anyway. That’s how it starts.', {text: 'So have a look at who’s standing next to you.', look: [-38, 40]}, {text: 'And then come here.', look: 0}],
   hug: 'Give Pop a hug', after: ['Hm. Not bad. Do it properly next week and I’ll bring a cake.', 'Complaint withdrawn.']
 })
 /** Said while someone reads a sign. */
@@ -135,8 +135,9 @@ export const book = () => ({
 export const WILD = {
   magpie: 'Magpie, giving it everything. It’s October, so be polite.', bike: 'Somebody rode here to go for a run. Have a think about that.', galahs: 'Galahs. Pink, loud and up before the sun. They’d fit right in.',
   beeeater: 'Bee-eaters. Flew all the way down from the north to live in a hole in our hill.', kite: 'Black-shouldered kite. Holds dead still up there. Great core.', swamphen: 'Swamphen. Red beak, big feet, no manners.',
+  ibis: 'Ibis. Show some respect. It knows where the bins are.', coot: 'That’s a coot. As in bald as a.', duck: 'Ducks. Not a morning person among them.', pelican: 'Pelican. Brings its own esky.',
   egret: 'Egret. Stands still for an hour and calls it fishing.', muskduck: 'Musk duck. Blink and it’s under.', frogmouth: 'Tawny frogmouth. Thinks we think it’s a branch.',
-  pony: 'Morning, pony. No, we haven’t got any carrots.', kookaburra: 'Kookaburra. I don’t know what’s so funny.', crates: 'Milk crates. Best seats on the lake.'
+  pony: 'Morning, pony. No, we haven’t got any carrots.', kookaburra: 'Kookaburra. I don’t know what’s so funny.'
 }
 export const spotted = {
   wagtail: 'Willie wagtail. Weighs about as much as a Tim Tam and runs the whole lake.',
