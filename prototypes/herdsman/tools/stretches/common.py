@@ -16,7 +16,9 @@ What grows and lies on the ground, all optional, in a stretch's PLACE. Places ar
   pools    where water stands: asks like `longs`.   puddles  how full those are, 0 to 1.
   bare     bare sand on steep ground, 0 to 1.   mist, haze  more or less of each.
   mix, far (gums, paperbarks) as shares of the trees near and far; the rest are domes. `plant` puts in one: (x, z, height, kind).
-  birds    what lives here, see src/creatures.js: [(kind, x, z)], x and z in world metres.
+  birds    [(kind, metres along the path, metres to its right, how many)]. On foot: swamphen, ibis, egret. On the water, well out
+           from the bank: coot, duck, pelican, swans. Left of the path is less than nothing. See src/creatures.js.
+Lamps are not here: a set hands them back as `lamps`: [{at: [x, y, z], col: [r, g, b], reach}], see src/lamps.js.
 """
 
 # From the warehouse door to the lake path, as Colin drew it: down the lane, across Pearson Way, over Jon Sanders Drive.

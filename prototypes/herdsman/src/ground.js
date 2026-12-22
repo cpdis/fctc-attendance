@@ -53,7 +53,7 @@ function groundMaterial(tex) {
       // Out in the open there is no litter. The worn edge of the path is dry, flattened turf.
       float open=turf*smoothstep(3.6,1.4,texture(tPlace,mapUV(vP)).g*25.5);vec3 thatch=sq(texture(grass,p*.95).rgb);thatch=dot(thatch,vec3(.3,.6,.1))*vec3(2.05,1.62,1.02)*(.62+.6*n2);lit=mix(lit,thatch,open);
       vec3 g=sq(texture(grass,p*.55).rgb)*mix(vec3(.42,.50,.42),vec3(.66,.72,.50),n);
-      if(lawn>0.)g=mix(g,sq(texture(grass,p*.83).rgb)*mix(vec3(.66,.78,.50),vec3(1.06,1.08,.68),clamp(n*.55+big*.6,0.,1.))*(.72+.56*n2)*mix(1.,.55+.9*texture(tNoise,p*3.1).b,near),lawn);
+      if(lawn>0.)g=mix(g,sq(texture(grass,p*.83).rgb)*mix(vec3(.70,.74,.52),vec3(1.06,1.00,.70),clamp(n*.55+big*.6,0.,1.))*(.72+.56*n2)*mix(1.,.55+.9*texture(tNoise,p*3.1).b,near),lawn);
       float fall=smoothstep(.62,.80,N.b*.55+M.g*.55)*.55*(1.-open);
       vec3 a=mix(mix(lit,g*.8,max(smoothstep(.25,.75,cov.r+(n2-.5)*.45),lawn)),mix(s,lit,fall*(1.-worn*.75)),path);
       float mud=cov.g*(1.-path);a=mix(a,vec3(.055,.044,.032)*(.7+.6*n2),mud*.85);
