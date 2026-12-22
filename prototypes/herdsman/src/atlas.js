@@ -59,7 +59,15 @@ export function atlas(size = 1024) {
     s = s.map(v => v / Math.max(1, w))
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const k = ((y + y0) * n + x + x0) * 4; if (q < 2) { const e = Math.min(x, y, size - x, size - y) / size; if (e < .22) d[k + 3] *= smooth(.01, .15, e + (noise(x * 22 / size + q * 40, y * 22 / size) - .5) * .12) } const a = d[k + 3] / 255; if (a < 1) for (let i = 0; i < 3; i++) d[k + i] = a > .02 ? lerp(s[i], d[k + i], a) : s[i] }
   }
-  const t = new THREE.DataTexture(new Uint8Array(d.buffer), n, n, THREE.RGBAFormat)
+  // How wide each spray is at a few heights, so that a card can be cut to it. Most of the cost of a tree is painting nothing.
+  const BANDS = 3, cut = [0, 1, 2].map(q => {
+    const x0 = (q % 2) * size, y0 = (q >> 1) * size, lo = Array(BANDS).fill(size), hi = Array(BANDS).fill(0); let top = size, foot = 0
+    const solid = (x, y) => d[((y + y0) * n + x + x0) * 4 + 3] > 70
+    for (let y = 0; y < size; y += 2) for (let x = 0; x < size; x += 2) if (solid(x, y)) { top = Math.min(top, y); foot = Math.max(foot, y) }
+    for (let y = top; y <= foot; y += 2) { const b = Math.min(BANDS - 1, Math.floor((y - top) / (foot - top + 1) * BANDS)); for (let x = 0; x < size; x += 2) if (solid(x, y)) { lo[b] = Math.min(lo[b], x); hi[b] = Math.max(hi[b], x) } }
+    return Array.from({length: BANDS + 1}, (_, i) => { const a = Math.max(0, i - 1), b = Math.min(BANDS - 1, i), P = .012; return {v: Math.min(.996, Math.max(.004, (top + (foot - top) * i / BANDS) / size + (i ? i === BANDS ? P : 0 : -P))), a: Math.max(.006, Math.min(lo[a], lo[b]) / size - P), b: Math.min(.994, Math.max(hi[a], hi[b]) / size + P)} })
+  })
+  const t = new THREE.DataTexture(new Uint8Array(d.buffer), n, n, THREE.RGBAFormat); t.userData.cut = cut
   t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true
   return t
 }

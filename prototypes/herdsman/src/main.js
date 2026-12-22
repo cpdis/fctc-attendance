@@ -155,7 +155,7 @@ const baseFov = () => { const a = innerWidth / innerHeight; return a > 1 ? 56 : 
 function zoom(k) { run.zoom = k; world.camera.fov = lerp(baseFov(), 16, Math.pow(k, .8)); world.camera.updateProjectionMatrix(); world.render.fresh = true }
 let shot = null
 async function shutter() {
-  sound.click(); const {renderer, camera} = world, W = innerWidth, H = innerHeight, old = renderer.getPixelRatio(), k = Math.min(2.5, 1800 / Math.max(W, H)); world.resize(W, H, k); camera.fov = lerp(baseFov(), 16, Math.pow(run.zoom ?? 0, .8)); world.settle(); world.render()
+  sound.click(); const {renderer, camera} = world, W = innerWidth, H = innerHeight, old = renderer.getPixelRatio(), k = Math.min(2.5, 1800 / Math.max(W, H)); world.resize(W, H, k); camera.fov = lerp(baseFov(), 16, Math.pow(run.zoom ?? 0, .8)); world.settle(24)
   const c = document.createElement('canvas'), w = canvas.width, h = canvas.height, b = Math.round(Math.min(w, h) * .035), foot = Math.round(b * 3.1); c.width = w + b * 2; c.height = h + b + foot; const g = c.getContext('2d'); g.fillStyle = '#f6f0e2'; g.fillRect(0, 0, c.width, c.height); g.drawImage(canvas, b, b); g.fillStyle = '#1d2f52'; g.font = `${Math.round(b * 1.75)}px "Reenie Beanie"`; g.textBaseline = 'middle'; g.fillText(`${me ? me.call + ', ' : ''}Herdsman Lake, 14 October 2026`, b * 1.2, h + b + foot / 2, w * .96)
   world.resize(W, H, old); zoom(run.zoom ?? 0); const url = c.toDataURL('image/jpeg', .92); shot = url; $('print').querySelector('img').src = url; $('print').querySelector('img').alt = 'Your photo of Herdsman Lake'; $('p-note').textContent = ''; $('print').hidden = false
 }
@@ -201,18 +201,37 @@ async function begin(p) {
 $('start').addEventListener('click', () => begin(me)); $('guest').addEventListener('click', () => { choose(null); begin(null) })
 
 // ---------------------------------------------------------------- start up
-const dpr = () => Math.min(devicePixelRatio || 1, touch ? 2 : 1.75); let scale = 1, slow = 0, frames = 0, last = 0, wait = 0
-function fit() { if (!world) return; world.resize(innerWidth, innerHeight, dpr() * scale); zoom(run.zoom ?? 0) }
+const dpr = () => Math.min(devicePixelRatio || 1, touch ? 2 : 1.75); let last = 0
+function fit() { if (!world) return; world.resize(innerWidth, innerHeight, dpr() * pacer.scale); zoom(run.zoom ?? 0) }
 addEventListener('resize', fit)
-function frame(t) { // the picture gets a little softer before the movement gets jerky
-  requestAnimationFrame(frame); if (document.hidden || window.paused) { last = t; return } const dt = Math.min(.05, (t - last) / 1000 || .016), real = t - last; last = t
-  slow += real; if (++frames === 40) { const a = slow / 40; frames = slow = 0; if (wait-- <= 0) { if (a > 24 && scale > .5) { scale = Math.max(.5, scale * .85); if (scale < .75) world.detail.near = .6; wait = 1; fit() } else if (a < 13 && scale < 1) { scale = Math.min(1, scale * 1.08); wait = 3; fit() } } }
-  update(dt); world.render()
+// Keeps up with the screen, whether it refreshes 60 or 120 times a second. If the phone falls behind, a softer picture is tried, and
+// then a softer one still. If neither helps, the sharp one comes back for good, so the sharpness never wanders up and down.
+const RATES = [144, 120, 90, 60].map(r => 1000 / r), nearest = ms => RATES.reduce((a, b) => Math.abs(b - ms) < Math.abs(a - ms) ? b : a)
+const pacer = {scale: 1, tick: 1000 / 60, goal: 1000 / 60, times: [], hold: 1, tries: 0, from: 1, start: 0, done: false}
+function watch(ms) {
+  const q = pacer; if (ms > 200) { q.times.length = 0; return } q.times.push(ms); if (q.times.length < 50) return
+  const t = q.times.sort((a, b) => a - b), mean = t.slice(3, -3).reduce((s, v) => s + v, 0) / (t.length - 6); q.times = []; q.mean = mean; if (t[25] < q.tick * .9) q.tick = q.goal = nearest(t[25])
+  if (q.done || q.hold-- > 0) return
+  const slow = mean > q.goal * 1.16, softer = () => { q.tries++; q.scale = Math.max(.5, q.scale * .84); q.hold = 1; fit() }
+  if (!slow) q.tries = 0
+  else if (!q.tries) { q.from = q.scale; q.start = mean; if (q.scale > .5) softer(); else q.done = true }
+  else if (q.tries < 2) softer()
+  else if (mean < q.start * .9) { q.tries = 0; q.hold = 0 } // better, though not there yet: go on from here
+  else { q.scale = q.from; q.tries = 0; q.hold = 1; if (q.goal < 12) q.goal = 1000 / 60; else q.done = true; fit() }
+}
+/** How often this screen refreshes, timed before there is anything to draw. */
+const probe = () => new Promise(done => { const t = []; const f = now => { t.push(now); if (t.length < 16) return requestAnimationFrame(f); const d = t.slice(1).map((v, i) => v - t[i]).sort((a, b) => a - b); pacer.tick = pacer.goal = nearest(d[7]); done() }; requestAnimationFrame(f); setTimeout(done, 600) })
+let owed = 0
+/** Frames are shown at even beats even when the clock that reports them jitters, so everything moves by whole beats. */
+function even(ms) { const {tick} = pacer; owed += Math.min(ms, 60); const n = Math.max(1, Math.round(owed / tick)), step = Math.abs(owed - n * tick) < tick * .35 ? n * tick : owed; owed = clamp(owed - step, -5, 5); return Math.min(.06, step / 1000) }
+function frame(t) {
+  requestAnimationFrame(frame); if (document.hidden || window.paused) { last = t; return } const ms = t - last || 16.7; last = t; watch(ms)
+  const dt = even(ms); update(dt); world.render(dt)
 }
 names()
 try {
-  await Promise.all(['500 20px "National Park"', '700 20px "National Park"', '400 20px "Reenie Beanie"'].map(f => document.fonts.load(f)))
+  await Promise.all(['500 20px "National Park"', '700 20px "National Park"', '400 20px "Reenie Beanie"'].map(f => document.fonts.load(f)).concat(probe()))
   world = await createScene(canvas, {quality: (navigator.deviceMemory ?? 8) < 4 ? .6 : 1})
-  drawBook(); choose(me); ready = true; $('guest').disabled = false; choose(me); fit(); run.head = trail.heading(START); update(.016); world.settle(); window.lap = {run, world, update, begin, club, jump, radio, junction, openSign, toHide, arrive, photo, shutter, spot, page}
+  drawBook(); choose(me); ready = true; $('guest').disabled = false; choose(me); fit(); run.head = trail.heading(START); update(.016); world.warm(); world.settle(); if (!world.steady.check()) world.settle(); window.lap = {run, world, update, begin, club, jump, radio, pacer, junction, openSign, toHide, arrive, photo, shutter, spot, page}
   $('fade').classList.add('off'); requestAnimationFrame(frame)
 } catch (e) { console.error(e); $('fade').classList.add('off'); $('title').hidden = true; $('fail').hidden = false; $('fail').textContent = 'This phone or browser couldn’t start the 3D view. Try the latest Chrome or Safari.' }

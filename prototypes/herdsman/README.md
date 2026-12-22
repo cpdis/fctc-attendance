@@ -26,11 +26,15 @@ The narrator is a swappable script. `private/story.js` holds the one told by a r
 | `tools/club.js` | Each person's year, from `public/data/2026.csv` with the dashboard's own functions; 2025 counts towards milestones |
 | `tools/bake.py` | Ground, lake, path, trees, light and skyline, written to `data/stretch.json` |
 | `tools/textures.py` | Tints the source textures |
+| `tools/people.py`, `simplify.mjs` | The runners' bodies, clothes, hair and stride, written to `data/people.bin` |
+| `tools/seen.mjs` | Which distant trees can be seen from where, written to `data/seen.bin` |
 | `src/world.js` | Path, heights and water as functions of position |
 | `src/light.js` | Sun, sky, haze and tone, shared by every material |
-| `src/grow.js`, `forest.js`, `atlas.js` | Trees, reeds and leaves |
+| `src/grow.js`, `forest.js`, `atlas.js` | Trees and leaves |
+| `src/ground.js` | Ground, trail, grass, reeds and water |
+| `src/scene.js`, `steady.js` | What is drawn each frame, and the smoothing that stops fine twigs from sparkling |
 | `src/bridge.js`, `sign.js`, `hide.js` | Timber bridge, signs, bird hide |
-| `src/creatures.js`, `runners.js`, `sound.js` | Birds and turtle, runners ahead, all sound |
+| `src/creatures.js`, `people.js`, `runners.js`, `sound.js` | Birds and turtle, human models, the group ahead, all sound |
 | `src/story.js` | Everything the narrator says, with club moments filled in through `src/asides.js` |
 | `src/main.js` | Running, looking, radio, signs, photo mode |
 
@@ -39,11 +43,32 @@ the lake surface. The sun is placed from the date and time.
 
 `tools/bake.py <maps dir> <cup gpx>` needs the map layers and the recorded Cup track, which are not in this folder.
 
+## Drawing it
+
+Nothing may appear, vanish or change shape while you run. So:
+
+- Everything that stands still is on the graphics card before the run starts, and every shader is warmed up while the title shows.
+- Detail fades as a smooth function of distance, inside the shader. Moving something in or out of a draw list must never show.
+- Shadows of trees are drawn once at load. Far trees are pictures of the near ones, taken at load from eight sides.
+- `main.js` works out the screen's own rate (60, 90, 120 or 144) and softens the picture a step only if that helps to hold it.
+
+`data/seen.bin` lists the distant trees worth drawing from each point. **Run it again whenever the trees, the trail or the signs
+move**; until then the page notices the mismatch and draws every tree, which is right but slower. It takes about three minutes:
+
+```bash
+node build.mjs
+for i in 0 1 2; do node tools/seen.mjs dist/index.html data/seen.bin $i/3 & done; wait
+node tools/seen.mjs join data/seen.bin 3
+node build.mjs
+```
+
+`python3 -I tools/people.py <ara3d-data>/assets <ara3d>/dist/index.js data/` rebuilds the runners from the packages named under Credits.
+
 ## What is real and what is not
 
 - From data: the path, lake edge, creek, roads, buildings, tree height and cover, the sun, and every number on a sign.
 - From photos, by eye: the bridge, the trees beside it, bark, ground and path colour.
-- Made up: Pop, the exact place of most trees, and the shape of the bird hide, which the map only marks as a point.
+- Made up: every word the narrator says, the runners' faces and builds, the exact place of most trees, and the shape of the bird hide, which the map only marks as a point.
 
 ## Credits
 
@@ -51,4 +76,6 @@ the lake surface. The sun is placed from the date and time.
 - Tree heights: Meta and World Resources Institute, High Resolution Canopy Height Maps, CC BY 4.0.
 - Textures: Poly Haven, CC0 (`bark_willow_02`, `ground_grey`, `wood_chips`, `leafy_grass`, `weathered_planks`), recoloured.
 - Fonts: National Park and Reenie Beanie, SIL Open Font License.
+- People: MakeHuman body, clothes and hair, CC0 1.0 (Data Collection AB, Joel Palmius, Jonas Hauquier and the MakeHuman community), by way of ara3d-data 1.4.0, CC0. Prepared with ara3d and meshoptimizer, MIT.
+- Running stride: the data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 - three.js, MIT.

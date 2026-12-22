@@ -70,9 +70,9 @@ export function bridge(tex, scene, shadowScene, forest) {
       }
     })
     for (const t of sk.tips) for (let i = 0; i < 3; i++) sk.centre[i] += t.p[i] / sk.tips.length
-    const m = meshes(sk, 0), wm = geometry(m.wood), lm = geometry(m.leaf), mats = forest.materials, bark = extra.bark ?? mats.bark[kind]
+    const m = meshes(sk, tex.atlas.userData.cut), wm = geometry(m.near), lm = geometry(m.leaf), mats = forest.materials, bark = extra.bark ?? mats.bark[kind]
     const o = [new Batch(wm, bark, 1), new Batch(lm, mats.leaves, 1), new Batch(wm, mats.dw, 1), new Batch(lm, mats.dl, 1)]
-    for (const b of o) { b.push(0, 0, 0, 0, 1, extra.tint ?? .5); b.flush() } scene.add(o[0].mesh, o[1].mesh); shadowScene.add(o[2].mesh, o[3].mesh)
+    for (const b of o) { b.push(0, 0, 0, 0, 1, extra.tint ?? .5, 1); b.flush() } scene.add(o[0].mesh, o[1].mesh); shadowScene.add(o[2].mesh, o[3].mesh)
   }
   const G = (x, z) => height(x, z) - .15
   // Left of the approach: a dark, rough trunk leaning north across the entrance.

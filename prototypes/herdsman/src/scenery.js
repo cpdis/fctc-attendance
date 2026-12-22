@@ -12,7 +12,7 @@ export function sky(scene, mirror) {
       float mu=max(dot(d,sun),0.);col=mix(col,vec3(1.02,.93,.90)+glow*(.35*pow(mu,3.))+vec3(.22,.08,.05)*exp(-h*4.),k*.62);
       col+=sunCol*(smoothstep(.99990,.99996,dot(d,sun))*7.+pow(mu,900.)*.9);
       outColor=vec4(film(col)+(hash1(gl_FragCoord.xy)-.5)*.01,1.);}`
-  })); m.renderOrder = -10; m.frustumCulled = false; m.layers.enable(mirror); scene.add(m)
+  })); m.renderOrder = 10; m.frustumCulled = false; m.layers.enable(mirror); scene.add(m)
 }
 export function treeline(scene, mirror) {
   // Heights and distances come from the canopy survey, out to 3 km, seen from the lake shore.
