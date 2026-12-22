@@ -1,6 +1,6 @@
 // Foliage drawn once at load. Four cells: paperbark needles, gum leaves, dead twigs, reeds.
 import * as THREE from 'three'
-import {random, lerp, smooth, noise} from './world.js'
+import {clamp, random, lerp, smooth, noise} from './world.js'
 
 export function atlas(size = 1024) {
   const c = document.createElement('canvas'); c.width = c.height = size * 2
@@ -14,13 +14,15 @@ export function atlas(size = 1024) {
     for (let i = 0; i < 9; i++) { a += (R() - .5) * .34; x += Math.cos(a) * len / 9; y += Math.sin(a) * len / 9; g.lineTo(x, y); pts.push([x, y, a]) }
     g.stroke(); return pts
   }
+  // Foliage hangs in pads a hand or two across, each light on top and dark beneath. This is what still shows once the leaves themselves are too small to see.
+  const pads = (x, y, f = 105) => clamp(.80 + 1.9 * (noise(x / f, (y + 34) / f) - noise(x / f, (y - 34) / f)) + .55 * (noise(x / 210 + 9, y / 210) - .5), .34, 1.42)
   // Paperbark: soft, narrow leaves about 3 cm long, packed around fine twigs.
   cell(0, 0, () => {
-    for (let layer = 0; layer < 3; layer++) for (let n = 0; n < 15; n++) {
-      const a = -Math.PI / 2 + (R() - .5) * 2.5, pts = twig(512 + (R() - .5) * 90, 960 - R() * 120, a, 420 + R() * 440, 4.5 - layer, [92, 74, 58])
+    for (let layer = 0; layer < 3; layer++) for (let n = 0; n < 13; n++) {
+      const a = -Math.PI / 2 + (R() - .5) * 2.6, pts = twig(512 + (R() - .5) * 90, 960 - R() * 120, a, 420 + R() * 440, 4.5 - layer, [92, 74, 58])
       for (const [x, y, d] of pts.slice(2)) if (R() < .72) for (let k = 0; k < 11; k++) {
         const e = d + (R() - .5) * 2.7, l = 24 + R() * 30, shade = .42 + layer * .24 + R() * .26, b = mixc([74, 88, 60], [132, 138, 92], R() * R())
-        g.strokeStyle = rgb(b, shade); g.lineWidth = 3.4 + R() * 2.2; const px = x + (R() - .5) * 46, py = y + (R() - .5) * 46
+        g.strokeStyle = rgb(b, shade); g.lineWidth = 3.4 + R() * 2.2; const px = x + (R() - .5) * 52, py = y + (R() - .5) * 52; g.strokeStyle = rgb(b, shade * pads(px, py))
         g.beginPath(); g.moveTo(px, py); g.quadraticCurveTo(px + Math.cos(e) * l * .5, py + Math.sin(e) * l * .5 + 3, px + Math.cos(e + .2) * l, py + Math.sin(e + .2) * l); g.stroke()
       }
     }
@@ -32,7 +34,7 @@ export function atlas(size = 1024) {
     for (let layer = 0; layer < 3; layer++) for (let n = 0; n < 15; n++) {
       const [x0, y0] = stem[1 + Math.floor(R() * 8.99)], up = (1000 - y0) / 900, pts = twig(x0, y0, -Math.PI / 2 + (R() < .5 ? -1 : 1) * (.35 + R() * 1.25), (170 + R() * 330) * (1.15 - up * .55), 4 - layer, [104, 72, 56])
       for (const [x, y] of pts.slice(2)) for (let k = 0; k < 2; k++) {
-        const e = Math.PI / 2 + (R() - .5) * 1.5, l = 66 + R() * 54, w = 8 + R() * 6, b = mixc([74, 92, 62], [138, 142, 92], R() * R()), sh = .45 + layer * .25 + R() * .2
+        const e = Math.PI / 2 + (R() - .5) * 1.5, l = 66 + R() * 54, w = 8 + R() * 6, b = mixc([74, 92, 62], [138, 142, 92], R() * R()), sh = (.45 + layer * .25 + R() * .2) * pads(x, y, 130)
         g.save(); g.translate(x + (R() - .5) * 60, y + (R() - .5) * 50); g.rotate(e); g.fillStyle = rgb(b, sh)
         g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * .4, -w * 1.2, l, 8); g.quadraticCurveTo(l * .4, w, 0, 0); g.fill()
         g.strokeStyle = rgb(b, sh * 1.3); g.lineWidth = 1.6; g.beginPath(); g.moveTo(4, 0); g.quadraticCurveTo(l * .45, 1, l - 6, 7); g.stroke(); g.restore()

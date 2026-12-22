@@ -113,12 +113,12 @@ export function meshes(sk, cut, solid) {
     const fit = rows => rows.flatMap(q => [q.a, q.b].map(x => [c, n, u + x * .5, v + q.v * .5, shade * lerp(1, .72, q.v), o(1 - 2 * q.v, 2 * x - 1)])), rows = cut[cell], lo = Math.min(...rows.map(q => q.a)), hi = Math.max(...rows.map(q => q.b))
     cards.push([fit(rows), fit([{v: rows[0].v, a: lo, b: hi}, {v: rows.at(-1).v, a: cell ? lo : Math.max(lo, .15), b: hi}])])
   }
-  const size = .86
+  const size = .76
   for (const t of sk.tips) {
-    if (R() < .24) continue
+    if (R() < .16) continue
     // A twig that sticks out on its own carries smaller sprays, or it would stand over the crown like a flag.
     const far = Math.hypot(...add(t.p, sk.centre, -1)), shade = clamp(.55 + far * .17, .55, 1.05), lone = sk.tips.filter(o => Math.hypot(...add(o.p, t.p, -1)) < 1.25).length < 5
-    for (let k = 0; k < (!gum ? 2 + lone : sk.lobes ? 0 : 3); k++) card(add(t.p, [R() - .5, R() - .5 - (gum ? .2 : 0), R() - .5], gum ? 1.25 : lone ? .7 : .5), norm(add(t.d, [(R() - .5) * 1.7, R() * .9 - (gum ? .55 : .1), (R() - .5) * 1.7])), size * (.75 + R() * .5) * (lone ? .62 : 1), gum ? 1 : 0, shade)
+    for (let k = 0; k < (!gum ? 3 : sk.lobes ? 0 : 3); k++) card(add(t.p, [R() - .5, R() - .5 - (gum ? .2 : 0), R() - .5], gum ? 1.25 : lone ? .7 : .5), norm(add(t.d, [(R() - .5) * 1.7, R() * .9 - (gum ? .55 : .1), (R() - .5) * 1.7])), size * (.75 + R() * .5) * (lone ? .62 : 1), gum ? 1 : 0, shade)
   }
   for (const t of sk.dead) card(t.p, t.d, 1.05 + R() * .5, 2, .8)
   // Billows: leaves over the outside of each, where no other billow covers it, and a dark lumpy inside so that no sky shows through.

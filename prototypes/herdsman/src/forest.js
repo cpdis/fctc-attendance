@@ -59,7 +59,7 @@ export const leafMaterial = map => material({
     vN=spin(normal);float b=max(0.,position.y-1.5)*.13;q.xz+=vec2(sin(time*.9+iA.x*.4+position.y*.3),cos(time*.7+iA.z*.4))*b*.035;
     vP=q+vec3(sin(time*2.3+position.x*3.+iA.z),sin(time*2.9+position.z*4.),cos(time*2.1+position.y*3.))*.012;vUv=uv;vS=tone;vT=iB.y;vUp=0.;
     // Light and haze change slowly across a card, so its corners are enough.
-    vec3 v=normalize(cameraPosition-vP),n=normalize(vN);float thru=uv.x<.5&&uv.y>.5?.15:.75;vL=lightOn(n,v,skyShare(vP,n,vS,thru),vS,sunlight1(vP),thru)+lamps(vP,n,thru);vH=hazeAt(vP);
+    vec3 v=normalize(cameraPosition-vP),n=normalize(vN);float thru=uv.x<.5&&uv.y>.5?.15:.75;vL=lightOn(n,v,skyShare(vP,n,vS,thru),vS,mix(farSun(vP),sunlight1(vP),.78),thru)+lamps(vP,n,thru);vH=hazeAt(vP);
     // The dark inside of a billow goes before the leaves that hide it do, up close and again where the picture takes over.
     if(vIn>.5)vF=smoothstep(1.6,3.4,length(vP-cameraPosition))*(iC.z>0.?1.:mix(1.,smoothstep(1.9,3.4,path),smoothstep(4.6,3.2,vP.y)))*(iB.z>.5?1.:smoothstep(FLAT.y+2.,FLAT.y,d));
     gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
@@ -161,7 +161,7 @@ const flatMaterial = ([A, B], edge, K) => material({
     vec3 n=normalize(vec3(b.x,sqrt(max(0.,1.-dot(b.xy,b.xy)))*b.z,b.y));float thru=b.z*.75;
     c*=mix(vec3(.74+.52*vT),mix(vec3(.52,.62,.42),vec3(.86,.90,.56),vT),smoothstep(.1,.5,b.z));
     float sv=vSv,nl=max(dot(n,vSun),0.);vec3 sky=mix(horizon*.55,zenith*.9+horizon*.35,n.y*.5+.5)+glow*warm()*pow(max(dot(n,vE)*.6+.4,0.),2.);sky*=mix(vec3(1.10,1.02,.88),vec3(1.),sv*sv);
-    vec3 col=c*((sky*sv+bounce*(1.-n.y*.6)*(.35+.65*sv))*1.05+vLm+sunCol*vSl*nl*.34+vec3(.92,1.2,.55)*sunCol*vSl*thru*(.065+.26*pow(max(dot(-vW,sun),0.),5.)));
+    vec3 col=c*((sky*sv+bounce*(1.-n.y*.6)*(.35+.65*sv))*1.05+vLm+sunCol*vSl*nl*.34+vec3(.88,1.14,.56)*sunCol*vSl*thru*(.065+.26*pow(max(dot(-vW,sun),0.),5.)));
     col=mix(col,dot(col,vec3(.25,.6,.15))*vec3(1.05,1.,.92),.38*smoothstep(.4,.1,b.z));outColor=vec4(film(mix(col,vH.rgb,vH.a)),al);}`
 })
 

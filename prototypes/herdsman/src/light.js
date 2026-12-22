@@ -118,7 +118,7 @@ vec3 lightOn(vec3 n,vec3 v,float sv,float ao,float s,float thru){
   vec3 sky=mix(horizon*.55,zenith*.9+horizon*.35,clamp(n.y*.5+.5,0.,1.))+glow*warm()*pow(max(dot(n,e)*.6+.4,0.),2.);
   sky*=mix(vec3(1.10,1.02,.88),vec3(1.),sv*sv);
   vec3 back=bounce*(1.-n.y*.6)*(.35+.65*sv);
-  return (sky*sv+back*ao)*1.05+sunCol*s*nl*.34+vec3(.92,1.2,.55)*sunCol*s*thru*(.065+.26*pow(max(dot(-v,sun),0.),5.));
+  return (sky*sv+back*ao)*1.05+sunCol*s*nl*.34+vec3(.88,1.14,.56)*sunCol*s*thru*(.065+.26*pow(max(dot(-v,sun),0.),5.));
 }
 vec2 opening(vec3 p){vec2 uv=mapUV(p);float g0=texture(tLand,uv).b;return vec2(texture(tLand,uv+vec2(7./(2.*HALF),0.)).b-g0,texture(tLand,uv+vec2(0.,7./(2.*HALF))).b-g0);}
 float openSide(vec3 p,vec3 n){return clamp(1.+dot(n.xz,opening(p))*5.,.45,1.7);} // light under trees comes in from the side that is more open

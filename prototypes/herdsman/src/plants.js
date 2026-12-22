@@ -59,9 +59,9 @@ const bedMaterial = map => material({
   vertex: `${PLANT}out vec2 vUv;out vec3 vL;out vec4 vH;out float vD;void main(){float d=distance(iA.xz,cameraPosition.xz),k=reflecting>.5?1.:smoothstep(12.,18.,d),keep=45./max(45.,d),rank=fract(iB.y*7.77);
     // Farther off fewer stand, each of them wider.
     k*=reflecting>.5?1.:smoothstep(rank,rank+.12,keep*1.12);float w=reflecting>.5?1.5:min(1.9,inversesqrt(keep));if(k<=.002){gl_Position=vec4(2.,2.,2.,1.);return;}
-    stand(position*iB.x*vec3(w,k,w));vUv=uv;vD=iB.z;vec3 n=normalize(vN);vec3 v=normalize(cameraPosition-vP);vL=lightOn(n,v,skyShare(vP,n,vS,.75),vS,sunlight1(vP)*standing(v,vS*.9),.75)+lamps(vP,n,.4)*vS;vH=hazeAt(vP);gl_Position=k<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+    stand(position*iB.x*vec3(w,k*(.82+.36*fract(iB.y*3.3)),w));vUv=uv;vD=iB.z;vec3 n=normalize(vN);vec3 v=normalize(cameraPosition-vP);vL=lightOn(n,v,skyShare(vP,n,vS,.75),vS,sunlight1(vP)*standing(v,vS*.9),.75)+lamps(vP,n,.4)*vS;vH=hazeAt(vP);gl_Position=k<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vP,1.);}`,
   fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vD;uniform sampler2D map;void main(){if(vP.y<clipY)discard;vec4 t=texture(map,vUv);float a=clamp((t.a-.40)/max(fwidth(t.a),.12)+.5,0.,1.);if(a<.12)discard;
-    vec3 alb=t.rgb*2.7*reedTone(vD+(vT-.5)*.35);outColor=vec4(film(mix(alb*vL,vH.rgb,vH.a)),a);}`
+    vec3 alb=mix(vec3(dot(t.rgb,vec3(.3,.5,.2))),t.rgb,.3)*4.2*reedTone(vD+(vT-.5)*.35);outColor=vec4(film(mix(alb*vL,vH.rgb,vH.a)),a);}`
 })
 /** Low shrubs of the shore: saltbush, silver or green (iB.z). */
 const shrubMaterial = map => material({
@@ -137,7 +137,8 @@ export class Scatter {
     const card = (list, x, z, size, dry = 0) => { const a = facing(x, z), c = Math.cos(a) * .3, s = Math.sin(a) * .3; list.push([x, height(x, z) - .012 - size * .03, z, a, size, R(), dry, (height(x + c, z - s) - height(x - c, z + s)) / .6]) }
     near(24, (x0, z0, d) => some(x0, z0, Q * Q * (d < 9 ? 7 : 3), (x, z) => { if (lawn(x, z) < .5 || paving(x, z) < .05 || pathDistance(x, z) < 1.12 + R() * .35 || wet(x, z) < .05 || onDeck(x, z)) return; card(pts.lawn, x, z, .62 + R() * .5) }))
     near(26, (x0, z0, d) => some(x0, z0, Q * Q * (d < 9 ? 10 : 4.5), (x, z) => {
-      const p = pathDistance(x, z), g = grass(x, z); if (g < .30 + R() * .45 || lawn(x, z) > .5 || grows.long(x, z) > .62 || p < 1.05 + R() * .5 || paving(x, z) < .02 || wet(x, z) < .05 || this.covered(x, z) || onDeck(x, z) || data.bare && height(x, z) > 1.5 && R() < .75) return
+      const p = pathDistance(x, z), g = grass(x, z); if (g < .30 + R() * .45 || lawn(x, z) > .5 || grows.long(x, z) > .62 || p < 1.05 + R() * .5 || paving(x, z) < .02 || wet(x, z) < .05 || this.covered(x, z) || onDeck(x, z) || paving(x, z) < 0) return
+      if (data.bare && height(x, z) > 1.5) return // the mound has dry grass of its own
       // Where many feet pass it stays short. In the woods it stands in clumps with litter between.
       const tuft = noise(x * .8, z * .8); if (!open && R() > smooth(.25, .6, tuft)) return; card(pts.rough, x, z, (.32 + .75 * tuft) * lerp(.55, 1, smooth(1.2, 3, p)) * (open ? .85 : 1.05))
     }))
