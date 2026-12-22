@@ -191,13 +191,6 @@ function poles(sticks) {
   const p = [], q = [], r = [], s = [], c = [], idx = []; for (const [a, b, ra, rb, col] of sticks) { const o = p.length / 3, end = b.map((v, i) => v * 2 - a[i]); p.push(...a, ...a, ...b, ...b); q.push(...b, ...b, ...end, ...end); r.push(ra, ra, rb, rb); s.push(-1, 1, -1, 1); for (let k = 0; k < 4; k++) c.push(...col); idx.push(o, o + 1, o + 2, o + 2, o + 1, o + 3) }
   const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', p, 3], ['normal', p, 3], ['uv', new Float32Array(s.length * 2), 2], ['far', q, 3], ['tone', c, 3], ['rad', r, 1], ['side', s, 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); g.setIndex(idx); return new THREE.Mesh(g, pole())
 }
-/** Roads across the first stretch, which was baked before paving went into the ground itself. */
-function streets(scene) {
-  const p = [], n = [], idx = []; for (const [kind, line] of data.roads) { const w = kind === 'secondary' || kind === 'tertiary' ? 3.7 : 3.2; for (let i = 0; i < line.length - 1; i++) { const [ax, az] = line[i], [bx, bz] = line[i + 1], l = Math.hypot(bx - ax, bz - az) || 1, x = -(bz - az) / l * w, z = (bx - ax) / l * w, o = p.length / 3; p.push(ax + x, .95, az + z, ax - x, .95, az - z, bx - x, .95, bz - z, bx + x, .95, bz + z); for (let k = 0; k < 4; k++) n.push(0, 1, 0); idx.push(o, o + 1, o + 2, o, o + 2, o + 3) } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.length / 3 * 2), 2)); g.setIndex(idx)
-  scene.add(new THREE.Mesh(g, material({side: THREE.DoubleSide, vertex: 'out vec3 vP,vN;void main(){vP=position;vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}', fragment: `in vec3 vP,vN;void main(){vec3 col=shade(vec3(.085,.085,.09),vN,vP,1.,0.,.05);${OUT}}`})))
-}
-
 /** Puts up everything built that shows from this stretch. `ground` gives the height of dry land past the maps. */
 export function town({here, mirror, ground}) {
   dry = ground
@@ -220,5 +213,4 @@ export function town({here, mirror, ground}) {
   const sticks = [], steel = [.36, .37, .38]
   for (const [x, z, az] of T.lights) { const X = x - centre[0], Z = z - centre[1]; if (near(X, Z) > 500) continue; const y = foot(X, Z), a = az * Math.PI / 180, dx = Math.sin(a), dz = -Math.cos(a); sticks.push([[X, y - .2, Z], [X, y + 7.8, Z], .085, .05, steel], [[X, y + 7.75, Z], [X + dx * 1.9, y + 8.15, Z + dz * 1.9], .04, .035, steel], [[X + dx * 1.8, y + 8.12, Z + dz * 1.8], [X + dx * 2.4, y + 8.16, Z + dz * 2.4], .09, .07, steel]) }
   if (sticks.length) { const m = poles(sticks); m.layers.enable(mirror); here.add(m) }
-  if (!data.maps.kind) streets(here)
 }

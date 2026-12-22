@@ -62,6 +62,5 @@ export function birdHide(tex, scene, shadowScene) {
   const things = new THREE.Mesh(S.geometry(), solidMaterial(.35)); scene.add(things); shadowScene.add(new THREE.Mesh(things.geometry, flatDepth()))
   const c = document.createElement('canvas'); c.width = 720; c.height = 480
   const book = new THREE.Mesh(new THREE.PlaneGeometry(.42, .28), pictureMaterial(c)); book.position.set(...at(mid - .1, ledge + .004, front - .185)); book.rotation.order = 'YXZ'; book.rotation.set(-Math.PI / 2, -dir - .1, 0); scene.add(book)
-  // The boards are a deck of the map, so whoever walks here stands on them already and `floor` adds nothing.
-  return {eye: new THREE.Vector3(...at(mid, 1.6, .1)), dir, y, book, canvas: c, floor: walk ? -9 : y}
+  return {eye: new THREE.Vector3(...at(mid, 1.6, .1)), dir, y, book, canvas: c}
 }

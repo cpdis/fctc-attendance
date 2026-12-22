@@ -128,6 +128,8 @@ export const WILD = {
   swamphen: 'Swamphen. Red beak, big feet, no manners.', coot: 'That’s a coot. As in bald as a.', egret: 'Egret. Stands still for an hour and calls it fishing.', heron: 'Heron. Up earlier than any of us.',
   magpie: 'Magpie. It’s October, so be polite.', pelican: 'Pelican. Brings its own esky.', cormorant: 'Cormorant, hanging out the washing.', kookaburra: 'Kookaburra. I don’t know what’s so funny.', ibis: 'Ibis. Show some respect. It knows where the bins are.',
   duck: 'Ducks. Not a morning person among them.', grebe: 'Grebe. Fancy hairdo for this time of day.', horse: 'Morning, horse. Four legs and still walking.', pony: 'Morning, pony. Four legs and still walking.', frog: 'Motorbike frog. That’s it changing up a gear.', harrier: 'Harrier, out looking for breakfast.',
+  galahs: 'Galahs. Pink, loud and up before the sun. Fits right in.', bike: 'Somebody rode here to go for a run. Have a think about that.', beeeater: 'Rainbow bee-eater. Does what it says.',
+  kite: 'Black-shouldered kite. Holds dead still up there. Good core.', muskduck: 'Musk duck. Blink and it’s under.', frogmouth: 'Tawny frogmouth. It thinks we think it’s a branch.',
   crates: 'Milk crates. Best seats on the lake.', snake: 'That’s a tiger snake. Give it the whole path.'
 }
 export const spotted = {

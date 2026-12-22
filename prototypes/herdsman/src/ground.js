@@ -53,7 +53,7 @@ function groundMaterial(tex) {
       // Out in the open there is no litter. The worn edge of the path is dry, flattened turf.
       float open=turf*smoothstep(3.6,1.4,texture(tPlace,mapUV(vP)).g*25.5);vec3 thatch=sq(texture(grass,p*.95).rgb);thatch=dot(thatch,vec3(.3,.6,.1))*vec3(2.05,1.62,1.02)*(.62+.6*n2);lit=mix(lit,thatch,open);
       vec3 g=sq(texture(grass,p*.55).rgb)*mix(vec3(.42,.50,.42),vec3(.66,.72,.50),n);
-      if(lawn>0.)g=mix(g,sq(texture(grass,p*.83).rgb)*mix(vec3(.70,.74,.52),vec3(1.06,1.00,.70),clamp(n*.55+big*.6,0.,1.))*(.72+.56*n2)*mix(1.,.55+.9*texture(tNoise,p*3.1).b,near),lawn);
+      if(lawn>0.)g=mix(g,sq(texture(grass,p*.83).rgb)*mix(vec3(.70,.74,.52),vec3(1.06,1.00,.70),clamp(n*.55+big*.6,0.,1.))*(.72+.56*n2)*mix(1.,.55+.9*texture(tNoise,p*3.1).b,near),lawn);g=mix(g,dot(g,vec3(.3,.6,.1))*vec3(1.18,1.04,.72),.30*lawn);
       float fall=smoothstep(.62,.80,N.b*.55+M.g*.55)*.55*(1.-open);
       vec3 a=mix(mix(lit,g*.8,max(smoothstep(.25,.75,cov.r*(1.-(1.-turf)*.62*smoothstep(.44,.66,M.g*.45+N.g*.55))+(n2-.5)*.45),lawn)),mix(s,lit,fall*(1.-worn*.75)),path);
       float mud=cov.g*(1.-path);a=mix(a,vec3(.055,.044,.032)*(.7+.6*n2),mud*.85);
@@ -65,8 +65,8 @@ function groundMaterial(tex) {
       a=mix(a,vec3(.050,.045,.028)*(.6+.8*n2),smoothstep(-.8,.5,bed));
       if(cov.a>.02){vec3 q=mix(vec3(.045,.080,.016),vec3(.135,.175,.045),clamp(n2*.7+N.b*.5,0.,1.))*(.62+.76*mix(M.g,N.g,.4))*(.5+texture(tNoise,p*1.13).b*.6+texture(tNoise,p*.47+.2).g*.4);a=mix(a,mix(q*.55,q,smoothstep(8.,26.,l)),smoothstep(.1,.7,cov.a)*(1.-path));}
       float seal=0.;if(laid>0.){float c=floor(texelFetch(tKind,ivec2(mapUV(vP)*vec2(textureSize(tKind,0))),0).a*255./64.+.5);vec3 q;
-        if(c<.5){float r=texture(tNoise,p*1.7).b;q=vec3(.060,.061,.064)*(.72+.42*big+.34*r)+smoothstep(.80,.9,r)*.045*near;float old=fract(texelFetch(tKind,ivec2(mapUV(vP)*vec2(textureSize(tKind,0))),0).a*255./32.);q=mix(q,vec3(.030),smoothstep(.03,.0,abs(M.g-.5))*.45*step(old,.1));q=mix(q,vec3(.142,.135,.122)*(.78+.2*big+.3*r+.12*n2),old);}
-        else if(c<1.5)q=vec3(.235,.085,.055)*(.74+.34*n2+.3*big);
+        if(c<.5){float r=texture(tNoise,p*1.7).b;q=vec3(.092,.088,.082)*(.76+.34*big+.34*r)+smoothstep(.80,.9,r)*.045*near;float old=fract(texelFetch(tKind,ivec2(mapUV(vP)*vec2(textureSize(tKind,0))),0).a*255./32.);q=mix(q,vec3(.030),smoothstep(.03,.0,abs(M.g-.5))*.45*step(old,.1));q=mix(q,vec3(.142,.135,.122)*(.78+.2*big+.3*r+.12*n2),old);}
+        else if(c<1.5){float r=texture(tNoise,p*1.7).b,fine=texture(tNoise,p*7.3).r;q=vec3(.222,.094,.067)*(.78+.10*n2+.26*big+.20*r+.42*(fine-.5)*near);}
         else if(c<2.5)q=vec3(.40,.385,.35)*(.72+.2*n2+.3*big);
         else if(c<3.5)q=vec3(.60,.55,.46)*(.8+.25*n2+.2*n);
         else q=lit*vec3(.80,.66,.52)*1.15;

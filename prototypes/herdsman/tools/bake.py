@@ -325,7 +325,6 @@ def bake(name, refs, gpx):
         **{k: C[k] for k in ('straw', 'mist', 'haze', 'bare', 'swans', 'birds', 'gold', 'turf', 'limbs', 'edge', 'puddles', 'light', 'dim') if k in C},
         # Buildings that a set draws by hand.
         own=[move(q) for _, q in C.get('own', [])],
-        roads=[[k, move(e)] for k, _, _, e in roads if k in ('primary', 'secondary', 'tertiary', 'residential', 'unclassified')],
         props=C.get('props', []),
         trees=whole(trees * [50, 50, 100, 1]),
         maps=dict(place=png(cells(dpath * 20), cells(chm * 10), cells(wet * 10 + 127.5)),

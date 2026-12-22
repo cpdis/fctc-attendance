@@ -5,7 +5,7 @@ import np500 from '@fontsource/national-park/files/national-park-latin-500-norma
 import np700 from '@fontsource/national-park/files/national-park-latin-700-normal.woff2'
 import hand from '@fontsource/reenie-beanie/files/reenie-beanie-latin-400-normal.woff2'
 import {createScene} from './scene.js'
-import {END, START, clamp, data, floor, height, lerp, onDeck, paving, side, smooth, trail, wet} from './world.js'
+import {END, START, clamp, data, floor, lerp, onDeck, paving, side, smooth, trail, wet} from './world.js'
 import {$, calm, el, pause, press, touch} from './dom.js'
 import {clock, keep, km, lapAt, saved, seats, stop, stops, store} from './lap.js'
 import {Card, Chart} from './map.js'
@@ -177,7 +177,7 @@ function update(dt) {
       if (run.v > 1 && run.time - run.touched > 1.8 && !run.drag) { const k = Math.exp(-dt * 1.3); run.look *= k; run.tilt = lerp(-.035, run.tilt, k) }
     }
     const cadence = run.v < 1 ? run.v * 1.9 : 2.35 + run.v * .13, before = run.phase; run.phase += dt * cadence; const m = calm ? 0 : smooth(.2, 2.4, run.v), f = run.phase % 1
-    if (run.v > .5 && Math.floor(run.phase) !== Math.floor(before)) { run.foot ^= 1; sound.step(onDeck(cam.p.x, cam.p.z) || run.route === 'side' && side.kind === 'hide' && run.h > side.length - 3 ? 'deck' : paving(cam.p.x, cam.p.z) < 0 ? 'road' : 'sand', run.foot, run.v) }
+    if (run.v > .5 && Math.floor(run.phase) !== Math.floor(before)) { run.foot ^= 1; sound.step(onDeck(cam.p.x, cam.p.z) ? 'deck' : paving(cam.p.x, cam.p.z) < 0 ? 'road' : 'sand', run.foot, run.v) }
     if (run.mode === 'sign') { const v = run.sign.view(camera.aspect, camera.fov, beside()), [a, b] = face2(v.p, v.look); cam.p.copy(v.p); cam.yaw = a + run.look * .4; cam.pitch = b + run.tilt * .4 }
     else if (run.mode === 'finale') {
       // On a phone the words are at the bottom, so everyone goes a little higher, except in a photo.
@@ -186,7 +186,7 @@ function update(dt) {
     }
     else if (run.mode === 'there') { const [x, z] = side.at(side.length); if (side.kind === 'hide') { cam.p.copy(world.hide.eye); cam.yaw = world.hide.dir + run.look; cam.pitch = run.tilt - .05 } else { cam.p.set(x, floor(x, z) + 1.64, z); cam.yaw = (side.look === undefined ? side.heading(side.length) : side.look * Math.PI / 180) + run.look; cam.pitch = run.tilt - .04 } }
     else {
-      const [x, y, z] = run.route === 'trail' ? eye(run.s, Math.sin(run.phase * Math.PI) * .022 * m) : (() => { const [a, b] = side.at(run.h), rise = side.kind === 'hide' ? smooth(side.length - 4, side.length - 1, run.h) * Math.max(0, world.hide.floor - height(a, b)) : 0; return [a, floor(a, b) + 1.64 + rise, b] })()
+      const [x, y, z] = run.route === 'trail' ? eye(run.s, Math.sin(run.phase * Math.PI) * .022 * m) : (() => { const [a, b] = side.at(run.h); return [a, floor(a, b) + 1.64, b] })()
       cam.p.set(x, y + m * (Math.sin(f * Math.PI) * .062 - .035), z); cam.yaw = run.head + run.look; cam.pitch = run.tilt; camera.userData.roll = m * Math.sin(run.phase * Math.PI) * .0035
     }
   }

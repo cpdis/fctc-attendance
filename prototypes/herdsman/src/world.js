@@ -75,7 +75,7 @@ export const paving = (x, z) => kind ? sample(k => kind[k * 4 + 2] / 32 - 4, x, 
 /** What the baker asks for, from 0 to 1 at each metre: long grass, low shrubs and leafy cover. */
 const sow = (c, x, z) => sown ? sample(k => sown[k * 4 + c] / 255, x, z) : 0
 export const grows = {
-  long: (x, z) => sown ? sow(0, x, z) : data.long ? (w => smooth(.1, .5, w) * smooth(data.long + 1, data.long - .4, w))(wet(x, z)) : 0,
+  long: (x, z) => sow(0, x, z),
   shrub: (x, z) => sow(1, x, z), cover: (x, z) => sow(2, x, z)
 }
 

@@ -24,7 +24,10 @@ The narrator is a swappable script. `private/story.js` holds the one told by a r
 | File | What it does |
 | --- | --- |
 | `tools/club.js` | Each person's year, from `public/data/2026.csv` with the dashboard's own functions; 2025 counts towards milestones |
-| `tools/bake.py` | Ground, lake, path, trees, light and skyline, written to `data/stretch.json` |
+| `tools/bake.py`, `lake.py` | Ground, water, reeds, path, paving, trees and light of each stretch, written to `data/<name>.json` |
+| `tools/stretches/` | What the maps cannot say about each stretch. Every option is explained once, in `common.py` |
+| `tools/woods.py` | The woods and the timber bridge, which have a way through of their own |
+| `tools/fetch.py`, `beyond.py` | Fetches the public maps; everything out to 9 km, written to `data/beyond.json`: hills, trees, homes, poles and the city |
 | `tools/looks.py` | What the buildings round the lake look like, read by eye: roofs, walls, heights, fences |
 | `tools/town.py` | The real buildings that show from each stretch, written to `data/town.json` |
 | `tools/textures.py` | Tints the source textures |
@@ -33,7 +36,12 @@ The narrator is a swappable script. `private/story.js` holds the one told by a r
 | `src/world.js` | Path, heights and water as functions of position |
 | `src/light.js` | Sun, sky, haze and tone, shared by every material |
 | `src/grow.js`, `forest.js`, `atlas.js` | Trees and leaves |
-| `src/ground.js` | Ground, trail, grass, reeds and water |
+| `src/ground.js` | Ground, trail, paving, the inside of the reed beds, and water |
+| `src/plants.js` | Grass, single reeds, shrubs, creeper, litter and fallen limbs |
+| `src/town.js` | Houses, offices, sheds and fences near the lake |
+| `src/far.js`, `beyond.js`, `scenery.js` | The land, trees, homes, poles and city past the map of a stretch; the sky |
+| `src/lamps.js` | Street lamps and head torches before sunrise |
+| `src/sets/` | What people have built along each stretch, by name; `filament.js` is the warehouse, `finale.js` the last scene |
 | `src/scene.js`, `steady.js` | What is drawn each frame, and the smoothing that stops fine twigs from sparkling |
 | `src/bridge.js`, `sign.js`, `hide.js` | Timber bridge, signs, bird hide |
 | `src/people.js`, `runners.js` | Human models and how each one runs (`STYLE`), the group ahead |
@@ -49,7 +57,14 @@ The narrator is a swappable script. `private/story.js` holds the one told by a r
 Units are metres. The origin is the timber bridge (-31.914825, 115.811812), +x is east, +z is south and y = 0 is
 the lake surface. The sun is placed from the date and time.
 
-`tools/bake.py <maps dir> <cup gpx>` needs the map layers and the recorded Cup track, which are not in this folder.
+The bakes need the map layers and the recorded Cup track, which are not in this folder. They can all run at the same time:
+
+```bash
+python3 tools/bake.py <references dir> <cup gpx> door drain hill centre home
+python3 tools/woods.py <references dir> <cup gpx>
+python3 tools/town.py <references dir> <cup gpx>      # after changing looks.py or a stretch's run
+python3 tools/beyond.py <references dir> <cup gpx>
+```
 
 ## The lap
 
@@ -91,14 +106,17 @@ node build.mjs
 
 ## What is real and what is not
 
-- From data: the path, lake edge, creek, roads, buildings, tree height and cover, the sun, and every number on a sign.
-- From photos, by eye: the bridge, the trees beside it, bark, ground and path colour.
+- From data: the path, lake edge, creek, roads, tree height and cover, hills, power poles, the outline and place of every building, the city's towers, the sun, and every number on a sign.
+- From photos and Street View, by eye: the bridges, the warehouse and its street, the Wildlife Centre, the mound, colours, roofs and windows of the buildings near the lake, bark, ground and paving.
 - Made up: every word the narrator says, the runners' faces and builds, the exact place of most trees, and the shape of the bird hide, which the map only marks as a point.
 
 ## Credits
 
 - Maps: © OpenStreetMap contributors and Overture Maps Foundation, ODbL.
+- Buildings: Overture Maps Foundation, from OpenStreetMap contributors (ODbL) and Microsoft (ODbL). Heights of the city's towers: Wikipedia, "List of tallest buildings in Perth", CC BY-SA 4.0.
 - Tree heights: Meta and World Resources Institute, High Resolution Canopy Height Maps, CC BY 4.0.
+- Ground heights: Copernicus DEM GLO-30. © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.
+- Colours of the land: contains modified Copernicus Sentinel data 2026.
 - Textures: Poly Haven, CC0 (`bark_willow_02`, `ground_grey`, `wood_chips`, `leafy_grass`, `weathered_planks`), recoloured.
 - Fonts: National Park and Reenie Beanie, SIL Open Font License.
 - People: MakeHuman body, clothes and hair, CC0 1.0 (Data Collection AB, Joel Palmius, Jonas Hauquier and the MakeHuman community), by way of ara3d-data 1.4.0, CC0. Prepared with ara3d and meshoptimizer, MIT.
