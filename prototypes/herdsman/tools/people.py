@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 SRC, LIB, OUT = sys.argv[1:4]
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.abspath(__file__)); DATA = os.path.join(HERE, '..', 'data')
 TYPES = {'Uint32Array': '<u4', 'Float32Array': '<f4', 'Uint8Array': 'u1', 'Uint16Array': '<u2'}
 def pack(name):
     b = gzip.open(os.path.join(SRC, name)).read(); n = struct.unpack('<I', b[4:8])[0]; h = json.loads(b[8:8 + n]); o = 8 + n
@@ -100,26 +100,49 @@ def cut(part, t, at):  # trousers become shorts
     return Part(np.concatenate(P), np.concatenate(WW), np.concatenate(UV), np.array(keep + extra), part.mat)
 
 # Where each picture sits in the shared sheet: x, y, width, height.
-SHEET = (1024, 1024)
-RECT = {'him': (0, 0, 512, 512), 'her': (512, 0, 512, 512), 'kit': (0, 512, 512, 512), 'shoes': (512, 512, 256, 256), 'crop': (768, 512, 256, 256), 'tail': (512, 768, 256, 256), 'mop': (768, 768, 256, 256), 'eyes': (8, 952, 64, 64), 'brow': (80, 888, 128, 128), 'browf': (216, 888, 128, 128)}
+SHEET = (1024, 1280)
+RECT = {'him': (0, 0, 512, 512), 'her': (512, 0, 512, 512), 'kit': (0, 512, 512, 512), 'shoes': (512, 512, 256, 256), 'crop': (768, 512, 256, 256), 'tail': (512, 768, 256, 256), 'mop': (768, 768, 256, 256), 'eyes': (8, 952, 64, 64), 'brow': (80, 888, 128, 128), 'browf': (216, 888, 128, 128), 'bob': (768, 1024, 256, 256), 'mark': (0, 1024, 512, 256)}
 def place(uv, k):
     x, y, w, h = RECT[k]; e = 1.5; u = np.clip(uv, 0, 1); return np.stack([(x + e + u[:, 0] * (w - 2 * e)) / SHEET[0], (y + e + (1 - u[:, 1]) * (h - 2 * e)) / SHEET[1]], 1)
 
 MAT = {'skin': 0, 'top': 1, 'trim': 2, 'shorts': 3, 'shoes': 4, 'hair': 5, 'socks': 6}
-def dress(tall, mix, skin, hair, hairpic, outfit, target):
+def armhole(p, S):  # a singlet stops at a curve round the shoulder: 0 out along the arm, 1 on the curve, more towards the neck
+    x = np.abs(p[:, 0]); u = np.clip(S[0] + .55 - x, 0, None) / 1.48; return np.hypot(u, (p[:, 1] - S[1] + .05) / 1.72)
+def cap(P, hidden):  # a running cap, shaped to the head that wears it. The band sits level with the top of the forehead and dips at the back.
+    h = joint(P, 'head'); q = P[~hidden & (P[:, 1] > h[1] + .35)]; top = q[:, 1].max(); q = q[q[:, 1] > top - 1.15]; c = np.array([0, top - .95, (q[:, 2].min() + q[:, 2].max()) / 2]); R = np.array([np.abs(q[:, 0]).max(), .95, np.ptp(q[:, 2]) / 2]) + [.10, .13, .10]
+    n, m = 40, 9; a = np.linspace(0, 2 * np.pi, n + 1); band = lambda a: -.16 + .20 * np.cos(a)  # the angle 0 faces forward
+    rows = []
+    for j in range(m + 1): e = band(a) + (np.pi / 2 - band(a)) * j / m; rows.append(np.stack([np.sin(a) * np.cos(e), np.sin(e), np.cos(a) * np.cos(e)], 1) * R + c)
+    p = np.concatenate(rows); k = n + 1; quad = [[j * k + i, j * k + i + 1, (j + 1) * k + i + 1, (j + 1) * k + i] for j in range(m) for i in range(n)]
+    # The peak runs forward from the band, bends down at the sides and is as thick as card.
+    b = np.linspace(-1.02, 1.02, 17); root = np.stack([np.sin(b) * np.cos(band(b)), np.sin(band(b)), np.cos(b) * np.cos(band(b))], 1) * R * [1, 1, 1] + c; out = root + np.stack([np.sin(b) * .10, -.17 - .16 * np.abs(b / 1.02) ** 2.2, .74 * np.cos(b * 1.28) ** .8 + .02], 1)
+    for lift in (.012, -.022):
+        o = len(p); p = np.concatenate([p] + [root + (out - root) * t + [0, lift + .05 * t * (1 - t) * 4 * .5, 0] for t in (0, .5, 1)]); quad += [[o + j * 17 + i, o + (j + 1) * 17 + i, o + (j + 1) * 17 + i + 1, o + j * 17 + i + 1][:: 1 if lift > 0 else -1] for j in (0, 1) for i in range(16)]
+    f = np.array(quad); w = np.zeros((len(p), len(BONES))); w[:, BONES.index('Head')] = 1
+    inside = lambda x: (((x - c) / (R + .02)) ** 2).sum(1) < 1.6
+    return Part(p, w, np.tile(place(np.array([[.5, .5]]), 'kit'), (len(p), 1)), np.concatenate([f[:, [0, 1, 2]], f[:, [0, 2, 3]]]), 'trim'), lambda x: x[:, 1] > c[1] + R[1] * np.sin(band(np.arctan2(x[:, 0], x[:, 2] - c[2]))) - .02
+def dress(tall, mix, skin, hair, hairpic, outfit, target, wears=''):
     P = morph(mix); b = B['regions'] != 255; P = P * tall * 10 / np.ptp(P[b, 1]); P = fist(P); p, w, q, u, uv, gone = fit(outfit, P); parts = []
     # The outfit is a tee and long trousers, on separate patches of its picture.
     kit = corners(None, q, u, p, w, uv, 'top'); t, O = thigh(P, kit.p); legs = kit.uv[kit.tri][:, :, 1].mean(1) < .57
     top = Part(kit.p, kit.w, kit.uv, kit.tri[~legs], 'top'); low = cut(Part(kit.p, kit.w, kit.uv, kit.tri[legs], 'shorts'), t, .50); t2, O2 = thigh(P, low.p); r = low.p - O2; flare = np.clip((t2 - .02) / .48, 0, 1) ** 1.2
     low.p = low.p + unit(r) * (flare * .20)[:, None]  # hem stands clear of the leg
     y = top.p[:, 1]; lift = np.clip((y - y.min()) / (np.ptp(y) + 1e-9), 0, 1); c = np.array([0, 0, top.p[:, 2].mean()]); d = (top.p - c) * [1, 0, 1]; body = np.abs(top.p[:, 0]) < np.abs(joint(P, 'upperarm01.L')[0]); top.p = top.p + unit(d) * ((.13 * (1 - lift) ** 1.5) * body)[:, None]
+    S = np.abs(joint(P, 'upperarm01.L')); bare = np.zeros(N, bool)
+    if wears == 'singlet':  # cut away at the shoulder with a little to spare, since runners.js trims it to the curve, and lying close to the skin along the edge
+        top = cut(top, -armhole(top.p, S), -.86); q = armhole(top.p, S); near = np.where(q < 1.4)[0]; own = np.where(B['regions'] != 255)[0]; own = own[np.abs(P[own, 1] - S[1]) < 3]
+        for i in near: d = P[own] - top.p[i]; j = (d ** 2).sum(1).argmin(); top.p[i] += d[j] * .72 * np.clip((1.4 - q[i]) / .3, 0, 1)
+        bare = (armhole(P, S) < 1.25) & (P[:, 1] > S[1] - 2.4) & (np.abs(P[:, 0]) > S[0] - 1.35)
     sp, sw, sq, su, suv, sgone = fit('shoes_shoes05', P); shoes = corners(None, sq, su, sp, sw, suv, 'shoes')
-    tb, _ = thigh(P, P); hidden = np.zeros(N, bool); hidden[gone] = True; leg = (W[:, [1, 2, 4, 5, 3, 6, 20, 21]].sum(1) > .5) & (tb > .36); hidden[leg] = False; hidden[sgone] = True; hidden[B['regions'] == 255] = True
+    tb, _ = thigh(P, P); hidden = np.zeros(N, bool); hidden[gone] = True; leg = (W[:, [1, 2, 4, 5, 3, 6, 20, 21]].sum(1) > .5) & (tb > .36); hidden[leg | bare] = False; hidden[sgone] = True; hidden[B['regions'] == 255] = True
     f = ~hidden[faces].any(1); f &= ~np.isin(faces, np.where(B['regions'] == 255)[0]).any(1)
     # Skip the inside of the mouth and the backs of the eyes.
     inner = (uvs[fuv][:, :, 0].mean(1) > .25) & (uvs[fuv][:, :, 0].mean(1) < .45) & (uvs[fuv][:, :, 1].mean(1) > .18) & (uvs[fuv][:, :, 1].mean(1) < .37) & (P[faces][:, :, 1].min(1) > joint(P, 'neck01')[1]); f &= ~inner
     body = corners(None, faces[f], fuv[f], P, W, uvs, 'skin')
-    hp, hw, hq, hu, huv, _ = fit(hair, P); hw[:] = 0; hw[:, BONES.index('Head')] = 1; mane = corners(None, hq, hu, hp, hw, huv, 'hair')
+    if wears == 'singlet': normals(body); body.p = body.p - body.n * (.14 * np.clip((armhole(body.p, S) - 1.03) / .08, 0, 1) * (np.abs(body.p[:, 0]) < S[0] + .6) * (np.abs(body.p[:, 1] - S[1]) < 2.6) * (body.p[:, 1] < joint(P, 'neck01')[1] + .1))[:, None]  # tucked in under the cloth
+    hp, hw, hq, hu, huv, _ = fit(hair, P); hw[:] = 0; ear = joint(P, 'head')[1] + .75; hp[:, 1] = np.where((hp[:, 1] < ear) & (hairpic == 'bob'), ear + (hp[:, 1] - ear) * .62, hp[:, 1])  # cut to the jaw
+    hw[:, BONES.index('Head')] = 1; mane = corners(None, hq, hu, hp, hw, huv, 'hair'); hats = []
+    if wears == 'cap': hat, over = cap(P, hidden); hats = [(hat, np.full(len(hat.p), MAT['trim']), None)]; mane.tri = mane.tri[~over(mane.p)[mane.tri].any(1)]
     ep, ew, eq, eu, euv, _ = fit('eyes_low-poly', P); eyes = corners(None, eq, eu, ep, ew, euv, 'skin'); 
     heads = {'Hips': 'root', 'Spine': 'spine04', 'Spine1': 'spine03', 'Spine2': 'spine02', 'Neck': 'neck01', 'Head': 'head'}
     for s, k in (('Left', 'L'), ('Right', 'R')): heads |= {s + 'UpLeg': f'upperleg01.{k}', s + 'Leg': f'lowerleg01.{k}', s + 'Foot': f'foot.{k}', s + 'Shoulder': f'clavicle.{k}', s + 'Arm': f'upperarm01.{k}', s + 'ForeArm': f'lowerarm01.{k}', s + 'Hand': f'wrist.{k}', s + 'Toe': f'toe2-1.{k}'}
@@ -133,7 +156,7 @@ def dress(tall, mix, skin, hair, hairpic, outfit, target):
         m = np.full(len(q_.p), MAT[q_.mat]);
         if q_ is body: m[sock & (W is not None)] = MAT['socks']
         out.append((q_, m, k))
-    return out, J, tip, low_y
+    return out + hats, J, tip, low_y
 
 def simplify(parts):  # thinned by meshoptimizer, which keeps texture seams together
     job = [{'p': np.round(q.p, 5).ravel().tolist(), 'a': np.round(np.concatenate([q.uv, q.n], 1), 5).ravel().tolist(), 'i': q.tri.ravel().tolist(), 'n': k} for q, m, k in parts]
@@ -165,6 +188,10 @@ CAST = [  # height, shape, skin, hair, hair picture, outfit, triangles for skin,
     ('one', 1.77, macro('male', .1, 0, -.6) | SMILE, 'him', 'hair_short02', 'mop', 'outfit_male_casualsuit04', (2100, 800, 500, 420, 1100)),
     ('two', 1.67, macro('female', .12, .2, -.4) | SMILE, 'her', 'hair_ponytail01', 'tail', 'outfit_male_casualsuit04', (2100, 800, 500, 420, 1500)),
     ('three', 1.75, macro('male', .32, .1, -.05) | SMILE, 'him', 'hair_short04', 'crop', 'outfit_male_casualsuit04', (2100, 800, 500, 420, 700)),
+    # The same shapes for those who dress in their own way: a singlet, a cap, and somebody tall with a bob.
+    ('singlet', 1.80, macro('male', .2, .1, -.5) | SMILE, 'him', 'hair_short04', 'crop', 'outfit_male_casualsuit04', (4900, 1500, 900, 900, 900), 'singlet'),
+    ('cap', 1.77, macro('male', .32, .1, -.05) | SMILE, 'him', 'hair_short04', 'crop', 'outfit_male_casualsuit04', (2100, 800, 500, 420, 500), 'cap'),
+    ('tall', 1.88, macro('male', .2, .1, -.15) | SMILE, 'him', 'hair_toigo_blunt_bob', 'bob', 'outfit_male_casualsuit04', (4600, 1500, 900, 900, 1500)),
 ]
 def bake():
     blobs, meta, at = [], {'bones': BONES, 'people': {}}, 0
@@ -216,6 +243,8 @@ def sheet():
     a, b = (Image.alpha_composite(Image.new('RGBA', (1024, 1024), (216, 210, 204, 255)), pic(n).convert('RGBA')) for n in ('eyes_brown.png', 'eyes_grey.png')); paste(Image.blend(a, b, .35), 'eyes')
     for k, n in (('brow', 'eyebrows_eyebrow001.png'), ('browf', 'eyebrows_eyebrow006.png')): a = np.asarray(pic(n).convert('RGBA')).copy(); a[..., :3] = 120; a[..., 3] = a[..., 3] * .8; paste(Image.fromarray(a), k)
     paste(pic('outfit_shoes05.jpg'), 'shoes')
-    for k, n in (('crop', 'hair_short04_dye.png'), ('mop', 'hair_short02_dye.png'), ('tail', 'hair_ponytail01_dye.png')): paste(pic(n), k)
+    for k, n in (('crop', 'hair_short04_dye.png'), ('mop', 'hair_short02_dye.png'), ('tail', 'hair_ponytail01_dye.png'), ('bob', 'hair_toigo_blunt_bob_dye.png')): paste(pic(n), k)
+    # The lettering on the back of the club's singlet, traced from the photo on the club's own site.
+    a = Image.open(os.path.join(DATA, 'club-mark.png')).convert('L'); m = Image.new('L', RECT['mark'][2:]); m.paste(a, ((m.width - a.width) // 2, (m.height - a.height) // 2)); im.paste(Image.merge('RGBA', [m] * 3 + [Image.new('L', m.size, 255)]), RECT['mark'][:2])
     im.save(os.path.join(OUT, '..', 'textures', 'people.webp'), quality=82, alpha_quality=80, method=6, exact=True); print('people.webp', os.path.getsize(os.path.join(OUT, '..', 'textures', 'people.webp')) // 1024, 'KB')
 sheet(); bake()

@@ -32,17 +32,26 @@ const BESIDE = 5.2 // metres ahead of you: close enough to talk
 export const MATE = {body: 'lead', style: {}, pace: 1, top: BLACK, trim: PINK, shorts: [.030, .033, .042], shoes: [1.2, .95, .85], hair: [.20, .13, .085], socks: [.10, .10, .11]}
 
 /** What only some wear: a short beard, grey in the hair and a strap round the left wrist. Where they go is measured from the resting body. */
-const extras = look => { const m = marks(look.body); return {beard: new THREE.Vector4(...look.beard ?? [0, 0, 0], look.beard ? 1 : 0), strap: new THREE.Vector4(...look.watch ?? [0, 0, 0], look.watch ? 1 : 0), grey: look.grey ?? 0, plain: look.plain ? 1 : 0, headAt: m.head, wrist: m.wrist, along: m.along} }
+const NONE = new THREE.Vector2(), extras = look => { const m = marks(look.body); return {beard: new THREE.Vector4(...look.beard ?? [0, 0, 0], look.beard ? 1 : 0), strap: new THREE.Vector4(...look.watch ?? [0, 0, 0], look.watch ? 1 : 0), grey: look.grey ?? 0, plain: look.plain ? 1 : 0, club: look.club ? m.arm : NONE, headAt: m.head, wrist: m.wrist, along: m.along} }
+/** Puts another look on a figure, on another body where the look asks for one. */
+export function recast(who, look) {
+  const {mesh} = who; if (who.body !== look.body) { who.body = look.body; who.rig = new Rig(look.body, look.style); mesh.material.uniforms.bones.value = who.rig.mats; mesh.geometry.dispose(); mesh.geometry = geometry(look.body, look.mane); mesh.hair = look.mane ?? look.body }
+  wear(mesh, look)
+}
 /** Puts another look on a figure of the same body. */
 export function wear(mesh, look) { const u = mesh.material.uniforms; u.tint.value = LOOK(look); for (const [k, v] of Object.entries(extras(look))) u[k].value = v; if ((mesh.hair ?? look.body) !== (look.mane ?? look.body)) mesh.geometry = geometry(look.body, look.mane); mesh.hair = look.mane ?? look.body }
 export const runnerMaterial = (bones, look, tex) => material({uniforms: {bones: {value: bones}, tint: {value: LOOK(look)}, sheet: {value: tex.people}, ...Object.fromEntries(Object.entries(extras(look)).map(([k, value]) => [k, {value}]))}, side: THREE.DoubleSide, alphaToCoverage: true,
   vertex: /* glsl */`in vec4 bone,weight;in vec2 tone;uniform mat4 bones[${NB}];uniform float tint[21];out vec3 vP,vN,vC,vD,vR;out vec2 vUv,vK;
   void main(){mat4 m=bones[int(bone.x)]*weight.x+bones[int(bone.y)]*weight.y+bones[int(bone.z)]*weight.z+bones[int(bone.w)]*weight.w;
     vP=(m*vec4(position*1e-4,1.)).xyz;vN=mat3(m)*normal;int k=int(tone.x+.5);vC=vec3(tint[k*3],tint[k*3+1],tint[k*3+2]);vD=k==4?vec3(tint[18],tint[19],tint[20]):vec3(tint[6],tint[7],tint[8]);vK=vec2(tone.x,tone.y/255.);vUv=uv;vR=position*1e-4;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-  fragment: /* glsl */`in vec3 vP,vN,vC,vD,vR;in vec2 vUv,vK;uniform sampler2D sheet;uniform vec4 beard,strap;uniform float grey,plain;uniform vec3 headAt,wrist,along;
+  fragment: /* glsl */`in vec3 vP,vN,vC,vD,vR;in vec2 vUv,vK;uniform sampler2D sheet;uniform vec4 beard,strap;uniform float grey,plain;uniform vec2 club;uniform vec3 headAt,wrist,along;
   void main(){if(vP.y<clipY)discard;vec4 t=texture(sheet,vUv);float a=1.;vec3 c=t.rgb*t.rgb;bool hair=abs(vK.x-5.)<.5,top=abs(vK.x-1.)<.5;
     if(hair){bool brow=vUv.x<.4;a=brow?smoothstep(.05,.75,t.a):clamp((t.a-.35)/max(fwidth(t.a),.05)+.5,0.,1.);if(a<.1)discard;if(brow)c*=2.6;}
     if(top&&plain>0.)c=max(c,vec3(.40)*plain);c*=top?mix(vD,vC,t.a):abs(vK.x-4.)<.5?mix(vC,vD,smoothstep(.108,.113,vR.y)):vC; // the sock is part of the shoe's own mesh
+    if(top&&club.x>0.){ // the club's singlet: cut away round the shoulder, black down the sides, and the name across the back
+      float hole=length(vec2(max(club.x+.055-abs(vR.x),0.)/.148,(vR.y-club.y+.005)/.172));if(hole<1.)discard;c*=1.-.16*smoothstep(1.075,1.065,hole)*smoothstep(1.050,1.060,hole);
+      float side=smoothstep(.034,.030,abs(vR.z-.004+.10*(vR.y-1.2)))*smoothstep(1.44,1.42,vR.y);c=mix(c,vec3(.030,.031,.036),side);
+      vec2 m=vec2(.5-vR.x/.242,.5-(vR.y-1.262)/.121);float on=step(abs(m.x-.5),.491)*step(abs(m.y-.5),.42)*step(vR.z,.0);c=mix(c,vec3(.022,.022,.026),on*smoothstep(.12,.62,texture(sheet,vec2(m.x*.5,.8+m.y*.2)).r));}
     float gloss=hair?.28:vK.x<.5?.12:.05;
     if(hair&&grey>0.){float strand=vnoise(vec2(vR.x*420.+vR.z*330.,vR.y*46.+vR.z*60.))*.6+vnoise(vec2(vR.z*510.-vR.x*260.,vR.y*70.))*.4;strand=mix(strand,.53,smoothstep(.25,.9,length(fwidth(vR))*420.));c=mix(c,vec3(.19,.178,.16)*(.3+1.1*t.r),grey*smoothstep(.42,.72,strand)*(.45+.55*smoothstep(.02,.075,abs(vR.x))));}
     if(vK.x<.5&&beard.a>0.){ // a short beard: down from the ears along the jaw, round the mouth, and under the chin
@@ -80,7 +89,7 @@ class Torch {
 }
 class Runner {
   constructor(look, tex, scene, phase, lane, gap) {
-    this.phase = this.phase0 = phase; this.lane = lane; this.gap = gap; this.v = 0; this.yaw = null; this.look = this.out = this.clap = 0; this.time = phase * 7; this.root = new THREE.Matrix4(); this.up = null
+    this.body = look.body; this.phase = this.phase0 = phase; this.lane = lane; this.gap = gap; this.v = 0; this.yaw = null; this.look = this.out = this.clap = 0; this.time = phase * 7; this.root = new THREE.Matrix4(); this.up = null
     this.rig = new Rig(look.body, look.style); this.pace = look.pace; this.drift = 0; this.mesh = new THREE.Mesh(geometry(look.body), runnerMaterial(this.rig.mats, look, tex)); this.mesh.frustumCulled = false; scene.add(this.mesh)
     this.blot = new THREE.Mesh(BLOT.geo ??= new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), BLOT.mat ??= blot()); this.blot.renderOrder = 2; scene.add(this.blot)
   }
@@ -96,7 +105,8 @@ class Runner {
     this.x = X; this.z = Z; const pal = this.pal && !this.clap && noise(this.time * .09, this.phase0 * 31) > .42 ? this.pal : null, to = pal?.x !== undefined && Math.hypot(pal.x - X, pal.z - Z) > .3 ? pal : eye
     const wait = smooth(.5, .05, v), way = Math.PI - h - Math.atan(slope), face = to ? Math.atan2(to.x - X, to.z - Z) + (pal ? (pal.x + pal.z > X + Z ? .5 : -.5) : 0) : way, turn = a => Math.atan2(Math.sin(a), Math.cos(a)), want = way + turn(face - way) * wait
     this.yaw = this.yaw === null ? want : this.yaw + turn(want - this.yaw) * (1 - Math.exp(-dt * 3.2)); this.up = this.up === null ? ground : lerp(this.up, ground, 1 - Math.exp(-dt * 12))
-    const glad = pal && eye && noise(this.time * .23, this.phase0 * 17 + 5) > .6 ? Math.atan2(eye.x - X, eye.z - Z) : face; this.look = lerp(this.look, wait > .5 ? clamp(turn(glad - this.yaw), -.9, .9) : 0, 1 - Math.exp(-dt * 4))
+    const glad = pal && eye && noise(this.time * .23, this.phase0 * 17 + 5) > .6 ? Math.atan2(eye.x - X, eye.z - Z) : face; const chat = this.gap < 0 && this.pal?.x !== undefined && noise(this.time * .21, this.phase0 * 13 + 2) > .45 ? clamp(turn(Math.atan2(this.pal.x - X, this.pal.z - Z) - this.yaw), -.8, .8) : 0 // the two at the back are here to talk
+    this.look = lerp(this.look, wait > .5 ? clamp(turn(glad - this.yaw), -.9, .9) : chat, 1 - Math.exp(-dt * 4))
     this.rig.pose({t: this.phase, run, walk, reach: Math.min(1, reach), time: this.time, look: this.look, bend: this.rig.crouch(this.way.drop(s) * smooth(.05, .8, v)), tip: this.tip}); if (this.clap > .01) this.rig.clap(this.time * 1.9 + this.phase0, this.clap); this.rig.write(this.root.makeRotationY(this.yaw).setPosition(X, this.up, Z))
     this.blot.position.set(X, ground + .02, Z); this.blot.rotation.y = this.yaw; this.blot.scale.set(.75, 1, lerp(.7, 1.15, run))
   }
@@ -106,7 +116,7 @@ const RACE = 150, STAY = 4 // metres from the end where they start to race, and 
 export class Bunch {
   home = 1e9
   constructor(tex, scene, mate) {
-    this.list = (mate ? [...PACK, [MATE, BESIDE, .72]] : PACK).map(([look, gap, lane], i) => Object.assign(new Runner(look, tex, scene, i * .37 % 1, lane, gap), {i}))
+    this.seats = mate ? [...PACK, [MATE, BESIDE, .72]] : PACK; this.list = this.seats.map(([look, gap, lane], i) => Object.assign(new Runner(look, tex, scene, i * .37 % 1, lane, gap), {i}))
     this.list.forEach((r, i) => { r.pal = this.list[i ^ 1] ?? this.list[i - 1] })
     // Not everybody owns a head torch, and nobody needs eleven of them on a phone.
     for (const i of [0, 2, 5, 10]) if (this.list[i]) this.list[i].torch = new Torch(scene); this.torch = new Torch(scene, .6)
@@ -125,10 +135,14 @@ export class Bunch {
     for (const {torch, mesh, rig, yaw: way} of this.list) if (torch) { if (dark && mesh.visible) torch.shine(LAMP.set(0, .115, .115).add(rig.rest[bone.Head]).applyMatrix4(rig.mats[bone.Head]), way, me); torch.see(dark && mesh.visible) }
     if (dark) this.torch.shine(me, Math.PI - yaw); this.torch.power.value = 0; this.torch.see(dark)
   }
-  /** Puts a look on whoever runs beside you. */
-  wear(look) { const r = this.list.find(r => r.gap === BESIDE); if (r) wear(r.mesh, {...MATE, ...look}) }
+  /** Dresses whoever runs beside you, and the others we know the look of. Each of those names a place in the bunch: which of the figures it is,
+   *  how many metres ahead of you, and how far to the right. */
+  cast(mate, others = []) {
+    this.seats.forEach(([base, gap, lane], i) => { const r = this.list[i], o = base === MATE ? mate : others.find(o => o.pack[0] === i); if (o?.pack && base !== MATE) [, gap, lane] = o.pack; r.gap = gap; r.lane = lane; r.roams = base === MATE && o?.roams; recast(r, {...base, ...o}) }); this.ways()
+  }
   /** Each of them picks a line past the branches, posts and rails of this stretch. */
-  learn(limbs, built) { const b = new Branches(limbs, built), lines = new Map(); this.mine = b.line(0, 1.78); for (const r of this.list) { const k = r.lane + ' ' + r.rig.tall.toFixed(2); if (!lines.has(k)) lines.set(k, b.line(r.lane, r.rig.tall)); r.way = lines.get(k) } }
+  learn(limbs, built) { this.branches = new Branches(limbs, built); this.lines = new Map(); this.mine = this.branches.line(0, 1.78); this.ways() }
+  ways() { const {branches: b, lines} = this; if (b) for (const r of this.list) { const k = r.lane + ' ' + r.rig.tall.toFixed(2); if (!lines.has(k)) lines.set(k, b.line(r.lane, r.rig.tall)); r.way = lines.get(k) } }
   /** Off to the finish: the narrator and those in front, once the end is near. The last few keep you company. */
   races(r, me) { return me > this.home - RACE && r.gap > 0 && r.i >= STAY }
   /** They hold a gap ahead of you or behind you, slow down when you stop, and never vanish round every bend. Two abreast, they drop into
@@ -140,10 +154,11 @@ export class Bunch {
       const i = r.i, gap = s[i] - me, race = this.races(r, me); let want
       // Those just ahead of you stop short of the corner, one pair on each side, and clap you in.
       const post = !race && r.gap > 0 && r.i < STAY ? this.home - 11 - 3.2 * (r.i >> 1) : 1e9, near = smooth(post - 16, post - 3, s[i]); r.out = near * (r.lane > 0 ? 1.25 : -1.25); r.clap = lerp(r.clap, s[i] > post - .6 ? 1 : 0, 1 - Math.exp(-dt * 2))
+      const keep = r.gap + (r.roams ? 1.1 * Math.sin(r.time * .13) + .7 * Math.sin(r.time * .31 + 1) : 0) // some never settle
       if (s[i] > post - 9) want = s[i] < post ? Math.max(1.2, Math.min(speed + 1, (post - s[i]) * .8)) : 0
       else if (race) want = Math.max(speed, 2.6) + 2.2 + r.pace * .8 + (r.gap < 10 ? .5 : 0)
       else if (r.gap < 0) { const d = r.gap - gap; want = speed > .3 ? Math.max(0, speed + d * .35) : d > .6 ? 1.5 : 0 } // behind you: they never run up your back
-      else want = s[i] >= limit ? 0 : gap < r.gap * .55 ? Math.max(speed + 1.1, 3) : gap > r.gap * 1.9 ? 0 : speed > .3 ? Math.max(0, speed + (r.gap - gap) * .12) : gap < r.gap * 1.5 ? 2.6 : r.way.drop(s[i]) > .01 ? 1.6 : 0 // nobody stops halfway under a branch
+      else want = s[i] >= limit ? 0 : gap < r.gap * .55 ? Math.max(speed + 1.1, 3) : gap > r.gap * 1.9 ? 0 : speed > .3 ? Math.max(0, speed + (keep - gap) * .12) : gap < r.gap * 1.5 ? 2.6 : r.way.drop(s[i]) > .01 ? 1.6 : 0 // nobody stops halfway under a branch
       // Whoever is a little behind gives way where two would share the same bit of trail.
       if (want) for (const o of list) { const d = s[o.i] - s[i]; if (o !== r && (d > 0 || d === 0 && o.i < i) && d < 1.9 && !o.gone) { const ahead = s[i] + 1.5, w = Math.abs(o.way.side(ahead) - r.way.side(ahead)); if (w < .62) { want = Math.min(want, Math.max(0, o.v - (1.9 - d) * .9)); break } } }
       if (this.huddle != null) want = 0

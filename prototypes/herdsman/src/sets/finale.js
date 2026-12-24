@@ -4,7 +4,7 @@ import * as W from '../world.js'
 import {flatDepth} from '../bridge.js'
 import {material} from '../light.js'
 import {NB, Rig, at as bone, geometry as body} from '../people.js'
-import {LOOKS, MATE, runnerMaterial, wear} from '../runners.js'
+import {LOOKS, MATE, recast, runnerMaterial, wear} from '../runners.js'
 import {Solid, solidMaterial} from '../solid.js'
 
 const {clamp, lerp, noise, smooth} = W, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), Z = V(0, 0, 1), Y = V(0, 1, 0)
@@ -18,7 +18,7 @@ const under = (here, w, d) => { const m = new THREE.Mesh(PLANE, SHADE); m.render
 /** A figure that stands about, with arms that can go where they are told. Its own frame has +z ahead and +x to its left. */
 class Person {
   constructor(look, tex, here, {arms = false} = {}) {
-    this.rig = new Rig(look.body, look.style); this.root = new THREE.Matrix4(); this.material = runnerMaterial(this.rig.mats, look, tex); let g = body(look.body); if (arms) g = armsOnly(g)
+    this.body = look.body; this.rig = new Rig(look.body, look.style); this.root = new THREE.Matrix4(); this.material = runnerMaterial(this.rig.mats, look, tex); let g = body(look.body); if (arms) g = armsOnly(g)
     this.mesh = new THREE.Mesh(g, this.material); this.mesh.frustumCulled = false; here.add(this.mesh); this.p = V(); this.yaw = 0; this.seed = Math.random() * 0 + here.children.length * .37
     if (!arms) this.blot = under(here, .78, .66)
   }
@@ -85,7 +85,7 @@ const GUESTS = [
 // Somebody is always at work inside when the club gets back. The way they take: from the door past the tubs to the first tank.
 const HAND = {...LOOKS[2], plain: true, top: [.12, .17, .25], trim: [.10, .14, .21], shorts: [.13, .115, .085], hair: [.17, .12, .085], socks: [.05, .05, .055], shoes: [.55, .46, .38], style: {}}, ROUND = [[-943.66, -756.45], [-944.35, -757.60], [-944.78, -758.93], [-945.72, -759.95], [-946.38, -761.55]]
 // The two who can be on the crates. A name always gets the same one, so no names are needed here; a look from runners.js works too.
-const HOSTS = [{...MATE, top: [.62, .10, .18], trim: [.05, .052, .058], shorts: [.055, .07, .11], hair: [.36, .26, .16]}, MATE], hosted = who => typeof who === 'object' && who ? {...MATE, ...who} : HOSTS[who ? [...String(who)].reduce((a, c) => a + c.codePointAt(0), 0) % 2 : 1]
+const HOSTS = [{...MATE, top: [.62, .10, .18], trim: [.05, .052, .058], shorts: [.055, .07, .11], hair: [.36, .26, .16]}, MATE], hosted = who => typeof who === 'object' && who ? {...MATE, ...who, body: MATE.body, mane: who.mane ?? who.body} : HOSTS[who ? [...String(who)].reduce((a, c) => a + c.codePointAt(0), 0) % 2 : 1]
 
 export default function finale({here, shade, tex, mirror, lane}) {
   const {crates: C, facing} = lane, f = V(Math.sin(facing), 0, Math.cos(facing)), left = V().crossVectors(Y, f), yaw = Math.atan2(f.x, f.z), ground = (x, z) => W.floor(x, z)
@@ -166,7 +166,8 @@ export default function finale({here, shade, tex, mirror, lane}) {
     set(q) { k = clamp(q); pose() },
     /** They look back at you when you look at them. */
     meet(on) { meeting = +on },
-    dress(name) { host.wear(hosted(name)) },
+    /** Who is on the crates, and which of the club stand round with a cup. */
+    dress(name, others = []) { host.wear(hosted(name)); crew.forEach((p, i) => recast(p, {...p.g.look, ...others.find(o => o.stand === i), style: {}})) },
     update(t, dt, from) { time = t; near = from.distanceTo(C) < 190; /* the belt of trees hides them before that */ for (const p of [...crew, busy, host]) p.show(near); for (const c of cups) if (c !== pour && c !== mine) c.visible = near; if (near) pose(dt); else { me.show(false); pour.visible = mine.visible = false } }
   }
 }

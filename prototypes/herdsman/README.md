@@ -120,5 +120,6 @@ node build.mjs
 - Textures: Poly Haven, CC0 (`bark_willow_02`, `ground_grey`, `wood_chips`, `leafy_grass`, `weathered_planks`), recoloured.
 - Fonts: National Park and Reenie Beanie, SIL Open Font License.
 - People: MakeHuman body, clothes and hair, CC0 1.0 (Data Collection AB, Joel Palmius, Jonas Hauquier and the MakeHuman community), by way of ara3d-data 1.4.0, CC0. Prepared with ara3d and meshoptimizer, MIT.
+- The lettering on the club singlet (`data/club-mark.png`) is the club's own, traced from the singlet photo in `fctc-site`.
 - Running stride: the data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. The trunk, arms and width of the track are then adjusted in `src/people.js`.
 - three.js, MIT.

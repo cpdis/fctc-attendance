@@ -14,7 +14,7 @@ const parent = BONES.map(b => at[PARENT[b]] ?? -1)
 const NEXT = {LeftUpLeg: 'LeftLeg', LeftLeg: 'LeftFoot', RightUpLeg: 'RightLeg', RightLeg: 'RightFoot', LeftArm: 'LeftForeArm', LeftForeArm: 'LeftHand', RightArm: 'RightForeArm', RightForeArm: 'RightHand'}
 
 /** Where a body has its head, and its left wrist with the way from there to the elbow. */
-export const marks = name => { const j = meta.people[name].joints, h = V(...j[at.LeftHand]); return {head: V(...j[at.Head]), wrist: h, along: V(...j[at.LeftForeArm]).sub(h).normalize()} }
+export const marks = name => { const j = meta.people[name].joints, h = V(...j[at.LeftHand]), s = j[at.LeftArm]; return {arm: new THREE.Vector2(s[0], s[1]), head: V(...j[at.Head]), wrist: h, along: V(...j[at.LeftForeArm]).sub(h).normalize()} }
 /** One body with the hair of another, moved and sized to sit on its head. Brows stay its own. */
 function mane(g, name, from) {
   const h = geometry(from), a = marks(name).head, b = marks(from).head, k = meta.people[name].height / meta.people[from].height, n = g.attributes.position.count, own = q => { const T = q.attributes.tone.array, U = q.attributes.uv.array; return i => T[i * 2] === 5 && U[i * 2] / 65535 >= .4 }

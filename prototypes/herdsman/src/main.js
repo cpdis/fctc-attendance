@@ -76,7 +76,10 @@ const jump = s => black(() => { go(false); put(s) })
 /** What there was to spot. The crates don't need pointing out. */
 const animals = () => { for (const t of world.targets) if (t.id !== 'crates') trip.animals[t.id] = t.name }
 /** Gives whoever runs with you, and whoever waits at the end, their own clothes. */
-const dressed = () => { const host = lastWords(me).who; run.finale?.dress?.(looks[host] ?? host); world.bunch.wear(looks[who(me)] ?? {}) }
+const dressed = () => {
+  const host = lastWords(me).who, mate = looks[who(me)] ?? {}, others = Object.entries(looks).filter(([n, l]) => l.pack && n !== me?.name && n !== who(me) && club.day.names.includes(n)).map(([, l]) => l)
+  run.finale?.dress?.(looks[host] ?? host, others); world.bunch.cast({...mate, ...mate.run}, others)
+}
 
 /** Says how far along the building is, on the title screen the first time and on the map card after that. It counts what is really done. */
 const told = (f, text) => { if (!ready) loaded.show(.5 + f / 2, text); card.told(f, text) }
