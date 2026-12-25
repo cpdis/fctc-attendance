@@ -221,14 +221,14 @@ export class Shadow {
     const d = this.target.depthTexture = new THREE.DepthTexture(W, H, THREE.UnsignedShortType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; U.tShadow.value = d; const old = renderer.getRenderTarget(); renderer.setRenderTarget(this.target); renderer.clear(); renderer.setRenderTarget(old)
     // The last two numbers are how far apart the looks at the sheet are: 5.8 and 9 cm.
     U.shSize.value.set(w / W, h / H, .058 / WIDE * w / W, .09 / TALL * h / H)
-    this.slots = Array.from({length: SLOTS}, () => ({c: 1e6, base: 0, from: 0, cell: -1})); this.free = Array.from({length: SLOTS + SPARE}, (_, i) => i); this.casters = []; this.x = this.z = 1e6; this.known = new WeakSet(); this.drawn = 0
+    this.slots = Array.from({length: SLOTS}, () => ({c: 1e6, base: 0, from: 0, cell: -1, x: 1e6, z: 1e6, stale: false})); this.free = Array.from({length: SLOTS + SPARE}, (_, i) => i); this.casters = []; this.x = this.z = 1e6; this.known = new WeakSet(); this.drawn = 0
     const c = this.cam = new THREE.Camera(); c.matrixAutoUpdate = c.matrixWorldAutoUpdate = false
   }
   /** Works out how much of a column can be seen from a place: from `lo` to `hi` metres up the light. */
   span(c, x, z) {
     const u0 = across(x, z), mid = (c + .5) * WIDE, off = Math.max(0, Math.abs(mid - u0) - WIDE / 2), half = Math.max(6, Math.sqrt(Math.max(0, REACH * REACH - off * off))), n = Math.ceil(half / 8), a = x + RIGHT[0] * (mid - u0), b = z + RIGHT[2] * (mid - u0); let lo = 1e9, hi = -1e9
     for (let i = -n; i <= n; i++) { const t = i / n * half, px = a + SUNWARD[0] * t, pz = b + SUNWARD[1] * t, w = px * UP[0] + lay(px, pz) * UP[1] + pz * UP[2]; if (w < lo) lo = w; if (w > hi) hi = w }
-    this.lo = lo - 1.2; this.hi = Math.min(hi + 13, lo + TALL - 2)
+    this.lo = lo - 1.2; this.hi = Math.min(hi + 13, lo + TALL - 7) // on a steep hill the highest crowns do without
   }
   fits(s, c, x, z) { if (s.c !== c) return false; this.span(c, x, z); return this.lo >= s.base + .15 && this.hi <= s.base + TALL - .15 && toward(x, z) - REACH >= s.from }
   /** Call it every frame. It draws one column at the most, the one that is wanted soonest. `all` draws whatever is missing. */
@@ -236,12 +236,12 @@ export class Shadow {
     if (sunAt.alt < -1.7 && !all) { U.shadowOn.value = 0; this.x = x; this.z = z; this.stale = true; return } // no sunlight before -1.2 degrees, and by then the sheet is full
     const still = U.shadowOn.value && !this.stale && Math.hypot(x - this.x, z - this.z) < .4; if (still && !all) return
     if (Math.hypot(x - this.x, z - this.z) > 30) all = true; this.x = x; this.z = z; this.stale = false
-    const fast = Math.hypot(vx, vz), lead = fast ? Math.min(14, fast * .7) / fast : 0, ax = x + vx * lead, az = z + vz * lead, u = across(x, z), first = Math.floor((u - REACH) / WIDE), last = Math.floor((u + REACH) / WIDE), ahead = across(ax, az) - u
+    const fast = Math.hypot(vx, vz), lead = fast ? Math.min(14, fast * .7) / fast : 0, ax = x + vx * lead, az = z + vz * lead, u = across(x, z), first = Math.floor((u - REACH) / WIDE), last = Math.floor((u + REACH) / WIDE), ahead = across(ax, az) - u, later = s => Math.abs(x - s.x) + Math.abs(z - s.z) > 4
     for (;;) {
       let best = -1, score = 1e9, missing = false
       for (let i = -1; i <= SLOTS - 2; i++) {
         const c = first + i, s = this.slots[c & SLOTS - 1], in_ = c >= first && c <= last, off = Math.abs((c + .5) * WIDE - u); let v
-        if (in_ && !this.fits(s, c, x, z)) { v = off; missing = true } else if (in_ && !this.fits(s, c, ax, az)) v = 100 + off; else if (!in_ && ((c - first) * ahead > 0 || !fast) && !this.fits(s, c, ax, az)) v = 200 + off; else if (s.stale) v = 300 + off; else continue
+        if (in_ && !this.fits(s, c, x, z)) { v = off; missing = true } else if (in_ && later(s) && !this.fits(s, c, ax, az)) v = 100 + off; else if (!in_ && ((c - first) * ahead > 0 || !fast) && (s.c !== c || later(s)) && !this.fits(s, c, ax, az)) v = 200 + off; else if (s.stale) v = 300 + off; else continue
         if (v < score) { score = v; best = c }
       }
       if (!missing) U.shadowOn.value = 1; if (best < -1e5 || score === 1e9) return
@@ -250,14 +250,14 @@ export class Shadow {
   }
   /** Draws a column anew, on a spare part of the sheet, high enough up the light to do for where you are and where you are going. */
   draw(c, x, z, ax, az) {
-    this.span(c, x, z); let {lo, hi} = this; this.span(c, ax, az); lo = Math.min(lo, this.lo); hi = Math.max(hi, this.hi)
-    const {r, target: t, cam, w, h} = this, e = TALL / h, base = Math.round((hi - lo > TALL ? this.lo - .5 : (lo + hi - TALL) / 2) / e) * e, from = Math.min(toward(x, z), toward(ax, az)) - REACH - SLACK, cell = this.free.shift(), g = WIDE * EDGE / w, W = WIDE + g * 2
+    this.span(c, x, z); const {lo, hi} = this; this.span(c, ax, az); const want = (Math.min(lo, this.lo) + Math.max(hi, this.hi) - TALL) / 2
+    const {r, target: t, cam, w, h} = this, e = TALL / h, base = Math.round(Math.min(lo - .4, Math.max(hi - TALL + .4, want)) / e) * e, from = Math.min(toward(x, z), toward(ax, az)) - REACH - SLACK, cell = this.free.shift(), g = WIDE * EDGE / w, W = WIDE + g * 2
     const X = cell % PER_ROW * (w + EDGE * 2), Y = Math.floor(cell / PER_ROW) * h, l = c * WIDE - g, m = cam.projectionMatrix
     // From metres in the world straight to the sheet: across the light, up the light, and height above the lake for depth.
     m.set(RIGHT[0] * 2 / W, 0, RIGHT[2] * 2 / W, -2 * l / W - 1, UP[0] * 2 / TALL, UP[1] * 2 / TALL, UP[2] * 2 / TALL, -2 * base / TALL - 1, 0, -2 / DEEP, 0, 2 * TOP / DEEP - 1, 0, 0, 0, 1); cam.projectionMatrixInverse.copy(m).invert()
     for (const f of this.casters) f.cast(l, l + W, base, base + TALL, from); this.tidy()
     const old = r.getRenderTarget(), auto = r.autoClear; r.autoClear = false; t.viewport.set(X, Y, w + EDGE * 2, h); t.scissor.copy(t.viewport); t.scissorTest = true; r.setRenderTarget(t); r.clear(); r.render(this.scene, cam); r.setRenderTarget(old); r.autoClear = auto
-    const s = this.slots[c & SLOTS - 1]; if (s.cell >= 0) this.free.push(s.cell); s.c = c; s.base = base; s.from = from; s.cell = cell; s.stale = false; this.drawn++
+    const s = this.slots[c & SLOTS - 1]; if (s.cell >= 0) this.free.push(s.cell); s.c = c; s.base = base; s.from = from; s.cell = cell; s.stale = false; s.x = x; s.z = z; this.drawn++
     U.shCell.value[c & SLOTS - 1].set(c, base, (X + EDGE) / t.width, Y / t.height)
   }
   /** Meshes that came without a bounding sphere get one, so that none is drawn where it cannot be. */
