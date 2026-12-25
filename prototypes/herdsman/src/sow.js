@@ -8,7 +8,7 @@ import {indoors} from './nook.js'
 
 const {T, clamp, lerp, noise, smooth} = P, N = T + 1, Q = 4, K = T / Q, TURN = 256 / (Math.PI * 2)
 /** How many squares each kind is sorted into along one side of a tile, and how many of it a tile can hold. src/plants.js says what they look like. */
-export const KINDS = {lawn: [10, 26000], rough: [10, 30000], long: [10, 18000], tuft: [10, 8000], leaf: [10, 14000], stick: [8, 6000], cover: [10, 14000], reed: [8, 7000], shrub: [8, 3000], block: [4, 256], limb0: [2, 80], limb1: [2, 80], limb2: [2, 80], reedMirror: [4, 3000], shrubMirror: [4, 1500], reedShade: [1, 160], shrubShade: [1, 48]}
+export const KINDS = {lawn: [10, 26000], rough: [10, 30000], long: [10, 18000], tuft: [10, 8000], leaf: [10, 14000], stick: [8, 6000], cover: [10, 14000], reed: [8, 7000], shrub: [8, 3000], block: [4, 256], limb0: [2, 80], limb1: [2, 80], limb2: [2, 80], reedMirror: [4, 3000], shrubMirror: [4, 1500], reedShade: [1, 300], shrubShade: [1, 120]}
 
 class Bin {
   constructor([side, cap]) { this.side = side; this.cap = cap; this.a = new Uint16Array(cap * 6); this.key = new Uint16Array(cap); this.n = 0; this.box = new Float32Array(side * side * 6) }
@@ -45,7 +45,7 @@ const read = a => { const p = a[k_], q = a[k_ + N], h = p + (a[k_ + 1] - p) * a_
 /** How steep the ground is there along a card that is turned by `a`. */
 const slope = a => { const l = t.land, p = l[k_], q = l[k_ + 1], r = l[k_ + N], s = l[k_ + N + 1]; return Math.cos(a) * lerp(q - p, s - r, b_) - Math.sin(a) * lerp(r - p, s - q, a_) }
 
-/** Gives back `what`, which the page finds as `tile.sown`, and `send`, the buffers in it, which move to the page without being copied. Nothing here may depend on what else has been loaded. */
+/** Gives back `what`, which the page finds as `tile.sown` ({a, squares} for each kind there is, and whether the way is `near`), and `send`, the buffers in it, which move to the page without being copied. Nothing here may depend on what else has been loaded. */
 export function sow(tile) {
   if (!ways) { const w = []; for (const way of [P.trail, ...P.sides]) for (let s = 0; s <= way.length; s += 3) w.push(...way.at(s), way.heading(s)); ways = Float32Array.from(w) }
   t = tile; for (const k in KINDS) (bins[k] ??= new Bin(KINDS[k])).clear(t)
@@ -72,9 +72,9 @@ export function sow(tile) {
   const lake = (x, z) => { if (x < tx || z < tz || x >= tx + T || z >= tz + T) return P.known(x, z) === 1; at(x, z); return water() < -.3 && read(bed) / 8 - 16 < .5 }, shore = (x, z, r) => lake(x + r, z) || lake(x - r, z) || lake(x, z + r) || lake(x, z - r)
   const reed = (x, y, z, turn, size, own) => { // call it last: it looks at other places
     if (hide && indoors(x, z) || onDeck(x, z, .35)) return; const tone = noise(x * .045 + 11, z * .045) * .7 + noise(x * .19, z * .19) * .3, r = rank(own * 65535 | 0), k = ((z - tz) / Q | 0) * K + ((x - tx) / Q | 0) // patches of green among the dead stems
-    y = Math.max(-.3, y) - .05; B.reed.put(x, y, z, turn, size, own, tone); if (r < .15 && off[k] < 14) B.reedShade.put(x, y, z, turn, size, own, tone); if (r < .5 && shore(x, z, 5)) B.reedMirror.put(x, y, z, turn, size, own, tone)
+    y = Math.max(-.3, y) - .05; B.reed.put(x, y, z, turn, size, own, tone); if (r < .12 && off[k] < 14) B.reedShade.put(x, y, z, turn, size, own, tone); if (r < .5 && shore(x, z, 5)) B.reedMirror.put(x, y, z, turn, size, own, tone)
   }
-  const bush = (x, z, turn, size, own, tone) => { const y = height(x, z) - .04, k = ((z - tz) / Q | 0) * K + ((x - tx) / Q | 0); B.shrub.put(x, y, z, turn, size, own, tone); if (off[k] < 14) B.shrubShade.put(x, y, z, turn, size, own, tone); if (rank(own * 65535 | 0) < .8 && shore(x, z, 4)) B.shrubMirror.put(x, y, z, turn, size, own, tone) }
+  const bush = (x, z, turn, size, own, tone) => { const y = height(x, z) - .04, k = ((z - tz) / Q | 0) * K + ((x - tx) / Q | 0); B.shrub.put(x, y, z, turn, size, own, tone); if (off[k] < 14 && rank(own * 65535 | 0) < .6) B.shrubShade.put(x, y, z, turn, size, own, tone); if (rank(own * 65535 | 0) < .8 && shore(x, z, 4)) B.shrubMirror.put(x, y, z, turn, size, own, tone) }
 
   const D = Array.from({length: 11}, (_, n) => P.dice(t.i, t.j, 200 + n)), [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10] = D
   for (let j = 0, k = 0; j < K; j++) for (let i = 0; i < K; i++, k++) {
@@ -133,7 +133,7 @@ export function sow(tile) {
   // Leaves gather along the edges of the timber bridge.
   const S = P.BRIDGE; if (S && S.x0 > tx && S.x1 < tx + T && S.z + 3 > tz && S.z - 3 < tz + T) { const R = P.dice(0, 0, 77); for (let i = 0; i < 900; i++) { const x = lerp(S.x1, S.x0, R()), e = R() ** 2.2, z = S.z + (R() < .55 ? 1 : -1) * (S.width / 2 - .06 - e * 1.2), a = R() * 6.283, size = .7 + R() * .7, own = R(); if (x >= tx && x < tx + T && z >= tz && z < tz + T) B.leaf.put(x, P.DECK + .012, z, a, size, own) } }
 
-  let bytes = 0; for (const k in KINDS) bytes += bins[k].n * 12; const buffer = new ArrayBuffer(bytes), what = {}, send = [buffer]; let from = 0
+  let bytes = 0; for (const k in KINDS) bytes += bins[k].n * 12; const buffer = new ArrayBuffer(bytes), what = {near: off.some(d => d < 45)}, send = [buffer]; let from = 0
   for (const k in KINDS) { const b = bins[k]; if (!b.n) continue; what[k] = pack(b, buffer, from); from += b.n * 12; send.push(what[k].squares.buffer) }
   return {what, send}
 }

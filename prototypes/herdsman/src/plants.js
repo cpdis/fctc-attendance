@@ -64,7 +64,8 @@ const bedMaterial = map => here(material({
     // Farther off fewer stand, each of them wider.
     k*=reflecting>.5?1.:smoothstep(rank,rank+.12,keep*1.12);k*=smoothstep(${SINK[1]}.,${SINK[0]}.,d);float w=reflecting>.5?1.5:min(1.9,inversesqrt(keep));if(k<=.002){gl_Position=vec4(2.,2.,2.,1.);return;}
     stand(position*iB.x*vec3(w,k*(.82+.36*fract(iB.y*3.3)),w));vUv=uv;vD=iB.z;vec3 n=normalize(vN);vec3 v=normalize(cameraPosition-vP);vL=lightOn(n,v,skyShare(vP,n,vS,.75),vS,sunlight1(vP)*standing(v,vS*.9),.75)+lamps(vP,n,.4)*vS;vH=hazeAt(vP);gl_Position=k<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-  fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vD;uniform sampler2D map;void main(){if(vP.y<clipY)discard;vec4 t=texture(map,vUv);float a=clamp((t.a-.40)/max(fwidth(t.a),.12)+.5,0.,1.);if(a<.12)discard;
+  fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vD;uniform sampler2D map;void main(){if(vP.y<clipY)discard;float e=abs(vUv.x*4.-3.),up=(2.-vUv.y*2.)/(1.-.5*e*e*e);if(up>1.)discard; // lower toward both ends, so that a clump on its own is no box
+    vec4 t=texture(map,vec2(vUv.x,1.-up*.5));float a=clamp((t.a-.40)/max(fwidth(t.a),.12)+.5,0.,1.);if(a<.12)discard;
     vec3 alb=mix(vec3(dot(t.rgb,vec3(.3,.5,.2))),t.rgb,.3)*4.2*reedTone(vD+(vT-.5)*.35);outColor=vec4(film(mix(alb*vL,vH.rgb,vH.a)),a);}`
 }))
 /** Low shrubs of the shore: saltbush, silver or green (iB.z). */
@@ -173,7 +174,7 @@ const darkMaterial = map => here(new THREE.RawShaderMaterial({
 }))
 /** Kinds that throw shadows, one mesh for each tile, in the scene that the shadows are drawn from. They go on standing there until their tile leaves. */
 class Casters {
-  constructor(kind, geo, mat, max, tall, scene) { Object.assign(this, {kind, geo, mat, max, tall, scene, free: [], out: new Map()}); for (let i = 0; i < 24; i++) this.free.push(this.make()) }
+  constructor(kind, geo, mat, max, tall, scene) { Object.assign(this, {kind, geo, mat, max, tall, scene, free: [], out: new Map()}); for (let i = 0; i < 28; i++) this.free.push(this.make()) }
   make() { const c = many(this.geo, this.mat, this.max); c.g.boundingSphere = new THREE.Sphere(); c.mesh.visible = false; this.scene.add(c.mesh); return c }
   come(t) {
     const own = t.sown?.[this.kind]; if (!own) return; const c = this.free.pop() ?? this.make(), n = Math.min(this.max, own.words.length / 3), q = own.squares; c.words.set(n * 3 < own.words.length ? own.words.subarray(0, n * 3) : own.words); c.n = n; c.sent(); this.out.set(t.n, c)
@@ -212,7 +213,7 @@ export async function plants({tex, scene, shade, mirror, step}) {
   const near = [], view = {x: 0, z: 0, yaw: 0, wide: 1, planes: new Float64Array(12), tiles: [], away: new Float32Array(256), n: 0}, frustum = new THREE.Frustum(), m = new THREE.Matrix4(); let fresh = true
   return {
     swarms: all, casters,
-    come(t) { if (!t.sown) return; for (const k in t.sown) { const o = t.sown[k]; o.words = new Uint32Array(o.a.buffer, o.a.byteOffset, o.a.length / 2) } near.push(t); for (const c of casters) c.come(t); fresh = true },
+    come(t) { if (!t.sown) return; for (const k in t.sown) { const o = t.sown[k]; if (o.a) o.words = new Uint32Array(o.a.buffer, o.a.byteOffset, o.a.length / 2) } near.push(t); if (t.sown.near) for (const c of casters) c.come(t); fresh = true },
     go(t) { const i = near.indexOf(t); if (i < 0) return; near[i] = near.at(-1); near.pop(); for (const c of casters) c.go(t) },
     bring() { fresh = true },
     update(camera) { eye.value.copy(camera.position) },
