@@ -436,7 +436,7 @@ lever.addEventListener('keydown', e => { const k = {ArrowUp: .1, ArrowDown: -.1}
 function hours() { $('hour').hidden = !$('hour').hidden; if ($('hour').hidden) return; wrist.raise(30); $('when').value = minutes(roam.when); $('when').focus({preventScroll: true}) }
 /** The ring round the glass turns, when you go where you like, and the morning with it: once round is the hour from first light to full day. */
 const bearing = e => { const r = $('watch').getBoundingClientRect(), x = e.clientX - r.x - r.width / 2, y = e.clientY - r.y - r.height / 2; return {a: Math.atan2(x, -y), far: Math.hypot(x, y) / (18.7 * parseFloat(getComputedStyle($('hud')).getPropertyValue('--mm')))} }
-$('watch').addEventListener('pointerdown', e => { const {a, far} = bearing(e); if (run.free && far > .72) { run.twist = {a, sum: 0, from: minutes(roam.when)}; $('watch').setPointerCapture(e.pointerId) } })
+$('watch').addEventListener('pointerdown', e => { const {a, far} = bearing(e); if (run.free && far > .72) { run.twist = {a, sum: 0, from: minutes(roam.when)}; try { $('watch').setPointerCapture(e.pointerId) } catch { /* already released */ } } })
 $('watch').addEventListener('pointermove', e => { const q = run.twist; if (!q) return; const {a} = bearing(e); q.sum += turn(q.a, a); q.a = a; if (Math.abs(q.sum) < .08 && !q.on) return; q.on = true; const m = clamp(q.from + q.sum / 6.2832 * 65, 320, 385); if (Math.floor(m) !== Math.floor(minutes(roam.when))) buzz(6); roam.when = metresAt(m); $('when').value = m; tell() })
 for (const t of ['pointerup', 'pointercancel']) $('watch').addEventListener(t, () => { if (run.twist) { run.twist = run.twist.on ? null : undefined; wrist.raise(3) } })
 
