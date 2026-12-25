@@ -3,7 +3,8 @@ import * as THREE from 'three'
 import {createScene} from './scene.js'
 import {mood} from './light.js'
 import {get, lap} from './files.js'
-window.THREE = THREE; window.mood = mood
+import {Sound} from './sound.js'
+window.THREE = THREE; window.mood = mood; window.sound = new Sound()
 const canvas = document.querySelector('canvas'), q = new URLSearchParams(location.search)
 window.ready = createScene(canvas, {lap, get, at: +(q.get('at') || window.at || 6356), quality: +(q.get('quality') ?? 1), progress: (f, t) => t && console.info('#', f.toFixed(2), t)}).then(w => { window.world = w; window.W = w.W
   /** Looks from a place in the world, h metres above the ground. */

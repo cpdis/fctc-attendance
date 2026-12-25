@@ -86,6 +86,14 @@ export const BIRDS = {
   lorikeet: {long: 3.4, loud: .75, up: true, songs: [1, 1], rest: [1, 1], sing(o, R) {
     for (let b = 0; b < 3; b++) { let t = .03 + R() * .3; const k = between(R, .9, 1.12); while (t < 3) { const long = between(R, .06, .12), f = between(R, 2300, 2900) * k; note(o, R, t, long, [f * .92, f * 1.18, f * .88], {gain: .5, over: [1, .7, .4, .2], beat: [between(R, 140, 190), .5], rasp: .35}); t += long + between(R, .03, .16) + (R() < .12 ? .4 : 0) } }
   }},
+  // Little corellas on the grass, squabbling: a cracked, rising creak, two or three at a time.
+  corella: {long: 2.4, loud: .7, songs: [2, 4], rest: [1.2, 4], sing(o, R) {
+    for (let b = 0; b < 2; b++) { let t = .02 + b * between(R, .15, .5); while (t < 1.9) { const f = between(R, 760, 980), long = between(R, .13, .24); note(o, R, t, long, [f * .85, f * 1.35, f * 1.5, f * 1.1], {gain: .8, over: REED, rasp: .62, air: .08, beat: [between(R, 60, 95), .4], loud: [[0, 0], [.12, .8], [.55, 1], [1, 0]], throat: [[2100, 520, 1], [3400, 800, .7], [1200, 400, .4]]}); t += long + between(R, .05, .30) + (R() < .2 ? .35 : 0) } }
+  }},
+  // The peewee, or magpie-lark: a pair of them, taking turns like two halves of a gate.
+  peewee: {long: 2.6, loud: .7, songs: [1, 3], rest: [3, 7], sing(o, R) {
+    const k = between(R, .95, 1.05), n = 3 + Math.floor(R() * 2); let t = .02; for (let i = 0; i < n; i++) { note(o, R, t, .17, [2350, 3050, 2850].map(f => f * k), {gain: .9, over: [1, .34, .20, .07], air: .03}); t += .215; note(o, R, t, .20, [2750, 2150, 1850].map(f => f * k), {gain: .75, over: [1, .42, .16], air: .03}); t += between(R, .27, .33) }
+  }},
   // The Australian raven: "ah, ah, aaaah", and the last one runs down like a tap.
   raven: {long: 3.4, loud: .9, songs: [1, 3], rest: [3, 8], sing(o, R) {
     const f = between(R, 470, 530), throat = [[1180, 260, 1], [1950, 420, .75], [3100, 700, .3]]; let t = .02; for (let i = 0; i < 2 + Math.floor(R() * 2); i++) { note(o, R, t, .30, [f * .94, f * 1.05, f * .93], {gain: .85, over: REED, rasp: .28, beat: [44, .22], loud: [[0, 0], [.10, 1], [.75, .85], [1, 0]], throat}); t += .42 }

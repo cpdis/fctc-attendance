@@ -28,9 +28,9 @@ const embed = {name: 'embed', setup(b) {
   }
   if (teller) b.onResolve({filter: /^\.\/story\.js$/}, () => ({path: teller}))
   b.onLoad({filter: /src\/textures\.js$/}, () => ({contents: 'export default ' + JSON.stringify(Object.fromEntries(pictures.map(f => [basename(f, '.webp'), readFileSync(f).toString('base64')])))}))
-  // The worker travels inside the page as text: it has to work from a single file too.
-  b.onResolve({filter: /worker\.text\.js$/}, () => ({path: 'worker', namespace: 'worker'}))
-  b.onLoad({filter: /.*/, namespace: 'worker'}, async () => ({contents: 'export default ' + JSON.stringify((await build({entryPoints: [at('src/worker.js')], bundle: true, write: false, minify: !dev, format: 'iife', target: 'es2022', logLevel: 'warning'})).outputFiles[0].text)}))
+  // A worker travels inside the page as text: it has to work from a single file too.
+  b.onResolve({filter: /\w+\.text\.js$/}, a => ({path: basename(a.path, '.text.js'), namespace: 'worker'}))
+  b.onLoad({filter: /.*/, namespace: 'worker'}, async a => ({contents: 'export default ' + JSON.stringify((await build({entryPoints: [at('src', a.path + '.js')], bundle: true, write: false, minify: !dev, format: 'iife', target: 'es2022', logLevel: 'warning'})).outputFiles[0].text)}))
   b.onLoad({filter: /src\/club\.js$/}, () => ({contents: 'export default ' + JSON.stringify(club)}))
   b.onLoad({filter: /src\/asides\.js$/}, () => ({contents: 'export default ' + asides}))
 }}
