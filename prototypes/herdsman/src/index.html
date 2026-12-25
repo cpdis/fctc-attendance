@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>The Wednesday Lap</title>
-<meta name="claude:search" content="FCTC Herdsman Lake 3D run, the whole Wednesday lap from the warehouse and back, with a sign for every runner">
+<meta name="claude:search" content="FCTC Herdsman Lake in 3D: run the whole Wednesday lap with a sign for every runner, or explore the lake freely">
 <meta name="theme-color" content="#11140f">
 <style>/* style */</style>
 <script>
@@ -16,7 +16,7 @@ loaded.show = function (f, text) { var e = document.getElementById('load'); e.se
 </head>
 <body>
 <canvas id="view" tabindex="0" aria-label="The trail beside Herdsman Lake. Drag to look around."></canvas>
-<div id="fade" aria-hidden="true"></div>
+<div id="fade" role="status"><p><b></b><span></span></p><div><i><i></i></i><small></small></div></div>
 
 <section id="title" aria-labelledby="name">
   <div class="mast">
@@ -25,22 +25,24 @@ loaded.show = function (f, text) { var e = document.getElementById('load'); e.se
     <div id="load" role="progressbar" aria-label="Getting the lake ready" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i><i></i></i><span>Loading</span></div>
   </div>
   <div class="pick">
-    <h2 id="who">Who’s running?</h2>
-    <p class="how">Six stretches of the lap, about ten minutes. A map hops you from one to the next. Stop, look around or skip ahead whenever you like.</p>
+    <div class="ask"><h2 id="who">Who’s running?</h2><button id="guest" class="plain" aria-pressed="false" disabled>Not on the list</button></div>
+    <p class="how">The whole lap in about nine minutes, with a sign for every runner. Or go anywhere round the lake, at any pace.</p>
     <div id="names" role="radiogroup" aria-labelledby="who"><!-- names --></div>
-    <div class="go"><button id="start" class="main" disabled>Pick a name</button><button id="over" class="plain" hidden>Start again</button><button id="guest" class="plain" disabled>I’m not on the list</button></div>
+    <div class="go"><button id="start" class="main" disabled>Pick a name</button><button id="over" class="plain" hidden>Start again</button><button id="roam" class="plain" disabled>Explore the lake</button></div>
   </div>
 </section>
 
 <div id="hud" hidden>
   <header>
-    <div id="where"><b id="km"></b><span id="time"></span></div>
+    <button id="where" aria-label="Distance and time. When you explore, press to change the time of morning." disabled><b id="km"></b><span id="time"></span></button>
     <nav>
-      <button id="b-log" class="tool" aria-label="Places"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.900-6.500 11-6.500 11z"/><circle cx="12" cy="10" r="2.300"/></svg></button>
+      <button id="b-log" class="tool" aria-label="Map and places"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.900-6.500 11-6.500 11z"/><circle cx="12" cy="10" r="2.300"/></svg></button>
       <button id="b-photo" class="tool" aria-label="Take a photo"><svg viewBox="0 0 24 24"><path d="M4 8h3.500l1.600-2.500h5.800L16.500 8H20v11H4z"/><circle cx="12" cy="13.200" r="3.400"/></svg></button>
       <button id="b-sound" class="tool" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 10v4h3.500L12 18V6L7.500 10z"/><path class="wave" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/><path class="cross" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
     </nav>
   </header>
+  <button id="corner" aria-label="Map" hidden><span><canvas></canvas></span><i class="arrow"><svg viewBox="0 0 24 24"><path d="M12 2.500l6.500 17L12 15.500l-6.500 4z"/></svg></i><b aria-hidden="true">N</b></button>
+  <div id="hour" hidden><label for="when">Time of morning</label><input id="when" type="range" min="320" max="385" step="0.500"><p aria-hidden="true"><span>5:20</span><span>Sunrise 5:38</span><span>6:25</span></p></div>
   <button id="ring" hidden><i></i><span></span></button>
   <button id="aside" hidden><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
   <div id="low">
@@ -49,13 +51,14 @@ loaded.show = function (f, text) { var e = document.getElementById('load'); e.se
     <div id="drive"><button id="pace" aria-label="Change pace"><b></b><span></span></button><button id="run" class="main"><span>Run</span></button><button id="skip"><b>Skip</b><span></span></button></div>
     <p id="hint"></p>
   </div>
+  <div id="ride" hidden><p id="gait"><b></b><span></span></p><div id="lever" role="slider" tabindex="0" aria-label="Pace" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><u>Ride</u><u>Sprint</u><u>Run</u><u>Walk</u><i></i><b id="knob"><svg viewBox="0 0 24 24"><path class="up" d="M6 12.500l6-6 6 6M6 18.500l6-6 6 6"/><path class="stop" d="M9 7v10M15 7v10"/></svg></b></div></div>
 </div>
 
 <aside id="book" hidden role="dialog" aria-modal="false" aria-labelledby="book-name"><button class="close" aria-label="Close">Close</button><div id="page"></div></aside>
-<aside id="log" hidden role="dialog" aria-labelledby="log-name"><div class="top"><h2 id="log-name">Places</h2><button class="close" aria-label="Close">Close</button></div>
+<aside id="log" hidden role="dialog" aria-labelledby="log-name"><div class="top"><h2 id="log-name">The lake</h2><button class="close" aria-label="Close">Close</button></div>
   <div id="chart" class="chart"></div>
-  <p id="tally"></p><div id="places"></div>
-  <h2>What you’ve heard</h2><div id="said"></div>
+  <p id="tally"></p><div class="row ways"><button id="other" class="main"></button><button id="hands" class="plain" hidden></button></div><div id="places"></div>
+  <h2 class="heard">What you’ve heard</h2><div id="said"></div>
   <button id="change" class="plain">Change runner</button></aside>
 
 <div id="camera" hidden>
@@ -64,9 +67,8 @@ loaded.show = function (f, text) { var e = document.getElementById('load'); e.se
 </div>
 <div id="print" hidden role="dialog" aria-label="Your photo"><img alt=""><div class="row"><button id="p-save" class="main">Save photo</button><button id="p-close" class="plain">Close</button></div><p id="p-note"></p></div>
 
-<section id="end" hidden aria-labelledby="end-name"><h2 id="end-name">That’s the lap</h2><dl id="end-facts"></dl><div class="row"><button id="again" class="main">Run it again</button><button id="end-photo" class="plain">Take a photo</button><button id="end-look" class="plain">Stay a while</button></div></section>
+<section id="end" hidden aria-labelledby="end-name"><h2 id="end-name">That’s the lap</h2><dl id="end-facts"></dl><div class="row"><button id="again" class="main">Run it again</button><button id="end-lake" class="plain">Explore the lake</button><button id="end-photo" class="plain">Take a photo</button><button id="end-look" class="plain">Stay a while</button></div></section>
 
-<div id="card" hidden role="status"><div class="chart"></div><div class="head"><p class="hop"></p><h2></h2><p class="line"></p></div><div class="foot"><p class="ahead"></p><b class="far"></b><span class="when"></span></div><div class="bar" aria-hidden="true"><i></i><span></span></div></div>
 <p id="fail" hidden></p>
 <!-- script -->
 </body>

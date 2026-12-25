@@ -1,45 +1,70 @@
-// The lap as a whole: which stretches there are and in what order, how far round and what time it is, who has which sign, and
-// where you left off.
-import {ORDER, glance} from './world.js'
+// The lap as a whole: the named places on it, how far round and what time it is, who has which sign, what is said where, and where you left off.
+import {lap as text} from './files.js'
+import {BRIDGE, clamp, setLap, sides, trail} from './place.js'
+import {opening, talk} from './director.js'
 
 const ABOUT = {
-  door: {name: 'The warehouse', short: 'the warehouse', line: 'Out of the lane, over the road and down to the water.'},
-  drain: {name: 'The drain', short: 'the drain', line: 'Water on both sides, and the sun about to come up on your left.'},
-  hill: {name: 'The dirt mound', short: 'the mound', line: 'The only hill on the lap, and the best view of the city. It’s optional.'},
-  centre: {name: 'The Wildlife Centre', short: 'the centre', line: 'Over the blue footbridge. There’s a long boardwalk if you have a minute.'},
-  woods: {name: 'The timber bridge', short: 'the bridge', line: 'Under the paperbarks to the old bridge. Look in at the bird hide.'},
-  home: {name: 'The way home', short: 'home', line: 'The paperbark tunnel, the ponies, your sign, then coffee.'}
+  door: {name: 'The warehouse', short: 'the warehouse'}, drain: {name: 'The drain', short: 'the drain'}, hill: {name: 'The dirt mound', short: 'the mound'},
+  centre: {name: 'The Wildlife Centre', short: 'the centre'}, woods: {name: 'The timber bridge', short: 'the bridge'}, home: {name: 'The way home', short: 'home'}
 }
-/** One sign on the way home has nobody on it. It waits for whoever turns up next. */
-export const SPARE = {home: [{s: 532, side: 1}]}
-/** Every stretch there is, in the order you run them. `lap` is metres from the door at the first point of its path. */
-export const stops = ORDER.map((id, i) => ({id, i, ...ABOUT[id], ...glance(id)}))
+const L = setLap(text)
+/** The named places, in the order you come to them. `from` and `to` are metres round the lap. */
+export const stops = L.stops.map((s, i) => ({...s, i, ...ABOUT[s.id], from: s.lap + s.start, to: s.lap + s.end}))
 export const stop = id => stops.find(s => s.id === id)
-/** Metres from the door, for a place on one stretch. */
-export const lapAt = (stop, s) => stop.lap + s
+/** The place you are at, or the last one you came past. */
+export const stopAt = s => stops.findLast(t => s >= t.from - 1) ?? stops[0]
+/** Where you set off and where the lap ends, in metres from the door. */
+export const START = stops[0].from, END = Math.min(stops.at(-1).to, trail.length - 1)
 /** The time of morning. Away at half past five and a bit, 6:11 a kilometre, at the timber bridge by 6:12. */
-export const clock = metres => { const t = 332.5 + metres / 1000 * 6.182; return `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')} am` }
+const AWAY = 332.5, EACH = 6.182, hour = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')} am`
+export const clock = metres => hour(AWAY + metres / 1000 * EACH), minutes = metres => AWAY + metres / 1000 * EACH, metresAt = minutes => (minutes - AWAY) / EACH * 1000
 export const km = metres => (metres / 1000).toFixed(2) + ' km'
 
+/** Everything the ground has to say about how to run it: where the detours leave, where to take it slowly, and how sharply the trail bends. */
+const nearest = (x, z, from = 0, to = trail.length) => { let best = from, d = 1e12; for (let i = from; i <= to; i++) { const p = trail.at(i), e = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (e < d) d = e, best = i } return best }
+export const detours = sides.map(s => ({...s, junction: nearest(...s.at(0))})).sort((a, b) => a.junction - b.junction)
+const bridgeAt = nearest((BRIDGE.x0 + BRIDGE.x1) / 2, BRIDGE.z), TUNNEL = [7302, 7542], NEARLY = END - 70
+const bends = Float32Array.from({length: Math.ceil(trail.length) + 3}, (_, s) => { const t = clamp(s, 14, trail.length - 14); let d = trail.heading(t + 11) - trail.heading(t - 11); d -= Math.round(d / 6.28319) * 6.28319; return Math.abs(d) / 22 })
+const SLOW = [[START, START + 40], [bridgeAt - 34, bridgeAt + 20], [...TUNNEL, true], [NEARLY, END]]
+
+/** One place waits for whoever turns up next. Nobody is ever given it. */
+export const SPARE = 7833
 /**
  * Who has which sign. The friend you ran most with comes early, yours comes near the end once you are through the paperbark tunnel, and
  * the narrator has the last one before the door. Everyone else keeps the same place whoever is running, regulars spread evenly round.
  */
-const TUNNEL = 7330 - 28 + 240 // where the tunnel ends, in metres from the door
 export function seats(people, me, mate, teller) {
-  const all = stops.flatMap(t => t.signs.map((g, i) => ({stop: t, i, lap: t.lap + g.s, person: null}))).sort((a, b) => a.lap - b.lap)
+  const all = L.signs.filter(g => Math.abs(g.s - SPARE) > 2).map(g => ({s: g.s, side: g.side, stop: stop(g.stop) ?? stopAt(g.s), person: null})).sort((a, b) => a.s - b.s)
   if (!all.length) return all
   const give = (seat, p) => { if (seat && p && !seat.person && !all.some(q => q.person === p)) seat.person = p }
-  give(all.at(-1), teller === me ? mate : teller); const free = all.filter(q => !q.person), late = free.find(q => q.lap > TUNNEL) ?? free.at(-1)
+  give(all.at(-1), teller === me ? mate : teller); const free = all.filter(q => !q.person), late = free.find(q => q.s > TUNNEL[1]) ?? free.at(-1)
   give(late, me); give(all.find(q => !q.person), mate)
-  // Deal the rest out like cards, busiest first, one stretch after another.
+  // Deal the rest out like cards, busiest first, one part of the lap after another.
   const rest = people.filter(p => !all.some(q => q.person === p)).sort((a, b) => b.runs - a.runs || a.name.localeCompare(b.name)), piles = stops.map(t => all.filter(q => q.stop === t && !q.person))
   for (let k = 0; rest.length && piles.some(p => p.length); k++) { const pile = piles[k % piles.length]; if (pile.length) pile.shift().person = rest.shift() }
   if (rest.length) console.info(`${rest.length} more people than signs`)
   return all.filter(q => q.person)
 }
 
+/**
+ * What the director needs to know about this lap: every beat of talk with the place it wants, the signs, and what there is to see. A line that turns
+ * your head belongs to its spot more than one that could be said anywhere near, so it holds on harder. `told` is what has been said already.
+ */
+export function outline({plan, me, mate, lines, nearSign, detour, sights = [], end = END, told = []}) {
+  const beats = [], maybe = [], v = 6
+  for (const t of stops) for (const l of lines[t.id] ?? []) if (l.ask || l.say?.length) beats.push({key: t.id + l.at, at: t.from + l.at, secs: talk(l), first: l.look != null ? talk(l) : opening(l), look: l.look != null, hold: l.look != null ? 14 : l.ask ? .6 : 1, line: l, rest: l.rest})
+  for (const d of detours) { const say = detour[d.kind]?.(me); if (say?.length) { const secs = talk({say}); beats.push({key: 'to ' + d.kind, at: d.junction - 4 - secs * v, secs, first: secs, hold: 8, line: {say}}) } }
+  for (const q of plan) { const say = nearSign(q.person, me, mate); if (!say?.length) continue; const secs = talk({say}), own = q.person === me || q.person === mate; (own ? beats : maybe).push({key: 'sign ' + q.person.name, at: q.s - (own ? Math.min(30, secs * v) : 23), secs, first: secs, hold: 5, line: {say}}) }
+  const seen = []; for (const s of [...sights].sort((a, b) => a - b)) if (s > START && s < end && s - (seen.at(-1) ?? -1e3) > 400) seen.push(s)
+  return {start: START, end, beats: beats.filter(b => !told.includes(b.key)), maybe: maybe.filter(b => !told.includes(b.key)), signs: plan.map(q => q.s), sights: seen, slow: [...SLOW, ...detours.map(d => [d.junction - 34, d.junction + 5])], bend: s => bends[Math.min(bends.length - 1, s | 0)]}
+}
+
 const KEY = 'lap-progress', store = {get(k) { try { return localStorage.getItem(k) } catch { return null } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch { /* private window */ } }}
 export {store}
-export const saved = name => { try { const p = JSON.parse(store.get(KEY)); return p && p.who === name && stop(p.stop) ? p : null } catch { return null } }
+/** A lap that was put down. When the lap still came in six pieces, the place was kept as a piece and the metres into it. */
+export function convert(p) {
+  if (!p || typeof p !== 'object') return null; const t = p.stop !== undefined ? stop(p.stop) : null; if (p.stop !== undefined && !t) return null
+  const {stop: _, animals, ...rest} = p, s = (t ? t.lap : 0) + p.s; return Number.isFinite(s) ? {...rest, s: clamp(s, START, END - 1), animals: t ? {} : animals ?? {}} : null
+}
+export const saved = name => { try { const p = JSON.parse(store.get(KEY)); return p && p.who === name ? convert(p) : null } catch { return null } }
 export const keep = p => store.set(KEY, p && JSON.stringify(p))
