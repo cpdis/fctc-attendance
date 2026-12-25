@@ -19,6 +19,15 @@ export class Solids {
     }
     return this
   }
+  /** Nothing that was filled in stands within `half` metres of the middle of a way: a hoop that reaches over its edge, or the leaf of an open door. */
+  clear(way, half = .55) {
+    if (!this.dots.size) return this; const R = Math.ceil(half / DOT), here = (x, z) => this.dots.get(key(Math.floor(x / CELL), Math.floor(z / CELL)))
+    for (let s = 0; s <= way.length; s += .3) {
+      const [x, z] = way.at(s); if (!here(x - half, z - half) && !here(x + half, z - half) && !here(x - half, z + half) && !here(x + half, z + half)) continue
+      const i0 = Math.floor(x / DOT), j0 = Math.floor(z / DOT); for (let j = j0 - R; j <= j0 + R; j++) for (let i = i0 - R; i <= i0 + R; i++) if (Math.hypot((i + .5) * DOT - x, (j + .5) * DOT - z) < half) { const I = Math.floor(i / N), J = Math.floor(j / N), d = this.dots.get(key(I, J)); if (d) d[(j - J * N) * N + i - I * N] = 0 }
+    }
+    return this
+  }
   put(x0, z0, x1, z1, one) { this.count++; for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) { const k = key(i, j); let c = this.cells.get(k); if (!c) this.cells.set(k, c = []); c.push(one) } return this }
   /** A wall or rail from a to b, `t` metres to either side of its middle line. Long ones are cut up, so that a slanting one is not in every square it passes by. */
   line([ax, az], [bx, bz], t = .1) {

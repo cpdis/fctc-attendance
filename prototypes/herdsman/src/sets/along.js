@@ -2,7 +2,7 @@
 // face is in lap.things, from the survey. Each kind is made here once, by eye from the club's photographs and the street, out of the same parts
 // as the sets. All of a kind that stand near each other are drawn together, by squares of the map, and each square is left out from afar.
 import * as THREE from 'three'
-import {floor, lap, onDeck, pathDistance, random} from '../world.js'
+import {floor, lap, onDeck, pathDistance, random, sides, trail} from '../world.js'
 import {flatDepth} from '../bridge.js'
 import {BRICK, BULB, Kit, PLAIN, POLE, RIBS, SHINY, STONE, WOOD, even, kitMaterial, land} from './kit.js'
 import {thingGround} from './places.js'
@@ -37,6 +37,18 @@ const line = t => t.path?.length > 1 ? t.path : null
 /** A short stretch across the way a thing faces, for what has no line of its own. */
 const across = (t, w) => { const a = t.turn * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [[t.at[0] - c * w / 2, t.at[1] - s * w / 2], [t.at[0] + c * w / 2, t.at[1] + s * w / 2]] }
 
+/** A place on the photographs is true to a metre or so. What would reach over the way is moved off it, by a little more than a metre at most. */
+const aside = ([x, z], room) => { const e = .5; for (let k = 0; k < 6; k++) { const d = pathDistance(x, z); if (d >= room) break; const gx = pathDistance(x + e, z) - pathDistance(x - e, z), gz = pathDistance(x, z + e) - pathDistance(x, z - e), l = Math.hypot(gx, gz); if (l < .1) break; const step = Math.min(.25, room - d + .02); x += gx / l * step; z += gz / l * step } return [x, z] }
+/** The parts of a line that keep clear of every way, so that an old fence is open where a path goes through it. */
+const apart = P => {
+  const out = []; let run = null, last = null; const end = () => { if (last) run.push(last); if (run?.length > 1) out.push(run); run = last = null }
+  for (let i = 1; i < P.length; i++) { const [a, b] = [P[i - 1], P[i]], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .5)); for (let k = i > 1 ? 1 : 0; k <= n; k++) {
+    const p = [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]; if (pathDistance(...p) < 1.1) { end(); continue }
+    if (!run) run = [p]; else if (k === n) { run.push(p); last = null } else last = p
+  } }
+  end(); return out
+}
+
 /** What each kind looks like. In the frame +z is the way the front faces, +x is to the left of whoever sits there, and y counts from the ground. */
 const KINDS = {
   bench(K, t, R) {
@@ -67,7 +79,7 @@ const KINDS = {
       if (square) { const q = [[-r, -r], [r, -r], [r, r], [-r, r]]; q.forEach((p, i) => { const n = q[(i + 1) % 4]; K.face([at(p[0], -.25, p[1]), at(n[0], -.25, n[1]), at(n[0], H, n[1]), at(p[0], H, p[1])], tone, POLE); K.face([at(p[0], H, p[1]), at(n[0], H, n[1]), at(n[0] * .82, H + .025, n[1] * .82), at(p[0] * .82, H + .025, p[1] * .82)], top, WOOD) }); K.face(q.map(p => at(p[0] * .82, H + .025, p[1] * .82)), top, WOOD) }
       else { K.tube([at(0, -.25, 0), at(0, H - .02, 0), at(0, H, 0)], [r, r, r * .86], tone, {sides: 9, kind: POLE, caps: false}); K.face(Array.from({length: 9}, (_, i) => at(Math.cos(i * .698) * r * .86, H, Math.sin(i * .698) * r * .86)), top, WOOD) }
     }
-    if (!line(t)) return one(...t.at, land(...t.at)); for (const p of stakes(t.path, t.step ?? 1.7)) if (pathDistance(p[0], p[1]) > .5) one(...p)
+    if (!line(t)) return one(...t.at, land(...t.at)); for (const p of stakes(t.path, t.step ?? 1.7)) if (pathDistance(p[0], p[1]) > 1) one(...p)
   },
   fence(K, t, R) {
     const P = line(t) ?? across(t, 6), h = size(t, 'high', 1.12), up = (x, z, y) => K.at(x, z, 0, y), at = (p, e) => [p[0], p[2] + e, p[1]], part = (a, b, f) => a.map((v, j) => v + (b[j] - v) * f)
@@ -187,6 +199,7 @@ export async function along(stage) {
   for (const [n, one] of all.entries()) {
     const t = {turn: 0, ...one, at: one.at ?? one.path?.[0]}; if (has(t, 'the same')) t.note += '; ' + (notes[t.kind] ?? ''); notes[t.kind] = t.note ?? '';  if (t.kind === 'tree' || !t.at) continue // the forest has those
     const kind = kindOf(t.kind); if (!kind) { out.left.push([t.kind, 'nothing is made for this kind']); continue } if (t.made || t.built) continue // some are part of a place already
+    if (!line(t) && !['footbridge', 'culvert', 'shelter', 'playground', 'gate'].includes(kind)) t.at = aside(t.at, {bench: 1.5, table: 1.9, log: 1.4, rock: 1.5}[kind] ?? 1.2)
     const pts = line(t) ?? [t.at], mid = pts[pts.length >> 1], turn = Math.PI - t.turn * Math.PI / 180
     // What stands in one of the places has been built there. Nothing small stands on the way itself.
     if (pts.filter(p => taken(...p)).length * 2 > pts.length || kind !== 'footbridge' && onDeck(...mid, .3, .3) || kind === 'footbridge' && onDeck(...mid, 1, 1)) { out.left.push([t.kind, 'stands there already', t.at]); continue }
@@ -194,7 +207,7 @@ export async function along(stage) {
     const tall = TALL.has(kind) || kind === 'fence' && has(t, 'palisade', 'pier', 'sheet'), key = [Math.floor(mid[0] / BLOCK), Math.floor(mid[1] / BLOCK), +tall].join(), b = blocks.get(key) ?? blocks.set(key, {K: new Kit(), far: tall ? FAR : NEAR}).get(key), {K} = b
     // A slab is laid level, so it lies as high as the highest ground under it. Sand lies between.
     const wide = {shelter: 2.4, table: 1.3, bench: .9, bin: .4, playground: 5}[kind] ?? 0, low = land(...t.at), under = [[1, 1], [1, -1], [-1, 1], [-1, -1], [0, 0]].map(([a, b]) => land(t.at[0] + a * wide * .8, t.at[1] + b * wide * .8)), y = kind === 'playground' ? under.reduce((a, b) => a + b) / 5 + .06 : wide ? Math.min(low + .3, Math.max(...under) - .01) : low
-    K.at(...t.at, turn, y); const bulb = KINDS[kind](K, t, random(n * 31 + 7)); out.count++
+    K.at(...t.at, turn, y); let bulb = null; for (const path of line(t) && ['fence', 'wall', 'rail'].includes(kind) ? apart(t.path) : [t.path]) bulb = KINDS[kind](K, {...t, path}, random(n * 31 + 7)); out.count++
     if (bulb) { K.at(...t.at, turn); const [x, y, z] = bulb, c = Math.cos(turn), s = Math.sin(turn); stage.lamps.push({at: [t.at[0] + x * c + z * s, land(...t.at) + y, t.at[1] - x * s + z * c], col: [1.0, .86, .62], reach: 9, size: .16, glow: true}) }
     if (performance.now() - t0 > 24) { work += performance.now() - t0; await stage.step(); t0 = performance.now() }
   }
@@ -202,6 +215,7 @@ export async function along(stage) {
     const g = K.geometry(), m = new THREE.Mesh(g, look), s = new THREE.Mesh(g, dark); m.layers.enable(stage.mirror); stage.scene.add(m); stage.shade.add(s); walls.fill(g); g.computeBoundingBox(); g.computeBoundingSphere(); box.copy(g.boundingBox); out.blocks.push({m, far, x0: box.min.x, x1: box.max.x, z0: box.min.z, z1: box.max.z})
     if (performance.now() - t0 > 24) { work += performance.now() - t0; await stage.step(); t0 = performance.now() }
   }
+  walls.clear(trail); for (const side of sides) walls.clear(side)
   out.ms = {along: [Math.round(work + performance.now() - t0), Math.round(wait)]}; out.solid = (x, z, r) => walls.hit(x, z, r)
   out.lists = ({position: {x, z}}) => { for (const b of out.blocks) b.m.visible = Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1)) < b.far }
   return out

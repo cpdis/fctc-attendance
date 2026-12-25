@@ -2,6 +2,7 @@
 // and the scene of shadow casters, and may give back things to spot and a way to move:
 //   dress({...stage, here, shade}) → {targets: [{id, name, at, range, live}], update(t, dt, eye), lamps?}
 import {sunAt} from '../light.js'
+import {trail} from '../world.js'
 import {bulbs} from './kit.js'
 import {places} from './places.js'
 import door from './door.js'
@@ -19,6 +20,7 @@ export const SETS = {
 export async function sets(stage) {
   const live = places(stage), out = {door: null, home: null, hill: null, centre: null, targets: [], lamps: [], ms: live.ms}; let day = null, time = 0
   for (const [name, {dress, far}] of Object.entries(SETS)) { const set = out[name] = await live.build(name, far, dress); if (set?.targets) out.targets.push(...set.targets); if (set?.lamps) stage.lamps.push(...set.lamps) }
+  live.walls.clear(trail)
   const {lane, finale} = out.door
   return Object.assign(out, {
     lane, finale, lit: lane.lit, cars: out.door.cars, crossing: out.door.crossing, lists: live.lists, solid: live.solid,
