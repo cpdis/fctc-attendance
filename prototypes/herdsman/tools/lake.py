@@ -23,12 +23,13 @@ def local(a):
 BORDER = 450
 
 
-def beside(points):
-    """Whether places are within BORDER metres of the trail. town.py draws a building if the middle of its bounding box is, and beyond.py if it is not."""
+def beside(rings):
+    """Which outlines have their middle within BORDER metres of the trail. Those are drawn by town.py, which asks the same question, and the others by beyond.py."""
     import zlib
-    from scipy.spatial import cKDTree
+    from shapely import distance, points
+    from shapely.geometry import LineString, Polygon
     path = np.frombuffer(zlib.decompress(base64.b64decode(json.loads((DATA / 'lap.json').read_text())['path'])), '<i2').reshape(2, -1).T / 16
-    return cKDTree(path).query(np.asarray(points, float))[0] < BORDER
+    return distance(LineString(path[::3]), points([Polygon(e).centroid.coords[0] for e in rings])) <= BORDER
 
 
 def features(maps, name):

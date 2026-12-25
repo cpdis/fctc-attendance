@@ -50,7 +50,7 @@ function land() {
     const mx = ax + bx >> 1, my = ay + by >> 1, m = my * n + mx; let e = need[m]; if (e < 9) e = !(mx & 7) && !(my & 7) || want(m) ? 9 : Math.max(e, Math.abs((Y[ay * n + ax] + Y[by * n + bx]) / 2 - Y[m]) / loose[(my >> 3) * 33 + (mx >> 3)])
     if (t < HALVES - K * K) e = Math.max(e, need[(ay + cy >> 1) * n + (ax + cx >> 1)], need[(by + cy >> 1) * n + (bx + cx >> 1)]); need[m] = e
   }
-  const p = [], nor = [], reed = [], ids = new Int32Array(n * n).fill(-1), S = 4, cells = Array.from({length: S * S + SECTORS}, () => [])
+  const p = [], nor = [], reed = [], ids = new Int32Array(n * n).fill(-1), S = 4, cells = Array.from({length: S * S + SECTORS / 2}, () => [])
   const put = (x, y, z, wild, bed) => { const e = 30, nx = wild ? (noise(x * .1, z * .1) - .5) * .3 : (lie(x - e, z) - lie(x + e, z)) / (2 * e), nz = wild ? (noise(x * .1 + 9, z * .1) - .5) * .3 : (lie(x, z - e) - lie(x, z + e)) / (2 * e), l = Math.hypot(nx, 1, nz); p.push(x, y - drop(x, z), z); nor.push(nx / l, 1 / l, nz / l); reed.push(bed); return p.length / 3 - 1 }
   const id = (i, j) => { const k = j * n + i; if (ids[k] < 0) ids[k] = put(X[k], Y[k], Z[k], q[k] > 0 || shore[k] > 0, q[k] === 2 || shore[k] === 1 ? 1 : 0); return ids[k] }
   const lay = (ax, ay, bx, by, cx, cy) => { const mx = ax + bx >> 1, my = ay + by >> 1; if (Math.abs(ax - cx) + Math.abs(ay - cy) > 1 && need[my * n + mx] > 1) { lay(cx, cy, ax, ay, mx, my); lay(bx, by, cx, cy, mx, my) } else cells[Math.min(S - 1, (ay + by + cy) / 3 / K * S | 0) * S + Math.min(S - 1, (ax + bx + cx) / 3 / K * S | 0)].push(id(ax, ay), id(bx, by), id(cx, cy)) }
@@ -58,7 +58,7 @@ function land() {
   // Farther out the land is laid in rings, wider and wider apart, so a hill 2 km off has as much shape as it needs. They begin a little inside the square and below it.
   const RINGS = 26, TURNS = 264, first = p.length / 3, half = K / 2 * G - 20
   for (let k = 0; k <= RINGS; k++) for (let t = 0; t < TURNS; t++) { const a = (t + .5) / TURNS * Math.PI * 2, s = Math.sin(a), c = -Math.cos(a), sq = half / Math.max(Math.abs(s), Math.abs(c)), f = k / RINGS, r = sq * (1 - f) ** 3 + (1 - (1 - f) ** 3) * half * (9100 / half) ** f, x = MIDDLE[0] + s * r, z = MIDDLE[1] + c * r, w = known(x, z) === 1; put(x, w ? Math.min(-.8, lie(x, z)) : lie(x, z) - (k ? 0 : .5), z, false, 0) }
-  for (let k = 0; k < RINGS; k++) for (let t = 0; t < TURNS; t++) { const u = (t + 1) % TURNS, a = first + k * TURNS + t, b = first + k * TURNS + u; cells[S * S + (t * SECTORS / TURNS | 0)].push(a, b, a + TURNS, b, b + TURNS, a + TURNS) }
+  for (let k = 0; k < RINGS; k++) for (let t = 0; t < TURNS; t++) { const u = (t + 1) % TURNS, a = first + k * TURNS + t, b = first + k * TURNS + u; cells[S * S + (t * SECTORS / 2 / TURNS | 0)].push(a, b, a + TURNS, b, b + TURNS, a + TURNS) }
   const at = new THREE.Float32BufferAttribute(p, 3), no = new THREE.Float32BufferAttribute(nor, 3), be = new THREE.Float32BufferAttribute(reed, 1), mat = landMaterial()
   return cells.filter(c => c.length).map(flip).map(c => { const g = new THREE.BufferGeometry(); g.setAttribute('position', at); g.setAttribute('normal', no); g.setAttribute('bed', be); g.setIndex(c); return new THREE.Mesh(sphere(g, p, each => c.forEach(each)), mat) })
 }
@@ -77,7 +77,7 @@ const CLOSE = [440, 500] // up to here a tree has its own portrait, and past it 
 /** One crown for every real tree, always turned to face you. They are a few pixels tall and solid to the ground, so none hangs in the air. */
 function crowns() {
   const [X, Z, H, W, L] = columns('trees'), R = random(77), cells = Array.from({length: SECTORS}, () => [])
-  for (let i = 0; i < X.length; i++) { const x = X[i] / 2, z = Z[i] / 2, s = R(); if (exists(Math.floor((x - X0) / T), Math.floor((z - Z0) / T))) continue; const h = H[i] / 8; cells[block(x, z) / 3 | 0].push([x, lie(x, z) - drop(x, z) - .5, z, h + .5, W[i] / 8, L[i] / 31, s]) }
+  for (let i = 0; i < X.length; i++) { const x = X[i] / 2, z = Z[i] / 2, s = R(); if (exists(Math.floor((x - X0) / T), Math.floor((z - Z0) / T))) continue; const h = H[i] / 8; cells[block(x, z) >> 1].push([x, lie(x, z) - drop(x, z) - .5, z, h + .5, W[i] / 8, L[i] / 31, s]) }
   const quad = new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3), mat = material({
     lit: true, side: THREE.DoubleSide, alphaToCoverage: true, uniforms: {map: {value: atlas()}},
     vertex: `in vec4 iA;in vec3 iB;out vec3 vP;out vec2 vUv;out vec4 vH;flat out vec3 vTo,vC;void main(){vec2 to=normalize(cameraPosition.xz-iA.xz);float k=floor(iB.z*7.999),r=iB.z*31.;
@@ -97,7 +97,7 @@ function crowns() {
 /** Faces in blocks. One that looks away from everywhere you can be is left out, which is most of the backs of houses. */
 class Walls {
   constructor() {
-    this.parts = Array.from({length: SECTORS * 3}, () => ({p: [], n: [], c: [], w: [], i: []})); const way = Array.from({length: Math.ceil(trail.length / 80)}, (_, i) => trail.at(i * 80)), A = this.A = 360
+    this.parts = Array.from({length: SECTORS * 2}, () => ({p: [], n: [], c: [], w: [], i: []})); const way = Array.from({length: Math.ceil(trail.length / 80)}, (_, i) => trail.at(i * 80)), A = this.A = 360
     // How far the trail reaches in each direction, and with it everywhere you can be, which is within some 450 m of it.
     this.reach = Float32Array.from({length: A}, (_, k) => { const a = k / A * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); return way.reduce((m, p) => Math.max(m, p[0] * c + p[1] * s), -1e9) + 470 })
   }
@@ -133,7 +133,7 @@ function walls() { const W = new Walls(); homes(W); city(W); return W.build() }
 function homes(W) {
   const [X, Z, WI, DE, A, H, RGB, K] = columns('homes')
   for (let i = 0; i < X.length; i++) {
-    const x = X[i] / 2, z = Z[i] / 2, w = WI[i] / 10, d = DE[i] / 10, a = A[i] / 255 * Math.PI, h = H[i] / 8, kind = K[i] & 3, white = K[i] >> 2 & 1, roof = [RGB[i] >> 11, RGB[i] >> 6 & 31, RGB[i] >> 1 & 31].map(v => (Math.min(15.5, v + .25) / 15.5) ** 2 * .62), R = random(X[i] * 7 + Z[i] * 13 + 90000)
+    const x = X[i] / 2, z = Z[i] / 2, w = WI[i] / 10, d = DE[i] / 10, a = A[i] / 255 * Math.PI, h = H[i] / 8, kind = K[i] & 3, white = K[i] >> 2 & 1, roof = [RGB[i] >> 10, RGB[i] >> 5 & 31, RGB[i] & 31].map(v => (v / 31) ** 2 * .62), R = random(X[i] * 7 + Z[i] * 13 + 90000)
     const warm = roof[0] / Math.max(.01, roof[2]), dark = roof[0] + roof[1] + roof[2] < .42, t = .86 + R() * .28, wall = (white ? [.66, .65, .62] : kind ? [.47, .46, .43] : warm > 1.65 ? [.40, .31, .215] : dark ? [.52, .49, .43] : [.46, .42, .36]).map(v => v * t)
     const C = Math.cos(a), S = Math.sin(a), y = lie(x, z) - drop(x, z), foot = y - 1.5, top = y + h, at = (u, v, h) => [x + u * C - v * S, h, z + u * S + v * C], P = w / 2, Q = d / 2, q = [[-P, -Q], [P, -Q], [P, Q], [-P, Q]]; W.at(x, z)
     q.forEach(([u, v], i) => { const [s, t] = q[(i + 1) % 4]; W.face([at(u, v, foot), at(s, t, foot), at(s, t, top), at(u, v, top)], wall, kind === 2 ? 2 : 1, foot + 1.5) })

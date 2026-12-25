@@ -22,7 +22,7 @@ from town import roads
 
 CACHE, R = DATA / 'cache', 9000
 CENTRE = dict(door=(-950, -575), drain=(-1010, 240), hill=(-1420, 490), centre=(-600, 1600), woods=(0, 0), home=(-790, -530))
-MIDDLE, SECTORS, BANDS = (-600, 450), 12, (1750, 2600)  # the middle of the lake, and the blocks round it that are drawn or left out as a whole
+MIDDLE, SECTORS, NEARER = (-600, 450), 12, 2300  # the middle of the lake, and the blocks round it that are drawn or left out as a whole
 LAKE = (-2900, -2000, 880, 1010)  # the finer map round the lake: corner, and how many 5 m squares
 SEA = 6.2  # what the surface model reads at the water's edge, where the paths are
 
@@ -171,9 +171,9 @@ def look(eye, world):
 
 
 def blocks(x, z):
-    """Which block each thing belongs to: twelve slices round the middle of the lake, each in three lengths. src/beyond.js counts them the same way."""
+    """Which block each thing belongs to: twelve slices round the middle of the lake, each in two lengths. src/beyond.js counts them the same way."""
     dx, dz = x - MIDDLE[0], z - MIDDLE[1]
-    return (np.arctan2(dx, -dz) / (2 * math.pi) % 1 * SECTORS).astype(int) % SECTORS * 3 + np.searchsorted(BANDS, np.hypot(dx, dz))
+    return (np.arctan2(dx, -dz) / (2 * math.pi) % 1 * SECTORS).astype(int) % SECTORS * 2 + (np.hypot(dx, dz) > NEARER)
 
 
 def pack(columns, kinds):
@@ -268,8 +268,8 @@ def main(refs):
     inner = nd.binary_erosion(tiles)  # trees well inside the world's tiles. The page leaves out the rest of those on tiles by itself
     on = lambda g, x, z: (x >= X0) & (z >= Z0) & (x < X0 + COLS * TILE) & (z < Z0 + ROWS * TILE) & g[np.clip((z - Z0) // TILE, 0, ROWS - 1).astype(int), np.clip((x - X0) // TILE, 0, COLS - 1).astype(int)]
     T = T[~on(inner, T[:, 0], T[:, 1])]
-    ours = ~beside(np.array([(b[9].min(0) + b[9].max(0)) / 2 for b in built]))
-    things = [(T, 4., T[:, 2], .0004), (P, P[:, 2] / 2, P[:, 5] + 1.5, .0004), (O, 1., O[:, 2], .0015)]
+    ours = ~beside([b[9] for b in built])
+    things = [(T, 4., T[:, 2], .0004), (P, P[:, 2] / 2, P[:, 5] + 1.5, .0003), (O, 1., O[:, 2], .0015)]
     with ProcessPoolExecutor(2) as pool:
         seen = list(pool.map(look, eyes, [(ground, cover, [(V[:, 0], V[:, 1], H, half, m) for V, half, H, m in things])] * len(eyes), chunksize=8))
     masks = [np.array([s[k] for s in seen]) for k in range(3)]  # one row for each post
@@ -302,7 +302,7 @@ def main(refs):
         white = any(math.hypot(x - i, z - j) < 12 for i, j in WHITE)
         if white:
             h, kind = 11, 2
-        homes.append([x * 2, z * 2, min(w, 600) * 10, min(d, 600) * 10, a % math.pi / math.pi * 255, min(h, 30) * 8, rgb[0] >> 1 << 11 | rgb[1] >> 1 << 6 | rgb[2] >> 1 << 1, kind | white << 2])
+        homes.append([x * 2, z * 2, min(w, 600) * 10, min(d, 600) * 10, a % math.pi / math.pi * 255, min(h, 30) * 8, rgb[0] << 10 | rgb[1] >> 1 << 5 | rgb[2], kind | white << 2])
     count = len(homes)
     homes = pack(np.array(homes).T, ['<i2', '<i2', '<u2', '<u2', 'u1', 'u1', '<u2', 'u1'])
     up = O[masks[2]]
