@@ -233,7 +233,7 @@ function wandering(dt) {
   const k = ride.keys, ahead = (k.up ? 1 : 0) - (k.down ? 1 : 0) || (ride.v ? 1 : 0), aside = (k.right ? 1 : 0) - (k.left ? 1 : 0), keyed = k.up || k.down || aside
   let want = !ahead && !aside ? 0 : keyed ? k.fast ? clamp(ride.last * 2.8, 8, TOP) : Math.max(ride.v, ride.last) : ride.v; if (ahead < 0) want = Math.min(want, 2.2)
   ride.turn = lerp(ride.turn, ((k.tr ? 1 : 0) - (k.tl ? 1 : 0)) * 1.9, 1 - Math.exp(-dt * 8)); run.yaw += ride.turn * dt; run.held = !!keyed
-  if (want) run.dir2 = Math.atan2(aside, ahead); const was = roam.why; const way = run.yaw + (run.dir2 ?? 0), h = roam.y; if (want) want *= going(body.ground, (floor(roam.x + Math.sin(way) * 1.4, roam.z - Math.cos(way) * 1.4) - floor(roam.x, roam.z)) / 1.4); roam.step(dt, want, way); run.v = roam.v
+  if (want) run.dir2 = Math.atan2(aside, ahead); const was = roam.why; const way = run.yaw + (run.dir2 ?? 0), h = roam.y; if (want) { run.hill = lerp(run.hill ?? 0, (floor(roam.x + Math.sin(way) * 3, roam.z - Math.cos(way) * 3) - floor(roam.x, roam.z)) / 3, 1 - Math.exp(-dt * 3)); want *= going(body.ground, run.hill) } roam.step(dt, want, way); run.v = roam.v
   // Off a low edge you drop, and your knees take it. A turn at a run is leaned into.
   const down = dt > 0 ? (h - roam.y) / dt - run.v * .45 : 0; if ((run.down ?? 0) > .9 && down < run.down * .5) { body.land(run.down); run.down = 0 } else run.down = Math.max(down, (run.down ?? 0) - dt * 4)
   const spin = clamp(turn(run.was ?? run.yaw, run.yaw) / Math.max(dt, .001), -1.2, 1.2) * smooth(2, 4, run.v); run.was = run.yaw; body.weigh(dt, run.v, roam.a, spin * Math.min(run.v, 7), 0); body.settle(dt, run.time, run.v, Math.abs(spin) * 2)

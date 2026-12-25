@@ -78,4 +78,4 @@ export class Body {
 }
 const NARROW = [-.45, .45, 9, 9]
 /** How much of your pace a kind of ground and a slope leave you when you go where you like: `rise` is metres up for each metre on. */
-export const going = (kind, rise) => FEEL[kind][3] * clamp(1 - rise * (rise > 0 ? 1.15 : .55), .66, 1.14)
+export const going = (kind, rise) => FEEL[kind][3] * clamp(1 - rise * (rise > 0 ? 1.15 : .55), .76, 1.14)
