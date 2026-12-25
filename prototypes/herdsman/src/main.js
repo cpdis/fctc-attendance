@@ -167,18 +167,18 @@ async function hop(name, under, x, z, act) {
 }
 /** Goes to any place on the lap. You come out of it running if you went in running. */
 function travel(s, {skipping = false, name = stopAt(s).name, back = null} = {}) {
-  const going = back ? back.go : run.go || run.mode === 'there' || run.route === 'side', from = run.s; let leap = null; if (skipping && s > from + 5) trip.skipped.push(leap = [Math.round(from), Math.round(s)]); if (back) run.leapt = null; if (!back && (leap || Math.abs(s - from) > 30)) slip(leap)
+  const going = back ? back.go : run.go || run.mode === 'there' || run.route === 'side', from = run.s; let leap = null; if (skipping && s > from + 5) trip.skipped.push(leap = [Math.round(from), Math.round(s)]); if (!back && (leap || Math.abs(s - from) > 30)) slip(leap)
   return hop(name, `${km(s)}, ${clock(s)}`, ...trail.at(s), () => { put(s, going); go(going); if (back) say(back.left) })
 }
 /** A slip of the thumb costs nothing, on the button or on the map: for a while there is a way back, and what was being said there is said after all. */
 function slip(leap) { run.slip = {s: run.s, go: run.go, leap, left: [...radio.asked ? [radio.asked] : radio.open && radio.until > .8 ? [radio.now] : [], ...radio.queue], until: run.time + (leap ? 9 : 20)} }
 /** Where you come out at one of the named places: a little early if something is said on the way to it. */
 const door = t => Math.min(t.from, ...(courses[run.pace]?.beats ?? []).filter(b => !b.small && b.place > t.from - 60 && b.place < t.from + 20 && !trip.said.includes(b.key)).map(b => b.place - 6))
-const next = () => stops.find(t => t.from > run.s + (t === run.leapt ? 60 : 14)) // Skip puts you down up to 60 m before a place: from there it goes on to the one after, and not 1 m
+const next = () => stops.find(t => t.from > run.s + 70) // not the one you are nearly at: Skip puts you down up to 66 m before a place, and from there it goes on to the one after
 /** On to the next named place, or to the last scene. */
 function skip() {
   if (busy || run.mode === 'title' || run.free) return; if (run.mode === 'finale') { hush(); return }
-  const to = next(); run.leapt = to; if (to) travel(Math.max(run.s + 1, door(to)), {skipping: true, name: to.name}); else if (!run.ended) { const leap = [Math.round(run.s), Math.round(goal())]; trip.skipped.push(leap); slip(leap); lastScene() } else { run.s = goal(); go(false) }
+  const to = next(); if (to) travel(Math.max(run.s + 1, door(to)), {skipping: true, name: to.name}); else if (!run.ended) { const leap = [Math.round(run.s), Math.round(goal())]; trip.skipped.push(leap); slip(leap); lastScene() } else { run.s = goal(); go(false) }
 }
 
 function openSign(g) {

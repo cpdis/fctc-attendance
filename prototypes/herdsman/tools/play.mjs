@@ -40,7 +40,8 @@ await context.addInitScript(() => {
     async till(f, what, limit = 700) { for (let t = 0; !f(); ) { if (lap.busy) { await nap(15); continue } for (let i = 0; i < 40 && !f() && !lap.busy; i++, t += .05) { T.step(); if (lap.radio.asked) { T.asked = (T.asked ?? 0) + 1; $('#replies button').click() } } await nap(0); if (t > limit) throw new Error('waited too long for ' + what) } },
     /** Brings your wrist up, with a tap on the ground as anybody would, and waits until what lies round the watch can be pressed. */
     tap(x, y) { const c = $('#view'), o = {pointerId: 9, clientX: x, clientY: y, bubbles: true}; c.dispatchEvent(new PointerEvent('pointerdown', o)); c.dispatchEvent(new PointerEvent('pointerup', o)); T.step() },
-    wake() { for (let k = 0; k < 90 && lap.run.go && lap.boards.some(g => Math.hypot(g.x - lap.world.camera.position.x, g.z - lap.world.camera.position.z) < 16); k++) T.step(); /* right beside a sign a tap opens it, and rightly so */ lap.run.turned = 0; /* no waiting here for the third of a second in which a tap belongs to the one that set you off */ for (let k = 0; k < 3 && !$('#hud').classList.contains('up'); k++) T.tap(innerWidth / 2, innerHeight - 6); for (let k = 0; k < 14; k++) T.step(.03); return $('#hud').classList.contains('up') },
+    past() { for (let k = 0; k < 90 && lap.run.go && lap.boards.some(g => Math.hypot(g.x - lap.world.camera.position.x, g.z - lap.world.camera.position.z) < 16); k++) T.step() }, // right beside a sign a tap opens it, and rightly so
+    wake() { T.past(); lap.run.turned = 0; /* no waiting here for the third of a second in which a tap belongs to the one that set you off */ for (let k = 0; k < 3 && !$('#hud').classList.contains('up'); k++) T.tap(innerWidth / 2, innerHeight - 6); for (let k = 0; k < 14; k++) T.step(.03); return $('#hud').classList.contains('up') },
     async free() { while (!window.lap || lap.busy) await nap(15) }, prompt: text => [...document.querySelectorAll('#prompts button')].find(b => b.textContent.includes(text) && seen(b)),
     /** Anything that sticks out of its box or off the side of the screen. */
     fits(where) {
@@ -105,7 +106,7 @@ async function wholeLap() {
       check(await run(t => T.seen(T.$('#page')) && T.$('#page h2').textContent.length > 0 && T.$('#page').textContent.length > 60, t), `the page of ${t.call} is empty`); await run(() => T.$('#book .close').click()); check(await run(() => lap.run.go && lap.run.mode === 'run'), `the run does not go on after reading ${t.call}`)
     }
     if (i === 4) await mapAndPhoto(); if (i === 9) await resume(); if (i === 14) await away()
-    if (i > 16 && !notes.includes('skipped')) { const to = await run(() => lap.stops.find(t => t.from > lap.run.s + 14)?.from); if (things[i + 1]?.s > to + 10) {
+    if (i > 16 && !notes.includes('skipped')) { const to = await run(() => T.past() ?? lap.stops.find(t => t.from > lap.run.s + 70)?.from); if (things[i + 1]?.s > to + 10) {
       // Skip pressed by mistake: there is a way back to where you were.
       await run(() => T.wake()); const was = await run(() => lap.run.s); await p.click('#skip'); await run(async () => { await T.nap(20); await T.free(); T.step(); T.step(); T.step(); T.step() }); const back = await run(async () => { const b = T.prompt('Back to where you were'); if (!b) return -1; b.click(); await T.nap(20); await T.free(); return lap.run.s }); check(Math.abs(back - was) < 3 && await run(() => lap.run.go), `no way back after a skip (${back}, was ${was})`)
       await run(() => T.wake()); await p.click('#skip'); await run(async () => { await T.nap(20); await T.free() }); check(await run(to => Math.abs(lap.run.s - to) < 60 && lap.run.go, to), 'skipping does not take you to the next place at a run'); notes.push('skipped') } }
