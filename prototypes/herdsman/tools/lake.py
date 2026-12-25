@@ -20,6 +20,17 @@ def local(a):
     return np.c_[(a[:, 0] - LON) * KX, -(a[:, 1] - LAT) * KZ]
 
 
+BORDER = 450
+
+
+def beside(points):
+    """Whether places are within BORDER metres of the trail. town.py draws a building if the middle of its bounding box is, and beyond.py if it is not."""
+    import zlib
+    from scipy.spatial import cKDTree
+    path = np.frombuffer(zlib.decompress(base64.b64decode(json.loads((DATA / 'lap.json').read_text())['path'])), '<i2').reshape(2, -1).T / 16
+    return cKDTree(path).query(np.asarray(points, float))[0] < BORDER
+
+
 def features(maps, name):
     for f in json.loads((maps / name).read_text())['features']:
         g = f['geometry']

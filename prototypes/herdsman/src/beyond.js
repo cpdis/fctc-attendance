@@ -1,38 +1,45 @@
-// The real surroundings of the lake out to 9 km, baked by tools/beyond.py and shared by every stretch: land heights, colours, trees, buildings and poles.
+// The real surroundings of the lake out to 9 km, baked by tools/beyond.py: land heights, colours, trees, buildings and poles. All in world metres.
 import * as THREE from 'three'
+import {unzlibSync} from 'fflate'
 import text from '../data/beyond.json'
-import {HALF, clamp, data, height, lerp, pixels, random, smooth} from './world.js'
+import {COLS, ROWS, T, X0, Z0, bytes, clamp, known as inside, lay, lerp, random, smooth} from './world.js'
 
 export const B = JSON.parse(text), tones = {}
+/** The middle of the lake. The blocks far things are drawn in lie round it: twelve slices from north, clockwise, each in three lengths. tools/beyond.py sorts by them. */
+export const MIDDLE = [-600, 450], SECTORS = 12, BANDS = [1750, 2600]
+export const block = (x, z) => { const dx = x - MIDDLE[0], dz = z - MIDDLE[1], r = Math.hypot(dx, dz); return Math.floor((Math.atan2(dx, -dz) / 6.283185307 + 1) % 1 * SECTORS) % SECTORS * 3 + (r > BANDS[1] ? 2 : r > BANDS[0] ? 1 : 0) }
 let ground, kind
-const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0))
-export const whole = b => b ? new Int16Array(bytes(b).buffer) : new Int16Array()
-/** Unpacked once, before the first stretch is laid out. */
-export async function unfold() {
-  if (ground) return
-  const red = p => Uint8Array.from({length: p.length / 4}, (_, i) => p[i * 4]), picture = async b => {
+async function red(base64) { // one number for each dot of a picture
+  const im = await createImageBitmap(new Blob([bytes(base64)], {type: 'image/png'}), {colorSpaceConversion: 'none', premultiplyAlpha: 'none'}), c = new OffscreenCanvas(im.width, im.height), g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(im, 0, 0)
+  const p = g.getImageData(0, 0, im.width, im.height).data, out = new Uint8Array(p.length / 4); for (let i = 0; i < out.length; i++) out[i] = p[i * 4]; return out
+}
+/** Unpacked once, before anything asks for a height out here. */
+export const unfold = () => unfold.done ??= (async () => {
+  const picture = async b => {
     const im = await createImageBitmap(new Blob([bytes(b)], {type: 'image/webp'}), {colorSpaceConversion: 'none', premultiplyAlpha: 'none'}), t = new THREE.Texture(im)
     t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t
   }
-  const [g, k, far, near] = await Promise.all([pixels(B.ground), pixels(B.kind), picture(B.far), picture(B.near)]); kind = red(k); Object.assign(tones, {far, near}); ground = red(g)
-}
-/** Where the middle of this stretch is, from the timber bridge. */
-export const middle = () => data.centre ?? [0, 0]
-/** The bit of a record that says it shows from this stretch. */
-export const mine = () => 1 << B.order.indexOf(data.name ?? 'woods')
-/** How far the round earth has dropped away, seen through air that bends light a little. */
-export const drop = (x, z) => (x * x + z * z) / 1.48e7
-const N = 300, STEP = B.r * 2 / N
-/** Metres above the lake for bare ground anywhere, in the metres of this stretch. It meets the map of the stretch at its edges. */
+  const [g, k, far, near] = await Promise.all([red(B.ground), red(B.kind), picture(B.far), picture(B.near)]); kind = k; Object.assign(tones, {far, near}); ground = g
+})()
+const FLAT = 1950 // metres from the middle of the lake. Nothing nearer has dropped, so that what stands there meets the near ground, which knows nothing of the round earth
+/** How far the round earth has dropped away at a place, seen through air that bends light a little. The same for everybody, wherever you stand. */
+export const drop = (x, z) => Math.max(0, (x - MIDDLE[0]) ** 2 + (z - MIDDLE[1]) ** 2 - FLAT * FLAT) / 1.48e7
+const N = 300, STEP = B.r * 2 / N, W = COLS * T, D = ROWS * T, EASE = 130
+/** Metres past the edge of the lake's own coarse map, or less than nothing on it. */
+export const outside = (x, z) => Math.max(X0 - x, x - X0 - W, Z0 - z, z - Z0 - D)
+/** Metres above the lake for bare ground anywhere, before the earth's curve: take drop(x, z) off it. On the lake's own map it is what `lay` says. */
 export function lie(x, z) {
-  const out = Math.max(Math.abs(x), Math.abs(z)); if (out < HALF - 1) return height(x, z)
-  const [cx, cz] = middle(), u = clamp((x + cx + B.r) / STEP - .5, 0, N - 1.001), v = clamp((z + cz + B.r) / STEP - .5, 0, N - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * N + i, y = lerp(lerp(ground[k], ground[k + 1], a), lerp(ground[k + N], ground[k + N + 1], a), b) * B.high
-  return out > HALF + 130 ? y : lerp(Math.max(.3, height(clamp(x, 1 - HALF, HALF - 1), clamp(z, 1 - HALF, HALF - 1))), y, smooth(HALF, HALF + 130, out))
+  const out = outside(x, z); if (out <= 0) return lay(x, z)
+  const u = clamp((x + B.r) / STEP - .5, 0, N - 1.001), v = clamp((z + B.r) / STEP - .5, 0, N - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * N + i, y = lerp(lerp(ground[k], ground[k + 1], a), lerp(ground[k + N], ground[k + N + 1], a), b) * B.high
+  return out > EASE ? y : lerp(lay(x, z), y, smooth(0, EASE, out))
 }
-/** What the finer map says: 0 land, 1 open water, 2 reeds. */
-export function known(x, z) { const [cx, cz] = middle(), [x0, z0, nx, nz] = B.lake, i = Math.floor((x + cx - x0) / 5), j = Math.floor((z + cz - z0) / 5); return i < 0 || j < 0 || i >= nx || j >= nz ? 0 : Math.round(kind[j * nx + i] / 100) }
-/** Goes through one list, handing over only what shows from this stretch. Places come first, and the last number carries the marks. */
-export function records(name, size, each) { const raw = whole(B[name]), [cx, cz] = middle(), bit = mine(); for (let i = 0; i < raw.length; i += size) if (raw[i + size - 1] & bit) each(raw[i] * .3 - cx, raw[i + 1] * .3 - cz, ...raw.subarray(i + 2, i + size)) }
+/** 0 land, 1 open water, 2 reeds, anywhere. */
+export function known(x, z) { if (outside(x, z) < 0) return inside(x, z); const [x0, z0, nx, nz] = B.lake, i = Math.floor((x - x0) / 5), j = Math.floor((z - z0) / 5); return i < 0 || j < 0 || i >= nx || j >= nz ? 0 : Math.round(kind[j * nx + i] / 100) }
+/** One list from the file, as columns. Places come first, in half metres. */
+export function columns(name) {
+  const [n, ...packed] = B[name], kinds = {trees: 'ssbbb', homes: 'ssuubbub', poles: 'ssb'}[name]
+  return packed.map((b, c) => { const u = unzlibSync(bytes(b)), a = new {s: Int16Array, u: Uint16Array, b: Uint8Array}[kinds[c]](u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength)); for (let i = 1; i < n; i++) a[i] += a[i - 1]; return a })
+}
 
 let sheet
 /** Eight tree shapes for the distance, made once from many small clumps of leaf. Red and green hold which way each spot faces, blue how open it is. */
