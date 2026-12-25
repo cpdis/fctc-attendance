@@ -18,7 +18,7 @@ self.onmessage = ({data: m}) => {
   // The same again the way the graphics chip wants it: four numbers to a cell, without the extra row and column.
   const four = (a, b, c, d) => { const o = new Uint8Array(T * T * 4), N = T + 1; for (let y = 0, k = 0; y < T; y++) for (let x = 0; x < T; x++, k += 4) { const q = y * N + x; o[k] = a[q]; o[k + 1] = b[q]; o[k + 2] = c[q]; o[k + 3] = d[q] } send.push(o.buffer); return o }
   const high = t.land.map(y => P.clamp(y / 16) * 255)
-  out.pictures = {place: four(t.dist, t.crown, t.wet, t.pool), land: four(t.high, t.low, t.sky, t.sky), sun: four(t.sun0, t.sun1, t.sun2, high), kind: four(t.lawn, t.bed, t.pave, t.cloth)}
+  out.pictures = {place: four(t.dist, t.crown, t.wet, t.pool), land: four(t.high, t.low, t.sky, t.sky), sun: four(t.sun0, t.sun1, t.sun2, high), kind: four(t.lawn, t.bed, t.pave, t.cloth), cover: out.cover}
   const sown = sow(t, list); out.sown = sown.what; send.push(...sown.send)
   self.postMessage(out, send)
 }

@@ -1,13 +1,15 @@
-// Everything small that grows or lies on the ground: grass, reeds, low shrubs, leafy cover, litter and fallen limbs.
+// Everything small that grows or lies on the ground: grass, reeds, low shrubs, leafy cover, litter and fallen limbs. Here is what they look like and
+// how they are drawn. Where they stand is worked out tile by tile in the worker: see src/sow.js.
 import * as THREE from 'three'
-import {BRIDGE, HALF, canopy, clamp, data, floor, grass, grows, height, lawn, lerp, mulch, noise, onDeck, pathDistance, paving, random, reeds, side, smooth, trail, wet} from './world.js'
-import {HUT, lakeSide} from './hide.js'
-import {CORNER, FINISH, OUT, PIXEL, U, material} from './light.js'
-import {barkMaterial, depthMaterial, geometry} from './forest.js'
+import {SIZE, T as TILE, X0, Z0, clamp, floor, lerp, random, smooth} from './place.js'
+import {CORNER, FINISH, HAND_OVER, NEAR, OUT, PIXEL, U, material} from './light.js'
 import {Mesh, tube} from './grow.js'
-import {STRIP, Swarm, cardMaterial, cardShape} from './turf.js'
+import {STRIP, Swarm, cardMaterial, cardShape, eye, here, many} from './turf.js'
 
-// Plants stand in fixed beds, sent to the graphics chip once. Each blade comes and goes with distance at its own moment, by growing.
+const geometry = m => { const g = new THREE.BufferGeometry(), a = (k, v, n) => g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); a('position', m.p, 3); a('normal', m.n, 3); a('uv', m.uv, 2); a('tone', m.a, 1); a('far', m.q, 3); if (m.r) a('rad', m.r, 1); g.setIndex(m.i); return g }
+/** The near land ends here, and with it all that grows on it: what stands tall sinks into the beds and the scrub of the far land before that. */
+const END = NEAR[1], SINK = [158, NEAR[1]]
+// Each blade comes and goes with distance at its own moment, by growing.
 const PLANT = /* glsl */`
 in vec4 iA,iB;in float tone;out vec3 vP,vN;out float vS,vT;
 void stand(vec3 p){float c=cos(iA.w),s=sin(iA.w);vP=vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c)+iA.xyz;vN=vec3(normal.x*c+normal.z*s,normal.y,-normal.x*s+normal.z*c);
@@ -51,34 +53,35 @@ const LONG = 'vec3 c=mix(vec3(.030,.052,.012),mix(vec3(.085,.155,.024),vec3(.190
 const REED = 'if(t>1.4)return vec3(.070,.040,.024);return mix(vec3(.05,.042,.034),reedTone(dry+(k-.5)*.55)*1.3,smoothstep(-.1,.8,t));'
 const LEAFY = 'return mix(vec3(.022,.050,.012),mix(vec3(.070,.145,.026),vec3(.135,.210,.050),k),smoothstep(.2,1.,t));'
 
-const litterMaterial = () => material({
+const litterMaterial = () => here(material({
   vertex: `${PLANT}void main(){float d=distance(iA.xz,cameraPosition.xz),k=clamp((13.-iB.y*6.-d)/3.,0.,1.);stand(position*iB.x*k);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`, side: THREE.DoubleSide,
   fragment: `in vec3 vP,vN;in float vS,vT;void main(){if(vP.y<clipY)discard;vec3 alb=vT<.35?mix(vec3(.20,.115,.07),vec3(.33,.21,.14),vT*2.8):vT<.8?mix(vec3(.30,.25,.19),vec3(.52,.45,.36),vT):vec3(.17,.18,.09);vec3 col=shade(alb,normalize(vN+vec3(sin(vT*40.),0.,cos(vT*31.))*.35),vP,.9,.1,.25);${OUT}}`
-})
+}))
 // Reed beds far off are pictures on crossed cards. They are in place before the real blades in front of them shrink away.
-const bedMaterial = map => material({
+const bedMaterial = map => here(material({
   lit: true, uniforms: {map: {value: map}}, side: THREE.DoubleSide, alphaToCoverage: true,
   vertex: `${PLANT}out vec2 vUv;out vec3 vL;out vec4 vH;out float vD;void main(){float d=distance(iA.xz,cameraPosition.xz),k=reflecting>.5?1.:smoothstep(12.,18.,d),keep=45./max(45.,d),rank=fract(iB.y*7.77);
     // Farther off fewer stand, each of them wider.
-    k*=reflecting>.5?1.:smoothstep(rank,rank+.12,keep*1.12);float w=reflecting>.5?1.5:min(1.9,inversesqrt(keep));if(k<=.002){gl_Position=vec4(2.,2.,2.,1.);return;}
+    k*=reflecting>.5?1.:smoothstep(rank,rank+.12,keep*1.12);k*=smoothstep(${SINK[1]}.,${SINK[0]}.,d);float w=reflecting>.5?1.5:min(1.9,inversesqrt(keep));if(k<=.002){gl_Position=vec4(2.,2.,2.,1.);return;}
     stand(position*iB.x*vec3(w,k*(.82+.36*fract(iB.y*3.3)),w));vUv=uv;vD=iB.z;vec3 n=normalize(vN);vec3 v=normalize(cameraPosition-vP);vL=lightOn(n,v,skyShare(vP,n,vS,.75),vS,sunlight1(vP)*standing(v,vS*.9),.75)+lamps(vP,n,.4)*vS;vH=hazeAt(vP);gl_Position=k<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-  fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vD;uniform sampler2D map;void main(){if(vP.y<clipY)discard;vec4 t=texture(map,vUv);float a=clamp((t.a-.40)/max(fwidth(t.a),.12)+.5,0.,1.);if(a<.12)discard;
+  fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vD;uniform sampler2D map;void main(){if(vP.y<clipY)discard;float e=abs(vUv.x*4.-3.),up=(2.-vUv.y*2.)/(1.-.5*e*e*e);if(up>1.)discard; // lower toward both ends, so that a clump on its own is no box
+    vec4 t=texture(map,vec2(vUv.x,1.-up*.5));float a=clamp((t.a-.40)/max(fwidth(t.a),.12)+.5,0.,1.);if(a<.12)discard;
     vec3 alb=mix(vec3(dot(t.rgb,vec3(.3,.5,.2))),t.rgb,.3)*4.2*reedTone(vD+(vT-.5)*.35);outColor=vec4(film(mix(alb*vL,vH.rgb,vH.a)),a);}`
-})
+}))
 /** Low shrubs of the shore: saltbush, silver or green (iB.z). */
-const shrubMaterial = map => material({
+const shrubMaterial = map => here(material({
   lit: true, uniforms: {map: {value: map}}, side: THREE.DoubleSide, alphaToCoverage: true,
-  vertex: `${PLANT}out vec2 vUv;out vec3 vL;out vec4 vH;out float vD;in vec3 mid;in float rank;void main(){float d=distance(iA.xz,cameraPosition.xz),keep=1./(1.+max(0.,d-12.)*.086),k=smoothstep(rank,rank+.1,keep*1.1);stand(mid*iB.x*vec3(1.,.8+.4*fract(iB.y*5.1),1.));vec3 lit=vP;
+  vertex: `${PLANT}out vec2 vUv;out vec3 vL;out vec4 vH;out float vD;in vec3 mid;in float rank;void main(){float d=distance(iA.xz,cameraPosition.xz),keep=1./(1.+max(0.,d-12.)*.086),k=smoothstep(rank,rank+.1,keep*1.1)*smoothstep(${SINK[1]}.,${SINK[0]}.,d);stand(mid*iB.x*vec3(1.,.8+.4*fract(iB.y*5.1),1.));vec3 lit=vP;
     stand((mid+(position-mid)*k*min(1.8,inversesqrt(keep)))*iB.x*vec3(1.,.8+.4*fract(iB.y*5.1),1.));vUv=uv;vD=iB.z;lit=mix(vP,lit,smoothstep(7.,12.,d));vec3 n=normalize(vN);vL=lightOn(n,normalize(cameraPosition-vP),skyShare(vP,n,vS,.3),vS,sunlight1(lit)*smoothstep(.1,.8,vS),.3)+lamps(vP,n,.3)*vS;vH=hazeAt(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
   fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vD;uniform sampler2D map;void main(){if(vP.y<clipY)discard;vec4 t=texture(map,vUv);float a=clamp((t.a-.45)/max(fwidth(t.a),.14)+.5,0.,1.);if(a<.12)discard;
     float l=dot(t.rgb,vec3(.3,.6,.1));vec3 alb=l*mix(mix(vec3(.62,.86,.34),vec3(1.05,1.16,.52),vT),mix(vec3(1.35,1.48,1.22),vec3(1.95,2.0,1.72),vT),vD);outColor=vec4(film(mix(alb*vL,vH.rgb,vH.a)),a);}`
-})
-/** `fine` cuts each spray close to its outline, which is worth its corners only near by. `part` keeps the first of the sprays, in the order they stay. */
-function shrubShape({cut, solid}, fine = true, part = 1) {
+}))
+/** `fine` cuts each spray close to its outline, which is worth its corners only near by. `part` keeps the first of the sprays, in the order they stay. `plain` has simpler lumps behind the sprays. */
+function shrubShape({cut, solid}, fine = true, part = 1, plain = false) {
   const m = new Mesh(), R = random(8), rank = [], sprays = [], lumps = [[0, .34, 0, .40], [.34, .26, .12, .30], [-.30, .28, .20, .31], [.05, .24, -.36, .30], [-.26, .22, -.24, .27]], [u0, v0, w] = solid, unit = v => { const l = Math.hypot(...v) || 1; return v.map(a => a / l) }
   const rows = fine ? cut[0] : [{v: cut[0][0].v, a: Math.min(...cut[0].map(q => q.a)), b: Math.max(...cut[0].map(q => q.b))}, {v: cut[0].at(-1).v, a: .15, b: Math.max(...cut[0].map(q => q.b))}]
   for (const [x, y, z, r] of lumps) {
-    const at = [], n = 4, k = 6; for (let j = 0; j <= n; j++) for (let i = 0; i <= k; i++) { const e = Math.PI * (j / n - .5), a = i / k * 6.283, d = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)]; at.push(m.vertex([x + d[0] * r * .62, Math.max(-.05, y + d[1] * r * .62), z + d[2] * r * .62], unit([d[0], d[1] + .3, d[2]]), u0 + i / k * w, v0 + j / n * w, lerp(.12, .45, j / n))); rank.push(-1) }
+    const at = [], n = plain ? 2 : 4, k = plain ? 4 : 6; for (let j = 0; j <= n; j++) for (let i = 0; i <= k; i++) { const e = Math.PI * (j / n - .5), a = i / k * 6.283, d = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)]; at.push(m.vertex([x + d[0] * r * .62, Math.max(-.05, y + d[1] * r * .62), z + d[2] * r * .62], unit([d[0], d[1] + .3, d[2]]), u0 + i / k * w, v0 + j / n * w, lerp(.12, .45, j / n))); rank.push(-1) }
     for (let j = 0; j < n; j++) for (let i = 0; i < k; i++) m.quad(at[j * (k + 1) + i], at[j * (k + 1) + i + 1], at[(j + 1) * (k + 1) + i + 1], at[(j + 1) * (k + 1) + i])
     for (let i = 0; i < 27; i++) {
       const e = Math.asin(R() * 1.25 - .25), a = R() * 6.283, d = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)], g = unit([d[0] + R() - .5, d[1] + .5, d[2] + R() - .5]), s = unit([g[2], 0, -g[0]].map((v, i) => v + (R() - .5) * .5)), c = [x + d[0] * r * .74, Math.max(.05, y + d[1] * r * .74), z + d[2] * r * .74], h = .25 + R() * .11
@@ -104,10 +107,10 @@ function stick() {
   const m = new Mesh(); m.r = []; const pts = [[-.20, .006, 0], [-.07, .011, .014], [.06, .009, -.006], [.21, .016, .012]].map((p, i, a) => { const q = a[Math.min(3, i + 1)], o = a[Math.max(0, i - 1)], l = Math.hypot(q[0] - o[0], q[2] - o[2]); return {p, d: [(q[0] - o[0]) / l, 0, (q[2] - o[2]) / l], r: [.0075, .0070, .0058, .0030][i], r0: .0075} })
   tube(m, pts, 4, .1, 0); tube(m, [{p: pts[2].p, d: [.7, .1, .7], r: .0045, r0: .0045}, {p: [.13, .022, .075], d: [.7, .1, .7], r: .002, r0: .0045}], 3, .1, 1); return geometry(m)
 }
-const stickMaterial = () => material({
+const stickMaterial = () => here(material({
   vertex: `${PLANT}void main(){float d=distance(iA.xz,cameraPosition.xz),k=clamp((30.-iB.y*20.-d)/4.,0.,1.);stand(position*vec3(1.,1.5,1.5)*iB.x*k);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
   fragment: `in vec3 vP,vN;in float vS,vT;void main(){if(vP.y<clipY)discard;vec3 alb=mix(vec3(.13,.095,.065),vec3(.36,.32,.27),vT*vT)*(.8+.4*sin(vP.x*90.+vP.z*70.)*.5);vec3 col=shade(alb,normalize(vN),vP,.8,.05,.1);${OUT}}`
-})
+}))
 /** A limb that came down some winters ago: bare, grey, a fork or two. */
 function deadLimb(seed) {
   const R = random(seed * 311 + 7), m = new Mesh(); m.r = []; const grow = (p, a, len, r0, level) => {
@@ -118,7 +121,7 @@ function deadLimb(seed) {
   grow([-1.1, .06, 0], 0, 1.9 + R() * 1.1, .042 + R() * .03, 0); return geometry(m)
 }
 
-/** Everything of one sort in one square of ground. */
+/** Plants that stay where they are put, for places built by hand: points of [x, y, z, turn, size, own number, tone], in one mesh for each square of ground. */
 export class Beds {
   constructor(geo, mat, points, scene, reach, tall, layer, BED = 16) {
     this.reach = reach; this.list = []; this.cut = geo.userData.blades && mat.userData.b ? {...geo.userData, ...mat.userData, index: geo.index.count} : null; const sort = new Map()
@@ -137,76 +140,90 @@ export class Beds {
     }
   }
 }
-export class Scatter {
-  constructor(tex, scene, mirror, shade) {
-    const R = random(21), pts = this.pts = {lawn: [], rough: [], long: [], tuft: [], leaf: [], reed: [], shrub: [], cover: [], limb: [], stick: []}, open = data.turf ?? 1, limbs = data.limbs ?? (open ? .2 : 0)
-    // How far each square of ground is from anywhere a runner can be.
-    const Q = 4, K = HALF * 2 / Q, off = new Float32Array(K * K).fill(999), along = new Float32Array(K * K); const ways = side ? [trail, side] : [trail]; for (const way of ways) for (let s = 0; s <= way.length; s += 3) { const [x, z] = way.at(s), h = way.heading(s), i0 = Math.floor((x + HALF) / Q), j0 = Math.floor((z + HALF) / Q); for (let j = Math.max(0, j0 - 24); j <= Math.min(K - 1, j0 + 24); j++) for (let i = Math.max(0, i0 - 24); i <= Math.min(K - 1, i0 + 24); i++) { const d = Math.hypot((i + .5) * Q - HALF - x, (j + .5) * Q - HALF - z), k = j * K + i; if (d < off[k]) { off[k] = d; along[k] = h } } }
-    const away = (x, z) => off[clamp(Math.floor((z + HALF) / Q), 0, K - 1) * K + clamp(Math.floor((x + HALF) / Q), 0, K - 1)], near = (reach, each) => { for (let j = 0; j < K; j++) for (let i = 0; i < K; i++) if (off[j * K + i] < reach) each(i * Q - HALF, j * Q - HALF, off[j * K + i]) }
-    const some = (x0, z0, n, f) => { for (let k = Math.floor(n + R()); k > 0; k--) { const x = x0 + R() * Q, z = z0 + R() * Q; if (Math.abs(x) < HALF - 1 && Math.abs(z) < HALF - 1) f(x, z) } }
-    // Grass stands on edge as cards that mostly face along the path, the way a runner looks. Each is sheared to lie along the slope it stands on.
-    const facing = (x, z) => -along[clamp(Math.floor((z + HALF) / Q), 0, K - 1) * K + clamp(Math.floor((x + HALF) / Q), 0, K - 1)] + (R() < .2 ? R() * 6.283 : (R() - .5) * 1.7 + (R() < .5 ? 0 : Math.PI))
-    const card = (list, x, z, size, dry = 0) => { const a = facing(x, z), c = Math.cos(a) * .3, s = Math.sin(a) * .3; list.push([x, height(x, z) - .012 - size * .03, z, a, size, R(), dry, (height(x + c, z - s) - height(x - c, z + s)) / .6]) }
-    near(24, (x0, z0, d) => some(x0, z0, Q * Q * (d < 9 ? 7 : 3), (x, z) => { if (lawn(x, z) < .5 || paving(x, z) < .05 || pathDistance(x, z) < 1.12 + R() * .35 || wet(x, z) < .05 || onDeck(x, z)) return; card(pts.lawn, x, z, .62 + R() * .5) }))
-    near(26, (x0, z0, d) => some(x0, z0, Q * Q * (d < 9 ? 10 : 4.5), (x, z) => {
-      const p = pathDistance(x, z), g = grass(x, z); if (g < .30 + R() * .45 || lawn(x, z) > .5 || grows.long(x, z) > .62 || p < 1.05 + R() * .5 || paving(x, z) < .02 || wet(x, z) < .05 || this.covered(x, z) || onDeck(x, z) || paving(x, z) < 0) return
-      if (data.bare && height(x, z) > 1.5) return // the mound has dry grass of its own
-      // Where many feet pass it stays short. In the woods it stands in clumps with litter between.
-      const tuft = noise(x * .8, z * .8); if (!open && R() > smooth(.25, .6, tuft)) return; card(pts.rough, x, z, (.32 + .75 * tuft) * lerp(.55, 1, smooth(1.2, 3, p)) * (open ? .85 : 1.05))
-    }))
-    near(46, (x0, z0, d) => some(x0, z0, Q * Q * (d < 10 ? 5 : d < 20 ? 3.6 : 2.4), (x, z) => {
-      const t = grows.long(x, z); if (t < .24 + R() * .4 || onDeck(x, z, .2) || pathDistance(x, z) < 1.40) return
-      const dry = clamp((data.gold ?? 0) * (.35 + noise(x * .06 + 3, z * .06)) * smooth(0, 2.5, wet(x, z)) + (R() - .5) * .3 + .08), size = (.30 + .70 * t) * (.70 + .55 * noise(x * .3, z * .3)) * (d < 10 ? 1 : 1.15); card(pts.long, x, z, size, dry); if (d < 17 && R() < .5) pts.tuft.push([x, height(x, z) - .03, z, R() * 6.283, size, R(), dry])
-    }))
-    for (let i = 0; i < 26000; i++) { const s = R() * trail.length, o = (R() + R() + R() - 1.5) * 9, h = trail.heading(s), [x0, z0] = trail.at(s), x = x0 + o * Math.cos(h), z = z0 + o * Math.sin(h); if (R() < noise(x * .7, z * .7) * (Math.abs(o) < 1 ? .5 : 1.2) * (open ? smooth(1, 4, canopy(x, z)) + .04 : 1) && wet(x, z) > .1) pts.leaf.push([x, floor(x, z) + (onDeck(x, z) ? .012 : .006), z, R() * 6.283, .7 + R() * .8, R()]) }
-    // A mulched bed is all bark, dead leaves and dropped sticks, thickest in drifts.
-    near(26, (x0, z0, d) => { if (!mulch(x0 + 2, z0 + 2) && !mulch(x0, z0) && !mulch(x0 + 4, z0 + 4) && !mulch(x0 + 4, z0) && !mulch(x0, z0 + 4)) return
-      some(x0, z0, Q * Q * (d < 9 ? 26 : 8), (x, z) => { if (mulch(x, z) && R() < .35 + noise(x * .7, z * .7)) pts.leaf.push([x, height(x, z) + .004 + R() * .012, z, R() * 6.283, .5 + R() * 1.1, R() * .8]) })
-      some(x0, z0, Q * Q * (d < 9 ? 5.5 : 3), (x, z) => { if (mulch(x, z) && R() < .25 + noise(x * .5 + 7, z * .5)) pts.stick.push([x, height(x, z) + .006, z, R() * 6.283, .35 + R() * R() * 1.5, R()]) })
-      some(x0, z0, Q * Q * .03, (x, z) => { if (mulch(x, z)) pts.limb.push([x, height(x, z) - .01, z, R() * 6.283, .28 + R() * .3, R(), Math.floor(R() * 3)]) }) })
-    // Gum leaves gather along the edges of the deck.
-    if (BRIDGE) for (let i = 0; i < 900; i++) { const x = lerp(BRIDGE.x1, BRIDGE.x0, R()), e = Math.pow(R(), 2.2), z = BRIDGE.z + (R() < .55 ? 1 : -1) * (BRIDGE.width / 2 - .06 - e * 1.2); pts.leaf.push([x, .752, z, R() * 6.283, .7 + R() * .7, R()]) }
-    const tone = (x, z) => noise(x * .045 + 11, z * .045) * .7 + noise(x * .19, z * .19) * .3 // patches of green among the dead stems
-    const hut = side?.kind === 'hide' ? lakeSide() : null, indoors = (x, z) => { if (!hut) return false; const dx = x - hut.x, dz = z - hut.z, a = dx * Math.cos(hut.dir) + dz * Math.sin(hut.dir), b = dx * Math.sin(hut.dir) - dz * Math.cos(hut.dir); return a > HUT.left - .5 && a < HUT.right + .5 && b > HUT.back - .5 && b < HUT.front + .7 }
-    const reed = (x, z, size) => indoors(x, z) || pts.reed.push([x, Math.max(-.3, height(x, z)) - .05, z, R() * 6.283, size, R(), tone(x, z)])
-    // Reeds stand singly along any wet edge, and thick where the map has beds: first a wall of them, then only enough to break the top of the solid bed behind.
-    if (data.edge) for (let i = 0; i < 60000 * data.edge; i++) { const x = (R() - .5) * 2 * HALF * .99, z = (R() - .5) * 2 * HALF * .99, w = wet(x, z); if (w > 1.3 || w < -1.7 - 2.5 * noise(x * .08, z * .08)) continue; const p = pathDistance(x, z), c = canopy(x, z); if (p < 2.4 || c > 5 && R() < .86 || noise(x * .09 + 4, z * .09) < .33) continue; reed(x, z, .75 + R() * .6) }
-    for (let j = 0; j < K; j++) for (let i = 0; i < K; i++) { const x0 = i * Q - HALF, z0 = j * Q - HALF, b = reeds(x0 + 2, z0 + 2), d = off[j * K + i]; if (b < -3) continue; some(x0, z0, Q * Q * (b < 6 ? d < 28 ? 2.6 : lerp(1.0, .22, smooth(28, 110, d)) : b < 26 ? lerp(.24, .05, smooth(20, 110, d)) : .022), (x, z) => { const e = reeds(x, z); if (e > .1 && pathDistance(x, z) > 2) reed(x, z, (.80 + R() * .36) * smooth(-1, 2.2, e) * lerp(1, 1.18, smooth(28, 110, d)) + .05) }) }
-    near(60, (x0, z0) => some(x0, z0, Q * Q * .55, (x, z) => { const s = grows.shrub(x, z); if (R() > s || pathDistance(x, z) < 1.9 || wet(x, z) < 0 || onDeck(x, z, 1)) return; pts.shrub.push([x, height(x, z) - .04, z, R() * 6.283, .7 + R() * .75, R(), noise(x * .12 + 40, z * .12) > .52 ? .75 + R() * .25 : R() * .2]) }))
-    near(34, (x0, z0) => { if (grows.shrub(x0 + 2, z0 + 2) > .7) some(x0, z0, Q * Q * .55, (x, z) => { if (grows.shrub(x, z) < .6 || pathDistance(x, z) < 1.75 || wet(x, z) < 0 || onDeck(x, z, 1)) return; pts.shrub.push([x, height(x, z) - .04, z, R() * 6.283, .55 + R() * .6, R(), noise(x * .12 + 40, z * .12) > .52 ? .75 + R() * .25 : R() * .2]) }) }) // thick bush closes over the ground
-    near(20, (x0, z0) => some(x0, z0, Q * Q * 9, (x, z) => { if (grows.cover(x, z) < .25 + R() * .6 || pathDistance(x, z) < 1.35 || wet(x, z) < .1 || this.covered(x, z) || onDeck(x, z)) return; pts.cover.push([x, height(x, z) - .01, z, R() * 6.283, .8 + R() * .8, noise(x * .2, z * .2) * .6 + R() * .4]) }))
-    if (limbs) near(26, (x0, z0) => some(x0, z0, Q * Q * .035 * limbs, (x, z) => { if (canopy(x, z) < 3 || pathDistance(x, z) < 2.6 || wet(x, z) < -.2 || lawn(x, z) > .4 || onDeck(x, z, 2)) return; pts.limb.push([x, Math.max(0, height(x, z)) - .01, z, R() * 6.283, .6 + R() * .9, R(), Math.floor(R() * 3)]) }))
-    const m = new Mesh(); { const L = .058, W = .0075, n = [0, 1, 0], a = m.vertex([-L, 0, 0], n, 0, 0), b = m.vertex([-L * .2, .006, W], n, 0, 0), c = m.vertex([-L * .1, .003, -W], n, 0, 0), d = m.vertex([L * .5, .012, W * 1.6], n, 0, 0), e = m.vertex([L * .5, .008, -W * .1], n, 0, 0), f = m.vertex([L, .004, W * 2.6], n, 0, 0); m.i.push(a, b, c, c, b, d, c, d, e, e, d, f) }
-    const cards = new Mesh(), Rr = random(4)
-    for (let k = 0; k < 3; k++) { const a = k * 1.05 + Rr(), c = Math.cos(a), s = Math.sin(a), w = 1.35, h = 2.2, n = [s * .3, .85, c * .3], e = .004; cards.quad(cards.vertex([-c * w, 0, s * w], n, .5 + e, 1 - e, .40), cards.vertex([c * w, 0, -s * w], n, 1 - e, 1 - e, .40), cards.vertex([c * w, h, -s * w], n, 1 - e, .5 + e, 1), cards.vertex([-c * w, h, s * w], n, .5 + e, .5 + e, 1)) }
-    const T = tex.strips, one = cardShape(), stand = (list, map, strip, o, layers = 0) => new Swarm(list, [{geo: one, mat: cardMaterial(map, strip, o), to: o.reach}], scene, {keep: d => 1.12 * Math.min(1, o.from / Math.max(o.from, d)) * smooth(o.reach, o.reach * .55, d), tall: 1})
-    const cut = (blades, from) => { const g = new THREE.BufferGeometry(); for (const k in from.attributes) g.setAttribute(k, from.attributes[k]); g.setIndex(from.index); g.setIndex(Array.from(from.index.array.slice(0, Math.ceil(from.index.count * blades)))); return g }
-    const tuft = clump(16, .80, .27, .0030, 50, .62, {steps: 3, droop: .26}), reeds_ = clump(26, 2.05, .42, .0070, 9, .12, {heads: 2}), reedLook = blades(REED, .0070, 18, 29, FATTEST.broad, true), leaves = leafy(), leafLook = blades(LEAFY, .026, 9, 19, FATTEST.broad, false, .2)
-    this.swarms = [
-      stand(pts.lawn, T.lawn, STRIP.lawn, {from: 5, reach: 25, wind: .10, wide: .42, lawn: 1, foot: .9}),
-      stand(pts.rough, T.rough, STRIP.rough, {from: 7, reach: 30, wind: .16, wide: .52, lawn: 0, foot: .8}),
-      stand(pts.long, T.long, STRIP.long, {from: 13, reach: 62, wind: .13, wide: 1.25, lawn: null, foot: .42, thru: .6, round: '(1.-e)*(1.05-.35*e)'}),
-      new Swarm(pts.tuft, [{geo: tuft, mat: blades(LONG, .0030, 7, 15, FATTEST.fine), to: 18}], scene, {tall: 1}),
-      new Swarm(pts.leaf, [{geo: geometry(m), mat: litterMaterial(), to: 13}], scene, {tall: .2}),
-      new Swarm(pts.stick, [{geo: stick(), mat: stickMaterial(), to: 30}], scene, {tall: .2}),
-      new Swarm(pts.cover, [{geo: leafy(true), mat: leafLook, to: 6}, {geo: leaves, mat: leafLook, to: thinned(.55, 9, 19, .026, .2)}, {geo: cut(.55, leaves), mat: leafLook, to: 21}], scene, {tall: .3}),
-      new Swarm(pts.reed, [{geo: reeds_, mat: reedLook, to: thinned(.7, 18, 29, .0070)}, {geo: cut(.7, reeds_), mat: reedLook, to: 32}], scene, {tall: 2.8})]
-    const bed = bedMaterial(tex.atlas), wall = geometry(cards), bush = shrubMaterial(tex.atlas), S = tex.atlas.userData
-    this.swarms.push(
-      new Swarm(pts.reed, [{geo: wall, mat: bed, to: 480}], scene, {square: 10, tall: 3, slack: 3, keep: d => 1.12 * 45 / Math.max(45, d)}),
-      new Swarm(pts.shrub, [{geo: shrubShape(S), mat: bush, to: 13}, {geo: shrubShape(S, false), mat: bush, to: 21}, {geo: shrubShape(S, false, .62), mat: bush, to: 36}, {geo: shrubShape(S, false, .36), mat: bush, to: 220}], scene, {square: 8, tall: 1.2, slack: 2}))
-    // The lake mirrors only what stands along its edge, and its ripples hide that fewer of them do.
-    const shore = (list, reach, part) => list.filter(p => p[5] * 7.77 % 1 < part && [[reach, 0], [-reach, 0], [0, reach], [0, -reach]].some(([a, b]) => wet(p[0] + a, p[2] + b) < -.3 && reeds(p[0] + a, p[2] + b) < .5))
-    this.beds = [new Beds(wall, bed, shore(pts.reed, 5, .5), scene, 480, 3.4, 0, 130), new Beds(shrubShape(S, false, .3), bush, shore(pts.shrub, 4, .8), scene, 160, 1.2, 0, 130)]
-    for (const b of this.beds) for (const {mesh} of b.list) mesh.layers.set(mirror)
-    if (pts.limb.length) { // fallen limbs use the bark of the trees, and throw shadows like them
-      const bark = barkMaterial(tex.paperbark, tex.bark_n, [1.15, 1.12, 1.05], .12), dark = depthMaterial()
-      for (let k = 0; k < 3; k++) { const own = pts.limb.filter(p => p[6] === k).map(p => [...p.slice(0, 6), 0]), g = deadLimb(k + 1); if (own.length) { this.beds.push(new Beds(g, bark, own, scene, 60, 1, mirror, 64)); if (shade) new Beds(g, dark, own, shade, 999, 1, 0, 999) } }
-    }
+/** Their wood is the bark of the trees, gone grey. */
+const limbMaterial = tex => here(material({
+  lit: true, uniforms: {map: {value: tex.paperbark}, nmap: {value: tex.bark_n}}, side: THREE.DoubleSide,
+  vertex: `${PLANT}in float rad;out vec2 vUv;${CORNER}void main(){float d=distance(iA.xz,cameraPosition.xz),k=smoothstep(58.,46.,d+iB.y*8.);stand((position+normal*max(0.,d*pix*.55/iB.x-rad))*iB.x*k);vUv=uv;corner(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+  fragment: `in vec3 vP,vN;in vec2 vUv;in float vS,vT;${PIXEL}uniform sampler2D map,nmap;void main(){if(vP.y<clipY)discard;vec2 q=vUv*vec2(1.,1.35);vec3 n=normalize(vN),t=normalize(cross(vec3(0.,1.,0.)+n.yzx*.01,n)),b=cross(n,t),m=texture(nmap,q).xyz*2.-1.,c=texture(map,q).rgb;n=normalize(n+(t*m.x+b*m.y)*.9);
+    c*=c;c*=.62+1.1*dot(c,vec3(.6,.9,.5));c=mix(vec3(dot(c,vec3(.3,.5,.2))),c,.12)*vec3(1.15,1.12,1.05)*(.74+.52*vT);c=mix(c*vec3(.42,.38,.33),c,smoothstep(-.05,.9,vP.y));
+    vec3 col=shadeFast(c,n,vP,min(vS,1.),sunlight4(vP,normalize(vN),vBase,1.),.05);col=mix(col,dot(col,vec3(.25,.6,.15))*vec3(1.05,1.,.92),.38);${FINISH}}`
+}))
+/** The inside of the reed beds: a solid block a little lower than the reeds that stand singly in front of it and stick out of its top. One square of 4 m is one instance, with a height for each corner. */
+const blockMaterial = () => material({
+  lit: true, uniforms: {eye},
+  vertex: `in vec4 iP;uniform vec3 eye;out vec3 vP,vN;${CORNER}void main(){vec2 o=iP.xy/128.,g=position.xz;o+=${SIZE}.*floor((eye.xz-o)/${SIZE}.+.5);vec2 a=vec2(floor(iP.z/256.),mod(iP.z,256.)),b=vec2(floor(iP.w/256.),mod(iP.w,256.)),h=(g.y<.5?a:b)/110.-.4;
+    vP=vec3(o.x+g.x*4.,g.x<.5?h.x:h.y,o.y+g.y*4.);vN=vec3((vnoise(vP.xz*.4)-.5)*.6,1.,(vnoise(vP.xz*.4+vec2(9.,0.))-.5)*.6);corner(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+  fragment: `in vec3 vP,vN;${PIXEL}${HAND_OVER}void main(){if(vP.y<clipY||handOver(vP)>.5)discard;vec2 p=vP.xz;float near=smoothstep(260.,40.,length(vP-cameraPosition));vec4 M=texture(tNoise,p*.013),N=texture(tNoise,p*.21);
+    float tuft=mix(.5,N.b*.6+N.r*.4,near);vec3 a=reedTone(M.a)*mix(.62,.30+.95*tuft,near)*mix(.25,1.,smoothstep(.5,1.25,vP.y));vec3 col=shadeFast(a,normalize(normalize(vN)+vec3(N.r-.5,0.,N.g-.5)*.8*near),vP,1.,vBase*standing(cameraPosition-vP,.85),.02);${FINISH}}`
+})
+const blockShape = () => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(8), 2)); g.setIndex([0, 2, 1, 1, 2, 3]); return g }
+/** A leaf or strip of bark on the ground. */
+function litter() {
+  const m = new Mesh(), L = .058, W = .0075, n = [0, 1, 0], a = m.vertex([-L, 0, 0], n, 0, 0), b = m.vertex([-L * .2, .006, W], n, 0, 0), c = m.vertex([-L * .1, .003, -W], n, 0, 0), d = m.vertex([L * .5, .012, W * 1.6], n, 0, 0), e = m.vertex([L * .5, .008, -W * .1], n, 0, 0), f = m.vertex([L, .004, W * 2.6], n, 0, 0); m.i.push(a, b, c, c, b, d, c, d, e, e, d, f); return geometry(m)
+}
+/** A stand of reeds on three crossed cards. */
+function wall() {
+  const m = new Mesh(), R = random(4); for (let k = 0; k < 3; k++) { const a = k * 1.05 + R(), c = Math.cos(a), s = Math.sin(a), w = 1.35, h = 2.2, n = [s * .3, .85, c * .3], e = .004; m.quad(m.vertex([-c * w, 0, s * w], n, .5 + e, 1 - e, .40), m.vertex([c * w, 0, -s * w], n, 1 - e, 1 - e, .40), m.vertex([c * w, h, -s * w], n, 1 - e, .5 + e, 1), m.vertex([-c * w, h, s * w], n, .5 + e, .5 + e, 1)) } return geometry(m)
+}
+/** What throws a shadow is drawn from the sun in plain white. It neither moves nor thins out. */
+const darkMaterial = map => here(new THREE.RawShaderMaterial({
+  glslVersion: THREE.GLSL3, uniforms: {map: {value: map ?? null}}, side: THREE.DoubleSide,
+  vertexShader: `precision highp float;uniform mat4 viewMatrix,projectionMatrix;in vec3 position;in vec2 uv;out vec2 vUv;in vec4 iA,iB;
+  void main(){float c=cos(iA.w),s=sin(iA.w);vec3 p=position*iB.x;vUv=uv;gl_Position=projectionMatrix*viewMatrix*vec4(vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c)+iA.xyz,1.);}`,
+  fragmentShader: `precision highp float;in vec2 vUv;out vec4 o;uniform sampler2D map;void main(){${map ? 'if(texture(map,vUv).a<.5)discard;' : ''}o=vec4(1.);}`
+}))
+/** Kinds that throw shadows, one mesh for each tile, in the scene that the shadows are drawn from. They go on standing there until their tile leaves. */
+class Casters {
+  constructor(kind, geo, mat, max, tall, scene) { Object.assign(this, {kind, geo, mat, max, tall, scene, free: [], out: new Map()}); for (let i = 0; i < 28; i++) this.free.push(this.make()) }
+  make() { const c = many(this.geo, this.mat, this.max); c.g.boundingSphere = new THREE.Sphere(); c.mesh.visible = false; this.scene.add(c.mesh); return c }
+  come(t) {
+    const own = t.sown?.[this.kind]; if (!own) return; const c = this.free.pop() ?? this.make(), n = Math.min(this.max, own.words.length / 3), q = own.squares; c.words.set(n * 3 < own.words.length ? own.words.subarray(0, n * 3) : own.words); c.n = n; c.sent(); this.out.set(t.n, c)
+    let [x0, y0, z0, x1, y1, z1] = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (let o = 0; o < q.length; o += 7) { const r = q[o + 6]; x0 = Math.min(x0, q[o + 2] - r); x1 = Math.max(x1, q[o + 2] + r); y0 = Math.min(y0, q[o + 3] - r); y1 = Math.max(y1, q[o + 3] + r); z0 = Math.min(z0, q[o + 4] - r); z1 = Math.max(z1, q[o + 4] + r) }
+    c.g.boundingSphere.center.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); c.g.boundingSphere.radius = Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + this.tall
   }
-  covered(x, z) { return BRIDGE && Math.abs(z - BRIDGE.z) < BRIDGE.width / 2 + .1 && x < BRIDGE.x0 + .3 && x > BRIDGE.x1 - .3 }
-  update(cam) {
-    const f = this.frustum ??= new THREE.Frustum(), m = this.m ??= new THREE.Matrix4(); f.setFromProjectionMatrix(m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const planes = [f.planes[0], f.planes[1], f.planes[5]]
-    for (const s of this.swarms) s.update(cam, planes); for (const b of this.beds) b.update(cam.position.x, cam.position.z)
+  go(t) { const c = this.out.get(t.n); if (!c) return; c.mesh.visible = false; this.out.delete(t.n); this.free.push(c) }
+}
+
+/** The part that draws all of it: see src/parts.js. Tiles bring what grows on them ready made, so only what is in view has to be copied to the graphics chip. */
+export async function plants({tex, scene, shade, mirror, step, W}) {
+  const began = performance.now(); eye.value.set(X0 + W.ground.ci * TILE, 2, Z0 + W.ground.cj * TILE)
+  const T = tex.strips, S = tex.atlas.userData, one = cardShape(), all = [], swarm = (kind, levels, o) => { const s = new Swarm(kind, levels, scene, o); all.push(s); return s }
+  const stand = (kind, map, strip, max, o) => swarm(kind, [{geo: one, mat: cardMaterial(map, strip, o), to: o.reach, max}], {keep: d => 1.12 * Math.min(1, o.from / Math.max(o.from, d)) * smooth(o.reach, o.reach * .55, d), tall: 1})
+  const cut = (blades, from) => { const g = new THREE.BufferGeometry(); for (const k in from.attributes) g.setAttribute(k, from.attributes[k]); g.setIndex(Array.from(from.index.array.slice(0, Math.ceil(from.index.count * blades)))); return g }
+  stand('lawn', T.lawn, STRIP.lawn, 6000, {from: 5, reach: 25, wind: .10, wide: .42, lawn: 1, foot: .9})
+  stand('rough', T.rough, STRIP.rough, 9000, {from: 7, reach: 30, wind: .16, wide: .52, lawn: 0, foot: .8})
+  stand('long', T.long, STRIP.long, 9000, {from: 13, reach: 62, wind: .13, wide: 1.25, lawn: null, foot: .42, thru: .6, round: '(1.-e)*(1.05-.35*e)'})
+  await step()
+  const tuft = clump(16, .80, .27, .0030, 50, .62, {steps: 3, droop: .26}), reeds = clump(26, 2.05, .42, .0070, 9, .12, {heads: 2}), reedLook = here(blades(REED, .0070, 18, 29, FATTEST.broad, true)), leaves = leafy(), leafLook = here(blades(LEAFY, .026, 9, 19, FATTEST.broad, false, .2))
+  swarm('tuft', [{geo: tuft, mat: here(blades(LONG, .0030, 7, 15, FATTEST.fine)), to: 18, max: 2400}])
+  swarm('leaf', [{geo: litter(), mat: litterMaterial(), to: 13, max: 8000}], {tall: .2})
+  swarm('stick', [{geo: stick(), mat: stickMaterial(), to: 30, max: 3000}], {tall: .2})
+  swarm('cover', [{geo: leafy(true), mat: leafLook, to: 4.5, max: 1600}, {geo: leaves, mat: leafLook, to: thinned(.55, 9, 19, .026, .2), max: 3000}, {geo: cut(.55, leaves), mat: leafLook, to: 21, max: 3000}], {tall: .3})
+  swarm('reed', [{geo: reeds, mat: reedLook, to: thinned(.7, 18, 29, .0070), max: 1600}, {geo: cut(.7, reeds), mat: reedLook, to: 32, max: 2400}], {tall: 2.8})
+  await step()
+  const bed = bedMaterial(tex.atlas), cards = wall(), bush = shrubMaterial(tex.atlas), thin = shrubShape(S, false, .20, true)
+  swarm('reed', [{geo: cards, mat: bed, to: END, max: 12000}], {tall: 3, slack: 3, keep: d => 1.12 * 45 / Math.max(45, d)})
+  swarm('shrub', [{geo: shrubShape(S), mat: bush, to: 11, max: 420}, {geo: shrubShape(S, false), mat: bush, to: 21, max: 700}, {geo: shrubShape(S, false, .62, true), mat: bush, to: 36, max: 900}, {geo: shrubShape(S, false, .36, true), mat: bush, to: 66, max: 1400}, {geo: thin, mat: bush, to: END, max: 5000}], {tall: 1.2, slack: 2})
+  swarm('block', [{geo: blockShape(), mat: blockMaterial(), to: END + 2, max: 7000}], {tall: 4, slack: 3, mirror})
+  // The lake mirrors only what stands along its edge, and its ripples hide that fewer of them do.
+  swarm('reedMirror', [{geo: cards, mat: bed, to: END, max: 5000}], {tall: 3, slack: 3, mirror, only: true})
+  swarm('shrubMirror', [{geo: shrubShape(S, false, .3, true), mat: bush, to: 160, max: 1200}], {tall: 1.2, slack: 3, mirror, only: true})
+  const wood = limbMaterial(tex), dark = darkMaterial(), casters = [new Casters('reedShade', clump(5, 2.0, .42, .040, 9, .12, {steps: 2}), dark, 300, 2.8, shade), new Casters('shrubShade', shrubShape(S, false, .08, true), darkMaterial(tex.atlas), 120, 1.2, shade)]
+  for (let k = 0; k < 3; k++) { const g = deadLimb(k + 1); swarm('limb' + k, [{geo: g, mat: wood, to: 60, max: 320}], {tall: 1, slack: 2, mirror}); casters.push(new Casters(`limb${k}Shade`, g, dark, 16, 1, shade)) }
+
+  const near = [], view = {x: 0, z: 0, yaw: 0, wide: 1, planes: new Float64Array(12), tiles: [], away: new Float32Array(256), n: 0}, frustum = new THREE.Frustum(), m = new THREE.Matrix4(); let fresh = true
+  return {
+    swarms: all, casters, made: performance.now() - began,
+    come(t) { if (!t.sown) return; for (const k in t.sown) { const o = t.sown[k]; o.words = new Uint32Array(o.a.buffer, o.a.byteOffset, o.a.length / 2) } near.push(t); for (const c of casters) c.come(t); fresh = true },
+    go(t) { const i = near.indexOf(t); if (i < 0) return; near[i] = near.at(-1); near.pop(); for (const c of casters) c.go(t) },
+    bring(x, z) { eye.value.set(x, floor(x, z) + 1.6, z); fresh = true }, // the shadows are drawn before the next update
+    update(camera) { eye.value.copy(camera.position) },
+    lists(camera) {
+      const {x, z} = camera.position, e = camera.matrixWorldInverse.elements; frustum.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+      for (let i = 0; i < 3; i++) { const p = frustum.planes[i === 2 ? 5 : i]; view.planes[i * 4] = p.normal.x; view.planes[i * 4 + 1] = p.normal.y; view.planes[i * 4 + 2] = p.normal.z; view.planes[i * 4 + 3] = p.constant }
+      view.x = x; view.z = z; view.yaw = Math.atan2(e[2], e[10]); view.wide = camera.projectionMatrix.elements[0]; view.n = 0
+      for (let i = 0; i < near.length; i++) { const t = near[i], dx = Math.max(t.x - x, 0, x - t.x - TILE), dz = Math.max(t.z - z, 0, z - t.z - TILE), d = Math.hypot(dx, dz); if (d < END + 6 && view.n < 256) { view.tiles[view.n] = t; view.away[view.n++] = d } }
+      for (const s of all) s.update(view, fresh); fresh = false
+    }
   }
 }
