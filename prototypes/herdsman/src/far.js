@@ -37,7 +37,7 @@ function land() {
     let x = GX + i * G, z = GZ + j * G; const w = share(x, z, 8, 1), r = share(x, z, 8, 2), kind = q[k] = w > 4 ? 1 : r > 4 ? 2 : 0
     // A corner that lies by a shore moves onto it, so that shores run as they do on the finer map instead of in steps of 16 m.
     if ((w || r) && w < 9 && r < 9) { const f = (x, z) => share(x, z, 5, w ? 1 : 2) / 9 - .5, s = f(x, z), gx = f(x + 8, z) - f(x - 8, z), gz = f(x, z + 8) - f(x, z - 8), l = Math.hypot(gx, gz); if (l > .15) { const m = Math.max(-7.5, Math.min(7.5, -s / (l * l) * 16)); x += gx / l * m * Math.min(1, l * 2); z += gz / l * m * Math.min(1, l * 2); shore[k] = w ? 2 : 1 } }
-    X[k] = x; Z[k] = z; Y[k] = shore[k] === 2 ? -.02 : shore[k] ? Math.max(lie(x, z), .2) : kind === 1 ? -.8 : kind === 2 ? top(x, z) : lie(x, z)
+    X[k] = x; Z[k] = z; Y[k] = shore[k] === 2 ? -.05 : shore[k] ? Math.max(lie(x, z), .3) : kind === 1 ? -.8 : kind === 2 ? top(x, z) : Math.max(lie(x, z), .3) // clear of the water, or the two would flicker
   }
   // Fewer, larger pieces where the land is flat and no shore runs, and more where it bends, joined without gaps (the method is known as RTIN). `need` is how badly each corner is wanted.
   const need = new Float32Array(n * n), way = Array.from({length: Math.ceil(trail.length / 60)}, (_, i) => trail.at(i * 60)), want = k => { const i = k % n, j = k / n | 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const m = k + b * n + a; if (i + a >= 0 && i + a < n && j + b >= 0 && j + b < n && q[m] !== q[k]) return true } return shore[k] > 0 }
@@ -65,7 +65,7 @@ function land() {
 const landMaterial = () => material({
   lit: true, uniforms: {tNear: {value: tones.near}, tWide: {value: tones.far}},
   // Where the near ground gives way speck by speck this land already lies whole behind it, a little lower, so that no speck looks through to nothing.
-  vertex: `in float bed;out vec3 vP,vN;out float vR;${CORNER}void main(){vP=position;float in_=smoothstep(${NEAR[1] + 6}.,${NEAR[0] - 8}.,distance(vP.xz,cameraPosition.xz));vP.y=max(vP.y-in_*(.3+bed*.8),min(vP.y,.04));vN=normal;vR=bed;corner(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+  vertex: `in float bed;out vec3 vP,vN;out float vR;${CORNER}void main(){vP=position;float in_=smoothstep(${NEAR[1] + 6}.,${NEAR[0] - 8}.,distance(vP.xz,cameraPosition.xz));vP.y=max(vP.y-in_*(.3+bed*.8),min(vP.y,.16));vN=normal;vR=bed;corner(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
   fragment: `in vec3 vP,vN;in float vR;uniform sampler2D tNear,tWide;${PIXEL}void main(){vec2 g=vP.xz;if(vP.y<clipY||distance(g,cameraPosition.xz)<${NEAR[0] - 10}.)discard;float l=length(vP-cameraPosition),near=smoothstep(420.,120.,l);vec4 M=texture(tNoise,g*.013),N=texture(tNoise,g*.21);
     vec2 q=(g-vec2(${B.lake[0]}.,${B.lake[1]}.))/vec2(${B.lake[2] * 5}.,${B.lake[3] * 5}.),e=min(q,1.-q);vec3 t=texture(tWide,(g+${B.r}.)/${B.r * 2}.).rgb;t=mix(t,texture(tNear,q).rgb,smoothstep(0.,.05,min(e.x,e.y)));t*=t*.5;
     // Up close the beds match the reeds that stand there. From above they look mauve-brown where the bulrush is dry and green where the sedge grows. Farther off the picture says how pale.
