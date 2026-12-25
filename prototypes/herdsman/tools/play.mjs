@@ -7,7 +7,7 @@
 //   node tools/play.mjs narrow             does every line and every panel fit a phone 320 dots wide?
 // With --blind it plays without drawing a thing, for a machine that is busy with something else.
 // The page is served with the ground beside it. The test turns the clock itself and hardly draws, because here pictures are slow to make: a lap of
-// nine minutes goes by in under one. Needs Playwright with Chromium. It is not in package.json because nothing else here uses it.
+// a quarter of an hour goes by in a minute or two. Needs Playwright with Chromium. It is not in package.json because nothing else here uses it.
 import {createRequire} from 'node:module'
 import {spawn} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
@@ -37,7 +37,7 @@ await context.addInitScript(() => {
       for (const name in world.stage) { const p = world.stage[name]; if (typeof p?.update !== 'function' || p.isObject3D) continue; t = performance.now(); p.update(world.camera, dt); note(name, performance.now() - t) }
     },
     /** Runs until something is true. */
-    async till(f, what, limit = 700) { for (let t = 0; !f(); ) { if (lap.busy) { await nap(15); continue } for (let i = 0; i < 40 && !f() && !lap.busy; i++, t += .05) { T.step(); if (lap.radio.asked) { T.asked = (T.asked ?? 0) + 1; $('#replies button').click() } } await nap(0); if (t > limit) throw new Error('waited too long for ' + what) } },
+    async till(f, what, limit = 1500) { for (let t = 0; !f(); ) { if (lap.busy) { await nap(15); continue } for (let i = 0; i < 40 && !f() && !lap.busy; i++, t += .05) { T.step(); if (lap.radio.asked) { T.asked = (T.asked ?? 0) + 1; $('#replies button').click() } } await nap(0); if (t > limit) throw new Error('waited too long for ' + what) } },
     /** Brings your wrist up, with a tap on the ground as anybody would, and waits until what lies round the watch can be pressed. */
     tap(x, y) { const c = $('#view'), o = {pointerId: 9, clientX: x, clientY: y, bubbles: true}; c.dispatchEvent(new PointerEvent('pointerdown', o)); c.dispatchEvent(new PointerEvent('pointerup', o)); T.step() },
     past() { for (let k = 0; k < 90 && lap.run.go && lap.boards.some(g => Math.hypot(g.x - lap.world.camera.position.x, g.z - lap.world.camera.position.z) < 16); k++) T.step() }, // right beside a sign a tap opens it, and rightly so
@@ -84,10 +84,16 @@ async function wholeLap() {
   if (!half || half === 'a') {
   // First without a stop, to see how long it takes and that everything that has a place is said there.
   await p.waitForFunction(() => T.$('#note b').textContent === 'Start'); check(await run(() => { T.step(); return T.$('#watch').getAttribute('aria-label').startsWith('Start') }), 'the watch does not say how to start'); await p.click('#watch'); check(await run(() => lap.run.go), 'a press on the watch does not start the lap')
+  // Start again, from the map: at the door, with nothing of the lap before.
+  await run(() => T.till(() => lap.run.s > 700, 'the first water')); await run(() => T.wake()); await p.click('#b-log'); check(await run(() => T.seen(T.$('#anew'))), 'the map has no way to start again'); await look('start again'); const before = await run(() => ({s: Math.floor(lap.run.s), passed: lap.trip.passed.length, said: lap.trip.said.length})); await p.click('#anew')
+  await run(async () => { await T.nap(20); await T.free(); T.step() }); const again = await run(() => ({s: lap.run.s, go: lap.run.go, left: lap.trip.passed.length + lap.trip.read.length, map: !T.$('#log').hidden, start: lap.START}))
+  check(again.s === again.start && !again.go && !again.left && !again.map, `starting again leaves you at ${JSON.stringify(again)}`); await run(() => T.till(() => T.prompt('Back to where you were'), 'a way back to the lap')); await look('door again')
+  await run(async () => { T.prompt('Back to where you were').click(); await T.nap(20); await T.free(); T.step() }); const back = await run(() => ({s: Math.floor(lap.run.s), passed: lap.trip.passed.length, said: lap.trip.said.length})); check(Math.abs(back.s - before.s) < 3 && back.passed === before.passed && back.said >= before.said, `the way back to the lap leads to ${JSON.stringify(back)}, not ${JSON.stringify(before)}`)
+  await run(() => T.wake()); await p.click('#b-log'); await p.click('#anew'); await run(async () => { await T.nap(20); await T.free(); T.step() }); notes.push('started again'); await p.waitForFunction(() => T.$('#note b').textContent === 'Start'); await p.click('#watch'); check(await run(() => lap.run.go), 'the second start does not go')
   await run(() => { T.clock = 0; T.told = []; T.ups = 0; T.bare = 0; let was = false; const tick = lap.sound.update; lap.sound.update = function (dt, ...a) { const up = T.$('#hud').classList.contains('up'); if (up && !was) T.ups++; was = up; if (!up && lap.radio.open === false) T.bare += dt; return tick.call(this, dt, ...a) }; const {said} = lap.trip; said.push = function (k) { T.told.push([k, lap.run.s]); return Array.prototype.push.call(this, k) } }); await run(() => T.till(() => lap.run.mode === 'finale' || lap.run.ended, 'the end of the lap'))
-  const whole = await run(() => { const c = lap.courses[lap.run.pace], heard = new Map(T.told); return {seconds: T.clock, minutes: lap.PACES[lap.run.pace].minutes, unsaid: c.beats.filter(b => !b.small && !heard.has(b.key)).map(b => b.key), far: Math.max(...c.beats.filter(b => heard.has(b.key) && !b.small).map(b => Math.abs(heard.get(b.key) - b.at))), passed: lap.trip.passed.length} })
+  const whole = await run(() => { const c = lap.courses[lap.run.pace], heard = new Map(T.told); return {seconds: T.clock, planned: c.seconds, unsaid: c.beats.filter(b => !b.small && !heard.has(b.key)).map(b => b.key), far: Math.max(...c.beats.filter(b => heard.has(b.key) && !b.small).map(b => Math.abs(heard.get(b.key) - b.at))), passed: lap.trip.passed.length} })
   const wrist = await run(() => ({ups: T.ups, bare: Math.round(T.bare / T.clock * 100)})); check(wrist.ups >= 6 && wrist.ups <= 9, `your wrist came up ${wrist.ups} times on a lap of eight kilometres`); notes.push(`nothing on the screen for ${wrist.bare}% of it, your wrist up ${wrist.ups} times`)
-  check(Math.abs(whole.seconds - whole.minutes * 60) < 35, `the lap takes ${Math.round(whole.seconds)} s instead of ${whole.minutes * 60}`); check(!whole.unsaid.length, `never said: ${whole.unsaid.join(', ')}`); check(whole.far < 60, `a line is said ${Math.round(whole.far)} m from its place`); check(whole.passed === plan, `${whole.passed} of ${plan} signs were passed`)
+  check(whole.seconds > whole.planned - 20 && whole.seconds < whole.planned + 90 /* it slows down for animals that are not in the plan too */, `the lap takes ${Math.round(whole.seconds)} s instead of ${Math.round(whole.planned)}`); check(!whole.unsaid.length, `never said: ${whole.unsaid.join(', ')}`); check(whole.far < 60, `a line is said ${Math.round(whole.far)} m from its place`); check(whole.passed === plan, `${whole.passed} of ${plan} signs were passed`)
   notes.push(`a lap in ${Math.floor(whole.seconds / 60)}:${String(Math.round(whole.seconds % 60)).padStart(2, '0')}`); await ending(true)
   if (half === 'a') return
   }

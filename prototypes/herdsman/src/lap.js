@@ -1,7 +1,8 @@
 // The lap as a whole: the named places on it, how far round and what time it is, who has which sign, what is said where, and where you left off.
 import {lap as text} from './files.js'
 import {BRIDGE, clamp, setLap, sides, trail} from './place.js'
-import {opening, talk} from './director.js'
+import {PACES, opening, talk} from './director.js'
+import sights from '../data/sights.json'
 
 const ABOUT = {
   door: {name: 'The warehouse', short: 'the warehouse'}, drain: {name: 'The drain', short: 'the drain'}, hill: {name: 'The dirt mound', short: 'the mound'},
@@ -15,9 +16,15 @@ export const stop = id => stops.find(s => s.id === id)
 export const stopAt = s => stops.findLast(t => s >= t.from - 1) ?? stops[0]
 /** Where you set off and where the lap ends, in metres from the door. */
 export const START = stops[0].from, END = Math.min(stops.at(-1).to, trail.length - 1)
-/** The time of morning. Away at half past five and a bit, 6:11 a kilometre, at the timber bridge by 6:12. */
-const AWAY = 332.5, EACH = 6.182, hour = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')} am`
-export const clock = metres => hour(AWAY + metres / 1000 * EACH), minutes = metres => AWAY + metres / 1000 * EACH, metresAt = minutes => (minutes - AWAY) / EACH * 1000
+/** The time of morning, told by how far the club was on 14 October: away at half past five and a bit, 6:11 a kilometre, at the timber bridge by 6:12. The sun goes by this. */
+const AWAY = 332.5, EACH = 6.182; export const hour = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')} am`
+export const minutes = metres => AWAY + metres / 1000 * EACH, clock = metres => hour(minutes(metres)), metresAt = minutes => (minutes - AWAY) / EACH * 1000
+/** Your own time at some place on the lap. `legs` says from which metre on you ran at which pace: [[0, 1], [2300, 2]]. */
+export const mine = (legs, metres) => legs.reduce((t, [from, pace], i) => t + Math.max(0, Math.min(metres, legs[i + 1]?.[0] ?? 1e9) - from) / 1000 * PACES[pace].each, AWAY)
+/** Another pace from here on. The time so far stays what it was. */
+export const shift = (legs, s, pace) => { const l = legs.filter(q => q[0] < Math.ceil(s)); return l.length ? l.at(-1)[1] === pace ? l : [...l, [Math.ceil(s), pace]] : [[0, pace]] }
+/** Where the sun stands when you are there: the narrator says it is up at one spot, so up it is there, whatever your pace, and from then on it goes by your own time. */
+const SUNUP = 1373; export const sunny = (legs, s) => metresAt(mine(legs, s)) + (SUNUP - metresAt(mine(legs, SUNUP))) * clamp(s / SUNUP)
 /** Metres of the lap in a list of stretches, those that lie over each other counted once. */
 export const covered = list => { let sum = 0, end = 0; for (const [a, b] of [...list].sort((p, q) => p[0] - q[0])) { sum += Math.max(0, b - Math.max(a, end)); end = Math.max(end, b) } return sum }
 export const km = metres => (metres / 1000).toFixed(2) + ' km'
@@ -47,17 +54,19 @@ export function seats(people, me, mate, teller) {
   return all.filter(q => q.person)
 }
 
+/** The animals that can be seen from the path, and from which metre to which: tools/sights.mjs. */
+const SHOWS = JSON.parse(sights).map(([id, from, to]) => ({id, from, to}))
 /**
- * What the director needs to know about this lap: every beat of talk with the place it wants, the signs, and what there is to see. A line that turns
+ * What the director needs to know about this lap: every beat of talk with the place it wants, and everything there is to tap. A line that turns
  * your head belongs to its spot more than one that could be said anywhere near, so it holds on harder. `told` is what has been said already.
  */
-export function outline({plan, me, mate, lines, nearSign, detour, sights = [], end = END, told = []}) {
+export function outline({plan, me, mate, lines, nearSign, detour, end = END, told = [], met = []}) {
   const beats = [], maybe = [], v = 6
   for (const t of stops) for (const l of lines[t.id] ?? []) if (l.ask || l.say?.length) beats.push({key: t.id + l.at, at: t.from + l.at, secs: talk(l), first: l.look != null ? talk(l) : opening(l), look: l.look != null, hold: l.look != null ? 14 : l.ask ? .6 : 1, line: l, rest: l.rest})
   for (const d of detours) { const say = detour[d.kind]?.(me); if (say?.length) { const secs = talk({say}); beats.push({key: 'to ' + d.kind, at: d.junction - 4 - secs * v, secs, first: secs, hold: 8, line: {say}}) } }
   for (const q of plan) { const say = nearSign(q.person, me, mate); if (!say?.length) continue; const secs = talk({say}), own = q.person === me || q.person === mate; (own ? beats : maybe).push({key: 'sign ' + q.person.name, at: q.s - (own ? Math.min(30, secs * v) : 23), secs, first: secs, hold: 5, line: {say}}) }
-  const seen = []; for (const s of [...sights].sort((a, b) => a - b)) if (s > START && s < end && s - (seen.at(-1) ?? -1e3) > 400) seen.push(s)
-  return {start: START, end, beats: beats.filter(b => !told.includes(b.key)), maybe: maybe.filter(b => !told.includes(b.key)), signs: plan.map(q => ({s: q.s, own: q.person === me || q.person === mate})), sights: seen, slow: [...SLOW, ...detours.map(d => [d.junction - 34, d.junction + 5])], bend: s => bends[Math.min(bends.length - 1, s | 0)]}
+  const things = [...plan.map(q => { const own = q.person === me || q.person === mate; return {id: 'sign ' + q.person.name, from: q.s - (own ? 28 : 21), to: q.s - (own ? 1 : 3)} }), ...detours.map(d => ({id: 'to ' + d.kind, from: d.junction - 26, to: d.junction + 3}))]
+  return {start: START, end, beats: beats.filter(b => !told.includes(b.key)), maybe: maybe.filter(b => !told.includes(b.key)), things, shows: SHOWS.filter(w => w.from > START + 60 && w.to < end - 30 && !met.includes(w.id)), slow: SLOW, bend: s => bends[Math.min(bends.length - 1, s | 0)]}
 }
 
 const KEY = 'lap-progress', store = {get(k) { try { return localStorage.getItem(k) } catch { return null } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch { /* private window */ } }}
@@ -68,7 +77,8 @@ const words = l => Array.isArray(l) ? [...new Set(l.filter(v => typeof v === 'st
 export function convert(p) {
   if (!p || typeof p !== 'object') return null; const t = p.stop !== undefined ? stop(p.stop) : null; if (p.stop !== undefined && !t) return null
   const s = (t ? t.lap : 0) + p.s; if (!Number.isFinite(s)) return null
-  return {who: p.who, s: clamp(s, START, END - 1), pace: [0, 1, 2].includes(p.pace) ? p.pace : 1, moving: p.moving > 0 && Number.isFinite(p.moving) ? p.moving : 0, book: p.book === true, animals: {}, ...Object.fromEntries(['seen', 'passed', 'read', 'said', 'been'].map(k => [k, words(p[k])])), ran: spans(p.ran), skipped: spans(p.skipped)}
+  const ok = k => [0, 1, 2].includes(k), pace = ok(p.pace) ? p.pace : 1, legs = (Array.isArray(p.legs) ? p.legs : []).filter(l => Array.isArray(l) && Number.isFinite(l[0]) && l[0] >= 0 && l[0] <= END && ok(l[1])).map(([a, b]) => [a, b]).sort((a, b) => a[0] - b[0]).slice(-500); if (legs[0]?.[0] !== 0) legs.unshift([0, legs[0]?.[1] ?? pace])
+  return {who: p.who, s: clamp(s, START, END - 1), pace, legs, moving: p.moving > 0 && Number.isFinite(p.moving) ? p.moving : 0, book: p.book === true, animals: {}, ...Object.fromEntries(['seen', 'passed', 'read', 'said', 'been'].map(k => [k, words(p[k])])), ran: spans(p.ran), skipped: spans(p.skipped)}
 }
 // Everybody has a place of their own. Laps from before that are under the bare word, whoever ran last, and still open.
 const box = name => `${KEY}:${name}`, read = k => { try { return JSON.parse(store.get(k)) } catch { return null } }, there = name => { const own = read(box(name)); if (own?.who === name) return own; const old = read(KEY); return old?.who === name ? old : null }

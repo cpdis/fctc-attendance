@@ -26,7 +26,7 @@ loaded.show = function (f, text) { var e = document.getElementById('load'); e.se
   </div>
   <div class="pick">
     <div class="ask"><h2 id="who">Who’s running?</h2><button id="guest" class="plain" aria-pressed="false" disabled>Not on the list</button></div>
-    <p class="how">The whole lap in about nine minutes, with a sign for every runner. Or go anywhere round the lake, at any pace.</p>
+    <p class="how">The whole lap in about a quarter of an hour, with a sign for every runner. Or go anywhere round the lake, at any pace.</p>
     <div id="names" role="radiogroup" aria-labelledby="who"><!-- names --></div>
     <div class="go"><button id="start" class="main" disabled>Pick a name</button><button id="over" class="plain" hidden>Start again</button><button id="roam" class="plain" disabled>Explore the lake</button></div>
   </div>
@@ -57,7 +57,7 @@ loaded.show = function (f, text) { var e = document.getElementById('load'); e.se
 </div>
 
 <aside id="book" hidden role="dialog" aria-modal="false" aria-labelledby="book-name"><button class="close" aria-label="Close">Close</button><div id="page"></div></aside>
-<aside id="log" hidden role="dialog" aria-labelledby="log-name"><div class="top"><h2 id="log-name">The lake</h2><button class="close" aria-label="Close">Close</button></div>
+<aside id="log" hidden role="dialog" aria-labelledby="log-name"><div class="top"><h2 id="log-name">The lake</h2><button id="anew" class="plain" hidden>Start again</button><button class="close" aria-label="Close">Close</button></div>
   <div id="chart" class="chart"></div>
   <p id="tally"></p><div class="row ways"><button id="other" class="main"></button><button id="hands" class="plain" hidden></button></div><div id="places"></div>
   <h2 class="heard">What you’ve heard</h2><div id="said"></div>

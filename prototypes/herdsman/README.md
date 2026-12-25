@@ -40,7 +40,7 @@ timber bridge (-31.914825, 115.811812), +x is east, +z is south, and y = 0 is th
 | Tools that make something | |
 | --- | --- |
 | `fetch.py`, then `world.py` | The ground: `data/world`, one file for each square, and `data/lap.json`. The six places that were done first, `data/{door,drain,hill,centre,woods,home}.json`, go into it as they are; `stretches/` and `survey.py` say what the maps cannot |
-| `birds.mjs`, `town.py`, `beyond.py`, `map.py` | After the ground has changed: where the birds live, the buildings and parked cars near the trail (`looks.py` says how they look), everything out to 9 km, and the drawn map |
+| `birds.mjs`, `sights.mjs`, `town.py`, `beyond.py`, `map.py` | After the ground has changed: where the birds live, which of them really show from the path (asked of the picture itself), the buildings and parked cars near the trail (`looks.py` says how they look), everything out to 9 km, and the drawn map |
 | `people.py`, `body.py`, `heads.py`, `hair.py`, then `thin.mjs` | The runners: `data/people.bin`, `textures/people.webp` and `data/fewer.bin` |
 | `cars.mjs`, `wrist.mjs`, `textures.py`, `surfaces.py` | The cars, your left arm with the watch, and the source textures |
 | `room.mjs`, `room.py` | The light inside the warehouse |
@@ -57,6 +57,14 @@ node tools/room.mjs /tmp/room && RAYS=144 python3 tools/room.py /tmp/room .
 
 Everybody on the list needs a sign: `signs` in `data/lap.json` has to be at least as many as `node build.mjs --club` counts. Your own is the first one past the paperbark tunnel, and
 whoever tells the story has the last. A lap in progress is kept in the browser (`lap-progress`) and offered again next time. Nothing leaves the page.
+
+## How fast it goes by
+
+The pace on the button (5:30, 4:45 or 4:00 a kilometre) is how fast you really go wherever there is something to tap: a sign, an animal, a path that turns off. The ground eases off
+for it and stays slow until you are past it or have tapped it. Everywhere else it goes by at about 24 metres a second, so that eight kilometres fit into about a quarter
+of an hour.
+`src/director.js` works that out before you set off, and `src/spotter.js` slows it down for an animal that nobody planned. `data/sights.json` says which animals show from the path.
+The watch gives your own time: metres times pace.
 
 ## Drawing it
 

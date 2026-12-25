@@ -6,8 +6,8 @@ import {mood} from './light.js'
 import {get, lap as text} from './files.js'
 import {canopy, clamp, concrete, floor, grass, hollow, lap as lake, lapNear, lawn, lerp, mulch, onDeck, pathDistance, paving, reeds, smooth, trail} from './world.js'
 import {$, buzz, calm, el, figures, pause, press, touch, win} from './dom.js'
-import {END, START, clock, covered, detours, done, keep, km, metresAt, minutes, outline, saved, seats, stopAt, stops, store, take} from './lap.js'
-import {PACES, follow, plan as course, reading, speed} from './director.js'
+import {END, START, clock, covered, detours, done, hour, keep, km, metresAt, mine, minutes, outline, saved, seats, shift, stopAt, stops, store, sunny, take} from './lap.js'
+import {PACES, follow, loosen, plan as course, reading, speed} from './director.js'
 import {GAITS, TOP, Walker, gait, leverAt, paceOf, speedAt} from './free.js'
 import {Body, LATE as LINGER, going} from './body.js'
 import {Splash} from './splash.js'
@@ -29,8 +29,10 @@ const sound = new Sound(), canvas = $('view')
 let world, me = null, mate, plan = [], courses = [], ready = false, busy = false, loading = true
 const run = {mode: 'title', free: false, s: START, v: 0, a: 0, go: false, held: false, pace: 1, route: 'trail', side: null, h: 0, dir: 1, foot: 0, head: 0, look: 0, tilt: 0, yaw: 0, touched: -9, blend: null, time: 0}
 /** What this lap has seen so far. It is what gets saved, so you can put the phone away and carry on later. Until you set off nothing is: who pressed “Start again” by mistake still has the old lap. */
-const fresh = () => ({moving: 0, seen: [], passed: [], read: [], ran: [], skipped: [], said: [], been: [], book: false, animals: {}})
+const fresh = () => ({legs: [[0, run.pace]], moving: 0, seen: [], passed: [], read: [], ran: [], skipped: [], said: [], been: [], book: false, animals: {}})
 let trip = fresh()
+/** What your watch says at some place on this lap, and how fast you go. */
+const spent = s => mine(trip.legs, s), oclock = s => hour(spent(s)), rate = p => `${Math.floor(PACES[p].each)}:${String(Math.round(PACES[p].each % 1 * 60)).padStart(2, '0')} /km`
 const mark = (list, v) => { if (!list.includes(v)) { list.push(v); run.save = 0; return true } return false } // and it is kept at once
 const save = () => { if (run.mode === 'title' || run.free && !trip.waits || run.ended || $('hud').classList.contains('first')) return; keep({who: me?.name ?? '', s: Math.floor(run.s), pace: run.pace, ...trip}) } // rounded up, you would be put down past a sign you never passed
 
@@ -41,7 +43,7 @@ let boards = []
 /** Paints everyone's name on the signs. A sign with nobody on it is waiting for someone. */
 function seat() {
   const made = part('signs'); for (const g of made) { const p = plan.find(q => Math.abs(q.s - g.s) < 1.5)?.person ?? null; if (g.person !== p || !g.painted) { g.set(p); g.painted = true } }
-  boards = plan.map(q => { const board = made.find(g => Math.abs(q.s - g.s) < 1.5); return {...q, board, x: board.centre.x, z: board.centre.z} })
+  boards = plan.map(q => { const board = made.find(g => Math.abs(q.s - g.s) < 1.5); return {...q, board, x: board.centre.x, z: board.centre.z} }); bunch().signs = boards
 }
 /** Where the lap ends: at the last scene. */
 const goal = () => finale().at
@@ -84,9 +86,10 @@ function answer(r) { radio.asked = null; $('replies').textContent = ''; radio.un
 
 /** Works out the lap for each of the three paces: how fast at every metre, and where each line has its place. Done before you set off, so changing your mind on the way costs nothing. */
 function direct() {
-  const sights = [...lake.birds ?? []].map(b => b[1]); for (const t of world.targets) if (t.id !== 'crates') { const a = t.at(), s = lapNear(a.x, a.z), [x, z] = trail.at(s); if (Math.hypot(x - a.x, z - a.z) < 34) sights.push(s) }
-  const o = outline({plan, me, mate, lines: script(me, mate), nearSign, detour, sights, end: goal(), told: trip.said}); courses = PACES.map(p => course(o, p))
+  const o = outline({plan, me, mate, lines: script(me, mate), nearSign, detour, end: goal(), told: trip.said, met: trip.seen}); courses = PACES.map(p => course(o, p)); ease()
 }
+/** What has been read or spotted is no reason to go slowly any more. */
+function ease() { const done = new Set([...trip.seen, ...trip.read.map(n => 'sign ' + n), ...trip.been.map(k => 'to ' + k)]); for (const c of courses) loosen(c, done) }
 /** Says what belongs to this spot, once a lap: lines for the place, a sign coming up, the turn-off to somewhere. */
 function remark(was) {
   const {beats} = courses[run.pace]
@@ -121,13 +124,13 @@ function underway() { $('hud').classList.remove('first'); $('watch').classList.r
 function go(on) {
   if (run.free) { throttle(on ? ride.last : 0); return }
   if (on && !run.go && run.v < 1) run.a = 3.4 // the first push comes with the press, not after it
-  if (on && $('hud').classList.contains('first')) { underway(); sound.beep(2); buzz(70, 60, 70) } run.go = on; run.turned = performance.now(); $('run').setAttribute('aria-pressed', on); $('run').firstChild.textContent = on ? 'Stop' : 'Run'; awake(on); if (on) { wrist.note(); wrist.lower() } else if (run.ended) wrist.note('Done', `${km(run.s)} in ${Math.round(minutes(run.s) - minutes(START))} min`); else if (run.s > run.from + 2) wrist.note('Paused', touch ? 'Tap to go on' : 'Space goes on')
+  if (on && $('hud').classList.contains('first')) { underway(); sound.beep(2); buzz(70, 60, 70) } run.go = on; run.turned = performance.now(); $('run').setAttribute('aria-pressed', on); $('run').firstChild.textContent = on ? 'Stop' : 'Run'; awake(on); if (on) { wrist.note(); wrist.lower() } else if (run.ended) wrist.note('Done', `${km(run.s)} in ${Math.round(spent(run.s) - spent(START))} min`); else if (run.s > run.from + 2) wrist.note('Paused', touch ? 'Tap to go on' : 'Space goes on')
 }
-const wrist = new Wrist(), EACH = (minutes(1000) - minutes(0)) * 60, each = `${Math.floor(EACH / 60)}:${String(Math.round(EACH % 60)).padStart(2, '0')} /km` // what a kilometre of the real run takes
+const wrist = new Wrist()
 /** What the watch reads. When you go where you like, its ring is the hour, and turning it turns the morning. */
 const tell = () => {
-  const {free} = run, s = free ? roam.when : run.s; figures($('time'), clock(s)); figures($('km'), km(free ? roam.gone : run.s)); figures($('rate'), !free ? each : ride.v || run.v > .5 ? paceOf(Math.max(run.v, 1)) : 'Standing'); wrist.place(cam.p.x, cam.p.z, free ? (minutes(s) - 320) / 65 : run.s / goal())
-  const label = `${$('hud').classList.contains('first') ? 'Start running' : run.mode === 'run' && !run.go ? 'Go on running' : 'Your watch. Open the map'}. ${clock(s)}, ${km(free ? roam.gone : run.s)}`; if (label !== tell.label) $('watch').setAttribute('aria-label', tell.label = label)
+  const {free} = run, now = free ? clock(roam.when) : oclock(run.s); figures($('time'), now); figures($('km'), km(free ? roam.gone : run.s)); figures($('rate'), !free ? rate(run.pace) : ride.v || run.v > .5 ? paceOf(Math.max(run.v, 1)) : 'Standing'); wrist.place(cam.p.x, cam.p.z, free ? (minutes(roam.when) - 320) / 65 : run.s / goal())
+  const label = `${$('hud').classList.contains('first') ? 'Start running' : run.mode === 'run' && !run.go ? 'Go on running' : 'Your watch. Open the map'}. ${now}, ${km(free ? roam.gone : run.s)}`; if (label !== tell.label) $('watch').setAttribute('aria-label', tell.label = label)
 }
 /** What somebody has done once, they know: it is not explained again, today or next week. */
 const known = new Set((store.get('lap-knows') ?? '').split(' ')), learn = what => { if (known.has(what)) return; known.add(what); store.set('lap-knows', [...known].join(' ').trim()); if (hint.about === what) hint('') }
@@ -139,7 +142,7 @@ function teach() {
 }
 /** Each kilometre your wrist comes up by itself, as soon as there is a pause in the talk. */
 const splits = (was, now) => { if (Math.floor(now / 1000) > Math.floor(was / 1000)) run.split = Math.floor(now / 1000) }
-function split() { if (!run.split || !quiet() || run.mode !== 'run' && !run.free) return; if (run.free || run.s - run.split * 1000 < 400) { wrist.note(`${run.split} km`, run.free ? clock(roam.when) : each, 3.4); wrist.raise(4); sound.beep(1); buzz(180, 90, 180) } run.split = 0 }
+function split() { if (!run.split || !quiet() || run.mode !== 'run' && !run.free) return; if (run.free || run.s - run.split * 1000 < 400) { wrist.note(`${run.split} km`, run.free ? clock(roam.when) : rate(run.pace), 3.4); wrist.raise(4); sound.beep(1); buzz(180, 90, 180) } run.split = 0 }
 /** Puts you somewhere on the lap. */
 function put(s, moving = false) {
   leave(); run.free = false; run.route = 'trail'; run.side = null; run.mode = 'run'; run.s = clamp(s, START, goal() - .5); run.entered = run.s - 12; run.from = run.s; run.split = 0; run.a = 0; run.v = moving ? speed(courses[run.pace], run.s) : 0; run.head = trail.heading(run.s + 3); run.look = 0; run.tilt = -.03; run.blend = null; run.glance = null; run.seek = null; hush(); gather(run.s > FAR)
@@ -168,7 +171,7 @@ async function hop(name, under, x, z, act) {
 /** Goes to any place on the lap. You come out of it running if you went in running. */
 function travel(s, {skipping = false, name = stopAt(s).name, back = null} = {}) {
   const going = back ? back.go : run.go || run.mode === 'there' || run.route === 'side', from = run.s; let leap = null; if (skipping && s > from + 5) trip.skipped.push(leap = [Math.round(from), Math.round(s)]); if (!back && (leap || Math.abs(s - from) > 30)) slip(leap)
-  return hop(name, `${km(s)}, ${clock(s)}`, ...trail.at(s), () => { put(s, going); go(going); if (back) say(back.left) })
+  return hop(name, `${km(s)}, ${oclock(s)}`, ...trail.at(s), () => { put(s, going); go(going); if (back) say(back.left) })
 }
 /** A slip of the thumb costs nothing, on the button or on the map: for a while there is a way back, and what was being said there is said after all. */
 function slip(leap) { run.slip = {s: run.s, go: run.go, leap, left: [...radio.asked ? [radio.asked] : radio.open && radio.until > .8 ? [radio.now] : [], ...radio.queue], until: run.time + (leap ? 9 : 20)} }
@@ -183,7 +186,7 @@ function skip() {
 
 function openSign(g) {
   if (!g.person || busy) return; learn('sign'); buzz(25); wrist.lower(); const running = run.free ? ride.v > 0 : run.go || run.v > 1; blendFrom(1.1); run.kept = running ? run.v : 0; run.v = run.a = 0; run.mode = 'sign'; run.sign = g; go(false); run.resume = running; const mine = g.person === me, note = atSign(g.person, mine, me); page(g.person, note); showBook(running ? 'Keep running' : 'Close')
-  mark(trip.passed, g.person.name); if (mark(trip.read, g.person.name) && !run.free) { radio.said.push(...note.map(t => [t, false])); crackle(true) } prompts()
+  mark(trip.passed, g.person.name); const first = mark(trip.read, g.person.name); ease(); if (first && !run.free) { radio.said.push(...note.map(t => [t, false])); crackle(true) } prompts()
 }
 function showBook(close) { $('book').querySelector('.close').textContent = close; $('book').hidden = false; $('book').scrollTop = 0; $('book').querySelector('.close').focus({preventScroll: true}); sound.page() }
 function closeBook() {
@@ -194,17 +197,17 @@ function closeBook() {
 const VIEW = {mound: 118}, facing = side => { const to = side.look ?? VIEW[side.kind]; return to === undefined ? side.heading(side.length) : to * Math.PI / 180 }
 const longWay = () => run.side.length > 40, sideSpeed = side => side.kind === 'hide' ? 2.6 : [4.4, 5, 5.8][run.pace]
 function turnOff(d) { run.side = d; run.route = 'side'; run.h = 0; run.dir = 1; run.mode = 'run'; blendFrom(.8); run.look = 0; go(true); prompts() }
-function arrive() { run.mode = 'there'; blendFrom(1.5); go(false); wrist.note(); wrist.lower(); run.v = run.a = 0; run.look = 0; run.tilt = 0; if (mark(trip.been, run.side.kind)) say(arrived[run.side.kind]?.(me) ?? []); prompts() }
+function arrive() { run.mode = 'there'; blendFrom(1.5); go(false); wrist.note(); wrist.lower(); run.v = run.a = 0; run.look = 0; run.tilt = 0; if (mark(trip.been, run.side.kind)) ease(), say(arrived[run.side.kind]?.(me) ?? []); prompts() }
 function backToTrail() {
   const {side} = run, missed = side.kind === 'hide' && !trip.book ? leftBook(me) : []; if (missed.length) trip.book = true
-  if (longWay()) { const from = run.s, s = Math.max(from, side.junction + 1); hop('Back on the trail', `${km(s)}, ${clock(s)}`, ...trail.at(s), () => { put(s, true); run.entered = from - 12; remark(from); go(true); say(missed) }); return } // nobody wants to run the same boards twice
+  if (longWay()) { const from = run.s, s = Math.max(from, side.junction + 1); hop('Back on the trail', `${km(s)}, ${oclock(s)}`, ...trail.at(s), () => { put(s, true); run.entered = from - 12; remark(from); go(true); say(missed) }); return } // nobody wants to run the same boards twice
   say(missed, {now: missed.length > 0}); run.mode = 'run'; run.route = 'side'; run.dir = -1; run.h = side.length - 1; blendFrom(1.2); run.look = 0; go(true); prompts()
 }
 
 // ---------------------------------------------------------------- the last scene, and the end
 function lastScene() {
   if (run.mode === 'finale' || busy) return; go(false); wrist.note(); const s = goal()
-  hop('The warehouse', `${km(s)}, ${clock(s)}`, ...trail.at(s), () => { leave(); hint(''); run.mode = 'finale'; run.route = 'trail'; run.s = s; run.v = 0; run.look = run.tilt = 0; run.blend = null; run.hug = {k: 0, on: false, done: false}; bunch().show(false); gather(true); finale().set(0); $('teller').textContent = lastWords(me).who; say([].concat(lastWords(me).say).map((t, i) => ({...typeof t === 'string' ? {text: t} : t, key: 'finale' + i})).filter(l => !trip.said.includes(l.key)), {now: true}); // whoever comes back to it hears the rest
+  hop('The warehouse', `${km(s)}, ${oclock(s)}`, ...trail.at(s), () => { leave(); hint(''); run.mode = 'finale'; run.route = 'trail'; run.s = s; run.v = 0; run.look = run.tilt = 0; run.blend = null; run.hug = {k: 0, on: false, done: false}; bunch().show(false); gather(true); finale().set(0); $('teller').textContent = lastWords(me).who; say([].concat(lastWords(me).say).map((t, i) => ({...typeof t === 'string' ? {text: t} : t, key: 'finale' + i})).filter(l => !trip.said.includes(l.key)), {now: true}); // whoever comes back to it hears the rest
      shown = ''; prompts() })
 }
 function hug() { run.hug.on = true; hush(); sound.hug(); prompts() }
@@ -216,7 +219,7 @@ function embrace(dt) {
 }
 function endCard() {
   const kinds = [...new Set(trip.seen.map(id => trip.animals[id]).filter(Boolean))], found = kinds.map((k, i) => i ? k.toLowerCase() : k)
-  const whole = goal(), ran = covered(trip.ran), rows = [ran > whole - 200 ? ['Once round', `${km(whole)}, back at ${clock(whole)}`] : ['You ran', `${(ran / 1000).toFixed(2)} of ${km(whole)}`], ['Signs passed', trip.passed.length === plan.length ? `All ${plan.length}` : `${trip.passed.length} of ${plan.length}`], ['Animals', !found.length ? 'None yet' : found.length < 4 ? found.join(', ') : `${found.slice(0, 3).join(', ')} and ${found.length - 3} more`]], d = $('end-facts'); d.textContent = ''; for (const [a, b] of rows) d.append(el('dt', a), el('dd', b))
+  const whole = goal(), ran = covered(trip.ran), rows = [ran > whole - 200 ? ['Once round', `${km(whole)}, back at ${oclock(whole)}`] : ['You ran', `${(ran / 1000).toFixed(2)} of ${km(whole)}`], ['Signs passed', trip.passed.length === plan.length ? `All ${plan.length}` : `${trip.passed.length} of ${plan.length}`], ['Animals', !found.length ? 'None yet' : found.length < 4 ? found.join(', ') : `${found.slice(0, 3).join(', ')} and ${found.length - 3} more`]], d = $('end-facts'); d.textContent = ''; for (const [a, b] of rows) d.append(el('dt', a), el('dd', b))
   $('end').hidden = false; hush(); prompts(); $('again').focus({preventScroll: true})
 }
 
@@ -237,8 +240,8 @@ function wander(x, z, yaw, when) {
 /** From where the lap has got to, at the same hour. The lap waits. */
 function explore() {
   if (busy || run.free) return; save(); trip.waits = !run.ended && run.mode !== 'title'; const {x, z} = cam.p, yaw = cam.yaw
-  if (run.mode === 'finale') { hop('Herdsman Lake', clock(run.s), x, z, () => { gather(false); wander(x, z, yaw, run.s) }); return }
-  wander(x, z, yaw, run.s); blendFrom(.8)
+  if (run.mode === 'finale') { hop('Herdsman Lake', oclock(run.s), x, z, () => { gather(false); wander(x, z, yaw, metresAt(spent(run.s))) }); return }
+  wander(x, z, yaw, metresAt(spent(run.s))); blendFrom(.8)
 }
 const FIRST = 1290, DAYBREAK = 5 * 60 + 48 // where somebody starts who came for the lake and not for the lap, and when: water on both sides, with the sun just up
 /** To anywhere on the map. */
@@ -265,10 +268,10 @@ let shown = ''
 function prompts() {
   const p = [], late = 6 + run.v * LINGER, sign = g => p.push([g.person === me ? 'Read your sign' : `Read ${g.person.call}’s sign`, () => openSign(g), known.has('sign') && g.person !== me ? 'known' : '']), read = () => p.push(['Read the logbook', () => { go(false); logbook(); showBook('Close'); prompts() }])
   if (run.mode === 'run' && run.route === 'trail') {
-    for (const g of boards) if (run.s > g.s - 27 && run.s < g.s + late) sign(g)
+    for (const g of boards) if (run.s > g.s - 32 && run.s < g.s + late) sign(g)
     for (const d of detours) if (run.s > d.junction - 40 && run.s < d.junction + late) p.push([(d.ask ?? 'Turn left to the bird hide') + (d.length > 120 ? `, ${Math.max(1, Math.round(d.length / sideSpeed(d) / 60))} min` : ''), () => turnOff(d)])
   }
-  const lost = () => { if (run.slip && run.time < run.slip.until) p.push(['Back to where you were', () => { if (busy || !run.slip) return; const {s, leap} = run.slip, back = run.slip; run.slip = null; trip.skipped = trip.skipped.filter(q => q !== leap); travel(s, {back}) }]) }
+  const lost = () => { if (run.slip && run.time < run.slip.until) p.push(['Back to where you were', () => { if (busy || !run.slip) return; const {s, leap, was} = run.slip, back = run.slip; run.slip = null; if (was) return begin(me, was).then(() => go(back.go)); trip.skipped = trip.skipped.filter(q => q !== leap); travel(s, {back}) }]) }
   if (run.mode === 'run' && !p.length) lost()
   if (run.mode === 'free') {
     let near = null, far = 7; for (const g of boards) { const d = Math.hypot(g.x - roam.x, g.z - roam.z); if (d < far) far = d, near = g } if (near) sign(near)
@@ -293,12 +296,12 @@ function places() {
   for (const t of stops) { const b = press(String(t.i + 1), () => visit(door(t), t.name), 'post tap' + (t === at && !run.free ? ' on' : '')); b.setAttribute('aria-label', t.name); chart.pin((t.from + t.to) / 2, b, 21) }
   const dot = el('i', null, 'dot'); dot.append(el('i')); dot.firstChild.style.transform = `rotate(${(cam.yaw * 57.2958).toFixed(0)}deg)`; chart.put(cam.p.x, cam.p.z, dot)
   for (const t of stops) {
-    const box = el('section'), h = el('h3'), b = press('', () => visit(door(t), t.name)); b.append(el('b', `${t.i + 1}. ${t.name}`), el('small', run.free ? km(t.from) : `${km(t.from)}, ${clock(t.from)}`)); if (t === at && !run.free) b.classList.add('on'); h.append(b); box.append(h); const row = el('div', null, 'chips')
-    for (const g of boards) if (g.stop === t) { const {name, call} = g.person, c = press(g.person === me ? 'You' : call, () => visit(g.s - 18, g.person === me ? 'Your sign' : `${call}’s sign`), (trip.passed.includes(name) ? 'been' : '') + (g.person === me ? ' me' : '')); c.setAttribute('aria-label', (g.person === me ? 'Your sign' : `${call}’s sign`) + (trip.passed.includes(name) ? ', passed' : '')); row.append(c) }
+    const box = el('section'), h = el('h3'), b = press('', () => visit(door(t), t.name)); b.append(el('b', `${t.i + 1}. ${t.name}`), el('small', run.free ? km(t.from) : `${km(t.from)}, ${oclock(t.from)}`)); if (t === at && !run.free) b.classList.add('on'); h.append(b); box.append(h); const row = el('div', null, 'chips')
+    for (const g of boards) if (g.stop === t) { const {name, call} = g.person, c = press(g.person === me ? 'You' : call, () => visit(g.s - 26, g.person === me ? 'Your sign' : `${call}’s sign`), (trip.passed.includes(name) ? 'been' : '') + (g.person === me ? ' me' : '')); c.setAttribute('aria-label', (g.person === me ? 'Your sign' : `${call}’s sign`) + (trip.passed.includes(name) ? ', passed' : '')); row.append(c) }
     for (const d of detours) if (stopAt(d.junction) === t) { const name = d.name ?? {hide: 'Bird hide', mound: 'Top of the mound', boardwalk: 'Boardwalk'}[d.kind] ?? 'Side path'; row.append(press(name, () => { if (!run.free) return visit(d.junction - 30, name); $('log').hidden = true; const [x, z] = d.at(d.length); goTo(x, z, name, facing(d)) }, 'spot')) } if (row.children.length) box.append(row); list.append(box)
   }
   $('tally').textContent = run.free ? 'Tap anywhere on the map to go there.' : `${trip.passed.length} of ${plan.length} signs passed`
-  $('other').textContent = !run.free ? 'Leave the run and explore' : trip.waits ? `Back to the run, at ${km(run.s)}` : (at => at ? `Back to the run, at ${km(at.s)}` : 'Run the lap')(me && saved(me.name)); $('hands').hidden = !run.free; $('hands').textContent = `Lever on the ${left() ? 'right' : 'left'}`
+  $('other').textContent = !run.free ? 'Leave the run and explore' : trip.waits ? `Back to the run, at ${km(run.s)}` : (at => at ? `Back to the run, at ${km(at.s)}` : 'Run the lap')(me && saved(me.name)); $('anew').hidden = run.free ? !trip.waits : run.s < START + 30; $('hands').hidden = !run.free; $('hands').textContent = `Lever on the ${left() ? 'right' : 'left'}`
   const s = $('said'); s.textContent = ''; if (!radio.said.length) s.append(el('p', `Nothing yet. Start running and ${who(me)} will ${inPerson ? 'come with you' : 'find you'}.`, 'none')); for (const [t, mine] of radio.said) s.append(el('p', mine ? 'You: ' + t : t, mine ? 'me' : ''))
 }
 /** Which thumb has the lever. */
@@ -310,7 +313,7 @@ const middle = (s, v) => { const w = v * .16; if (w < .4) return trail.at(s); co
 const leads = (s, v) => { const a = trail.at(s - v * .1), b = trail.at(s + 4 + v * .6); return Math.atan2(b[0] - a[0], a[1] - b[1]) }
 function lapping(dt) {
   const {side} = run, moving = run.go || run.held, onTrail = run.route === 'trail'
-  if (moving) follow(run, onTrail && run.s >= goal() ? 0 : onTrail ? speed(courses[run.pace], run.s + run.v * .45, pending(), ahead()) : sideSpeed(side), dt)
+  if (moving) follow(run, onTrail && run.s >= goal() ? 0 : onTrail ? Math.min(speed(courses[run.pace], run.s + run.v * .45, pending(), ahead()), spotter.pace(view)) : sideSpeed(side), dt)
   else { run.a += (-clamp(run.v * 2.8, .9, 12) - run.a) * (1 - Math.exp(-dt * 11)); run.v += run.a * dt; if (run.v < .05) run.v = run.a = 0 } // a few shorter steps, and you stand
   const lane = (ride.keys.right ? 1 : 0) - (ride.keys.left ? 1 : 0); if (lane) body.steer((body.line ?? body.u) + lane * 2.6 * dt, run.time)
   body.run(dt, run.time, onTrail ? run.s : run.h, run.v, run.a, onTrail ? trail : side, onTrail ? bunch().mine.side : null, onTrail ? 1 : run.dir)
@@ -357,7 +360,7 @@ function update(dt) {
   let p = cam.p, yaw = cam.yaw, pitch = cam.pitch
   if (run.blend) { const b = run.blend; b.t += dt / b.T; if (b.t >= 1) run.blend = null; else { const k = b.t * b.t * (3 - 2 * b.t); p = b.p.clone().lerp(cam.p, k); yaw = b.yaw + turn(b.yaw, cam.yaw) * k; pitch = lerp(b.pitch, cam.pitch, k); cam.yaw = yaw; cam.pitch = pitch } }
   camera.position.copy(p); world.aim(yaw, pitch, roll)
-  const place = run.free ? roam.near : run.s; if (run.free) mood(place, roam.when); else mood(run.mode === 'title' ? START : place)
+  const place = run.free ? roam.near : run.s; const sun = run.free ? roam.when : run.mode === 'title' ? START : sunny(trip.legs, place); run.sun = Math.abs(sun - run.sun) < 900 ? lerp(run.sun, sun, 1 - Math.exp(-dt * 2)) : sun; mood(place, run.sun) // an hour that changes a little does so without a jolt
   company(dt, p, yaw); widen(dt)
   if (run.mode !== 'title') {
     if (radio.asked && run.v > .5 && (radio.left -= dt) < 0) answer(null)
@@ -418,7 +421,7 @@ view.open = t => { const p = cam.p, a = t.at(); if (bunch().blocks(p, a)) return
 view.plain = t => view.open(t) && (!inView(t.at()) || world.shows.ask(t, cam.p))
 function ring(p) { // a circle round an animal you have not spotted yet, or an arrow at the edge if it is out of the picture
   const {camera} = world, free = run.mode === 'free', shut = busy || !$('book').hidden || !$('log').hidden || run.shooting || run.mode === 'finale' || run.mode === 'sign', r = $('ring'), o = $('aside')
-  spotter.wide = free ? 1.6 : 1; view.x = p.x; view.y = p.y; view.z = p.z; view.v = run.v; view.way = free || run.mode === 'there' ? cam.yaw : run.head; view.quiet = quiet() && !shut; view.now = run.time
+  spotter.wide = free ? 1.6 : 1; view.x = p.x; view.y = p.y; view.z = p.z; view.v = run.v; view.way = free || run.mode === 'there' ? cam.yaw : run.head; view.slow = run.mode === 'run' && run.route === 'trail' ? courses[run.pace].see : 0; view.quiet = quiet() && !shut; view.now = run.time
   for (const t of world.targets) { const a = t.at(); if (Math.abs(a.x - p.x) + Math.abs(a.z - p.z) < 160 && !view.known(t) && t.live() && a.distanceTo(p) < spotter.reach(t, run.v) * 1.15) follows(t, a) }
   for (const g of boards) if (Math.abs(g.x - p.x) < 30 && Math.abs(g.z - p.z) < 30) follows(g, v3.set(g.x, floor(g.x, g.z) + 1.24, g.z))
   const was = spotter.now, now = spotter.update(run.time - (ring.t ?? run.time), view, world.targets); ring.t = run.time; if (now && now !== was && !known.has('bird') && !run.drag) run.seek = {t: now, until: run.time + SEEK} // your eyes go to the first one by themselves, which shows what the rest is about
@@ -432,7 +435,7 @@ function ring(p) { // a circle round an animal you have not spotted yet, or an a
 /** Turns your head to what the arrow points at, and holds it there as you go past. */
 function lookThere() { if (run.off) run.seek = {t: run.off, until: run.time + SEEK} }
 function spot(t = run.target) {
-  if (!t || trip.seen.includes(t.id)) return; mark(trip.seen, t.id); learn('bird'); run.target = null; run.got = {t, until: run.time + .9}; $('ring').classList.add('got'); $('ring').lastChild.textContent = ''; buzz(35, 40, 35); sound.page(); sound.answer(t.id, t.at(), {x: cam.p.x, z: cam.p.z, yaw: cam.yaw}); const n = trip.seen.filter(id => trip.animals[id]).length, tag = t.id in trip.animals ? `${n} spotted` : ''
+  if (!t || trip.seen.includes(t.id)) return; mark(trip.seen, t.id); ease(); learn('bird'); run.target = null; run.got = {t, until: run.time + .9}; $('ring').classList.add('got'); $('ring').lastChild.textContent = ''; buzz(35, 40, 35); sound.page(); sound.answer(t.id, t.at(), {x: cam.p.x, z: cam.p.z, yaw: cam.yaw}); const n = trip.seen.filter(id => trip.animals[id]).length, tag = t.id in trip.animals ? `${n} spotted` : ''
   // The narrator has one line for each kind. After that, or while there is more to say already, your watch says what it was: nobody is cut short for a duck.
   const line = spotLine(spotted, t.id); if (run.free || pending() > 6 || !mark(trip.said, 'spot ' + line)) { wrist.note(t.name, tag, 3.5); wrist.raise(3.5) } else say({text: line, tag})
 }
@@ -482,7 +485,7 @@ function tap(x, y, since = run.time) {
   // What was pointed out to you a moment ago is easy to hit. What nobody pointed out you have to see for yourself, and a finger that drums on the glass has to be on it.
   const drums = run.time - (tap.last ?? -9) < .6, told = t => run.time - (t.told ?? -99) < 20; tap.last = run.time
   if (run.mode !== 'finale' && run.mode !== 'sign') { const t = near(world.targets.filter(t => t.id !== 'crates' && !trip.seen.includes(t.id) && t.live() && t.at().distanceTo(cam.p) < (told(t) ? spotter.reach(t, run.v) : t.range) * 1.15 && (told(t) || view.open(t))), t => told(t) ? drums ? 60 : 96 : drums ? 26 : 64); if (t) { spot(t); return } }
-  const far = g => Math.hypot(g.x - cam.p.x, g.z - cam.p.z), g = near(boards.filter(g => far(g) < 26), g => Math.max(56, 1.1 / Math.max(1, far(g)) / Math.tan(world.camera.fov * Math.PI / 360) * win.h / 2)); if (g && (run.mode === 'run' || run.mode === 'free')) { openSign(g); return }
+  const far = g => Math.hypot(g.x - cam.p.x, g.z - cam.p.z), g = near(boards.filter(g => far(g) < 32), g => Math.max(56, 1.1 / Math.max(1, far(g)) / Math.tan(world.camera.fov * Math.PI / 360) * win.h / 2)); if (g && (run.mode === 'run' || run.mode === 'free')) { openSign(g); return }
   if (!wrist.up) { learn('watch'); wrist.raise() } else if (run.free ? !ride.v : run.mode === 'run' && !run.go) go(true); else if (run.mode === 'run') go(false); else wrist.lower()
 }
 /** The lever: put a thumb anywhere on it and slide. Where you leave it, it stays. A tap stops you, and another sets you going again. */
@@ -501,8 +504,8 @@ $('watch').addEventListener('pointerdown', e => { const {a, far} = bearing(e); i
 $('watch').addEventListener('pointermove', e => { const q = run.twist; if (!q) return; const {a} = bearing(e); q.sum += turn(q.a, a); q.a = a; if (Math.abs(q.sum) < .08 && !q.on) return; q.on = true; const m = clamp(q.from + q.sum / 6.2832 * 65, 320, 385); if (Math.floor(m) !== Math.floor(minutes(roam.when))) buzz(6); roam.when = metresAt(m); $('when').value = m; tell() })
 for (const t of ['pointerup', 'pointercancel']) $('watch').addEventListener(t, () => { if (run.twist) { run.twist = run.twist.on ? null : undefined; wrist.raise(3) } })
 
-const lasts = ['10 min', '9 min', '8½ min'], pace = () => { $('pace').firstChild.textContent = PACES[run.pace].name; $('pace').lastChild.textContent = lasts[run.pace] }, on = (id, f) => $(id).addEventListener('click', f), openMap = () => { if (busy) { run.later = openMap; return } if (!$('log').hidden) { $('log').hidden = true; return } if (!$('book').hidden) closeBook(); $('hour').hidden = true; go(false); places(); $('log').scrollTop = 0; $('log').querySelector('.close').focus({preventScroll: true}) }
-on('run', () => { if (run.mode !== 'run') return; if (busy) run.later = () => go(true); else go(!run.go) }); on('pace', () => { run.pace = (run.pace + 1) % 3; pace() }); on('skip', skip)
+const pace = to => { if (to !== undefined) { run.pace = to; if (run.mode !== 'title') trip.legs = shift(trip.legs, run.s, to) } $('pace').firstChild.textContent = PACES[run.pace].name; $('pace').lastChild.textContent = rate(run.pace); $('pace').setAttribute('aria-label', `Pace: ${PACES[run.pace].name}, ${rate(run.pace)}. Change it`) }, on = (id, f) => $(id).addEventListener('click', f), openMap = () => { if (busy) { run.later = openMap; return } if (!$('log').hidden) { $('log').hidden = true; return } if (!$('book').hidden) closeBook(); $('hour').hidden = true; go(false); places(); $('log').scrollTop = 0; $('log').querySelector('.close').focus({preventScroll: true}) }
+on('run', () => { if (run.mode !== 'run') return; if (busy) run.later = () => go(true); else go(!run.go) }); on('pace', () => pace((run.pace + 1) % 3)); on('skip', skip)
 on('b-sound', () => { const v = $('b-sound').getAttribute('aria-pressed') !== 'true'; $('b-sound').setAttribute('aria-pressed', v); sound.mute(!v) })
 on('b-log', openMap); on('b-hour', hours); on('watch', () => { if (run.twist === null) { run.twist = undefined; return } if (run.mode === 'run' && !run.go) go(true); else openMap() }); $('deck').addEventListener('click', e => { if ((run.free ? ride.v : run.go) && !e.target.closest('#run')) wrist.raise() })
 // Whoever goes by the keys has the watch up for as long as they are on it.
@@ -510,7 +513,7 @@ for (const id of ['deck', 'wrist']) { $(id).addEventListener('focusin', e => { r
 on('b-photo', () => { if (!busy) photo(true) }); for (const [id, act] of [['ring', spot], ['aside', lookThere]]) { on(id, () => act()); $(id).addEventListener('pointerdown', e => { e.preventDefault(); act() }) } // it moves as you run, so it has gone from under the finger by the time that lifts
 $('book').querySelector('.close').addEventListener('click', closeBook); $('log').querySelector('.close').addEventListener('click', () => { $('log').hidden = true })
 on('chart', e => { if (!run.free || busy || e.target.closest('button')) return; const r = $('chart').getBoundingClientRect(); goTo(...chart.find(e.clientX - r.left, e.clientY - r.top)) })
-on('other', () => { $('log').hidden = true; if (run.free) rejoin(); else explore() }); on('hands', () => { store.set('lap-lever', left() ? 'right' : 'left'); hands(); $('log').hidden = true })
+on('anew', afresh); on('other', () => { $('log').hidden = true; if (run.free) rejoin(); else explore() }); on('hands', () => { store.set('lap-lever', left() ? 'right' : 'left'); hands(); $('log').hidden = true })
 $('when').addEventListener('input', e => { roam.when = metresAt(+e.target.value); tell() })
 on('change', () => { if (busy) return; leave(); go(false); hush(); $('log').hidden = true; $('pop').hidden = true; radio.open = false; save(); hop('The warehouse', '', ...trail.at(START), () => { run.free = false; run.side = null; run.route = 'trail'; run.mode = 'title'; run.s = START; run.v = 0; gather(false); const b = bunch(); b.free(false); b.show(true); hud(); $('title').classList.remove('gone') }); choose(me) })
 on('c-close', () => photo(false)); on('shutter', shutter); $('zoom').querySelector('input').addEventListener('input', e => zoom(+e.target.value)); on('p-close', () => { $('print').hidden = true }); on('p-save', keepPhoto)
@@ -526,7 +529,7 @@ addEventListener('keydown', e => {
   if (run.free && e.code === 'Space' && !typing) { if (!e.repeat && run.mode === 'free') throttle(ride.v ? 0 : ride.last); e.preventDefault(); return }
   if (run.free && e.code === 'KeyT') { wrist.raise(6); return } if (run.free && e.code === 'KeyM') { openMap(); return }
   if (run.free && /^Digit[1-5]$/.test(e.code)) { if (run.mode === 'free') { const v = GAITS[+e.code[5] - 1][1]; if (ride.v) throttle(v); else { ride.last = v; hint(`${gait(v)}, ${paceOf(v)}`, 2500) } } return }
-  if (RUN.has(e.code)) { if (!run.held && !run.go && run.v < 1) run.a = 3.4; run.held = true; e.preventDefault() } else if (e.code === 'Space' && !typing) { if (!e.repeat && run.mode === 'run') go(!run.go); e.preventDefault() } else if (e.code === 'KeyA' || e.code === 'KeyD') { ride.keys[KEYS[e.code]] = true; learn('steer') } else if (e.code === 'ArrowLeft') { run.look -= .09; run.touched = run.time; learn('look') } else if (e.code === 'ArrowRight') { run.look += .09; run.touched = run.time; learn('look') } else if (/^Digit[123]$/.test(e.code)) { run.pace = +e.code[5] - 1; pace() } else if ((e.code === 'KeyE' || e.code === 'Enter' && !typing) && run.prompt) run.prompt(); else if (e.code === 'KeyM') openMap(); else if (e.code === 'KeyT') { if (wrist.up) wrist.lower(); else { learn('watch'); wrist.raise(6) } } else if (e.code === 'KeyQ') lookThere(); else if (e.code === 'KeyF') run.target ? spot() : meter.show(!meter.live); else if (e.code === 'KeyN' && !radio.asked) radio.until = 0
+  if (RUN.has(e.code)) { if (!run.held && !run.go && run.v < 1) run.a = 3.4; run.held = true; e.preventDefault() } else if (e.code === 'Space' && !typing) { if (!e.repeat && run.mode === 'run') go(!run.go); e.preventDefault() } else if (e.code === 'KeyA' || e.code === 'KeyD') { ride.keys[KEYS[e.code]] = true; learn('steer') } else if (e.code === 'ArrowLeft') { run.look -= .09; run.touched = run.time; learn('look') } else if (e.code === 'ArrowRight') { run.look += .09; run.touched = run.time; learn('look') } else if (/^Digit[123]$/.test(e.code)) pace(+e.code[5] - 1); else if ((e.code === 'KeyE' || e.code === 'Enter' && !typing) && run.prompt) run.prompt(); else if (e.code === 'KeyM') openMap(); else if (e.code === 'KeyT') { if (wrist.up) wrist.lower(); else { learn('watch'); wrist.raise(6) } } else if (e.code === 'KeyQ') lookThere(); else if (e.code === 'KeyF') run.target ? spot() : meter.show(!meter.live); else if (e.code === 'KeyN' && !radio.asked) radio.until = 0
 })
 addEventListener('keyup', e => { if (RUN.has(e.code)) run.held = false; if (KEYS[e.code]) ride.keys[KEYS[e.code]] = false }); addEventListener('blur', () => { run.held = false; ride.keys = {} })
 addEventListener('visibilitychange', () => { if (document.hidden) save(); else if (run.go || ride.v) { lock = null; awake(true) } }); addEventListener('pagehide', save)
@@ -549,9 +552,11 @@ function meet(p) {
 async function begin(p, was = null) {
   if (busy) return; meet(p); take(p?.name, !was); trip = fresh(); if (was) { for (const k in trip) trip[k] = was[k] ?? trip[k]; for (const k of ['passed', 'read']) trip[k] = trip[k].filter(n => plan.some(q => q.person.name === n)) } run.pace = was?.pace ?? run.pace; pace(); const s = was?.s ?? START
   const set = moving => { $('hud').classList.toggle('first', s === START); seat(); animals(); dressed(); direct(); gather(s > FAR); put(s, moving); if (was) run.entered = Math.min(run.entered, (trip.ran.at(-1)?.[0] ?? s) - 12) /* the lines find new places when a lap is taken up again, and one may now lie behind you */; $('title').classList.add('gone') }
-  if (ready && run.mode === 'title' && s === START) { set(); blendFrom(1.4) } else if (!await hop(was ? stopAt(s).name : 'The warehouse', `${km(s)}, ${clock(s)}`, ...trail.at(s), () => set())) return
+  if (ready && run.mode === 'title' && s === START) { set(); blendFrom(1.4) } else if (!await hop(was ? stopAt(s).name : 'The warehouse', `${km(s)}, ${oclock(s)}`, ...trail.at(s), () => set())) return
   if (!run.go) go(false); hint(''); if (s === START) satellites(); canvas.focus({preventScroll: true})
 }
+/** Starts over, from the map. The button sits beside the one that closes it, so for a while there is a way back to the lap you were on. */
+async function afresh() { const old = trip, was = {...trip, waits: null, s: Math.floor(run.s), pace: run.pace}, moving = run.go && !run.free; await begin(me); if (trip !== old) run.slip = {was, go: moving, until: run.time + 30} }
 /** Everybody stands at the door until the watches have found their satellites. */
 async function satellites() { wrist.note('GPS', 'Finding satellites'); await pause(calm ? 300 : 1700); if (!$('hud').classList.contains('first') || busy) return; wrist.note('Start', touch ? 'Tap to run' : 'Space, or click'); $('watch').classList.add('go'); sound.beep(1); buzz(120); await pause(9000); if ($('hud').classList.contains('first') && !busy) { sound.beep(1); buzz(120) } }
 /** Goes to the lake without a lap to run. */
@@ -582,7 +587,7 @@ const opening = (async () => {
   world = await createScene(canvas, {lap: text, get, at: START, quality, progress: (f, t) => told(f, t ?? undefined)}); plan = seats(club.people, me, null, byName(who(me))); seat(); body = new Body(solids, bunch().branches); splash = new Splash(world.scene)
   drawBook(part('hide')); dressed(); gather(false); run.head = trail.heading(START); fit()
   update(.016); world.warm(); world.settle(); if (!world.steady.check()) world.settle(); ready = true; loaded.show(1, 'Ready'); $('load').classList.add('off'); if (!busy) loading = false
-  window.lap = {run, body, who, script, nearSign, finale: lastWords, detour, arrived, atSign, world, sound, update, begin, club, travel, radio, pacer, meter, openSign, turnOff, arrive, photo, shutter, spot, page, skip, stops, seats, lastScene, places, hop, goTo, explore, rejoin, roam, ride, throttle, setOut, detours, START, END, PACES, goal, clock, tick: dt => { update(dt); world.render(dt) }, get courses() { return courses }, get boards() { return boards }, get plan() { return plan }, get trip() { return trip }, get at() { return stopAt(run.s) }, get busy() { return busy }, get me() { return me }, get mate() { return mate }}
+  window.lap = {run, body, who, script, nearSign, finale: lastWords, detour, arrived, atSign, world, sound, update, begin, club, travel, radio, pacer, meter, openSign, turnOff, arrive, photo, shutter, spot, page, skip, stops, seats, lastScene, places, hop, goTo, explore, rejoin, roam, ride, throttle, setOut, detours, START, END, PACES, goal, clock: oclock, tick: dt => { update(dt); world.render(dt) }, get courses() { return courses }, get boards() { return boards }, get plan() { return plan }, get trip() { return trip }, get at() { return stopAt(run.s) }, get busy() { return busy }, get me() { return me }, get mate() { return mate }}
   $('fade').classList.add('off'); requestAnimationFrame(frame)
 })()
 opening.catch(broken)

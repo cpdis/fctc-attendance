@@ -119,7 +119,7 @@ aside{position:fixed;overflow-y:auto;transition:transform .38s cubic-bezier(.2,.
 .tally{display:flex;flex-wrap:wrap;gap:0 13px}.tally svg{height:34px;width:38px;overflow:visible;fill:none;stroke:#1d2f52;stroke-width:2.200;stroke-linecap:round}
 .year{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;max-width:430px}.year div{text-align:center;color:#6b5a48;font-size:23px}.year b{display:block;font-weight:400;color:#1d2f52;font-size:28px}.year .top b{text-decoration:underline 2.500px #c74562;text-underline-offset:3px}
 #log{right:0;top:0;bottom:0;width:min(420px,100vw);background:var(--night);padding:0 var(--side) var(--safe-b)}
-#log .top{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;background:var(--night);padding:var(--safe-t) 0 10px}
+#log .top{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;background:var(--night);padding:var(--safe-t) 0 10px;gap:8px}#log .top h2{flex:1}#anew{min-height:44px;padding:0 16px;white-space:nowrap}
 #log .close{background:var(--paper);color:var(--ink)}#log h2{font-size:26px}#log.free .heard,#log.free #said{display:none}#log.free #chart{cursor:crosshair}.ways{padding:12px 0 18px}.ways button{flex:1 1 auto;white-space:nowrap;padding:0 14px;min-height:50px}#log:not(.free) #other{background:none;color:inherit;border:1px solid rgba(241,232,212,.42);font-weight:500}#log:not(.free) #other:hover{border-color:var(--paper)}#log>h2{font-size:21px;padding:24px 0 6px}#change{margin:22px 0 8px}
 #chart{height:min(440px,max(58vh,330px));border-radius:4px}
 #tally{padding:12px 0 2px;font-variant-numeric:tabular-nums}

@@ -49,13 +49,19 @@ The judge (`tools/bots.mjs`) finds walls, water and height in its own way and sh
 | Nobody is cut short by the game | rats, every step: what was up, and what was waiting, before and after | Tested. Was false: a bird, the top of the mound and the last scene each cut whatever was being said. Going somewhere yourself, by a skip, the map or back from a side path, still cuts it |
 | Every line that has a place is said, if you run all the way | rats | Tested |
 | Every sign is passed and can be read, if you run all the way | rats, for every name | Tested |
-| Clock and distance agree | rats | Proven: both are worked out from the same metres (`clock`, `km`), and the pace shown is that of the real run |
+| Clock and distance agree | rats | Proven: both are worked out from the same metres and the paces you ran them at (`mine` in src/lap.js). Another pace changes only what is still to come |
 | Neither goes back while you run | rats, every step | Proven: a step is never less than nothing (`v` >= 0, and a bend takes at most 15% of it), and a side path gives you back no earlier than you left (`Math.max`). Was false by up to 9 m: turn off just after the junction, come back just before it. Only the map and the way back after a skip take you back |
 | The end comes once | rats | Proven: `ended` is only cleared by `meet`, and nothing is kept after it. Its card comes back when you ask for it |
 | After the end you stand still | rats: runs on the spot for 3 s | Was false: go back by the map and run to the door again, and you ran on the spot for good |
 | Always a way on, by the buttons alone | rats: from wherever each player left it, to the end card | Tested |
 | Skip always takes you on | rats, `skips`: pressed the moment it can be, all the way round | Tested. Was false: Skip puts you down up to 60 m before a place, and the next press took you to the same one, 1 m on |
 | Two presses are no more than one | rats: mashes | Tested. Was false: the way back after a skip, pressed twice, broke the page (`slip-twice`) |
+| The sun is up where the narrator says so, at every pace | lap | Proven: `sunny` gives that metre its own hour. After it the sun is up to three minutes ahead of your watch |
+| Nobody who runs beside you is in front of a sign | looked at, for signs on either side | Whoever that is crosses to the other side of the path in time (`hides` in src/runners.js). Was false for the 22 signs on the right |
+| Every sign can be tapped for 5.5 s or more, if you just run past | rats; `tools/pace.mjs` for the plan | Tested. Was false: most signs went by at 17 m/s and were up for 2 s |
+| An animal that is pointed out on the lap stays for 4 s or more, unless something hides it | `tests/spotter.test.mjs`, 300 laps past made-up birds | Tested: only those are pointed out that the ground can slow down for (`time`), and then it does (`pace`) |
+| Starting again by mistake costs nothing | rats and `tools/play.mjs`: the lap before comes back as it was | Tested. Was false: the button sits beside the one that closes the map, and blind tapping hit it 13 minutes into a lap |
+| What has been tapped slows nobody down | | Proven: `loosen` leaves it out of the plan |
 | Something every 40 s on the lap | rats: the longest stretch of a lap without a line, a sign, a circle or a side path | Tested at each pace: see the last run of rats |
 | Something every 40 s, more often than not, wherever you explore | `tools/alone.mjs`: two minutes from each of eight places, on the path and straight off it | Tested. Was false: two minutes with nothing was usual off the path. At worst it is still about a minute, deep in the reeds |
 | Blind tapping finds no animal that nobody pointed out | rats | Proven for what is out of sight (`view.open`). In plain sight it counts, if the finger is on it |

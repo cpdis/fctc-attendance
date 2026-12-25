@@ -30,3 +30,15 @@ test('time to reach for it, a rest in between, nothing while somebody talks, and
     assert.ok(env.now - end > REST - .1, `seed ${seed}: ${env.now - end} s after the one before`); assert.ok(d <= (now.most ?? now.range * 2.2) + .01, `seed ${seed}: ${d} m off`)
   })
 })
+test('on the lap the ground slows down for it: time to see it, to make up your mind and to tap', () => {
+  let shown = 0; const see = 1000 / 4.75 / 60
+  for (let seed = 0; seed < 300; seed++) {
+    const R = dice(seed + 9), S = new Spotter(), env = {x: 0, y: 1.6, z: 0, way: 0, v: 24, slow: see, now: 0, quiet: true, known: () => false, plain: () => true}; let was = null, from = 0
+    const all = Array.from({length: 40}, (_, i) => { const p = {x: (R() - .5) * 50, y: 0, z: -R() * 2400}; return {id: 'bird-' + i, range: 13 + R() * 50, at: () => p, live: () => true} })
+    for (let k = 0; k < 6000; k++) {
+      env.now += dt; const want = Math.min(24, S.pace(env)); env.v = Math.max(want, env.v - 2.8 * dt, see); if (want > env.v) env.v = Math.min(want, env.v + 3.7 * dt); env.z -= env.v * dt
+      const now = S.update(dt, env, all); if (now !== was) { if (was) { shown++; assert.ok(env.now - from > 4, `seed ${seed}: ${was.id} was there for ${(env.now - from).toFixed(1)} s`) } from = env.now; was = now }
+    }
+  }
+  assert.ok(shown > 1000, `only ${shown} animals in all`)
+})

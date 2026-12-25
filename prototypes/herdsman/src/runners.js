@@ -153,7 +153,7 @@ class Torch {
 }
 class Runner {
   constructor(look, tex, scene, phase, lane, gap) {
-    this.body = look.body; this.head = look.head; this.face = new Face(phase * 97 + gap); this.phase = this.phase0 = phase; this.lane = lane; this.gap = gap; this.v = 0; this.yaw = null; this.look = this.out = this.clap = 0; this.time = phase * 7; this.legs = 0; this.at = this.duck = null; this.yield = 0; this.root = new THREE.Matrix4(); this.up = null
+    this.body = look.body; this.head = look.head; this.face = new Face(phase * 97 + gap); this.phase = this.phase0 = phase; this.lane = lane; this.gap = gap; this.v = 0; this.yaw = null; this.look = this.out = this.clap = 0; this.time = phase * 7; this.legs = 0; this.at = this.duck = null; this.yield = this.over = 0; this.root = new THREE.Matrix4(); this.up = null
     this.rig = new Rig(look.body, look.style, look.head); this.pace = look.pace; this.mesh = figure(this.rig.mats, look, tex); scene.add(this.mesh)
     this.blot = new THREE.Mesh(BLOT.geo ??= new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), BLOT.mat ??= blot('0.,0.,0.,.5*pow(max(0.,1.-length(vUv)*2.),1.5)')); this.blot.name = 'runner blot'; this.blot.renderOrder = 2; scene.add(this.blot)
   }
@@ -179,6 +179,9 @@ class Runner {
   }
 }
 const LAMP = new THREE.Vector3(), AIM = new THREE.Vector3(), PACE = 2.7 // metres a second when they run on without you
+const OVER = -.55, PASSED = 3 // where the one beside you runs while a sign comes up on the right, and how close you are when they can stop caring, both in metres
+/** The way of somebody who changes from line `a` to line `b` and back: `r.over` is how far across they are, 0 to 1. Halfway they duck for what hangs over either. */
+const between = (r, a, b) => ({side: s => lerp(a.side(s), b.side(s), smooth(0, 1, r.over)), drop: s => Math.max(a.drop(s) * clamp(2 - 2 * r.over), b.drop(s) * clamp(2 * r.over))})
 const RACE = 150, STAY = 4 // metres from the end where they start to race, and how many run in just ahead of you and see you home
 /** Whoever runs with you, for src/sound.js: it wants to know whose feet are near. */
 export const company = {list: []}
@@ -225,7 +228,9 @@ export class Bunch {
     this.seats.forEach(([base, gap, lane], i) => { const r = this.list[i], o = base === MATE ? mate : others.find(o => o.pack[0] === i); if (o?.pack && base !== MATE) [, gap, lane] = o.pack; r.gap = gap; r.lane = lane; this.huddle = null; r.talks = base === MATE; r.roams = base === MATE && o?.roams; recast(r, {...base, ...o}) }); this.ways()
   }
   /** Each of them has a line of their own past the branches, posts and rails, by where they like to run and how tall they are. */
-  ways() { for (const r of this.list) r.way = this.branches.line(r.lane, r.rig.tall) }
+  ways() { for (const r of this.list) { r.way = this.branches.line(r.lane, r.rig.tall); if (r.talks) r.way = between(r, r.way, this.branches.line(OVER, r.rig.tall)) } }
+  /** Whether the next sign stands on the right, so that whoever runs beside you is better off on the left: 0 or 1. */
+  hides(me) { return !this.roam && this.signs?.find(g => g.s > me + PASSED)?.side > 0 ? 1 : 0 }
   /** Off to the finish: the narrator and those in front, once the end is near. The last few keep you company. */
   races(r, me) { return !this.roam && me > this.home - RACE && r.gap > 0 && r.i >= STAY }
   /** They hold a gap ahead of you or behind you, slow down when you stop, and never vanish round every bend. Two abreast, they drop into
@@ -236,6 +241,7 @@ export class Bunch {
     // They set off and pick up speed as you do, or you would run up their backs.
     const was = this.last ?? speed, more = speed - was, push = more * (more < 0 ? smooth(2.2, 4, was) : roam ? 0 : smooth(.1, 1.2, speed)); this.last = speed; this.me = me; if (this.off) return; if (speed > .3) this.huddle = null; const {list, s} = this, apart = roam ? 1 : 1 + .45 * smooth(7, 17, speed), sx = Math.sin(yaw), sz = -Math.cos(yaw)
     for (const r of list) {
+      if (r.talks) r.over += clamp(this.hides(me) - r.over, -dt * .5, dt * .5)
       const i = r.i, gap = (s[i] - me) / apart, race = this.races(r, me); let want
       // Those just ahead of you stop short of the corner, one pair on each side, and clap you in.
       if (push) r.v = push < 0 ? Math.max(0, r.v + push) : Math.max(r.v, Math.min(r.v + push, speed + 2)); const post = !race && !roam && r.gap > 0 && r.i < STAY ? this.home - 11 - 3.2 * (r.i >> 1) : 1e9, near = smooth(post - 16, post - 3, s[i]); r.out = near * (r.lane > 0 ? 1.25 : -1.25) + (roam || r.yield ? this.aside(r, eye, dt) : 0); r.clap = lerp(r.clap, s[i] > post - .6 ? 1 : 0, 1 - Math.exp(-dt * 2))
@@ -266,7 +272,7 @@ export class Bunch {
   /** Puts them round you. `speed` is how fast you are going already, when you come out of the map card at a run. Before the start they
    *  stand about in a huddle instead. */
   place(me, eye, speed = 0, huddle = false) {
-    if (huddle && this.huddle === me && !speed) return; this.huddle = huddle ? me : null; this.me = me; this.last = speed; this.roam = false; if (!this.branches.ready(me) || !this.branches.ready(me + 60)) this.branches.finish(me)
+    if (huddle && this.huddle === me && !speed) return; this.huddle = huddle ? me : null; this.me = me; this.last = speed; this.roam = false; for (const r of this.list) r.over = this.hides(me); if (!this.branches.ready(me) || !this.branches.ready(me + 60)) this.branches.finish(me)
     this.s = this.list.map(r => { let s = me + (huddle && r.gap > 6 ? 5 + (r.gap - 10) * .42 : r.gap); if (r.gap > 0) while (r.way.drop(s) > .01 && s < me + r.gap + 12) s += .5; return s })
     for (const r of this.list) { r.v = speed; r.legs = legsAt(speed); r.yaw = r.up = r.at = r.duck = null; r.out = r.clap = r.yield = 0; r.stuck = false; r.x = undefined; r.gone = this.races(r, me) && me > this.home - RACE + 60; const on = !this.off && !r.gone; this.see(r, on); if (on) r.pose(.001, this.s[r.i], eye) }
   }
