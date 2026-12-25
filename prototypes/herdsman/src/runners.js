@@ -241,9 +241,9 @@ export class Bunch {
   run(dt, me, speed, limit = 1e9, eye = null, yaw = 0, aside = false) {
     const {roam} = this, n = trail.length; if (roam) { this.lead += PACE * dt; if (this.lead > n) { this.lead -= n; for (let i = 0; i < this.s.length; i++) this.s[i] -= n } me = this.lead; speed = PACE; limit = 1e9 } else if (Math.abs(me - this.me) > n / 2) for (let i = 0; i < this.s.length; i++) this.s[i] += me - this.me // past the start again
     // They set off and pick up speed as you do, or you would run up their backs.
-    const was = this.last ?? speed, more = speed - was, push = more * (more < 0 ? smooth(2.2, 4, was) : roam ? 0 : smooth(.1, 1.2, speed)); this.last = speed; this.me = me; if (this.off) return; if (speed > .3) this.huddle = null; const {list, s} = this, sx = Math.sin(yaw), sz = -Math.cos(yaw)
+    const was = this.last ?? speed, more = speed - was, push = more * (more < 0 ? smooth(2.2, 4, was) : roam ? 0 : smooth(.1, 1.2, speed)); this.last = speed; this.me = me; if (this.off) return; if (speed > .3) this.huddle = null; const {list, s} = this, apart = roam ? 1 : 1 + .45 * smooth(7, 17, speed), sx = Math.sin(yaw), sz = -Math.cos(yaw)
     for (const r of list) {
-      const i = r.i, gap = s[i] - me, race = this.races(r, me); let want
+      const i = r.i, gap = (s[i] - me) / apart, race = this.races(r, me); let want
       // Those just ahead of you stop short of the corner, one pair on each side, and clap you in.
       if (push) r.v = push < 0 ? Math.max(0, r.v + push) : Math.max(r.v, Math.min(r.v + push, speed + 2)); const post = !race && !roam && r.gap > 0 && r.i < STAY ? this.home - 11 - 3.2 * (r.i >> 1) : 1e9, near = smooth(post - 16, post - 3, s[i]); r.out = near * (r.lane > 0 ? 1.25 : -1.25) + (roam || r.yield ? this.aside(r, eye, dt) : 0); r.clap = lerp(r.clap, s[i] > post - .6 ? 1 : 0, 1 - Math.exp(-dt * 2))
       const keep = r.gap + (r.roams ? 1.1 * Math.sin(r.time * .13) + .7 * Math.sin(r.time * .31 + 1) : 0) // some never settle
@@ -258,6 +258,7 @@ export class Bunch {
       if (!roam && s[i] > this.home - 6) r.gone = true // round the corner and through to the others
       // Nobody is posed or drawn where you can't see them.
       const {x, z} = onWay(s[i]), dx = eye ? x - eye.x : 0, dz = eye ? z - eye.z : 1, d = Math.hypot(dx, dz), seen = !r.gone && d < 130 && (!eye || d < 1.6 || (dx * sx + dz * sz) > -.6 - d * .1); this.see(r, seen)
+      if (this.beat && r.legs > 2.4) { const d = this.beat[0] / 2 - r.phase + (r.phase0 - .5) * .05; r.phase += clamp((d - Math.round(d * 2) / 2) * 2, -.12, .12) * this.beat[1] * dt } // the longer you run well, the more they fall in step with you
       if (seen) r.pose(dt, s[i], eye); else { r.phase += dt * 1.4 * (r.v > 1); r.yaw = r.up = r.at = r.duck = null }
     }
   }

@@ -87,7 +87,12 @@ export function wayOut(S, state, far = 10) {
   const w = new S.M.F.Walker(S.solids), go = (from, dir, t) => { Object.assign(w, from, {v: 0, a: 0}); for (let k = 0; k < t * 20; k++) { w.step(.05, 3.6, dir); if (hypot(w.x - state.x, w.z - state.z) >= far) return null } return {x: w.x, z: w.z, y: w.y, left: w.left, edge: w.edge} }, ends = []
   for (let k = 0; k < 24; k++) { const e = go(state, k * PI / 12, 9); if (!e) return true; ends.push(e) }
   for (const e of ends) for (let k = 0; k < 12; k++) if (!go(e, k * PI / 6 + .2, 9)) return true
-  return false
+  return feelOut(w, state, far)
+}
+/** A bend more than that is no trap, so before anybody is called stuck, every way is tried in real strides, as someone who looks around would find it. */
+function feelOut(w, state, far) {
+  const seen = new Set(), next = [state], key = p => Math.round(p.x * 5) + ' ' + Math.round(p.z * 5)
+  for (let n = 0; next.length && n < 6000; n++) { const p = next.pop(); for (let k = 0; k < 12; k++) { Object.assign(w, p); w.stride(.27, k * PI / 6); if (hypot(w.x - state.x, w.z - state.z) >= far) return true; const q = {x: w.x, z: w.z, y: w.y, left: w.left, edge: w.edge}, id = key(q); if (!seen.has(id)) { seen.add(id); next.push(q) } } } return false
 }
 
 // ---------------------------------------------------------------- places worth going to

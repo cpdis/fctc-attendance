@@ -60,12 +60,15 @@ buttons; without all seven files everything is set in National Park.
 | `src/creatures.js` | Birds and turtle that you can see |
 | `src/sound.js`, `birds.js` | All sound, made as it plays; the calls of fourteen birds, written from what their sonograms look like, not recorded |
 | `src/story.js` | Everything the narrator says, with club moments filled in through `src/asides.js` |
+| `src/body.js` | The body you run with: your line across the path, weight, steps, breath, ducking, and what comes of running well. Plain numbers, without a page |
+| `src/splash.js` | Water thrown up where a foot lands in a puddle |
 | `src/main.js` | Running, looking, radio, signs, side paths, photo mode, the last scene, and going from stretch to stretch |
 | `src/lap.js` | The list of stretches, distance and time of morning, who has which sign, where you left off |
 | `src/map.js`, `tools/map.py` | The map you hold, and the small lake on the watch, drawn from `data/map.json` |
 | `src/watch.js`, `tools/wrist.mjs` | Your left wrist and the watch on it. Everything you can press while you run lies round it and comes and goes with it; the tool draws the sleeve and the watch to `data/wrist.webp` |
 | `src/page.js`, `dom.js` | The page for each runner, the logbook, and small helpers for the page |
 | `tools/play.mjs` | Plays the whole lap in fast time and checks it |
+| `tools/feel.mjs` | Measures how the running feels (steps, bends, stops, a restless thumb all the way round), and makes strips of pictures of it |
 
 Units are metres. The origin is the timber bridge (-31.914825, 115.811812), +x is east, +z is south and y = 0 is
 the lake surface. The sun is placed from the date and time.

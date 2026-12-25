@@ -18,7 +18,7 @@ export class Wrist {
   /** Words on the screen instead of the numbers, for a while or until the next. Nothing at all brings the numbers back. */
   note(big = '', small = '', seconds = 1e9) { this.till = big ? seconds : 0; $('watch').classList.toggle('note', !!big); if (big) { $('note').firstChild.textContent = big; $('note').lastChild.textContent = small } }
   /** Where you are on the little lake, and how much of the ring is full, from 0 to 1. */
-  place(x, z, full) { const [a, b] = this.on(x, z), key = `${a.toFixed(1)} ${b.toFixed(1)} ${full.toFixed(3)}`; if (key === this.key) return; this.key = key; const s = $('watch').style; s.setProperty('--x', a.toFixed(1) + '%'); s.setProperty('--y', b.toFixed(1) + '%'); s.setProperty('--full', full.toFixed(3)) }
+  place(x, z, full) { const [a, b] = this.on(x, z), key = `${a.toFixed(1)} ${b.toFixed(1)} ${full.toFixed(3)}`; if (key === this.key) return; this.key = key; const s = $('watch').style; s.setProperty('--seen', b > 34 && b < 66 && a > 13 && a < 87 ? 0 : 1); s.setProperty('--x', a.toFixed(1) + '%'); s.setProperty('--y', b.toFixed(1) + '%'); s.setProperty('--full', full.toFixed(3)) }
   /** One frame. `stay` holds it up, `step` is where you are in your stride and `hard` how much that shakes it. */
   step(dt, stay, step, hard) {
     this.left = Math.max(0, this.left - dt); if (this.till && (this.till -= dt) <= 0) this.note(); const up = this.up = stay || this.left > 0

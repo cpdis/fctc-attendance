@@ -94,6 +94,8 @@ export const cloth = (x, z) => { const i = Math.floor((x - X0) / T), j = Math.fl
 export const concrete = (x, z) => cloth(x, z) >= 96
 /** Whether this is a bed of bark mulch: paved on the map, soft underfoot. */
 export const mulch = (x, z) => paving(x, z) < 0 && cloth(x, z) >= 224
+/** Where puddles gather, from 0 to 1. How much of that is under water is up to the weather: see `pool` in src/ground.js. */
+export const hollow = (x, z) => find(x, z) ? mix(ct.pool) / 255 : 0
 /** What the baker asks for, from 0 to 1 at each metre: long grass, low shrubs and leafy cover. */
 export const grows = {
   long: (x, z) => find(x, z) ? mix(ct.long) / 255 : 0, shrub: (x, z) => find(x, z) ? mix(ct.shrub) / 255 : 0, cover: (x, z) => find(x, z) ? mix(ct.sprout) / 255 : 0
@@ -131,8 +133,9 @@ const near = (d, x, z) => { d.box ??= d.points.reduce((b, [p, q]) => [Math.min(b
 export const onDeck = (x, z, more = .15, end = 0) => decks.find(d => { if (!near(d, x, z)) return false; const {off, past} = on(d, x, z); return past <= end && off < d.width / 2 + more })
 /** How far somebody is over the side of a deck, or closer to its edge than `keep` metres. 0 is safely on it, or nowhere near one. */
 export const offDeck = (x, z, keep = 0) => { for (const d of decks) if (near(d, x, z)) { const {off, past} = on(d, x, z); if (past <= .6 && off < d.width / 2 + 1.2) return Math.max(0, off - d.width / 2 + keep) } return 0 }
+/** The ground to stand on. A deck ends within half a body of its side, or there would be a ledge outside the railing to be caught on. */
 export function floor(x, z) {
-  let y = height(x, z); for (const d of decks) if (near(d, x, z)) { const {off, past} = on(d, x, z); if (off <= d.width / 2 + .35) y = lerp(y, d.y, smooth(.35, 0, past)) }
+  let y = height(x, z); for (const d of decks) if (near(d, x, z)) { const {off, past} = on(d, x, z); if (off <= d.width / 2 + .28) y = lerp(y, d.y, smooth(.35, 0, past)) }
   return y
 }
 
