@@ -8,7 +8,7 @@ import {indoors} from './nook.js'
 
 const {T, clamp, lerp, noise, smooth} = P, N = T + 1, Q = 4, K = T / Q, TURN = 256 / (Math.PI * 2)
 /** How many squares each kind is sorted into along one side of a tile, and how many of it a tile can hold. src/plants.js says what they look like. */
-export const KINDS = {lawn: [10, 26000], rough: [10, 30000], long: [10, 18000], tuft: [10, 8000], leaf: [10, 14000], stick: [8, 6000], cover: [10, 14000], reed: [8, 7000], shrub: [8, 3000], block: [4, 256], limb0: [2, 80], limb1: [2, 80], limb2: [2, 80], reedMirror: [4, 3000], shrubMirror: [4, 1500], reedShade: [1, 300], shrubShade: [1, 120]}
+export const KINDS = {lawn: [10, 26000], rough: [10, 30000], long: [10, 18000], tuft: [10, 8000], leaf: [10, 14000], stick: [8, 6000], cover: [10, 14000], reed: [8, 7000], shrub: [8, 3000], block: [4, 256], limb0: [2, 80], limb1: [2, 80], limb2: [2, 80], reedMirror: [4, 3000], shrubMirror: [4, 1500], reedShade: [1, 300], shrubShade: [1, 120], limb0Shade: [1, 16], limb1Shade: [1, 16], limb2Shade: [1, 16]}
 
 class Bin {
   constructor([side, cap]) { this.side = side; this.cap = cap; this.a = new Uint16Array(cap * 6); this.key = new Uint16Array(cap); this.n = 0; this.box = new Float32Array(side * side * 6) }
@@ -45,7 +45,7 @@ const read = a => { const p = a[k_], q = a[k_ + N], h = p + (a[k_ + 1] - p) * a_
 /** How steep the ground is there along a card that is turned by `a`. */
 const slope = a => { const l = t.land, p = l[k_], q = l[k_ + 1], r = l[k_ + N], s = l[k_ + N + 1]; return Math.cos(a) * lerp(q - p, s - r, b_) - Math.sin(a) * lerp(r - p, s - q, a_) }
 
-/** Gives back `what`, which the page finds as `tile.sown` ({a, squares} for each kind there is, and whether the way is `near`), and `send`, the buffers in it, which move to the page without being copied. Nothing here may depend on what else has been loaded. */
+/** Gives back `what`, which the page finds as `tile.sown` ({a, squares} for each kind there is), and `send`, the buffers in it, which move to the page without being copied. Nothing here may depend on what else has been loaded. */
 export function sow(tile) {
   if (!ways) { const w = []; for (const way of [P.trail, ...P.sides]) for (let s = 0; s <= way.length; s += 3) w.push(...way.at(s), way.heading(s)); ways = Float32Array.from(w) }
   t = tile; for (const k in KINDS) (bins[k] ??= new Bin(KINDS[k])).clear(t)
@@ -74,8 +74,9 @@ export function sow(tile) {
     if (hide && indoors(x, z) || onDeck(x, z, .35)) return; const tone = noise(x * .045 + 11, z * .045) * .7 + noise(x * .19, z * .19) * .3, r = rank(own * 65535 | 0), k = ((z - tz) / Q | 0) * K + ((x - tx) / Q | 0) // patches of green among the dead stems
     y = Math.max(-.3, y) - .05; B.reed.put(x, y, z, turn, size, own, tone); if (r < .12 && off[k] < 14) B.reedShade.put(x, y, z, turn, size, own, tone); if (r < .5 && shore(x, z, 5)) B.reedMirror.put(x, y, z, turn, size, own, tone)
   }
-  const bush = (x, z, turn, size, own, tone) => { const y = height(x, z) - .04, k = ((z - tz) / Q | 0) * K + ((x - tx) / Q | 0); B.shrub.put(x, y, z, turn, size, own, tone); if (off[k] < 14 && rank(own * 65535 | 0) < .6) B.shrubShade.put(x, y, z, turn, size, own, tone); if (rank(own * 65535 | 0) < .8 && shore(x, z, 4)) B.shrubMirror.put(x, y, z, turn, size, own, tone) }
+  const bush = (x, z, turn, size, own, tone) => { const y = height(x, z) - .04, k = ((z - tz) / Q | 0) * K + ((x - tx) / Q | 0); B.shrub.put(x, y, z, turn, size, own, tone); if (off[k] < 14 && rank(own * 65535 | 0) < .4) B.shrubShade.put(x, y, z, turn, size, own, tone); if (rank(own * 65535 | 0) < .8 && shore(x, z, 4)) B.shrubMirror.put(x, y, z, turn, size, own, tone) }
 
+  const limb = (sort, x, y, z, turn, size, own) => { B['limb' + sort].put(x, y, z, turn, size, own); if (off[((z - tz) / Q | 0) * K + ((x - tx) / Q | 0)] < 14) B[`limb${sort}Shade`].put(x, y, z, turn, size, own) }
   const D = Array.from({length: 11}, (_, n) => P.dice(t.i, t.j, 200 + n)), [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10] = D
   for (let j = 0, k = 0; j < K; j++) for (let i = 0; i < K; i++, k++) {
     const x0 = tx + i * Q, z0 = tz + j * Q, d = off[k], A = Q * Q; at(x0 + 2, z0 + 2)
@@ -110,10 +111,10 @@ export function sow(tile) {
     if (sheet) { // a mulched bed is all bark, dead leaves and dropped sticks, thickest in drifts
       for (let n = A * lerp(10, 26, close) + r5() | 0; n > 0; n--) { const x = x0 + r5() * Q, z = z0 + r5() * Q, own = r5(), a = r5() * 6.283, size = .5 + r5() * 1.1, g = r5(); at(x, z); if (g < .35 + noise(x * .7, z * .7) && mulch(x, z)) B.leaf.put(x, height(x, z) + .004 + r5() * .012, z, a, size, own * .8) }
       for (let n = A * lerp(3, 5.5, close) + r6() | 0; n > 0; n--) { const x = x0 + r6() * Q, z = z0 + r6() * Q, own = r6(), a = r6() * 6.283, s = r6(), g = r6(); at(x, z); if (g < .25 + noise(x * .5 + 7, z * .5) && mulch(x, z)) B.stick.put(x, height(x, z) + .006, z, a, .35 + s * s * 1.5, own) }
-      for (let n = A * .03 + r6() | 0; n > 0; n--) { const x = x0 + r6() * Q, z = z0 + r6() * Q, own = r6(), a = r6() * 6.283, size = .28 + r6() * .3; at(x, z); if (mulch(x, z)) B['limb' + (r6() * 3 | 0)].put(x, height(x, z) - .01, z, a, size, own) }
+      for (let n = A * .03 + r6() | 0; n > 0; n--) { const x = x0 + r6() * Q, z = z0 + r6() * Q, own = r6(), a = r6() * 6.283, size = .28 + r6() * .3; at(x, z); if (mulch(x, z)) limb(r6() * 3 | 0, x, height(x, z) - .01, z, a, size, own) }
     }
     if (crown0 > 3) for (let n = A * .035 * limbs(x0 + 2, z0 + 2) + r7() | 0; n > 0; n--) {
-      const x = x0 + r7() * Q, z = z0 + r7() * Q, own = r7(), a = r7() * 6.283, size = .6 + r7() * .9, sort = r7() * 3 | 0; at(x, z); if (read(crown) < 30 || path() < 2.6 || water() < -.2 || read(lawn) > 102 || paved() < .3 || onDeck(x, z, 2)) continue; B['limb' + sort].put(x, Math.max(0, height(x, z)) - .01, z, a, size, own)
+      const x = x0 + r7() * Q, z = z0 + r7() * Q, own = r7(), a = r7() * 6.283, size = .6 + r7() * .9, sort = r7() * 3 | 0; at(x, z); if (read(crown) < 30 || path() < 2.6 || water() < -.2 || read(lawn) > 102 || paved() < .3 || onDeck(x, z, 2)) continue; limb(sort, x, Math.max(0, height(x, z)) - .01, z, a, size, own)
     }
     // Reeds stand singly along any wet edge, and thick where the map has beds: first a wall of them, then only enough to break the top of the solid bed behind.
     const lush = edge(x0 + 2, z0 + 2); if (lush > 0 && w0 < 6 && w0 > -9) for (let n = A * .226 * lush + r8() | 0; n > 0; n--) {
@@ -133,7 +134,7 @@ export function sow(tile) {
   // Leaves gather along the edges of the timber bridge.
   const S = P.BRIDGE; if (S && S.x0 > tx && S.x1 < tx + T && S.z + 3 > tz && S.z - 3 < tz + T) { const R = P.dice(0, 0, 77); for (let i = 0; i < 900; i++) { const x = lerp(S.x1, S.x0, R()), e = R() ** 2.2, z = S.z + (R() < .55 ? 1 : -1) * (S.width / 2 - .06 - e * 1.2), a = R() * 6.283, size = .7 + R() * .7, own = R(); if (x >= tx && x < tx + T && z >= tz && z < tz + T) B.leaf.put(x, P.DECK + .012, z, a, size, own) } }
 
-  let bytes = 0; for (const k in KINDS) bytes += bins[k].n * 12; const buffer = new ArrayBuffer(bytes), what = {near: off.some(d => d < 45)}, send = [buffer]; let from = 0
+  let bytes = 0; for (const k in KINDS) bytes += bins[k].n * 12; const buffer = new ArrayBuffer(bytes), what = {}, send = [buffer]; let from = 0
   for (const k in KINDS) { const b = bins[k]; if (!b.n) continue; what[k] = pack(b, buffer, from); from += b.n * 12; send.push(what[k].squares.buffer) }
   return {what, send}
 }

@@ -208,13 +208,13 @@ export async function plants({tex, scene, shade, mirror, step, W}) {
   // The lake mirrors only what stands along its edge, and its ripples hide that fewer of them do.
   swarm('reedMirror', [{geo: cards, mat: bed, to: END, max: 5000}], {tall: 3, slack: 3, mirror, only: true})
   swarm('shrubMirror', [{geo: shrubShape(S, false, .3, true), mat: bush, to: 160, max: 1200}], {tall: 1.2, slack: 3, mirror, only: true})
-  const wood = limbMaterial(tex), dark = darkMaterial(), casters = [new Casters('reedShade', clump(7, 2.0, .42, .032, 9, .12, {steps: 2}), dark, 300, 2.8, shade), new Casters('shrubShade', thin, darkMaterial(tex.atlas), 120, 1.2, shade)]
-  for (let k = 0; k < 3; k++) { const g = deadLimb(k + 1); swarm('limb' + k, [{geo: g, mat: wood, to: 60, max: 320}], {tall: 1, slack: 2, mirror}); casters.push(new Casters('limb' + k, g, dark, 80, 1, shade)) }
+  const wood = limbMaterial(tex), dark = darkMaterial(), casters = [new Casters('reedShade', clump(5, 2.0, .42, .040, 9, .12, {steps: 2}), dark, 300, 2.8, shade), new Casters('shrubShade', shrubShape(S, false, .08, true), darkMaterial(tex.atlas), 120, 1.2, shade)]
+  for (let k = 0; k < 3; k++) { const g = deadLimb(k + 1); swarm('limb' + k, [{geo: g, mat: wood, to: 60, max: 320}], {tall: 1, slack: 2, mirror}); casters.push(new Casters(`limb${k}Shade`, g, dark, 16, 1, shade)) }
 
   const near = [], view = {x: 0, z: 0, yaw: 0, wide: 1, planes: new Float64Array(12), tiles: [], away: new Float32Array(256), n: 0}, frustum = new THREE.Frustum(), m = new THREE.Matrix4(); let fresh = true
   return {
     swarms: all, casters,
-    come(t) { if (!t.sown) return; for (const k in t.sown) { const o = t.sown[k]; if (o.a) o.words = new Uint32Array(o.a.buffer, o.a.byteOffset, o.a.length / 2) } near.push(t); if (t.sown.near) for (const c of casters) c.come(t); fresh = true },
+    come(t) { if (!t.sown) return; for (const k in t.sown) { const o = t.sown[k]; o.words = new Uint32Array(o.a.buffer, o.a.byteOffset, o.a.length / 2) } near.push(t); for (const c of casters) c.come(t); fresh = true },
     go(t) { const i = near.indexOf(t); if (i < 0) return; near[i] = near.at(-1); near.pop(); for (const c of casters) c.go(t) },
     bring(x, z) { eye.value.set(x, floor(x, z) + 1.6, z); fresh = true }, // the shadows are drawn before the next update
     update(camera) { eye.value.copy(camera.position) },
