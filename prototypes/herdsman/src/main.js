@@ -28,11 +28,11 @@ for (const p of club.people) p.call = callOf(p.name)
 const sound = new Sound(), canvas = $('view')
 let world, me = null, mate, plan = [], courses = [], ready = false, busy = false, loading = true
 const run = {mode: 'title', free: false, s: START, v: 0, a: 0, go: false, held: false, pace: 1, route: 'trail', side: null, h: 0, dir: 1, foot: 0, head: 0, look: 0, tilt: 0, yaw: 0, touched: -9, blend: null, time: 0}
-/** What this lap has seen so far. It is what gets saved, so you can put the phone away and carry on later. */
+/** What this lap has seen so far. It is what gets saved, so you can put the phone away and carry on later. Until you set off nothing is: who pressed “Start again” by mistake still has the old lap. */
 const fresh = () => ({moving: 0, seen: [], passed: [], read: [], ran: [], skipped: [], said: [], been: [], book: false, animals: {}})
 let trip = fresh()
 const mark = (list, v) => { if (!list.includes(v)) { list.push(v); run.save = 0; return true } return false } // and it is kept at once
-const save = () => { if (run.mode === 'title' || run.free && !trip.waits || run.ended) return; keep({who: me?.name ?? '', s: Math.round(run.s), pace: run.pace, ...trip}) }
+const save = () => { if (run.mode === 'title' || run.free && !trip.waits || run.ended || $('hud').classList.contains('first')) return; keep({who: me?.name ?? '', s: Math.floor(run.s), pace: run.pace, ...trip}) } // rounded up, you would be put down past a sign you never passed
 
 // ---------------------------------------------------------------- what stands in the world
 // Every part of the world is built by somebody else and may be missing, so it is always asked for by name.
@@ -68,7 +68,7 @@ function speak(dt) {
   const n = radio.queue.shift()
   if (!n) { if (radio.open) { radio.open = false; crackle(false); $('pop').hidden = true } return }
   if (!radio.open) crackle(true)
-  radio.open = true; $('pop').hidden = false; $('line').textContent = n.text; $('tag').textContent = n.tag ?? ''; $('replies').textContent = ''; radio.said.push([n.text, false]); radio.until = lasting(n.text); if (n.look != null) glance(n.look, radio.until)
+  radio.now = n; if (n.key) mark(trip.said, n.key); radio.open = true; $('pop').hidden = false; $('line').textContent = n.text; $('tag').textContent = n.tag ?? ''; $('replies').textContent = ''; radio.said.push([n.text, false]); radio.until = lasting(n.text); if (n.look != null) glance(n.look, radio.until)
   if (n.replies) { radio.asked = n; radio.left = 13; for (const r of n.replies) $('replies').append(press(r.text, () => answer(r))) }
 }
 /** Turns your head for you, gently, towards what is being talked about, unless you are looking somewhere yourself. `to` is degrees to the
@@ -150,7 +150,7 @@ function put(s, moving = false) {
 const FAR = 3500 // metres round the lap from where the lane at the door is well out of sight
 function leave() { for (const id of ['book', 'log', 'end', 'hour']) $(id).hidden = true; run.sign = null; run.ending = 0; run.resume = false }
 /** What there was to spot. The crates don't need pointing out. */
-const animals = () => { for (const t of world.targets) if (t.id !== 'crates') trip.animals[t.id] = t.name }
+const animals = () => { trip.animals = Object.create(null) /* a kept lap may name anything, also `constructor` */; for (const t of world.targets) if (t.id !== 'crates') trip.animals[t.id] = t.name }
 /** Gives whoever runs with you, and whoever waits at the end, their own clothes. */
 const dressed = () => {
   const host = lastWords(me).who, mate = looks[who(me)] ?? {}, others = Object.entries(looks).filter(([n, l]) => l.pack && n !== me?.name && n !== who(me) && club.day.names.includes(n)).map(([, l]) => l)
@@ -168,17 +168,19 @@ async function hop(name, under, x, z, act) {
   clearTimeout(late); loading = false; F.classList.add('off'); busy = false; prompts(); save(); const f = run.later; run.later = null; f?.(); return true
 }
 /** Goes to any place on the lap. You come out of it running if you went in running. */
-function travel(s, {skipping = false, name = stopAt(s).name} = {}) {
-  const going = run.go || run.mode === 'there' || run.route === 'side', from = run.s; if (skipping && s > from + 5) { const leap = [Math.round(from), Math.round(s)]; trip.skipped.push(leap); run.slip = {s: from, leap, until: run.time + 9} } // a slip of the thumb costs nothing: there is a way back for a while
-  return hop(name, `${km(s)}, ${clock(s)}`, ...trail.at(s), () => { put(s, going); go(going) })
+function travel(s, {skipping = false, name = stopAt(s).name, back = null} = {}) {
+  const going = back ? back.go : run.go || run.mode === 'there' || run.route === 'side', from = run.s; let leap = null; if (skipping && s > from + 5) trip.skipped.push(leap = [Math.round(from), Math.round(s)]); if (!back && (leap || Math.abs(s - from) > 30)) slip(leap)
+  return hop(name, `${km(s)}, ${clock(s)}`, ...trail.at(s), () => { put(s, going); go(going); if (back) say(back.left) })
 }
+/** A slip of the thumb costs nothing, on the button or on the map: for a while there is a way back, and what was being said there is said after all. */
+function slip(leap) { run.slip = {s: run.s, go: run.go, leap, left: [...radio.asked ? [radio.asked] : radio.open && radio.until > .8 ? [radio.now] : [], ...radio.queue], until: run.time + (leap ? 9 : 20)} }
 /** Where you come out at one of the named places: a little early if something is said on the way to it. */
 const door = t => Math.min(t.from, ...(courses[run.pace]?.beats ?? []).filter(b => !b.small && b.place > t.from - 60 && b.place < t.from + 20 && !trip.said.includes(b.key)).map(b => b.place - 6))
-const next = () => stops.find(t => t.from > run.s + 14)
+const next = () => stops.find(t => t.from > run.s + 60) // a door is at most 60 m early: from there Skip goes on, and not 1 m
 /** On to the next named place, or to the last scene. */
 function skip() {
   if (busy || run.mode === 'title' || run.free) return; if (run.mode === 'finale') { hush(); return }
-  const to = next(); if (to) travel(Math.max(run.s + 1, door(to)), {skipping: true, name: to.name}); else if (finale() && !run.ended) { trip.skipped.push([Math.round(run.s), Math.round(goal())]); lastScene() } else { run.s = goal(); finish() }
+  const to = next(); if (to) travel(Math.max(run.s + 1, door(to)), {skipping: true, name: to.name}); else if (finale() && !run.ended) { const leap = [Math.round(run.s), Math.round(goal())]; trip.skipped.push(leap); slip(leap); lastScene() } else { run.s = goal(); finish() }
 }
 
 function openSign(g) {
@@ -197,14 +199,15 @@ function turnOff(d) { run.side = d; run.route = 'side'; run.h = 0; run.dir = 1; 
 function arrive() { run.mode = 'there'; blendFrom(1.5); go(false); wrist.note(); wrist.lower(); run.v = run.a = 0; run.look = 0; run.tilt = 0; if (mark(trip.been, run.side.kind)) say(arrived[run.side.kind]?.(me) ?? []); prompts() }
 function backToTrail() {
   const {side} = run, missed = side.kind === 'hide' && !trip.book ? leftBook(me) : []; if (missed.length) trip.book = true
-  if (longWay()) { const s = Math.max(run.s, side.junction + 1); hop('Back on the trail', `${km(s)}, ${clock(s)}`, ...trail.at(s), () => { put(s, true); go(true); say(missed) }); return } // nobody wants to run the same boards twice
+  if (longWay()) { const from = run.s, s = Math.max(from, side.junction + 1); hop('Back on the trail', `${km(s)}, ${clock(s)}`, ...trail.at(s), () => { put(s, true); run.entered = from - 12; remark(from); go(true); say(missed) }); return } // nobody wants to run the same boards twice
   say(missed, {now: missed.length > 0}); run.mode = 'run'; run.route = 'side'; run.dir = -1; run.h = side.length - 1; blendFrom(1.2); run.look = 0; go(true); prompts()
 }
 
 // ---------------------------------------------------------------- the last scene, and the end
 function lastScene() {
   if (!finale() || run.mode === 'finale' || busy) return; go(false); wrist.note(); const s = goal()
-  hop('The warehouse', `${km(s)}, ${clock(s)}`, ...trail.at(s), () => { leave(); hint(''); run.mode = 'finale'; run.route = 'trail'; run.s = s; run.v = 0; run.look = run.tilt = 0; run.blend = null; run.hug = {k: 0, on: false, done: false}; bunch()?.show?.(false); gather(true); finale().set?.(0); $('teller').textContent = lastWords(me).who; if (mark(trip.said, 'finale')) say(lastWords(me).say, {now: true}); shown = ''; prompts() })
+  hop('The warehouse', `${km(s)}, ${clock(s)}`, ...trail.at(s), () => { leave(); hint(''); run.mode = 'finale'; run.route = 'trail'; run.s = s; run.v = 0; run.look = run.tilt = 0; run.blend = null; run.hug = {k: 0, on: false, done: false}; bunch()?.show?.(false); gather(true); finale().set?.(0); $('teller').textContent = lastWords(me).who; say([].concat(lastWords(me).say).map((t, i) => ({...typeof t === 'string' ? {text: t} : t, key: 'finale' + i})).filter(l => !trip.said.includes(l.key)), {now: true}); // whoever comes back to it hears the rest
+     shown = ''; prompts() })
 }
 function hug() { run.hug.on = true; hush(); sound.hug?.(); prompts() }
 /** Walks through the hug. With less motion asked for, it is three pictures instead: before, during and after. */
@@ -269,15 +272,16 @@ function prompts() {
     for (const g of boards) if (run.s > g.s - 27 && run.s < g.s + late) sign(g)
     for (const d of detours) if (run.s > d.junction - 40 && run.s < d.junction + late) p.push([(d.ask ?? 'Turn left to the bird hide') + (d.length > 120 ? `, ${Math.max(1, Math.round(d.length / sideSpeed(d) / 60))} min` : ''), () => turnOff(d)])
   }
-  if (run.slip && run.mode === 'run' && run.time < run.slip.until && !p.length) p.push(['Back to where you were', () => { if (busy || !run.slip) return; const {s, leap} = run.slip; run.slip = null; trip.skipped = trip.skipped.filter(q => q !== leap); travel(s) }])
+  const lost = () => { if (run.slip && run.time < run.slip.until) p.push(['Back to where you were', () => { if (busy || !run.slip) return; const {s, leap} = run.slip, back = run.slip; run.slip = null; trip.skipped = trip.skipped.filter(q => q !== leap); travel(s, {back}) }]) }
+  if (run.mode === 'run' && !p.length) lost()
   if (run.mode === 'free') {
     let near = null, far = 7; for (const g of boards) { const d = Math.hypot(g.x - roam.x, g.z - roam.z); if (d < far) far = d, near = g } if (near) sign(near)
     const e = part('hide')?.eye; if (e && Math.hypot(e.x - roam.x, e.z - roam.z) < 3.2 && $('book').hidden) read()
   }
   if (run.mode === 'run' && run.route === 'side' && run.dir > 0 && longWay() && run.h > 12) p.push([run.side.back ?? 'Back to the trail', backToTrail])
   if (run.mode === 'there') { if (run.side.kind === 'hide' && $('book').hidden) read(); p.push([run.side.back ?? 'Back to the trail', () => { if (!$('book').hidden) closeBook(); backToTrail() }]) }
-  if (run.mode === 'finale' && run.hug && !run.hug.on) p.push(quiet() && !radio.queue.length ? [lastWords(me).hug, hug] : ['Skip the speech', () => { hush(); radio.until = 0 }])
-  if (run.ended && !busy && !run.free && run.mode !== 'finale' || run.hug?.done && run.mode === 'finale') p.push(['Finish', endCard])
+  if (run.mode === 'finale' && run.hug && !run.hug.on) { p.push(quiet() && !radio.queue.length ? [lastWords(me).hug, hug] : ['Skip the speech', () => { hush(); radio.until = 0 }]); lost() }
+  if (run.ended && !busy && !run.free && run.mode !== 'finale' || run.hug?.done && run.mode === 'finale' && quiet()) p.push(['Finish', endCard]) // not before the last words are said: the card comes by itself then
   $('low').hidden = !$('end').hidden; $('ride').hidden = !run.free || run.mode !== 'free' || !$('end').hidden; $('deck').hidden = $('wrist').hidden = !$('end').hidden || run.mode === 'sign' || run.mode === 'finale' && run.hug?.on && !run.hug.done; $('hint').hidden = run.mode === 'sign'; $('prompts').hidden = !$('book').hidden && run.mode === 'sign'; $('run').hidden = $('pace').hidden = run.free || run.mode !== 'run'; $('skip').hidden = run.free || run.ended
   const to = next(); $('skip').lastChild.textContent = to ? 'to ' + to.short : 'to the end'
   const key = p.map(q => q[0]).join('|') + $('book').hidden; if (key === shown) return; shown = key
@@ -539,12 +543,12 @@ const byName = n => club.people.find(q => q.name === n)
 function meet(p) {
   sound.start(); me = p; const teller = byName(who(p)); $('teller').textContent = who(p); if (p) store.set('lap-runner', p.name)
   mate = p?.with.map(w => byName(w[0])).find(q => q && q !== p && q !== teller) ?? club.people.find(q => q !== p && q !== teller && q.runs > 90); plan = seats(club.people, p, mate, teller)
-  radio.said.length = 0; hush(); radio.until = 1.2; run.ended = false; run.go = false
+  radio.said.length = 0; hush(); radio.until = 1.2; run.ended = false; run.go = false; run.slip = null
 }
 /** Starts a lap, or carries on with the one that was put down. */
 async function begin(p, was = null) {
   if (busy) return; meet(p); take(p?.name, !was); trip = fresh(); if (was) { for (const k in trip) trip[k] = was[k] ?? trip[k]; for (const k of ['passed', 'read']) trip[k] = trip[k].filter(n => plan.some(q => q.person.name === n)) } run.pace = was?.pace ?? run.pace; pace(); const s = was?.s ?? START
-  const set = moving => { $('hud').classList.toggle('first', s === START); seat(); animals(); dressed(); direct(); gather(s > FAR); put(s, moving); $('title').classList.add('gone') }
+  const set = moving => { $('hud').classList.toggle('first', s === START); seat(); animals(); dressed(); direct(); gather(s > FAR); put(s, moving); if (was) run.entered = Math.min(run.entered, (trip.ran.at(-1)?.[0] ?? s) - 12) /* the lines find new places when a lap is taken up again, and one may now lie behind you */; $('title').classList.add('gone') }
   if (ready && run.mode === 'title' && s === START) { set(); blendFrom(1.4) } else if (!await hop(was ? stopAt(s).name : 'The warehouse', `${km(s)}, ${clock(s)}`, ...trail.at(s), () => set())) return
   if (!run.go) go(false); hint(''); if (s === START) satellites(); canvas.focus({preventScroll: true})
 }

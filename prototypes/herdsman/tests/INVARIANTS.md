@@ -2,7 +2,8 @@
 
 **Proven**: follows from the few lines of code named, by the argument given. **Tested**: no counterexample found, no more than that. **False**: here is the counterexample.
 The judge (`tools/bots.mjs`) finds walls, water and height in its own way and shares no code with `src/free.js`, but it reads the same shapes and the same ground. That node walks like the page is meant to be shown by `node tools/swarm.mjs page`; it has not been seen to finish yet.
-"Swarm" is `node tools/swarm.mjs`, "walk" and "lap" are `tests/walk.test.mjs` and `tests/lap.test.mjs`, "monkey" is `tools/monkey.mjs`, which needs a build and a browser and is not part of `npm test`.
+"Swarm" is `node tools/swarm.mjs`, "walk" and "lap" are `tests/walk.test.mjs` and `tests/lap.test.mjs`.
+"Rats" is `node tools/rats.mjs`: a thousand laps in the real page by 28 kinds of player and every name on the list, on a phone, on a phone that asks for less motion and at a desk. The failures it found are in `tests/laps`, and `tests/rats.test.mjs` does them again with every `npm test`, press by press, if there is a build and Playwright.
 
 ## On foot (src/free.js)
 | | how it is checked | |
@@ -29,12 +30,34 @@ The judge (`tools/bots.mjs`) finds walls, water and height in its own way and sh
 | | how it is checked | |
 |---|---|---|
 | What is kept comes back the same | lap: 500 laps | Tested |
-| No broken, old, half-written or hostile save comes in as it is | lap: the list in `saves.mjs` and 4,000 of rubbish | Tested |
-| Nothing kept twice in a list | lap | Tested for `saved`. For the real buttons see the last line |
+| No broken, old, half-written or hostile save comes in as it is, and with each of them the lap can be run to its end | lap: the list in `saves.mjs` and 4,000 of rubbish; rats: that list in the page | Tested |
+| Nothing kept twice in a list | lap | Tested for `saved`. For the real buttons see the next part |
 | An old tab that is closed does not undo a newer one | lap | Tested |
-| Two tabs that both run keep both laps | | False: one place for both, the last to write wins |
-| Every runner has a lap of their own | | False: one key for everybody. Run as Ann to 4 km, start as Bob, and Ann's lap is gone |
-| Always a way to the end card; nothing counted twice by the real buttons | monkey | Not known: `tools/monkey.mjs` is written but has never run to the end, for the page did not come up in time on a machine this busy |
+| Every runner has a lap of their own | lap: 3,000 turns of six people and a guest; rats: somebody else runs in between | Proven: `lap-progress:` and the name is the place, and `keep` writes nowhere else. Was false: Ann at 4 km, Bob starts, Ann's lap is gone |
+| A guest wipes nobody's lap | lap | Proven: `keep` returns before it writes. Was false: guests had the same place as everybody |
+| A lap from before that opens, and only its own runner moves it | lap | Tested |
+| Of two tabs the lap further on wins | lap: 400 times 30 turns in any order | Proven for one runner: `keep` writes over what another tab wrote only from further on, and reading and writing are one step, as a page is not interrupted. Was false: the last to write won |
+| Unless somebody started again, or came to the end | lap | Proven: that adds one to `turn`, and a tab with a lower one never writes. So the old tab can be run on, but is no longer kept |
+| Both tabs keep both laps | | False, and meant so: one lap for each name |
+| Whoever takes a lap up again has it all | rats: with a word to the page beforehand, all of it; without (out of memory), everything found and all but the last 2 s of the way | Tested. Was false: a line at 272 m was never said, because the lines find new places when a lap is taken up (`never-said`) |
+
+## The lap while it is run (src/main.js)
+| | how it is checked | |
+|---|---|---|
+| Nothing is counted twice: animals, signs, places, lines | rats, every fifth second and at the end | Proven: only `mark` adds to these lists, and it looks first |
+| Each line is said at most once in a lap | rats | Proven by the same `mark`: lines of the way, small talk, side paths, birds, the speech and what comes after the hug. Was false for birds (every coot had the same line) and for the speech (leave the last scene and come back). What is said about a sign in its own page is not a line |
+| Nobody is cut short by the game | rats, every step: what was up, and what was waiting, before and after | Tested. Was false: a bird, the top of the mound and the last scene each cut whatever was being said. Going somewhere yourself, by a skip, the map or back from a side path, still cuts it |
+| Every line that has a place is said, if you run all the way | rats | Tested |
+| Every sign is passed and can be read, if you run all the way | rats, for every name | Tested |
+| Clock and distance agree | rats | Proven: both are worked out from the same metres (`clock`, `km`), and the pace shown is that of the real run |
+| Neither goes back while you run | rats, every step | Proven: a step is never less than nothing (`v` >= 0, and a bend takes at most 15% of it), and a side path gives you back no earlier than you left (`Math.max`). Was false by up to 9 m: turn off just after the junction, come back just before it. Only the map and the way back after a skip take you back |
+| The end comes once | rats | Proven: `ended` is only cleared by `meet`, and nothing is kept after it. Its card comes back when you ask for it |
+| After the end you stand still | rats: runs on the spot for 3 s | Was false: go back by the map and run to the door again, and you ran on the spot for good |
+| Always a way on, by the buttons alone | rats: from wherever each player left it, to the end card | Tested |
+| Skip always takes you on | rats, `skips`: pressed the moment it can be, all the way round | Tested. Was false: Skip puts you down up to 60 m before a place, and the next press took you to the same one, 1 m on |
+| Two presses are no more than one | rats: mashes | Tested. Was false: the way back after a skip, pressed twice, broke the page (`slip-twice`) |
+| Something every 40 s | rats: the longest stretch of a lap without a line, a sign, a circle or a side path | Tested at each pace: see the last run of rats |
+| Blind tapping finds no animal that nobody pointed out | rats | Proven for what is out of sight (`view.plain`). In plain sight it counts, if the finger is on it |
 
 ## What nobody checks
 Hand-placed trees at the timber bridge, street lights, bus stops, post boxes and ponies have no shape to bump into, as far as the code shows, so the judge does not know them either. Reeds higher than your eyes are not kept out of. How anything looks.

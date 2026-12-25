@@ -1,4 +1,4 @@
-// What must always be so for the lap that is kept on the phone: src/lap.js, without a page. tools/monkey.mjs does the same by the real buttons.
+// What must always be so for the lap that is kept on the phone: src/lap.js, without a page. tests/rats.test.mjs does the same by the real buttons.
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {pathToFileURL} from 'node:url'
@@ -18,7 +18,7 @@ test(`neither does any rubbish (seed ${SEED})`, () => {
   for (let i = 0; i < 4000; i++) { const p = {...good}; for (const k in p) if (k !== 'who' && R() < .4) { if (R() < .2) delete p[k]; else p[k] = junk(3) } let text = JSON.stringify(p); if (R() < .3) text = text.slice(0, Math.floor(R() * text.length)); box.set(KEY, text); sound(L.saved('Ann'), text) }
 })
 test('what is kept comes back the same', () => {
-  for (let i = 0; i < 500; i++) { const some = c => [...new Set(Array.from({length: Math.floor(R() * 30)}, () => c + Math.floor(R() * 40)))], spans = () => Array.from({length: Math.floor(R() * 9)}, () => { const a = Math.round(4 + R() * 7000); return [a, a + Math.round(R() * 900)] }), p = {who: 'Ann', s: Math.round(L.START + R() * (L.END - L.START - 1)), pace: Math.floor(R() * 3), moving: R() * 600, seen: some('t'), passed: some('p'), read: some('p'), ran: spans(), skipped: spans(), said: some('l'), been: some('k'), book: R() < .5, animals: {}}; L.keep(p); assert.deepEqual(L.saved('Ann'), p) } L.done('Ann'); assert.equal(L.saved('Ann'), null); L.take('Ann')
+  box.clear(); L.take('Ann'); for (let i = 0; i < 500; i++) { const some = c => [...new Set(Array.from({length: Math.floor(R() * 30)}, () => c + Math.floor(R() * 40)))], spans = () => Array.from({length: Math.floor(R() * 9)}, () => { const a = Math.round(4 + R() * 7000); return [a, a + Math.round(R() * 900)] }), p = {who: 'Ann', s: Math.round(L.START + R() * (L.END - L.START - 1)), pace: Math.floor(R() * 3), moving: R() * 600, seen: some('t'), passed: some('p'), read: some('p'), ran: spans(), skipped: spans(), said: some('l'), been: some('k'), book: R() < .5, animals: {}}; L.keep(p); assert.deepEqual(L.saved('Ann'), p) } L.done('Ann'); assert.equal(L.saved('Ann'), null); L.take('Ann')
 })
 test('everybody has a lap of their own, and a guest wipes nobody’s', () => {
   box.clear(); const names = ['Ann', 'Bob', 'Cy', 'Ann B', 'lap-progress', '__proto__'], at = Object.create(null); for (let i = 0; i < 3000; i++) { const who = names[Math.floor(R() * names.length)], r = R(); if (r < .1) { L.keep({who: '', s: 9}); L.done('') } else if (r < .15) { L.take(who); L.done(who); delete at[who] } else if (r < .25) { L.take(who, true); L.keep({who, s: L.START}); at[who] = L.START } else { L.take(who); L.keep({who, s: at[who] = Math.round(100 + R() * 8000)}) } for (const n of names) assert.equal(L.saved(n)?.s, at[n], `${n}, seed ${SEED}, ${i}`) }
