@@ -265,10 +265,10 @@ const surface = () => material({
     vec3 p=vP+n*1.4;float sv=skyShare(p,n,ao,0.),s=sunlight(p,n)*smoothstep(line-1.,line+2.5,vP.y);vec3 L=lightOn(n,v,sv,ao,s,0.);
     // The eye takes the blue of the morning sky for granted, so a pale wall or roof still looks pale and not blue.
     L=mix(L,vec3(dot(L,vec3(.3,.59,.11))),calm);vec3 col=a*L;
-    if(gloss>.05){vec3 h=normalize(v+sun);col+=sunCol*s*max(dot(n,sun),0.)*gloss*pow(max(dot(n,h),0.),24.)*.2+skyBase(reflect(-v,n))*pow(1.-max(dot(n,v),0.),5.)*gloss*sv*.6;}
+    if(gloss>.05){vec3 h=normalize(v+sun);col+=sunCol*s*max(dot(n,sun),0.)*gloss*pow(max(dot(n,h),0.),24.)*.2+skyBase(reflect(-v,n))*pow(clamp(1.-dot(n,v),0.,1.),5.)*gloss*sv*.6;}
     if(glass>.002){
       float h1=mix(hash1(cell+.5),.5,smoothstep(.3,.8,small)),h2=mix(hash1(cell*1.7+9.),.5,smoothstep(.3,.8,small)),office=step(1.5,K);
-      vec3 r=reflect(-v,normalize(n+vec3(h1-.5,(h2-.5)*.6,.5-h1)*.10));r.y=abs(r.y);float fr=mix(.07,.20,office)+.80*pow(1.-max(dot(n,v),0.),5.);
+      vec3 r=reflect(-v,normalize(n+vec3(h1-.5,(h2-.5)*.6,.5-h1)*.10));r.y=abs(r.y);float fr=mix(.07,.20,office)+.80*pow(clamp(1.-dot(n,v),0.,1.),5.);
       // The panes give back the sky, and lower down the dark trees across the road. Blinds are drawn behind some.
       vec3 g=skyBase(r)*mix(vec3(.30),vec3(1.),smoothstep(.015,.16,r.y))*fr*mix(vec3(1.),vT*3.2+.35,office)*max(sv,.35)+mix(vec3(.012,.014,.016),vT*.35,office)*(horizon+zenith)*.5+vec3(.30,.28,.24)*step(.72,h2)*(1.-office)*sv*horizon*.35;
       g+=sunCol*smoothstep(.9982,.9998,dot(r,sun))*s*1.6;g+=vec3(1.,.60,.27)*(.16+.30*h2)*step(1.-lit*mix(1.,.5,office),h1)/max(exposure,.6);

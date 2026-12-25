@@ -101,7 +101,7 @@ class Walls {
           if(k<1.5){row=step(.9,mod(vW.y,2.7))*step(mod(vW.y,2.7),2.1);cut=mix(.28,row*step(.52,fract(vW.x*.23+.1)),fine);a=mix(a,vec3(.06,.07,.085),cut*.8);}
           else if(k<2.5){row=smoothstep(.0,.25,sin(vW.y*1.963));cut=mix(.45,row*(.6+.4*step(.3,fract(vW.x*.31))),smoothstep(2.6,.9,px));a=mix(a,vec3(.07,.085,.105),cut*.85);g=.3;}
           else{row=step(.35,fract(vW.y*.27));cut=mix(.72,row*step(.12,fract(vW.x*.33)),smoothstep(2.4,.8,px));a=mix(a*.7,vec3(.035,.05,.07),cut);g=.9;}}
-        vec3 r=reflect(-v,n);r.y=abs(r.y)+.03;col=a*lightOn(n,v,1.,1.,1.,0.);if(k>1.5&&abs(n.y)<.5){float f=(.10+.75*pow(1.-max(dot(n,v),0.),4.))*g;vec3 s=skyBase(normalize(r));col=mix(col,s*vec3(.80,.92,1.),f+(k>2.5?.22:.04));col+=sunCol*pow(max(dot(normalize(r),sun),0.),60.)*g*.5;}${OUT}}`
+        vec3 r=reflect(-v,n);r.y=abs(r.y)+.03;col=a*lightOn(n,v,1.,1.,1.,0.);if(k>1.5&&abs(n.y)<.5){float f=(.10+.75*pow(clamp(1.-dot(n,v),0.,1.),4.))*g;vec3 s=skyBase(normalize(r));col=mix(col,s*vec3(.80,.92,1.),f+(k>2.5?.22:.04));col+=sunCol*pow(max(dot(normalize(r),sun),0.),60.)*g*.5;}${OUT}}`
     })
     for (const {p, n, c, w, i} of this.parts) if (i.length) { const g = buffer(p, n, [['tone', c, 3], ['wall', w, 3]], i), mesh = new THREE.Mesh(g, m); mesh.layers.enable(mirror); scene.add(mesh) }
   }

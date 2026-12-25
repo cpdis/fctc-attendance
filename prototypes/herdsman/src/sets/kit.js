@@ -141,7 +141,7 @@ export const kitMaterial = (more = {}) => material({
     vec3 col;
     if(k>5.5&&k<7.5)col=a*mix(1.,.86+.3*texture(tNoise,vP.xz*.23+vP.y*.2).a,step(max(a.r,a.g),1.2));
     else{col=shade(a,n,vP,ao,thru,gloss);
-      if(k>4.5&&k<5.5||k>10.5&&k<11.5){vec3 r=reflect(-v,n);r.y=abs(r.y)*.9+.04;float fr=(k<6.?.06:.03)+.8*pow(1.-max(dot(n,v),0.),4.);col+=skyBase(normalize(r))*fr*mix(.25,1.,skyVis(vP+vec3(0.,1.5,0.)));}}
+      if(k>4.5&&k<5.5||k>10.5&&k<11.5){vec3 r=reflect(-v,n);r.y=abs(r.y)*.9+.04;float fr=(k<6.?.06:.03)+.8*pow(clamp(1.-dot(n,v),0.,1.),4.);col+=skyBase(normalize(r))*fr*mix(.25,1.,skyVis(vP+vec3(0.,1.5,0.)));}}
     ${OUT}outColor.a=min(1.,vA*1.05)*cover;}`, ...more
 })
 /** Paint and patches lie on the road, so they are drawn a touch nearer than it. */

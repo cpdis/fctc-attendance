@@ -76,7 +76,7 @@ function mire(here) {
       // Feet have left the mud lumpy. Water fills the hollows and lies flat.
       vec2 dent=vec2(texture(tNoise,p*.9).r-texture(tNoise,p*.9+vec2(.012,0.)).r,texture(tNoise,p*.9).g-texture(tNoise,p*.9+vec2(0.,.012)).g)*2.2*near;
       vec3 n=normalize(vec3(dent.x*(1.-pool),1.,dent.y*(1.-pool))),h=normalize(v+sun);vec3 earth=vec3(.052,.040,.029)*(.7+.6*C.r)*lightOn(n,v,sv,1.,s,0.);earth+=sunCol*s*pow(max(dot(n,h),0.),40.)*.10;
-      vec2 rip=vec2(sin(time*1.1+p.x*3.),cos(time*.9+p.y*3.4))*.0022;vec3 w=normalize(vec3(rip.x,1.,rip.y)),r=reflect(-v,w);float f=.025+.975*pow(1.-max(dot(w,v),0.),5.);
+      vec2 rip=vec2(sin(time*1.1+p.x*3.),cos(time*.9+p.y*3.4))*.0022;vec3 w=normalize(vec3(rip.x,1.,rip.y)),r=reflect(-v,w);float f=.025+.975*pow(clamp(1.-dot(w,v),0.,1.),5.);
       // Overhead it is leaves with holes in them, so the pools show dark crowns broken by bright sky.
       vec2 up=p*.35+r.xz/max(r.y,.12)*1.9;float gap=smoothstep(.50,.72,texture(tNoise,up*.07).a*.8+texture(tNoise,up*.23).b*.28);vec3 top=mix(vec3(.030,.036,.018)*(horizon+sunCol*.12),skyBase(r),mix(gap,1.,smoothstep(.55,.95,sv)));
       vec3 col=mix(earth,mix(vec3(.030,.024,.016)*(.4+sv),top,clamp(f*1.6+.10,0.,1.)),pool);${OUT}outColor.a=mix(mud*.94,1.,pool);}`

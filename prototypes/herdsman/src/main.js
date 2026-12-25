@@ -6,6 +6,7 @@ import {$, calm, el, figures, pause, press, touch} from './dom.js'
 import {clock, keep, km, lapAt, saved, seats, stop, stops, store} from './lap.js'
 import {Card, Chart} from './map.js'
 import {drawBook, logbook, page} from './page.js'
+import {voice} from './people.js'
 import {Sound} from './sound.js'
 import {afterBook, along, arrived, atSign, callOf, club, detour, finale as lastWords, inPerson, leftBook, list, looks, nearSign, script, spotLine, spotted, who} from './story.js'
 
@@ -28,6 +29,7 @@ function say(texts, {now = false} = {}) { if (now) hush(); radio.queue.push(...[
 function hush() { radio.queue.length = 0; radio.until = 0; if (radio.asked) { radio.asked = null; $('replies').textContent = '' } }
 const quiet = () => !radio.open && !radio.queue.length, crackle = on => { if (!inPerson) sound.radio(on) }
 function speak(dt) {
+  voice.on = radio.open && !radio.asked && radio.until > .9
   if (radio.asked) return
   radio.until -= dt; if (radio.until > 0) return
   const n = radio.queue.shift()

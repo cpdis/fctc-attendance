@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import {clamp, data, floor, lerp, noise, smooth, trail} from './world.js'
 import {material, OUT} from './light.js'
-import {NB, Rig, at as bone, geometry, marks} from './people.js'
+import {Face, NB, SHEET, voice, Rig, at as bone, geometry, marks, paint} from './people.js'
 import {Branches} from './branches.js'
 
 // Each has their own way of running (see STYLE in people.js), and `pace` is how quick their steps are.
@@ -10,57 +10,105 @@ import {Branches} from './branches.js'
 export const LOOK = o => [o.skin ?? [.90, .82, .76], o.top, o.trim, o.shorts, o.shoes, o.hair, o.socks].flat()
 const BLACK = [.050, .052, .058], PINK = [.62, .10, .18]
 export const LOOKS = [
-  {body: 'one', style: {lean: 9, tilt: 8, chest: 16, arms: 1.2, elbow: 4}, pace: 1.02, top: BLACK, trim: PINK, shorts: [.040, .044, .056], shoes: [1.1, 1.1, 1.1], hair: [.16, .10, .065], socks: [.75, .75, .75]},
-  {body: 'two', style: {lean: 6, chest: 12, hips: 8, dip: 5, elbow: 9, cross: 24, tuck: 5}, pace: 1.05, top: [.34, .62, .62], trim: BLACK, shorts: [.035, .038, .05], shoes: [1.15, 1.1, .55], hair: [.34, .21, .11], socks: [.12, .12, .13]},
-  {body: 'three', style: {lean: 5, tilt: 5, chest: 11, arms: .98, elbow: -6, track: .05, tuck: 4}, pace: .97, top: [.78, .77, .74], trim: BLACK, shorts: [.055, .07, .11], shoes: [.5, .8, 1.2], hair: [.09, .065, .05], socks: [.8, .8, .8], skin: [.80, .70, .62]}
+  {body: 'one', head: 'crop', style: {lean: 9, tilt: 8, chest: 16, arms: 1.2, elbow: 4}, pace: 1.02, top: BLACK, trim: PINK, shorts: [.040, .044, .056], shoes: [1.1, 1.1, 1.1], hair: [.16, .10, .065], socks: [.75, .75, .75]},
+  {body: 'two', head: 'pony', style: {lean: 6, chest: 12, hips: 8, dip: 5, elbow: 9, cross: 24, tuck: 5}, pace: 1.05, top: [.34, .62, .62], trim: BLACK, shorts: [.035, .038, .05], shoes: [1.15, 1.1, .55], hair: [.27, .165, .085], socks: [.12, .12, .13]},
+  {body: 'three', head: 'grey', style: {lean: 5, tilt: 5, chest: 11, arms: .98, elbow: -6, track: .05, tuck: 4}, pace: .97, top: [.78, .77, .74], trim: BLACK, shorts: [.055, .07, .11], shoes: [.5, .8, 1.2], hair: [.09, .065, .05], socks: [.8, .8, .8], skin: [.80, .70, .62]}
 ]
 // Twelve ran that morning, so with you there are eleven others. The rest share the bodies above, in other colours and with their own habits.
 const SHIRT = {black: {top: BLACK, trim: PINK}, pink: {top: [.62, .10, .18], trim: BLACK}, pale: {top: [.70, .69, .66], trim: PINK}, grey: {top: [.30, .34, .40], trim: BLACK}}
 const PACK = [
   // look, then metres ahead of you (or behind), and to the right of the middle
   [LOOKS[0], 15, -.55], [LOOKS[1], 15.7, .50], [LOOKS[2], 19.5, -.10],
-  [{...LOOKS[1], ...SHIRT.black, style: {lean: 7, chest: 15, hips: 6, elbow: 2, cross: 20}, pace: 1.01, shorts: [.10, .12, .17], hair: [.085, .06, .045], skin: [.72, .60, .50], socks: [.8, .8, .8]}, 23.5, .55],
-  [{...LOOKS[0], ...SHIRT.pale, style: {lean: 5, tilt: 6, chest: 12, arms: 1.05, elbow: -4}, pace: .98, hair: [.42, .30, .17], shoes: [1.2, .5, .3]}, 24.3, -.50],
-  [{...LOOKS[2], ...SHIRT.pink, style: {lean: 8, chest: 17, arms: 1.15, tuck: 9}, pace: 1.03, hair: [.20, .14, .09], skin: [.90, .80, .73]}, 28, .10],
-  [{...LOOKS[2], ...SHIRT.grey, style: {lean: 4, tilt: 4, chest: 10, arms: .92, track: .06}, pace: .95, hair: [.30, .29, .28]}, 33, -.55],
-  [{...LOOKS[1], ...SHIRT.pink, style: {lean: 6, chest: 13, hips: 9, dip: 6, elbow: 6}, pace: 1.04, hair: [.50, .36, .20], shorts: BLACK}, 33.8, .50],
-  [{...LOOKS[0], ...SHIRT.grey, style: {lean: 7, chest: 13, elbow: 8, cross: 22}, pace: 1, hair: [.07, .05, .04], skin: [.62, .48, .38]}, -4.2, -.78],
-  [{...LOOKS[1], ...SHIRT.pale, style: {lean: 5, chest: 11, hips: 7, elbow: 3}, pace: 1.02, hair: [.16, .10, .07]}, -6.4, .72]
+  [{...LOOKS[1], ...SHIRT.black, head: 'bun', style: {lean: 7, chest: 15, hips: 6, elbow: 2, cross: 20}, pace: 1.01, shorts: [.10, .12, .17], hair: [.085, .06, .045], skin: [.72, .60, .50], socks: [.8, .8, .8]}, 23.5, .55],
+  [{...LOOKS[0], ...SHIRT.pale, head: 'mop', style: {lean: 5, tilt: 6, chest: 12, arms: 1.05, elbow: -4}, pace: .98, hair: [.33, .23, .125], shoes: [1.2, .5, .3]}, 24.3, -.50],
+  [{...LOOKS[2], ...SHIRT.pink, head: 'dark', style: {lean: 8, chest: 17, arms: 1.15, tuck: 9}, pace: 1.03, hair: [.20, .14, .09], skin: [.90, .80, .73]}, 28, .10],
+  [{...LOOKS[2], ...SHIRT.grey, head: 'cap', style: {lean: 4, tilt: 4, chest: 10, arms: .92, track: .06}, pace: .95, hair: [.30, .29, .28]}, 33, -.55],
+  [{...LOOKS[1], ...SHIRT.pink, head: 'pixie', style: {lean: 6, chest: 13, hips: 9, dip: 6, elbow: 6}, pace: 1.04, hair: [.40, .28, .15], shorts: BLACK}, 33.8, .50],
+  [{...LOOKS[0], ...SHIRT.grey, head: 'crop', style: {lean: 7, chest: 13, elbow: 8, cross: 22}, pace: 1, hair: [.07, .05, .04], skin: [.62, .48, .38]}, -4.2, -.78],
+  [{...LOOKS[1], ...SHIRT.pale, head: 'low', style: {lean: 5, chest: 11, hips: 7, elbow: 3}, pace: 1.02, hair: [.16, .10, .07]}, -6.4, .72]
 ]
 // The one who talks to you runs a few strides ahead, to the side, and turns round to wait when you stop.
 const BESIDE = 5.2 // metres ahead of you: close enough to talk
-export const MATE = {body: 'lead', style: {}, pace: 1, top: BLACK, trim: PINK, shorts: [.030, .033, .042], shoes: [1.2, .95, .85], hair: [.20, .13, .085], socks: [.10, .10, .11]}
+export const MATE = {body: 'lead', head: 'beard', style: {}, pace: 1, top: BLACK, trim: PINK, shorts: [.030, .033, .042], shoes: [1.2, .95, .85], hair: [.20, .13, .085], socks: [.10, .10, .11]}
 
 /** What only some wear: a short beard, grey in the hair and a strap round the left wrist. Where they go is measured from the resting body. */
-const NONE = new THREE.Vector2(), extras = look => { const m = marks(look.body); return {beard: new THREE.Vector4(...look.beard ?? [0, 0, 0], look.beard ? 1 : 0), strap: new THREE.Vector4(...look.watch ?? [0, 0, 0], look.watch ? 1 : 0), grey: look.grey ?? 0, plain: look.plain ? 1 : 0, club: look.club ? m.arm : NONE, headAt: m.head, wrist: m.wrist, along: m.along} }
+const NONE = new THREE.Vector2(), extras = look => { const m = marks(look.body); return {beard: new THREE.Vector4(...look.beard ?? [0, 0, 0], look.beard ? 1 : 0), strap: new THREE.Vector4(...look.watch ?? [0, 0, 0], look.watch ? 1 : 0), grey: look.grey ?? 0, plain: look.plain ? 1 : 0, club: look.club ? m.arm : NONE, headAt: m.head, wrist: m.wrist, along: m.along, iris: new THREE.Vector3(...look.eyes ?? EYES[look.head] ?? EYES.crop), ...paint(look.head)} }
+const EYES = {beard: [.105, .070, .035], crop: [.12, .19, .24], mop: [.16, .17, .11], dark: [.060, .032, .016], cap: [.10, .16, .19], grey: [.13, .15, .15], bob: [.13, .17, .13], pony: [.11, .18, .25], bun: [.055, .030, .016], low: [.12, .10, .045], pixie: [.10, .16, .14]}
 /** Puts another look on a figure, on another body where the look asks for one. */
 export function recast(who, look) {
-  const {mesh} = who; if (who.body !== look.body) { who.body = look.body; who.rig = new Rig(look.body, look.style); mesh.material.uniforms.bones.value = who.rig.mats; mesh.geometry.dispose(); mesh.geometry = geometry(look.body, look.mane); mesh.hair = look.mane ?? look.body }
+  const {mesh} = who; if (who.body !== look.body || who.head !== look.head) { who.body = look.body; who.head = look.head; who.rig = new Rig(look.body, look.style, look.head); mesh.material.uniforms.bones.value = who.rig.mats }
   wear(mesh, look)
 }
 /** Puts another look on a figure of the same body. */
-export function wear(mesh, look) { const u = mesh.material.uniforms; u.tint.value = LOOK(look); for (const [k, v] of Object.entries(extras(look))) u[k].value = v; if ((mesh.hair ?? look.body) !== (look.mane ?? look.body)) mesh.geometry = geometry(look.body, look.mane); mesh.hair = look.mane ?? look.body }
-export const runnerMaterial = (bones, look, tex) => material({uniforms: {bones: {value: bones}, tint: {value: LOOK(look)}, sheet: {value: tex.people}, ...Object.fromEntries(Object.entries(extras(look)).map(([k, value]) => [k, {value}]))}, side: THREE.DoubleSide, alphaToCoverage: true,
-  vertex: /* glsl */`in vec4 bone,weight;in vec2 tone;uniform mat4 bones[${NB}];uniform float tint[21];out vec3 vP,vN,vC,vD,vR;out vec2 vUv,vK;
+export function wear(mesh, look) { const u = mesh.material.uniforms; u.tint.value = LOOK(look); for (const [k, v] of Object.entries(extras(look))) u[k].value = v; mesh.geometry = geometry(look.body, look.head); mesh.shaven = !look.beard }
+/** The figure itself. From afar it goes without its whiskers and part of its hair, which nobody could see. */
+export function figure(bones, look, tex) {
+  const mesh = new THREE.Mesh(geometry(look.body, look.head), runnerMaterial(bones, look, tex)), at = new THREE.Vector3(); mesh.frustumCulled = false; mesh.shaven = !look.beard
+  mesh.onBeforeRender = (r, s, camera) => { const g = mesh.geometry, {solid, hair, all, card} = g.userData, d = at.setFromMatrixPosition(mesh.material.uniforms.bones.value[bone.Head]).distanceTo(camera.position), k = clamp(1.25 - d / 34, .34, 1); g.setDrawRange(0, k < 1 ? solid + Math.floor((hair - solid) / card * k) * card : mesh.shaven ? hair : all) }
+  return mesh
+}
+const runnerMaterial = (bones, look, tex) => material({uniforms: {bones: {value: bones}, tint: {value: LOOK(look)}, sheet: {value: tex.people}, mood: {value: new THREE.Vector3()}, gaze: {value: new THREE.Vector2()}, ...Object.fromEntries(Object.entries(extras(look)).map(([k, value]) => [k, {value}]))}, side: THREE.DoubleSide, alphaToCoverage: true,
+  // Kinds of surface: 0 skin, 1 top, 2 trim, 3 shorts, 4 shoes, 5 hair, 6 socks, 7 face, 8 eye, 9 lash, 10 brow, 11 inside of the mouth, 12 teeth, 13 whiskers.
+  vertex: /* glsl */`in vec4 bone,weight,open,blink,grin,jaw,way;in vec2 tone;uniform mat4 bones[${NB}];uniform float tint[21];uniform vec4 tile[14];uniform vec3 mood,steps;out vec3 vP,vN,vC,vD,vR,vT;out vec4 vO;out vec2 vUv,vK;flat out int vM;
   void main(){mat4 m=bones[int(bone.x)]*weight.x+bones[int(bone.y)]*weight.y+bones[int(bone.z)]*weight.z+bones[int(bone.w)]*weight.w;
-    vP=(m*vec4(position*1e-4,1.)).xyz;vN=mat3(m)*normal;int k=int(tone.x+.5);vC=vec3(tint[k*3],tint[k*3+1],tint[k*3+2]);vD=k==4?vec3(tint[18],tint[19],tint[20]):vec3(tint[6],tint[7],tint[8]);vK=vec2(tone.x,tone.y/255.);vUv=uv;vR=position*1e-4;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-  fragment: /* glsl */`in vec3 vP,vN,vC,vD,vR;in vec2 vUv,vK;uniform sampler2D sheet;uniform vec4 beard,strap;uniform float grey,plain;uniform vec2 club;uniform vec3 headAt,wrist,along;
-  void main(){if(vP.y<clipY)discard;vec4 t=texture(sheet,vUv);float a=1.;vec3 c=t.rgb*t.rgb;bool hair=abs(vK.x-5.)<.5,top=abs(vK.x-1.)<.5;
-    if(hair){bool brow=vUv.x<.4;a=brow?smoothstep(.05,.75,t.a):clamp((t.a-.35)/max(fwidth(t.a),.05)+.5,0.,1.);if(a<.1)discard;if(brow)c*=2.6;}
-    if(top&&plain>0.)c=max(c,vec3(.40)*plain);c*=top?mix(vD,vC,t.a):abs(vK.x-4.)<.5?mix(vC,vD,smoothstep(.108,.113,vR.y)):vC; // the sock is part of the shoe's own mesh
-    if(top&&club.x>0.){ // the club's singlet: cut away round the shoulder, black down the sides, and the name across the back
-      float hole=length(vec2(max(club.x+.055-abs(vR.x),0.)/.148,(vR.y-club.y+.005)/.172));if(hole<1.)discard;c*=1.-.16*smoothstep(1.075,1.065,hole)*smoothstep(1.050,1.060,hole);
-      float side=smoothstep(.034,.030,abs(vR.z-.004+.10*(vR.y-1.2)))*smoothstep(1.44,1.42,vR.y);c=mix(c,vec3(.030,.031,.036),side);
-      vec2 m=vec2(.5-vR.x/.242,.5-(vR.y-1.262)/.121);float on=step(abs(m.x-.5),.491)*step(abs(m.y-.5),.42)*step(vR.z,.0);c=mix(c,vec3(.022,.022,.026),on*smoothstep(.12,.62,texture(sheet,vec2(m.x*.5,.8+m.y*.2)).r));}
-    float gloss=hair?.28:vK.x<.5?.12:.05;
-    if(hair&&grey>0.){float strand=vnoise(vec2(vR.x*420.+vR.z*330.,vR.y*46.+vR.z*60.))*.6+vnoise(vec2(vR.z*510.-vR.x*260.,vR.y*70.))*.4;strand=mix(strand,.53,smoothstep(.25,.9,length(fwidth(vR))*420.));c=mix(c,vec3(.19,.178,.16)*(.3+1.1*t.r),grey*smoothstep(.42,.72,strand)*(.45+.55*smoothstep(.02,.075,abs(vR.x))));}
-    if(vK.x<.5&&beard.a>0.){ // a short beard: down from the ears along the jaw, round the mouth, and under the chin
-      vec3 r=vR-headAt;float s=abs(r.x)/.075,strand=mix(vnoise(vec2(r.x*900.+r.z*640.,r.y*260.))*.6+vnoise(vec2(r.z*980.-r.x*420.,r.y*330.))*.4,.55,smoothstep(.25,.9,length(fwidth(vR))*620.)),rough=(strand-.5)*.014,up=-.013-.024*smoothstep(.40,.68,s)+.085*smoothstep(.048,.020,r.z);
-      float m=smoothstep(up+.004,up-.005,r.y+rough)*smoothstep(-.012,.004,r.y+rough+mix(.050,.098,smoothstep(.010,.085,r.z)))*smoothstep(.004,.014,r.z+rough)*smoothstep(.72,1.15,length(vec2(r.x/.026,(r.y+.0365)/.0085)));
-      vec3 w=mix(beard.rgb,vec3(.23,.205,.175),grey*smoothstep(.40,.66,strand+.16*smoothstep(-.05,-.09,r.y)));c=mix(c,w*(.6+.8*strand),m*(.66+.30*smoothstep(.25,.6,strand)));gloss*=1.-.7*m;}
-    if(vK.x<.5&&strap.a>0.){vec3 r=vR-wrist;float l=dot(r,along);vec3 o=r-along*l;if(length(r)<.09){float d=dot(normalize(o),normalize(vec3(.8,.6,0.)-along*dot(vec3(.8,.6,0.),along))),w=mix(.0095,.0185,smoothstep(.72,.80,d));float m=smoothstep(w,w-.0015,abs(l-.030));c=mix(c,mix(strap.rgb,vec3(.012),smoothstep(.80,.84,d)*smoothstep(.0165,.0150,abs(l-.030))),m);gloss=mix(gloss,.6,m*smoothstep(.78,.84,d));}}
-    vec3 n=normalize(vN)*(gl_FrontFacing?1.:-1.);
-    vec3 col=shade(c,n,vP,vK.y,vK.x<.5?.10:0.,gloss);${OUT}outColor.a=a;}`})
+    vR=position*1e-4;vP=(m*vec4(vR+blink.xyz*steps.x*mood.x+grin.xyz*steps.y*mood.y+jaw.xyz*steps.z*mood.z,1.)).xyz;vN=mat3(m)*normal;vO=vec4(mat3(m)*open.xyz,open.w);vT=mat3(m)*way.xyz;vM=int(tone.x+.5);int k=vM==7?0:vM==10||vM==9||vM==13?5:min(vM,6);vC=vec3(tint[k*3],tint[k*3+1],tint[k*3+2]);
+    vD=vM==4?vec3(tint[18],tint[19],tint[20]):vM==7?vec3(tint[15],tint[16],tint[17]):vec3(tint[6],tint[7],tint[8]);vK=vec2(way.w,tone.y/255.);vec4 t=tile[vM];vUv=t.xy+uv*t.zw;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+  fragment: /* glsl */`in vec3 vP,vN,vC,vD,vR,vT;in vec4 vO;in vec2 vUv,vK;flat in int vM;uniform sampler2D sheet;uniform vec4 beard,strap;uniform float grey,plain;uniform vec2 club,gaze;uniform vec3 headAt,wrist,along,iris,mood;
+  // Whether this point sees the sun past its own nose, brow, hair or cap: the sky it sees is a cone.
+  float past(){return smoothstep(vO.w-.20,vO.w+.26,dot(normalize(vO.xyz),sun));}
+  // A low sun turns skin to brass on a screen. An eye that is used to the light sees less of that.
+  vec3 sunOnSkin(){float l=dot(sunCol,vec3(.3,.55,.15));return mix(vec3(l),sunCol,.50);}
+  vec3 skinLight(vec3 c,vec3 n,vec3 v,float ao,float gloss,float thin){
+    vec3 o=normalize(vO.xyz),m=normalize(n+o*.45);float sv=skyShare(vP,m,ao,0.),s=sunlight(vP,n),e=past(),nl=dot(n,sun);vec3 sc=sunOnSkin();
+    // Light goes in and comes out a little further on, red furthest, so the edge of a shadow is soft and warm.
+    vec3 w=vec3(.34,.13,.07),d=clamp((nl+w)/((1.+w)*(1.+w)),0.,1.);vec3 near=mix(vec3(1.),vec3(1.08,.97,.93),1.-ao);
+    vec3 col=c*(lightOn(m,v,sv,ao,0.,0.)*near+sc*s*mix(vec3(e),pow(vec3(e),vec3(.55,.85,1.)),.8)*d*.145+lamps(vP,n,.15));
+    col+=c*vec3(1.,.22,.08)*sc*s*thin*(pow(max(dot(-v,sun),0.),2.)*.16+max(-nl,0.)*.10);
+    vec3 h=normalize(v+sun);float nh=max(dot(n,h),0.),fr=.03+.97*pow(max(1.-dot(v,h),0.),5.),nv=max(dot(n,v),0.);
+    col+=sc*s*e*max(nl,0.)*fr*gloss*(1.2*pow(nh,14.)+3.2*pow(nh,70.));
+    col+=skyBase(reflect(-v,n))*sv*gloss*(.018+.15*pow(max(1.-nv,0.),4.)*ao);return col;}
+  void main(){if(vP.y<clipY)discard;vec3 n=normalize(vN)*(gl_FrontFacing?1.:-1.),v=normalize(cameraPosition-vP),col;float a=1.,ao=vK.y;
+    if(vM==5||vM==13){ // hair
+      vec4 t=texture(sheet,vUv);bool chin=vM==13;vec2 px=fwidth(vUv)*vec2(textureSize(sheet,0));a=clamp((t.a-(chin?.26:.38)*mix(1.,.45,smoothstep(1.2,5.,max(px.x,px.y))))/max(fwidth(t.a),.08)+.5,0.,1.);if(a<.08)discard;vec3 T=normalize(vT),N=normalize(vN);float own=fract(vK.x*7.3+t.g*3.1),r=t.r;
+      vec3 c=(chin?beard.rgb:vC*.74)*(.52+.96*r)*(.88+.28*vK.x);ao=max(ao,.30);c=mix(c,vec3(.20,.188,.172)*(.55+.9*r),smoothstep(.12,-.12,own-grey*(chin?.55:.30+.5*smoothstep(.02,.075,abs(vR.x))))*.85*step(.01,grey));
+      float s=sunlight(vP,N),e=past(),tl=dot(T,sun),sl=sqrt(max(1.-tl*tl,0.)),sv=skyShare(vP,N,ao,.2);vec3 sc=mix(vec3(dot(sunCol,vec3(.3,.55,.15))),sunCol,.75);
+      float lit=mix(max(dot(N,sun)*.75+.25,0.),sl,.30)*(.25+.75*e);col=c*(lightOn(N,v,sv,ao,0.,0.)*1.05+sc*s*lit*.145+lamps(vP,N,.4));
+      vec3 h=normalize(v+sun),T1=normalize(T+N*(-.10+.22*(r-.5))),T2=normalize(T+N*(.12+.30*(r-.5)));float a1=dot(T1,h),a2=dot(T2,h);vec3 shine=vec3(.013)*pow(sqrt(max(1.-a1*a1,0.)),90.)*2.4+c*pow(sqrt(max(1.-a2*a2,0.)),22.)*.20;
+      col+=sc*s*shine*(.15+.85*e)*smoothstep(-.15,.35,dot(N,sun));vec3 up=normalize(v+vec3(0.,1.,0.));float a3=dot(T1,up);col+=horizon*sv*(vec3(.012)+c*.16)*pow(sqrt(max(1.-a3*a3,0.)),26.);
+      col+=c*sc*s*pow(max(dot(-v,sun),0.),5.)*.30*(.3+.7*ao);
+    }else if(vM==8){ // an eye: white, iris and pupil, wet all over
+      vec2 d=vUv*2.-1.-gaze;float r=length(d),q=fwidth(r)+.012,g=atan(d.y,d.x),R=.485,P=.185+.05*smoothstep(.05,-.03,sun.y);float fibre=vnoise(vec2(g*11.+20.,r*7.))*.6+vnoise(vec2(g*27.+50.,r*4.))*.4;
+      vec3 c=mix(vec3(.60,.545,.51),vec3(.55,.33,.28),smoothstep(.62,1.05,r)*.55),i=iris*(.24+.58*fibre)*(1.+.9*smoothstep(P+.16,P+.02,r));i=mix(i,iris*.18,smoothstep(R-.10,R,r));c=mix(i,c,smoothstep(R-q-.015,R+q+.015,r));c=mix(vec3(.004),c,smoothstep(P-q,P+q,r));
+      float s=sunlight(vP,n),e=past(),sv=skyShare(vP,n,ao,0.);vec3 sc=sunOnSkin();col=c*(lightOn(n,v,sv,ao,0.,0.)+sc*s*e*max(dot(n,sun)*.8+.2,0.)*.34+lamps(vP,n,.3))*mix(.55,1.,smoothstep(.0,.6,ao));
+      vec3 k=normalize(n-vec3(0.)+(r<R?normalize(vN)*.0:vec3(0.))),h=normalize(v+sun),b=reflect(-v,k);float fr=.03+.6*pow(clamp(1.-dot(k,v),0.,1.),5.);col+=skyBase(vec3(b.x,abs(b.y)+.05,b.z))*fr*smoothstep(.05,.5,ao)*sv*1.6+sc*s*e*(pow(max(dot(k,h),0.),420.)*2.2);
+      col+=(zenith*.6+horizon)*pow(max(dot(k,normalize(v+vec3(0.,.55,0.))),0.),900.)*.30*sv;
+    }else if(vM==9||vM==10){ // lashes and brows
+      vec4 t=texture(sheet,vUv);a=vM==9?t.a*.95:smoothstep(.04,.62,t.a)*.92;if(a<.06)discard;vec3 c=vM==9?vec3(.018,.013,.011):mix(vC*.62,vec3(.10,.085,.075),.25+.35*grey);float s=sunlight(vP,n);col=c*(lightOn(n,v,skyShare(vP,n,max(ao,.5),0.),max(ao,.5),0.,0.)+sunOnSkin()*s*past()*max(dot(n,sun)*.7+.3,0.)*.34+lamps(vP,n,.3));
+    }else if(vM==0||vM==7||vM==11||vM==12){
+      vec4 t=texture(sheet,vUv);vec3 c=t.rgb*t.rgb*vC*.80;float gloss=.85,thin=0.;
+      if(vM==11){c=vec3(.16,.036,.032);gloss=1.2;ao=max(ao,.34);}else if(vM==12){c=max(t.rgb*t.rgb,vec3(.55))*vec3(.80,.74,.65);gloss=.5;ao=max(ao,.52);}
+      if(vM==7){
+        vec3 r=vR-headAt;float close=smoothstep(.00115,.00030,length(fwidth(vR)));
+        if(close>0.){float l=dot(t.rgb,vec3(.33));vec3 px=dFdx(vP),py=dFdy(vP),rx=cross(py,n),ry=cross(n,px);float det=dot(px,rx);vec3 gr=sign(det)*(dFdx(l)*rx+dFdy(l)*ry);if(abs(det)>1e-12)n=normalize(n-gr/abs(det)*.0035*close);}
+        c=mix(vD*(.50+.25*vnoise(vR.xz*900.+vR.y*300.)),c,t.a);ao=mix(max(ao,.62),ao,t.a);gloss*=mix(.3,1.,t.a);float lip=smoothstep(.20,.34,t.r-t.g)*step(abs(r.x),.034)*step(abs(r.y+.037),.022);gloss+=lip*.9+.5*smoothstep(.022,.008,abs(r.x))*step(-.02,r.y);thin=smoothstep(.066,.080,abs(r.x))*smoothstep(-.035,-.015,r.y)*smoothstep(.055,.035,r.y);
+        if(beard.a>0.){ // the skin under a short beard: down from the ears along the jaw, round the mouth, and under the chin
+          float s=abs(r.x)/.075,up=-.018-.022*smoothstep(.40,.68,s)+.080*smoothstep(.050,.018,r.z),m=smoothstep(up+.007,up-.007,r.y)*smoothstep(-.010,.006,r.y+mix(.052,.102,smoothstep(.010,.085,r.z)))*smoothstep(-.002,.016,r.z)*smoothstep(.80,1.2,length(vec2(r.x/.026,(r.y+.0365)/.0090)));c=mix(c,mix(beard.rgb,vec3(.16,.145,.125),grey*.5),m*.62);gloss*=1.-.7*m;}
+      }
+      if(vM==0&&strap.a>0.){vec3 r=vR-wrist;float l=dot(r,along);vec3 o=r-along*l;if(length(r)<.09){float d=dot(normalize(o),normalize(vec3(.8,.6,0.)-along*dot(vec3(.8,.6,0.),along))),w=mix(.0095,.0185,smoothstep(.72,.80,d));float m=smoothstep(w,w-.0015,abs(l-.030));c=mix(c,mix(strap.rgb,vec3(.012),smoothstep(.80,.84,d)*smoothstep(.0165,.0150,abs(l-.030))),m);gloss=mix(gloss,1.6,m*smoothstep(.78,.84,d));}}
+      col=skinLight(c,n,v,ao*(vM==12?.8:1.),gloss,thin);
+    }else{ // cloth and shoes
+      vec4 t=texture(sheet,vUv);vec3 c=t.rgb*t.rgb;bool top=vM==1;
+      if(top&&plain>0.)c=max(c,vec3(.40)*plain);c*=top?mix(vD,vC,t.a):vM==4?mix(vC,vD,smoothstep(.108,.113,vR.y)):vC; // the sock is part of the shoe's own mesh
+      if(top&&club.x>0.){ // the club's singlet: cut away round the shoulder, black down the sides, and the name across the back
+        float hole=length(vec2(max(club.x+.055-abs(vR.x),0.)/.148,(vR.y-club.y+.005)/.172));if(hole<1.)discard;c*=1.-.16*smoothstep(1.075,1.065,hole)*smoothstep(1.050,1.060,hole);
+        float side=smoothstep(.034,.030,abs(vR.z-.004+.10*(vR.y-1.2)))*smoothstep(1.44,1.42,vR.y);c=mix(c,vec3(.030,.031,.036),side);
+        vec2 m=vec2(.5-vR.x/.242,.5-(vR.y-1.262)/.121);float on=step(abs(m.x-.5),.491)*step(abs(m.y-.5),.42)*step(vR.z,.0);c=mix(c,vec3(.022,.022,.026),on*smoothstep(.12,.62,texture(sheet,MARK).r));}
+      if(vM==2&&vR.y>headAt.y){ // a cap: six panels with a double row of stitches, and rows round the peak
+        vec3 r=vR-headAt-vec3(0.,.045,.0);float az=atan(r.x,r.z-.004),up=smoothstep(.0,.03,r.y),q=abs(fract(az*.9549+.5)-.5)/.9549*length(r.xz),near=smoothstep(.0016,.0004,length(fwidth(vR)));
+        float seam=smoothstep(.0012,.0004,q)+.5*smoothstep(.0009,.0003,abs(q-.0042))*step(.4,fract((r.y+length(r.xz))*260.));c*=1.-.45*clamp(seam,0.,1.)*up*near;c*=1.+.22*near*(vnoise(vec2(az*420.,r.y*2600.))-.5);}
+      col=shade(c,n,vP,ao,0.,.05);
+    }
+    ${OUT}outColor.a=a;}`.replace('MARK', () => { const [x, y, w, h] = SHEET.mark; return `vec2(${x}+m.x*${w},${y}+m.y*${h})` })})
 // Soft shade under the feet.
 const BLOT = {}, blot = () => material({transparent: true, depthWrite: false, vertex: 'out vec2 vUv;void main(){vUv=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragment: 'in vec2 vUv;void main(){float r=length(vUv)*2.;outColor=vec4(0.,0.,0.,.5*pow(max(0.,1.-r),1.5));}'})
 
@@ -89,8 +137,8 @@ class Torch {
 }
 class Runner {
   constructor(look, tex, scene, phase, lane, gap) {
-    this.body = look.body; this.phase = this.phase0 = phase; this.lane = lane; this.gap = gap; this.v = 0; this.yaw = null; this.look = this.out = this.clap = 0; this.time = phase * 7; this.root = new THREE.Matrix4(); this.up = null
-    this.rig = new Rig(look.body, look.style); this.pace = look.pace; this.drift = 0; this.mesh = new THREE.Mesh(geometry(look.body), runnerMaterial(this.rig.mats, look, tex)); this.mesh.frustumCulled = false; scene.add(this.mesh)
+    this.body = look.body; this.head = look.head; this.face = new Face(phase * 97 + gap); this.phase = this.phase0 = phase; this.lane = lane; this.gap = gap; this.v = 0; this.yaw = null; this.look = this.out = this.clap = 0; this.time = phase * 7; this.root = new THREE.Matrix4(); this.up = null
+    this.rig = new Rig(look.body, look.style, look.head); this.pace = look.pace; this.drift = 0; this.mesh = figure(this.rig.mats, look, tex); scene.add(this.mesh)
     this.blot = new THREE.Mesh(BLOT.geo ??= new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), BLOT.mat ??= blot()); this.blot.renderOrder = 2; scene.add(this.blot)
   }
   pose(dt, s, eye) {
@@ -107,7 +155,7 @@ class Runner {
     this.yaw = this.yaw === null ? want : this.yaw + turn(want - this.yaw) * (1 - Math.exp(-dt * 3.2)); this.up = this.up === null ? ground : lerp(this.up, ground, 1 - Math.exp(-dt * 12))
     const glad = pal && eye && noise(this.time * .23, this.phase0 * 17 + 5) > .6 ? Math.atan2(eye.x - X, eye.z - Z) : face; const chat = this.gap < 0 && this.pal?.x !== undefined && noise(this.time * .21, this.phase0 * 13 + 2) > .45 ? clamp(turn(Math.atan2(this.pal.x - X, this.pal.z - Z) - this.yaw), -.8, .8) : 0 // the two at the back are here to talk
     this.look = lerp(this.look, wait > .5 ? clamp(turn(glad - this.yaw), -.9, .9) : chat, 1 - Math.exp(-dt * 4))
-    this.rig.pose({t: this.phase, run, walk, reach: Math.min(1, reach), time: this.time, look: this.look, bend: this.rig.crouch(this.way.drop(s) * smooth(.05, .8, v)), tip: this.tip}); if (this.clap > .01) this.rig.clap(this.time * 1.9 + this.phase0, this.clap); this.rig.write(this.root.makeRotationY(this.yaw).setPosition(X, this.up, Z))
+    this.rig.pose({t: this.phase, run, walk, reach: Math.min(1, reach), time: this.time, look: this.look, bend: this.rig.crouch(this.way.drop(s) * smooth(.05, .8, v)), tip: this.tip}); if (this.clap > .01) this.rig.clap(this.time * 1.9 + this.phase0, this.clap); this.rig.write(this.root.makeRotationY(this.yaw).setPosition(X, this.up, Z)); this.face.show(this.mesh, this.rig, dt, eye, {glad: wait * .7 + .12, puff: smooth(1.5, 3, v), beat: this.phase, talk: this.talks && voice.on ? 1 : 0})
     this.blot.position.set(X, ground + .02, Z); this.blot.rotation.y = this.yaw; this.blot.scale.set(.75, 1, lerp(.7, 1.15, run))
   }
 }
@@ -138,7 +186,7 @@ export class Bunch {
   /** Dresses whoever runs beside you, and the others we know the look of. Each of those names a place in the bunch: which of the figures it is,
    *  how many metres ahead of you, and how far to the right. */
   cast(mate, others = []) {
-    this.seats.forEach(([base, gap, lane], i) => { const r = this.list[i], o = base === MATE ? mate : others.find(o => o.pack[0] === i); if (o?.pack && base !== MATE) [, gap, lane] = o.pack; r.gap = gap; r.lane = lane; r.roams = base === MATE && o?.roams; recast(r, {...base, ...o}) }); this.ways()
+    this.seats.forEach(([base, gap, lane], i) => { const r = this.list[i], o = base === MATE ? mate : others.find(o => o.pack[0] === i); if (o?.pack && base !== MATE) [, gap, lane] = o.pack; r.gap = gap; r.lane = lane; r.talks = base === MATE; r.roams = base === MATE && o?.roams; recast(r, {...base, ...o}) }); this.ways()
   }
   /** Each of them picks a line past the branches, posts and rails of this stretch. */
   learn(limbs, built) { this.branches = new Branches(limbs, built); this.lines = new Map(); this.mine = this.branches.line(0, 1.78); this.ways() }

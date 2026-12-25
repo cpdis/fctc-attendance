@@ -36,7 +36,10 @@ buttons; without all seven files everything is set in National Park.
 | `tools/looks.py` | What the buildings round the lake look like, read by eye: roofs, walls, heights, fences |
 | `tools/town.py` | The real buildings that show from each stretch, written to `data/town.json` |
 | `tools/textures.py` | Tints the source textures |
-| `tools/people.py`, `simplify.mjs` | The runners' bodies, clothes, hair and stride, written to `data/people.bin` |
+| `tools/people.py`, `simplify.mjs` | The runners' bodies, clothes and stride, written with their heads to `data/people.bin` and `textures/people.webp` |
+| `tools/body.py`, `heads.py`, `hair.py` | The body everybody starts from; eleven faces with their skin, eyes and light; hair that is grown strip by strip for each cut |
+| `tools/cars.mjs`, `cars-skin.js` | The kinds of car and the van, written to `data/cars.bin` |
+| `tools/parked.mjs` | Checks that no parked car stands in a fence, a wall or another car |
 | `tools/seen.mjs` | Which distant trees can be seen from where, written to `data/seen.bin` |
 | `src/world.js` | Path, heights and water as functions of position |
 | `src/light.js` | Sun, sky, haze and tone, shared by every material |
@@ -107,7 +110,7 @@ node tools/seen.mjs join data/seen.bin 3
 node build.mjs
 ```
 
-`python3 -I tools/people.py <ara3d-data>/assets <ara3d>/dist/index.js data/` rebuilds the runners from the packages named under Credits.
+`python3 -I tools/people.py <ara3d-data>/assets <ara3d>/dist/index.js data/` rebuilds the runners from the packages named under Credits. It needs numpy, scipy, Pillow, opencv-python-headless and embreex. `HEADS="beard cap"` in front makes only those heads, to try things out.
 
 ## What is real and what is not
 
@@ -127,4 +130,4 @@ node build.mjs
 - People: MakeHuman body, clothes and hair, CC0 1.0 (Data Collection AB, Joel Palmius, Jonas Hauquier and the MakeHuman community), by way of ara3d-data 1.4.0, CC0. Prepared with ara3d and meshoptimizer, MIT.
 - The lettering on the club singlet (`data/club-mark.png`) is the club's own, traced from the singlet photo in `fctc-site`.
 - Running stride: the data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. The trunk, arms and width of the track are then adjusted in `src/people.js`.
-- three.js, MIT.
+- three.js and fflate, MIT.

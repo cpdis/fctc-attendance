@@ -3,8 +3,8 @@ import * as THREE from 'three'
 import * as W from '../world.js'
 import {flatDepth} from '../bridge.js'
 import {material} from '../light.js'
-import {NB, Rig, at as bone, geometry as body} from '../people.js'
-import {LOOKS, MATE, recast, runnerMaterial, wear} from '../runners.js'
+import {Face, Rig, at as bone, voice} from '../people.js'
+import {LOOKS, MATE, figure, recast, wear} from '../runners.js'
 import {Solid, solidMaterial} from '../solid.js'
 
 const {clamp, lerp, noise, smooth} = W, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), Z = V(0, 0, 1), Y = V(0, 1, 0)
@@ -18,8 +18,7 @@ const under = (here, w, d) => { const m = new THREE.Mesh(PLANE, SHADE); m.render
 /** A figure that stands about, with arms that can go where they are told. Its own frame has +z ahead and +x to its left. */
 class Person {
   constructor(look, tex, here, {arms = false} = {}) {
-    this.body = look.body; this.rig = new Rig(look.body, look.style); this.root = new THREE.Matrix4(); this.material = runnerMaterial(this.rig.mats, look, tex); let g = body(look.body); if (arms) g = armsOnly(g)
-    this.mesh = new THREE.Mesh(g, this.material); this.mesh.frustumCulled = false; here.add(this.mesh); this.p = V(); this.yaw = 0; this.seed = Math.random() * 0 + here.children.length * .37
+    this.body = look.body; this.head = look.head; this.rig = new Rig(look.body, look.style, look.head); this.root = new THREE.Matrix4(); this.mesh = figure(this.rig.mats, look, tex); if (arms) { this.mesh.geometry = armsOnly(this.mesh.geometry); this.mesh.onBeforeRender = () => {} } here.add(this.mesh); this.p = V(); this.yaw = 0; this.face = new Face(here.children.length * 1.37)
     if (!arms) this.blot = under(here, .78, .66)
   }
   wear(look) { wear(this.mesh, look) }
@@ -34,13 +33,13 @@ class Person {
   /** Where a fist holds something, in the world. */
   grip(side, out = V()) { const r = this.rig, H = bone[side + 'Hand']; return out.copy(r.dir[H] ?? r.dir[bone[side + 'ForeArm']]).applyQuaternion(r.q[H]).multiplyScalar(.075).add(r.pos[H]).add(V(r.sway.x, r.up, r.sway.z)).applyMatrix4(this.root) }
   stand(o) { this.rig.pose({t: 0, run: 0, walk: 0, time: 0, ...o}); return this }
-  done(lift = 0) { this.root.makeRotationY(this.yaw).setPosition(this.p); this.rig.write(this.root); if (this.blot) { this.blot.position.set(this.p.x, this.p.y + lift + .05, this.p.z); this.blot.rotation.y = this.yaw } }
+  done(lift = 0, see = null) { this.root.makeRotationY(this.yaw).setPosition(this.p); this.rig.write(this.root); if (see) this.face.show(this.mesh, this.rig, see.dt, see.eye, see); if (this.blot) { this.blot.position.set(this.p.x, this.p.y + lift + .05, this.p.z); this.blot.rotation.y = this.yaw } }
 }
 /** Your own arms, seen from inside: everything past the shoulder of a body. */
 function armsOnly(g) {
-  const B = g.attributes.bone.array, WT = g.attributes.weight.array, I = g.index.array, arm = new Set(['LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand'].map(b => bone[b])), mine = i => { let s = 0; for (let k = 0; k < 4; k++) if (arm.has(B[i * 4 + k])) s += WT[i * 4 + k]; return s > 200 }, keep = []
+  const B = g.attributes.bone.array, WT = g.attributes.weight.array, I = g.index.array, own = g.clone(), arm = new Set(['LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand'].map(b => bone[b])), mine = i => { let s = 0; for (let k = 0; k < 4; k++) if (arm.has(B[i * 4 + k])) s += WT[i * 4 + k]; return s > 200 }, keep = []
   for (let i = 0; i < I.length; i += 3) if (mine(I[i]) && mine(I[i + 1]) && mine(I[i + 2])) keep.push(I[i], I[i + 1], I[i + 2])
-  g.setIndex(keep); return g
+  own.setIndex(keep); own.setDrawRange(0, Infinity); return own
 }
 
 // ---------------------------------------------------------------- crates, cups, the keg
@@ -77,15 +76,15 @@ function keg(S, x, y, z) {
 // Those who got here first. Each has a place round the crates (left of whoever stands there, then out in front), and a way of holding a glass.
 const GUESTS = [
   {look: {...LOOKS[0], top: [.62, .10, .18], trim: [.05, .052, .058], shorts: [.05, .052, .06], hair: [.42, .30, .17], style: {}}, at: [1.38, 1.15], hold: 'Right', high: 1.12},
-  {look: {...LOOKS[1], top: [.05, .052, .058], trim: [.62, .10, .18], shorts: [.10, .12, .17], hair: [.085, .06, .045], skin: [.72, .60, .50], style: {}}, at: [-1.5, 1.85], hold: 'Left', high: 1.22},
+  {look: {...LOOKS[1], head: 'bun', top: [.05, .052, .058], trim: [.62, .10, .18], shorts: [.10, .12, .17], hair: [.085, .06, .045], skin: [.72, .60, .50], style: {}}, at: [-1.5, 1.85], hold: 'Left', high: 1.22},
   {look: {...LOOKS[2], top: [.30, .34, .40], trim: [.05, .05, .055], hair: [.30, .29, .28], style: {}}, at: [1.95, -.35], hold: 'Left', high: 1.06},
-  {look: {...LOOKS[1], top: [.70, .69, .66], trim: [.62, .10, .18], shorts: [.035, .038, .05], hair: [.50, .36, .20], style: {}}, at: [3.0, -2.95], hold: 'Right', high: 1.16},
-  {look: {...LOOKS[0], top: [.05, .052, .058], trim: [.62, .10, .18], hair: [.05, .04, .035], skin: [.52, .38, .29], style: {}}, at: [2.34, -2.36], hold: 'Right', high: 1.13}
+  {look: {...LOOKS[1], head: 'pixie', top: [.70, .69, .66], trim: [.62, .10, .18], shorts: [.035, .038, .05], hair: [.50, .36, .20], style: {}}, at: [3.0, -2.95], hold: 'Right', high: 1.16},
+  {look: {...LOOKS[0], head: 'mop', top: [.05, .052, .058], trim: [.62, .10, .18], hair: [.05, .04, .035], skin: [.52, .38, .29], style: {}}, at: [2.34, -2.36], hold: 'Right', high: 1.13}
 ]
 // Somebody is always at work inside when the club gets back. The way they take: from the door past the tubs to the first tank.
 const HAND = {...LOOKS[2], plain: true, top: [.12, .17, .25], trim: [.10, .14, .21], shorts: [.13, .115, .085], hair: [.17, .12, .085], socks: [.05, .05, .055], shoes: [.55, .46, .38], style: {}}, ROUND = [[-943.66, -756.45], [-944.35, -757.60], [-944.78, -758.93], [-945.72, -759.95], [-946.38, -761.55]]
 // The two who can be on the crates. A name always gets the same one, so no names are needed here; a look from runners.js works too.
-const HOSTS = [{...MATE, top: [.62, .10, .18], trim: [.05, .052, .058], shorts: [.055, .07, .11], hair: [.36, .26, .16]}, MATE], hosted = who => typeof who === 'object' && who ? {...MATE, ...who, body: MATE.body, mane: who.mane ?? who.body} : HOSTS[who ? [...String(who)].reduce((a, c) => a + c.codePointAt(0), 0) % 2 : 1]
+const HOSTS = [{...MATE, top: [.62, .10, .18], trim: [.05, .052, .058], shorts: [.055, .07, .11], hair: [.36, .26, .16]}, MATE], hosted = who => typeof who === 'object' && who ? {...MATE, ...who, body: MATE.body} : HOSTS[who ? [...String(who)].reduce((a, c) => a + c.codePointAt(0), 0) % 2 : 1]
 
 export default function finale({here, shade, tex, mirror, lane}) {
   const {crates: C, facing} = lane, f = V(Math.sin(facing), 0, Math.cos(facing)), left = V().crossVectors(Y, f), yaw = Math.atan2(f.x, f.z), ground = (x, z) => W.floor(x, z)
@@ -126,7 +125,7 @@ export default function finale({here, shade, tex, mirror, lane}) {
     busy.yaw = turn(busy.yaw, walking && go ? left > 0 ? toward(a, b) : toward(b, a) : out || met > .4 ? toward(busy.p, you) : goal === TUBS ? 3.05 : 2.62, ease(5))
     const bend = job.bend * (1 - hail), still = 1 - move, rub = Math.sin(t * 3.1), slow = noise(t * .35, 31) - .5, up = Math.max(hail, smooth(0, .6, job.since) * smooth(6, 5, job.since)), idle = out ? 1 - up : 0
     busy.stand({t: job.steps / 1.35, walk: move * .85, time: t, lean: bend * .34, look: slow * .5 * still, tip: bend * .12})
-    busy.reach('Right', V(-.17 + rub * .06 * bend, lerp(1.32, .93, bend), lerp(.40, .52, bend)).lerp(V(-.36 + Math.sin(t * 7) * .07, 1.72, .16), up), LOW(-1), still * .95 * (1 - idle), lerp(-1.0, -.4, up)); busy.reach('Left', V(.16, lerp(1.08, .90, bend) + slow * .06, lerp(.36, .48, bend)).lerp(V(.21, .84, .06), up), LOW(1), still * .95 * (1 - idle), 1.0); busy.done()
+    busy.reach('Right', V(-.17 + rub * .06 * bend, lerp(1.32, .93, bend), lerp(.40, .52, bend)).lerp(V(-.36 + Math.sin(t * 7) * .07, 1.72, .16), up), LOW(-1), still * .95 * (1 - idle), lerp(-1.0, -.4, up)); busy.reach('Left', V(.16, lerp(1.08, .90, bend) + slow * .06, lerp(.36, .48, bend)).lerp(V(.21, .84, .06), up), LOW(1), still * .95 * (1 - idle), 1.0); busy.done(0, {dt, eye: out || met > .4 ? you : null, glad: hail})
   }
   function pose(dt = 0) {
     const t = time, you = view().p, talk = 1 - seg(0, .10), down = seg(.08, .28), open = seg(.10, .26), wrap = seg(.35, .47), gone = seg(.69, .82), hold = wrap * (1 - gone), shared = seg(.82, .95)
@@ -140,7 +139,7 @@ export default function finale({here, shade, tex, mirror, lane}) {
     const wave = noise(t * .55, 1), nod = noise(t * .7, 6)
     // Talking with both hands, then arms wide, then round you.
     host.reach('Right', V(-.24 - wave * .14, 1.08 + wave * .26, .30 + nod * .08).lerp(V(-.47, 1.27, .36), open).lerp(V(-.12, 1.36 - pat * .025, arms + .19 - pat * .02), wrap).lerp(V(-.25, .86, .10), gone), OUT(-1).lerp(LOW(-1), Math.max(talk, gone)), lerp(.95, .7, gone), lerp(-1.0, -1.5, open) * (1 - gone))
-    host.reach('Left', V(.22 + nod * .10, 1.06 + nod * .16, .29 + wave * .06).lerp(V(.48, 1.20, .35), open).lerp(V(-.26, 1.17 + pat * .02, arms + .17), wrap).lerp(V(.16, 1.13, .31), gone).lerp(V(.24, 1.52, .36), shared), OUT(1).lerp(LOW(1), Math.max(talk, gone)), .97, lerp(1.0, lerp(1.5, -1.35, gone), open)); host.done()
+    host.reach('Left', V(.22 + nod * .10, 1.06 + nod * .16, .29 + wave * .06).lerp(V(.48, 1.20, .35), open).lerp(V(-.26, 1.17 + pat * .02, arms + .17), wrap).lerp(V(.16, 1.13, .31), gone).lerp(V(.24, 1.52, .36), shared), OUT(1).lerp(LOW(1), Math.max(talk, gone)), .97, lerp(1.0, lerp(1.5, -1.35, gone), open)); host.done(0, {dt, eye: you, glad: .22 + .55 * Math.max(open * .8, shared), talk: +(voice.on && k < .3)})
     pour.visible = near && k > .6; if (pour.visible) hand(host, 'Left', pour)
     // ------------------------------------------------ you, from inside: only your arms, and at the end your own glass
     const reach = seg(.20, .33) * (1 - seg(.72, .82)), glass = seg(.82, .94); me.show(near && (reach > .01 || glass > .01)); mine.visible = near && glass > .01
@@ -155,7 +154,7 @@ export default function finale({here, shade, tex, mirror, lane}) {
       p.eyes = lerp(p.eyes ?? want, want, 1 - Math.exp(-(dt || 9) * 2.6)); const face = lerp(0, clamp(Math.atan2(Math.sin(toward(p.p, you) - p.turn), Math.cos(toward(p.p, you) - p.turn)), -.8, .8), Math.max(seg(.30, .5), met) * .6); p.yaw = p.turn + face
       p.stand({time: t + i * 2.3, look: p.eyes}); const s = g.hold, side = s === 'Left' ? 1 : -1, sip = smooth(.80, .92, noise(t * .21 + i * 5.3, 20 + i)) * (1 - cheer), up = Math.abs(Math.sin(t * 5.4 + i)) * .03 * cheer * (1 - shared)
       p.reach(s, V(side * .15, g.high, .30).lerp(V(side * .03, 1.42, .215), sip).lerp(V(side * .26, 1.60 + up, .34), cheer * [.9, .55, 1, .75, .85][i]), LOW(side), 1, side * -1.35)
-      p.reach(s === 'Left' ? 'Right' : 'Left', i % 2 ? V(side * -.17, .93, .10) : V(side * -.21, .84, .08), V(-side, -.2, -.5), i % 2 ? .9 : .55); p.done(); hand(p, s, p.cup, sip * .75)
+      p.reach(s === 'Left' ? 'Right' : 'Left', i % 2 ? V(side * -.17, .93, .10) : V(side * -.21, .84, .08), V(-side, -.2, -.5), i % 2 ? .9 : .55); p.done(0, {dt, eye: watch === toward(p.p, you) ? you : host.p.clone().setY(host.p.y + 1.6), glad: .15 + cheer * .6 + met * .4}); hand(p, s, p.cup, sip * .75)
     })
   }
   pose()

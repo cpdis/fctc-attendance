@@ -62,7 +62,7 @@ const builtMaterial = () => material({
     else if(vK<2.5){ // ribbed iron: square ribs, streaked by rain
       float u=vUv.x/.19,f=fract(u),fine=smoothstep(.55,.2,w/.19),rise=smoothstep(.0,.10,f)-smoothstep(.26,.36,f),slope=(smoothstep(.0,.05,f)*smoothstep(.12,.07,f)-smoothstep(.26,.31,f)*smoothstep(.38,.33,f));
       a*=mix(1.,.90+.18*rise,fine)*(.78+.44*grime);n=normalize(n-X*slope*.75*fine);gloss=.06;}
-    else if(vK<3.5){vec3 d=normalize(-v),r=reflect(d,n);float fr=.05+.95*pow(1.-abs(dot(d,n)),5.);float lawn=smoothstep(.0,-.12,r.y),sky=smoothstep(.10,.26,r.y+(texture(tNoise,r.xz*.7+r.y).a-.5)*.3); // it shows the trees across the lawn, and sky only above them
+    else if(vK<3.5){vec3 d=normalize(-v),r=reflect(d,n);float fr=.05+.95*pow(max(1.-abs(dot(d,n)),0.),5.);float lawn=smoothstep(.0,-.12,r.y),sky=smoothstep(.10,.26,r.y+(texture(tNoise,r.xz*.7+r.y).a-.5)*.3); // it shows the trees across the lawn, and sky only above them
       vec3 seen=mix(mix(vec3(.030,.038,.024),vec3(.07,.09,.03),lawn)*(horizon+.4),skyBase(vec3(r.x,abs(r.y),r.z)),sky),col=mix(a*(.35+.65*skyVis(vP)),seen,clamp(fr+.22,0.,1.));${OUT}return;}
     else if(vK<4.5){float worn=texture(tNoise,vP.xz*.9).b*.6+texture(tNoise,vP.xz*.23).r*.4;a=mix(vec3(.075),a,smoothstep(.22,.42,worn));}
     else a*=.72+.5*texture(tNoise,vP.xz*.31+vP.y*.4).g*1.1;

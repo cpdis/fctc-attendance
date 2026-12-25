@@ -71,7 +71,7 @@ const roomMaterial = (things, floor, corner) => material({
       // Sawn joints every few metres.
       vec2 j=abs(fract(p/vec2(5.4,4.3)+vec2(0.,.02))-.5)*vec2(5.4,4.3);a*=1.-.35*smoothstep(.010,.003,min(2.7-j.x,2.15-j.y))*near;
       col=a*((L.r*vec3(1.,.80,.56)+L.a*vec3(1.,.52,.16)+vec3(.05,.042,.034))*power+L.g*outside()*1.5)*L.b;
-      vec3 m=normalize(vec3((F.r-.5)*.05,1.,(F.g-.5)*.05)),r=reflect(-v,m);float f=pow(1.-max(dot(m,v),0.),4.);col+=roomAt(q,r)*(.018+.36*f)*L.b*(1.-.5*spill);}
+      vec3 m=normalize(vec3((F.r-.5)*.05,1.,(F.g-.5)*.05)),r=reflect(-v,m);float f=pow(clamp(1.-dot(m,v),0.,1.),4.);col+=roomAt(q,r)*(.018+.36*f)*L.b*(1.-.5*spill);}
     else if(k>2.5&&k<3.5){ // foil under the roof, crumpled, held up by a wire net
       // Each square of the net holds a soft pillow that hangs its own way, with a few long folds and fine creases over it.
       vec2 p=vU,net=fract(p/vec2(.6,.3)),cell=floor(p/vec2(.6,.3)),e=vec2(.03,0.);
@@ -88,7 +88,7 @@ const roomMaterial = (things, floor, corner) => material({
       else if(k<.5)a*=.88+.24*mix(.5,small,near);
       vec3 E=lampsAt(q,n)+doorAt(q,n)+vec3(.05,.042,.034)*power;
       if(k>4.5&&k<5.5){float s=texture(tNoise,vec2(vU.x*.3,vP.y*5.)).r-.5;vec3 m=normalize(n+vec3(0.,s*.10,0.)),r=reflect(-v,m);col=a*(roomAt(q,r)*.80+roomAt(q,normalize(r+vec3(0.,.35,0.)))*.22+E*.10);}
-      else{col=a*E;if(k>5.5){float f=pow(1.-max(dot(n,v),0.),5.);col+=roomAt(q,reflect(-v,n))*(.035+.6*f);}}
+      else{col=a*E;if(k>5.5){float f=pow(clamp(1.-dot(n,v),0.,1.),5.);col+=roomAt(q,reflect(-v,n))*(.035+.6*f);}}
       col*=ao*dim;}
     ${OUT}outColor.a=min(1.,vA*1.05);}`
 })

@@ -95,7 +95,7 @@ function groundMaterial(tex) {
       float lit_=sunlight4(vP,vec3(0.,1.,0.),vBase,smoothstep(40.,30.,l));vec3 col=shadeFast(a,nn,vP,1.-.35*cov.b,lit_,mix(max(.02,seal*laid),.35,mud));
       col+=a*throughGrass(normalize(cameraPosition-vP),lit_)*(1.-vHaze.a)*max(grown,smoothstep(.1,.7,cov.a))*(1.-path)*(1.-laid);
       // Water under trees mirrors the crowns, and the sky where there are holes in them: the gaps are found where the look up passes 8 m.
-      if(pool>.01){vec3 v=normalize(cameraPosition-vP),w=normalize(vec3((n2-.5)*.012,1.,(n-.5)*.012)),r=reflect(-v,w);r.y=abs(r.y);vec2 o=p+r.xz/max(r.y,.1)*8.;float f=.03+.97*pow(1.-max(dot(w,v),0.),4.);col=mix(col,mix(col*.55,mix(horizon*vec3(.036,.038,.024)*(.6+.9*M.g),skyBase(r),smoothstep(-.10,.14,texture(tNoise,o*.031).b*.65+texture(tNoise,o*.12).g*.35-mix(.80,.30,vSky)-.25*smoothstep(.3,.1,r.y))),f),pool);}
+      if(pool>.01){vec3 v=normalize(cameraPosition-vP),w=normalize(vec3((n2-.5)*.012,1.,(n-.5)*.012)),r=reflect(-v,w);r.y=abs(r.y);vec2 o=p+r.xz/max(r.y,.1)*8.;float f=.03+.97*pow(clamp(1.-dot(w,v),0.,1.),4.);col=mix(col,mix(col*.55,mix(horizon*vec3(.036,.038,.024)*(.6+.9*M.g),skyBase(r),smoothstep(-.10,.14,texture(tNoise,o*.031).b*.65+texture(tNoise,o*.12).g*.35-mix(.80,.30,vSky)-.25*smoothstep(.3,.1,r.y))),f),pool);}
       ${FINISH}}`
   })
 }
@@ -159,7 +159,7 @@ export function water(scene) {
     void main(){
       vec3 v=normalize(cameraPosition-vP);float l=length(cameraPosition-vP),w=mix(texture(tPlace,mapUV(vP)).b*25.5-12.75,-9.,beyond(vP)),open=smoothstep(-1.5,-9.,w);
       vec2 r=(wave(vP.xz*.9,time*.12)*.55+wave(vP.xz*vec2(3.6,2.9),-time*.21)*.45)*mix(.05,.13,open)*mix(1.,.45,smoothstep(20.,150.,l));
-      vec3 n=normalize(vec3(r.x,1.,r.y));float f=.02+.98*pow(1.-max(dot(n,v),0.),5.);
+      vec3 n=normalize(vec3(r.x,1.,r.y));float f=.02+.98*pow(clamp(1.-dot(n,v),0.,1.),5.);
       vec3 rd=reflect(-v,n);rd.y=abs(rd.y);vec3 sky=skyBase(rd)*mix(1.,skyVis(vP+vec3(0.,.3,0.)),.85*(1.-open));
       if(mirrorOn>0.){vec2 q=gl_FragCoord.xy/screen+r*vec2(.10,.34);sky=mix(sky,texture(mirror,clamp(q,.002,.998)).rgb,mirrorOn);}
       float depth=smoothstep(.9,-1.6,w);vec3 body=mix(vec3(.040,.038,.027),vec3(.013,.014,.010),depth)*(.25+skyVis(vP+vec3(0.,.5,0.))*1.6);

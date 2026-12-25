@@ -152,7 +152,7 @@ const paintwork = () => paints ??= material({
     if(k>5.5&&k<6.5)col=a*(horizon*.30+zenith*.18+lamps(vP,vec3(0.,1.,0.),.6)*.25)*skyShare(vP,vec3(0.,1.,0.),1.,0.)*(.45+.55*max(n.y,0.)); // what light there is inside comes through the panes
     else if(coat<-1.5)col=around(r)*.72;
     else if(coat<-.5)col=a*(shade(vec3(.55),n,vP,ao,0.,.4)+around(r)*.85*open);
-    else{float f=.045+.955*pow(1.-nv,5.);col=shade(a,n,vP,ao,0.,.25*min(coat,1.))+around(r)*f*coat*(.25+.75*open)*smoothstep(.0,.12,len);
+    else{float f=.045+.955*pow(max(1.-nv,0.),5.);col=shade(a,n,vP,ao,0.,.25*min(coat,1.))+around(r)*f*coat*(.25+.75*open)*smoothstep(.0,.12,len);
       col+=lamps(vP,normalize(mix(n,r,.75)),0.)*.05*coat;
       if(shine>0.){vec3 q=refract(-v,n,.7);q=reflect(q,normalize(n+.22*vec3(sin(vU.x*5200.),.6,cos(vU.x*5200.))));q.y=abs(q.y);col+=around(q)*(k<1.5?vec3(.95)*shine*shine:vec3(.34,.02,.015)*shine);}} // the reflector behind the clear cover
     ${OUT}outColor.a=cover;}`
@@ -161,7 +161,7 @@ const windows = () => panes ??= material({
   side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: {tSkin: {value: null}}, vertex: VERTEX,
   fragment: AROUND + /* glsl */`
   void main(){if(vP.y<clipY)discard;vec3 s=texture(tSkin,vU).rgb;float pane=clamp((s.r-s.g-.2)/(max(fwidth(s.r)+fwidth(s.g),.05)*.6)+1.,0.,1.);if(pane<.02)discard;
-    vec3 v=normalize(cameraPosition-vP),n=normalize(vN);float side=dot(n,v);if(side<0.)n=-n;float nv=abs(side),f=side<0.?.04:(vK<1.5&&abs(n.y)>.42?.15:.24)+.76*pow(1.-nv,3.);vec3 r=reflect(-v,n);
+    vec3 v=normalize(cameraPosition-vP),n=normalize(vN);float side=dot(n,v);if(side<0.)n=-n;float nv=abs(side),f=side<0.?.04:(vK<1.5&&abs(n.y)>.42?.15:.24)+.76*pow(max(1.-nv,0.),3.);vec3 r=reflect(-v,n);
     vec3 col=around(r)*f*(.35+.65*skyVis(vP+vec3(0.,1.,0.)));float tint=side<0.?.25:vK<1.5&&abs(n.y)>.42?.45:.70;vec4 h=hazeAt(vP);col=mix(col,h.rgb,h.a*.6);
     outColor=vec4(film(col)*pane,min(1.,tint+f*.8)*pane);}`
 })

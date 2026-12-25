@@ -137,7 +137,7 @@ vec3 shade(vec3 alb,vec3 n,vec3 p,float ao,float thru,float gloss){
   vec3 hv=normalize(v+sun);c+=sunCol*s*max(dot(n,sun),0.)*gloss*pow(max(dot(n,hv),0.),mix(8.,60.,gloss))*.22;
   // Against a low sun every edge turned toward it is lined with light.
   float edge=1.-max(dot(n,v),0.);c+=alb*sunCol*s*edge*edge*edge*pow(max(dot(-v,sun),0.),3.)*.30;
-  float fr=pow(1.-max(dot(n,v),0.),5.);if(fr*gloss>.002)c+=skyBase(reflect(-v,n))*fr*gloss*sv*.6;
+  float fr=pow(clamp(1.-dot(n,v),0.,1.),5.);if(fr*gloss>.002)c+=skyBase(reflect(-v,n))*fr*gloss*sv*.6;
   return c;
 }
 vec3 film(vec3 c){

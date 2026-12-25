@@ -1,12 +1,23 @@
 // The bodies: skinned meshes from tools/people.py, posed from a captured walk and run.
 import * as THREE from 'three'
+import {unzlibSync} from 'fflate'
 import bin from '../data/people.bin'
 import {clamp, lerp, smooth} from './world.js'
 
-const buf = bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength), headLength = new DataView(buf).getUint32(0, true)
-const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, headLength))), O = 4 + headLength
+const headLength = new DataView(bin.buffer, bin.byteOffset).getUint32(0, true), meta = JSON.parse(new TextDecoder().decode(bin.subarray(4, 4 + headLength)))
+/** Unfolds the file. Every array is kept as differences, part by part, because that packs to less than half the size (`put` in tools/people.py). */
+const buf = (() => {
+  const z = unzlibSync(bin.subarray(4 + headLength)), out = new ArrayBuffer(meta.size); let i = 0
+  for (const [at, type, n, k, c, step, mode] of meta.blobs) {
+    const A = new [Int8Array, Uint8Array, Int16Array, Uint16Array][type](out, at, n * k * c), all = n * k, wide = A.BYTES_PER_ELEMENT
+    for (let x = 0; x < c; x++, i += all * wide) for (let r = 0, s = i; r < k; r++) for (let j = 0; j < n; j++, s++) A[(j * k + r) * c + x] = wide === 2 ? z[s] | z[s + all] << 8 : z[s]
+    if (mode === 1) { const row = k * c; for (let e = c; e < A.length; e++) if (k === 1 || e % row >= c) A[e] += A[e - c] }
+    if (mode === 2) { let newest = 0; for (let e = 0; e < A.length; e++) { const back = A[e]; A[e] = newest - back; if (!back) newest++ } }
+    if (step > 1) for (let e = 0; e < A.length; e++) A[e] *= step
+  }
+  return out
+})()
 export const BONES = meta.bones, NB = BONES.length + 1 // the last one is a ponytail
-const TAIL = {two: [0, 1.60, -.055]}
 const at = Object.fromEntries(BONES.map((b, i) => [b, i])), Q = () => new THREE.Quaternion(), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const PARENT = {LeftUpLeg: 'Hips', LeftLeg: 'LeftUpLeg', LeftFoot: 'LeftLeg', LeftToe: 'LeftFoot', RightUpLeg: 'Hips', RightLeg: 'RightUpLeg', RightFoot: 'RightLeg', RightToe: 'RightFoot', Spine: 'Hips', Spine1: 'Spine', Spine2: 'Spine1', Neck: 'Spine2', Head: 'Neck', LeftShoulder: 'Spine2', LeftArm: 'LeftShoulder', LeftForeArm: 'LeftArm', LeftHand: 'LeftForeArm', RightShoulder: 'Spine2', RightArm: 'RightShoulder', RightForeArm: 'RightArm', RightHand: 'RightForeArm'}
 const ORDER = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToe', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToe'].map(b => at[b])
@@ -15,24 +26,42 @@ const NEXT = {LeftUpLeg: 'LeftLeg', LeftLeg: 'LeftFoot', RightUpLeg: 'RightLeg',
 
 /** Where a body has its head, and its left wrist with the way from there to the elbow. */
 export const marks = name => { const j = meta.people[name].joints, h = V(...j[at.LeftHand]), s = j[at.LeftArm]; return {arm: new THREE.Vector2(s[0], s[1]), head: V(...j[at.Head]), wrist: h, along: V(...j[at.LeftForeArm]).sub(h).normalize()} }
-/** One body with the hair of another, moved and sized to sit on its head. Brows stay its own. */
-function mane(g, name, from) {
-  const h = geometry(from), a = marks(name).head, b = marks(from).head, k = meta.people[name].height / meta.people[from].height, n = g.attributes.position.count, own = q => { const T = q.attributes.tone.array, U = q.attributes.uv.array; return i => T[i * 2] === 5 && U[i * 2] / 65535 >= .4 }
-  const out = new THREE.BufferGeometry(), part = (q, keep) => { const I = q.index.array, f = own(q), r = []; for (let i = 0; i < I.length; i += 3) if (f(I[i]) === keep) r.push(I[i], I[i + 1], I[i + 2]); return r }
-  for (const key of Object.keys(g.attributes)) { const p = g.attributes[key], q = h.attributes[key], arr = new p.array.constructor(p.array.length + q.array.length); arr.set(p.array); arr.set(q.array, p.array.length); out.setAttribute(key, new THREE.BufferAttribute(arr, p.itemSize, p.normalized)) }
-  const P = out.attributes.position.array; for (let i = n; i < P.length / 3; i++) for (const [j, c] of ['x', 'y', 'z'].entries()) P[i * 3 + j] = ((P[i * 3 + j] / 1e4 - b[c]) * k + a[c]) * 1e4
-  out.setIndex([...part(g, false), ...part(h, true).map(i => i + n)]); return out
-}
-export function geometry(name, hair) {
-  if (hair && hair !== name) return mane(geometry(name), name, hair)
-  const p = meta.people[name], n = p.verts, g = new THREE.BufferGeometry(), a = (k, T, size, norm) => g.setAttribute(k[0], new THREE.BufferAttribute(new T(buf, O + p[k[1]], n * size), size, norm))
-  a(['position', 'position'], Int16Array, 3); a(['normal', 'normal'], Int8Array, 4, true); a(['uv', 'uv'], Uint16Array, 2, true); a(['bone', 'bone'], Uint8Array, 4); a(['weight', 'weight'], Uint8Array, 4, true); a(['tone', 'tone'], Uint8Array, 2)
-  if (TAIL[name]) { // hair behind the band hangs from it
-    const P = g.attributes.position.array, T = g.attributes.tone.array, B = g.attributes.bone.array, W = g.attributes.weight.array, [, y, z] = TAIL[name]
-    for (let i = 0; i < n; i++) if (T[i * 2] === 5 && P[i * 3 + 2] / 1e4 < z + .01) { const k = Math.round(255 * smooth(-.01, .10, y - P[i * 3 + 1] / 1e4)); B.set([at.Head, NB - 1, 0, 0], i * 4); W.set([255 - k, k, 0, 0], i * 4) }
+const FIELDS = {position: [Int16Array, 3], normal: [Int8Array, 4, true], uv: [Uint16Array, 2, true], bone: [Uint8Array, 4], weight: [Uint8Array, 4, true], tone: [Uint8Array, 2], open: [Int8Array, 4, true], blink: [Int8Array, 4, true], grin: [Int8Array, 4, true], jaw: [Int8Array, 4, true], way: [Int8Array, 4, true]}
+/** Hair is stored as lines with a width. Here each line becomes a ribbon that faces out from the head. */
+function ribbons(S, tie) {
+  const {count: n, rows: k, mat} = S, P = new Int16Array(buf, S.position, n * k * 3), M = new Int8Array(buf, S.normal, n * k * 4), W = new Int8Array(buf, S.open, n * k * 4), A = new Uint8Array(buf, S.ao, n * k), C = new Uint8Array(buf, S.card, n * 5), v = n * k * 2, out = {verts: v, index: new Uint32Array(n * (k - 1) * 6)}
+  for (const [f, [T, size]] of Object.entries(FIELDS)) out[f] = new T(v * size)
+  const p = V(), t = V(), m = V(), s = V(), put = (a, o, q, w = 0) => { a[o] = Math.round(q.x * 127); a[o + 1] = Math.round(q.y * 127); a[o + 2] = Math.round(q.z * 127); a[o + 3] = w }
+  for (let c = 0; c < n; c++) {
+    const [half, column, roll, tone, tail] = C.subarray(c * 5, c * 5 + 5), at3 = r => { const i = (c * k + Math.min(k - 1, Math.max(0, r))) * 3; return V(P[i], P[i + 1], P[i + 2]) }
+    for (let r = 0; r < k; r++) {
+      const i = c * k + r, f = r / (k - 1); p.copy(at3(r)); t.copy(at3(r + 1)).sub(at3(r - 1)).normalize(); m.set(M[i * 4], M[i * 4 + 1], M[i * 4 + 2]).normalize(); s.crossVectors(t, m).normalize().applyAxisAngle(t, (roll - 128) / 60)
+      for (const side of [0, 1]) {
+        const o = (i * 2 + side), w = (side ? 1 : -1) * half * (1 - .25 * f * f); out.position.set([p.x + s.x * w, p.y + s.y * w, p.z + s.z * w], o * 3); put(out.normal, o * 4, m); put(out.way, o * 4, t, tone >> 1); out.open.set(W.subarray(i * 4, i * 4 + 4), o * 4)
+        out.uv.set([(column + (side ? .97 : .03)) / 8 * 65535, (.01 + .98 * f) * 65535], o * 2); out.tone.set([mat, A[i]], o * 2)
+        const hang = tail && tie ? Math.round(255 * smooth(-.01, .10, tie[1] - p.y / 1e4)) : 0; out.bone.set([at.Head, NB - 1, 0, 0], o * 4); out.weight.set([255 - hang, hang, 0, 0], o * 4)
+      }
+      if (r < k - 1) { const a = i * 2, q = (c * (k - 1) + r) * 6; out.index.set([a, a + 1, a + 2, a + 2, a + 1, a + 3], q) }
+    }
   }
-  g.setIndex(new THREE.BufferAttribute(new Uint16Array(buf, O + p.indices, p.index), 1)); return g
+  return out
 }
+const made = new Map()
+/** A body with a head on it. Hair comes last, in no order, so that part of it can be left out from afar; whiskers after that. */
+export function geometry(body, head) {
+  const key = body + ' ' + head; if (made.has(key)) return made.get(key)
+  const B = meta.people[body], H = meta.heads[head], read = m => { const o = {verts: m.verts, index: new Uint16Array(buf, m.indices, m.index)}; for (const [f, [T, size]] of Object.entries(FIELDS)) { const a = f in LOOK0 ? m[f]?.[0] : m[f]; o[f] = a === undefined ? new T(m.verts * size) : new T(buf, a, m.verts * size) } return o }
+  const set = [read(B), read(H), ...H.strips.map(s => ribbons(s, H.tie))], shift = (meta.people[H.body].joints[at.Head][1] - B.joints[at.Head][1]) * 1e4, n = set.reduce((s, q) => s + q.verts, 0), g = new THREE.BufferGeometry()
+  for (const [f, [T, size, norm]] of Object.entries(FIELDS)) { const a = new T(n * size); let o = 0; for (const q of set) { a.set(q[f], o); o += q[f].length } g.setAttribute(f, new THREE.BufferAttribute(a, size, norm)) }
+  if (shift) { const P = g.attributes.position.array; for (let i = B.verts; i < n; i++) P[i * 3 + 1] -= shift }
+  const I = new (n > 65535 ? Uint32Array : Uint16Array)(set.reduce((s, q) => s + q.index.length, 0)), ends = []; let o = 0, first = 0; for (const q of set) { for (let i = 0; i < q.index.length; i++) I[o + i] = q.index[i] + first; o += q.index.length; first += q.verts; ends.push(o) }
+  g.setIndex(new THREE.BufferAttribute(I, 1)); g.userData = {solid: ends[1], hair: ends[2], all: ends.at(-1), card: (H.strips[0].rows - 1) * 6}; made.set(key, g); return g
+}
+export const SHEET = meta.sheet
+const LOOK0 = {blink: 1, grin: 1, jaw: 1, way: 1}
+/** Where on the shared picture each kind of surface finds its paint, and how far the lids, the mouth and the jaw can go. */
+export const paint = head => { const H = meta.heads[head], S = meta.sheet, skin = S['skin ' + H.skin], kit = S.kit, hair = S.strands; return {tile: [skin, kit, kit, kit, S.shoes, hair, skin, S['face ' + head], [0, 0, 1, 1], S[H.her ? 'lash her' : 'lash him'], S['brow ' + H.brow], skin, S.teeth, hair].map(r => new THREE.Vector4(...r)), steps: new THREE.Vector3(H.blink[1], H.grin[1], H.jaw[1])} }
+
 // How somebody runs, in degrees unless noted. The captured runner is stiff through the trunk, plants the feet wide and carries
 // the arms out to the side, so these set the trunk, the arms and the width of the track. The timing of every part stays as captured.
 export const STYLE = {lean: 7, tilt: 7, hips: 6, chest: 14, dip: 4, gaze: 3, elbow: 0, arms: 1.12, tuck: 7, cross: 18, track: .03}
@@ -40,17 +69,17 @@ const TRUNK = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head'], RAD = Math.
 const SWAP = BONES.map(b => at[b.replace(/^Left|^Right/, s => s === 'Left' ? 'Right' : 'Left')])
 /** One figure's skeleton. Rotations are whole-body turns from the resting pose, so they can be mixed freely. */
 export class Rig {
-  constructor(name, style = {}) {
+  constructor(name, style = {}, head = null) {
     this.style = {...STYLE, ...style}; const p = meta.people[name]; this.height = p.height; this.rest = p.joints.map(j => V(...j)); this.leg = this.rest[at.LeftUpLeg].y - this.rest[at.LeftFoot].y
     this.dir = BONES.map(b => { const to = NEXT[b] ? this.rest[at[NEXT[b]]] : p.tips[b] ? V(...p.tips[b]) : null; return to ? to.clone().sub(this.rest[at[b]]).normalize() : null })
     this.tip = {LeftToe: V(...p.tips.LeftToe), RightToe: V(...p.tips.RightToe)}
     this.clips = Object.fromEntries(Object.entries(meta.clips).map(([k, c]) => [k, this.fit(c, k)]))
-    this.mats = Array.from({length: NB}, () => new THREE.Matrix4()); this.tail = TAIL[name] && V(...TAIL[name]); this.idle = this.stand()
+    this.mats = Array.from({length: NB}, () => new THREE.Matrix4()); const tie = meta.heads[head]?.tie; this.tail = tie && V(...tie); this.idle = this.stand()
     // How far the top of the head comes down for each step of a crouch, averaged over a stride.
     const top = bend => { let t = 0; for (let i = 0; i < 8; i++) { this.pose({t: i / 8, run: 1, walk: 0, time: 0, bend}); t += this.top() / 8 } return t }, tall = this.tall = top(0); this.bends = Array.from({length: 9}, (_, i) => tall - top(i / 8))
   }
   fit(c, k) {
-    const rot = new Int16Array(buf, O + c.rot, c.frames * 20 * 4), n = c.frames - 1, hips = Array.from(new Int16Array(buf, O + c.hips, c.frames * 3), v => v / 1e4); let frames = Array.from({length: n}, () => BONES.map(Q))
+    const rot = new Int16Array(buf, c.rot, c.frames * 20 * 4), n = c.frames - 1, hips = Array.from(new Int16Array(buf, c.hips, c.frames * 3), v => v / 1e4); let frames = Array.from({length: n}, () => BONES.map(Q))
     const fix = BONES.map((b, i) => { const q = Q(), d = c.dir[b], bias = c.bias[b]; if (d && this.dir[i]) q.setFromUnitVectors(this.dir[i], V(...d).normalize()); if (bias) q.premultiply(Q().set(...bias).normalize()); return q })
     for (let f = 0; f < n; f++) for (let i = 0; i < 20; i++) { const k = (f * 20 + i) * 4; frames[f][i].set(rot[k], rot[k + 1], rot[k + 2], rot[k + 3]).normalize().multiply(fix[i]) }
     frames = this.even(frames, hips, n); this.loosen(frames, k === 'run' ? 1 : .45)
@@ -156,5 +185,22 @@ const E0 = new THREE.Euler(), pose = {a: Q(), b: Q(), c: Q()}, tmp1 = Q(), v = V
 const UPPER = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand'].map(b => at[b])
 const LEGS = new Set(['Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToe', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToe'].map(b => at[b]))
 const BEND = Object.entries({Hips: .20, Spine: .48, Spine1: .78, Spine2: 1.02, Neck: .96, Head: .62, Shoulder: .94, Arm: .56, ForeArm: .56, Hand: .56, UpLeg: -.52, Leg: .42}).flatMap(([b, a]) => (at[b] === undefined ? ['Left' + b, 'Right' + b] : [b]).map(n => [at[n], a]))
-export const hipsOf = k => new Int16Array(buf, O + meta.clips[k].hips, meta.clips[k].frames * 3)
+export const hipsOf = k => new Int16Array(buf, meta.clips[k].hips, meta.clips[k].frames * 3)
 export {at, meta}
+/** Whether somebody's words are on the screen right now. */
+export const voice = {on: false}
+const HERE = V(), WAY = V(), BACK = Q()
+/** What a face does: it blinks, its eyes find whoever is near, it smiles, it breathes hard on the run, and its mouth moves when it talks. */
+export class Face {
+  constructor(seed = 0) { this.seed = seed; this.t = Math.abs(seed * 7.7) % 3; this.shut = 1; this.x = this.y = this.smile = this.gape = 0; this.dart = [0, 0]; this.hop = 0 }
+  /** `eye` is what they look at. `glad` is how much they smile, `puff` how hard they breathe in time with `beat`, and `talk` is 1 while they speak. */
+  show(mesh, rig, dt, eye, {glad = 0, puff = 0, beat = 0, talk = 0} = {}) {
+    const u = mesh.material.uniforms, ease = q => 1 - Math.exp(-dt * q), R = () => { this.seed = (this.seed * 16.31 + 1.37) % 97.1; return Math.abs(this.seed % 1) }
+    this.t -= dt; this.shut += dt / .17; if (this.t < 0) { this.shut = 0; this.t = R() < .18 ? .28 : 1.8 + R() * 4.2 }
+    if ((this.hop -= dt) < 0) { this.hop = .5 + R() * 2.2; this.dart = [(R() - .5) * .10, (R() - .5) * .06] }
+    // Which way the eyes have to turn in a head that is already turned.
+    let x = 0, y = 0; if (eye) { const m = rig.mats[at.Head]; HERE.copy(rig.rest[at.Head]).add(v3.set(0, .035, .07)).applyMatrix4(m); WAY.copy(eye).sub(HERE).normalize(); BACK.setFromRotationMatrix(m).invert(); WAY.applyQuaternion(BACK); if (WAY.z > .35) { x = clamp(WAY.x, -.46, .46); y = clamp(WAY.y, -.30, .26) } }
+    this.x = lerp(this.x, x + this.dart[0], ease(16)); this.y = lerp(this.y, y + this.dart[1], ease(16)); this.smile = lerp(this.smile, glad, ease(2.5)); const say = talk ? Math.max(0, Math.sin(this.t * 17) * .5 + Math.sin(this.t * 29 + 1) * .4 + .22) * (.55 + .45 * Math.sin(this.t * 4.1)) : 0; this.gape = lerp(this.gape, Math.max(say * .75, puff * (.20 + .14 * Math.sin(beat * Math.PI * 2 / 1.5))), ease(talk ? 26 : 9))
+    const lids = this.shut < 1 ? Math.sin(Math.min(1, this.shut) * Math.PI) ** .7 : 0; u.mood.value.set(Math.max(lids, clamp(-this.y * .5, 0, .2)), this.smile, this.gape); u.gaze.value.set(this.x, this.y)
+  }
+}
