@@ -4,6 +4,7 @@ import {Shadow, U, bindMaps, mood, noiseTexture, opened} from './light.js'
 import {groundRings, water} from './ground.js'
 import {pictures} from './pictures.js'
 import {sky} from './scenery.js'
+import {Shows} from './shows.js'
 import {Steady} from './steady.js'
 import {PARTS} from './parts.js'
 import textures from './textures.js'
@@ -76,12 +77,12 @@ export async function createScene(canvas, {quality = 1, lap, get, at = 0, progre
     for (let d = 0; d <= (known === null ? 84 : 7); d += 7) for (let a = -half; a <= half + .01; a += half / 3) if (W.wet(x + Math.sin(yaw + a) * d, z - Math.cos(yaw + a) * d) < 0) return true
     return false
   }
-  const size = new THREE.Vector2(), steady = new Steady(renderer), last = new THREE.Vector3(1e6, 0, 0)
+  const size = new THREE.Vector2(), steady = new Steady(renderer), shows = new Shows(renderer, scene), last = new THREE.Vector3(1e6, 0, 0)
   /** One picture. Everything that belongs to the world and not to the game happens here: the ground rolls on, the shadows follow, the lists are refreshed. */
   function render(dt = 0) {
     const p = camera.position, vx = dt ? (p.x - last.x) / dt : 0, vz = dt ? (p.z - last.z) / dt : 0, far = last.distanceTo(p) > 3; last.copy(p); renderer.info.reset()
     if (far) steady.fresh = true; stats.missing = W.ground.roll(p.x, p.z, far ? 0 : vx, far ? 0 : vz); rings.follow(p.x, p.z); for (const part of live) part.update?.(camera, dt)
-    exposure(dt); scene.updateMatrixWorld(); renderer.getDrawingBufferSize(size); if (steady.on) size.copy(steady.size); pixel(camera.fov, size.y); lists(); lake.uniforms.screen.value.copy(size); reflect(dt); pixel(camera.fov, size.y); steady.render(scene, camera)
+    exposure(dt); scene.updateMatrixWorld(); renderer.getDrawingBufferSize(size); if (steady.on) size.copy(steady.size); pixel(camera.fov, size.y); lists(); lake.uniforms.screen.value.copy(size); reflect(dt); pixel(camera.fov, size.y); steady.render(scene, camera); shows.update(Math.min(dt, .1))
   }
   /** Draws everything there is once, in view or not, so that no texture or program is first prepared halfway round. */
   function warm() { // from here on the places of things are worked out once a picture, and not once for each pass
@@ -89,7 +90,7 @@ export async function createScene(canvas, {quality = 1, lap, get, at = 0, progre
     scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld(); wetAhead = 1; reflect(0); steady.render(scene, camera); for (const [o, v, f, n] of was) { o.visible = v; if (!o.isMesh) continue; o.frustumCulled = f; if (n === 0) o.geometry.instanceCount = 0 }
   }
   const stats = () => ({calls: renderer.info.render.calls, triangles: Math.round(renderer.info.render.triangles), missing: stats.missing})
-  return {...stage, stage, ms, target, lake, aim, render, get yaw() { return yaw }, stats, warm, steady,
+  return {...stage, stage, ms, target, lake, aim, render, get yaw() { return yaw }, stats, warm, steady, shows,
     /** Gives up some of the picture, or takes it back: see src/pacer.js. */
     ease(e) { eased = e; steady.ease(e.sharp); U.sparse.value = e.sparse; render.fresh = true },
     resize(w, h, dpr) { renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); render.fresh = true; renderer.getDrawingBufferSize(size); steady.resize(size.x, size.y) },

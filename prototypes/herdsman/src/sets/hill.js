@@ -143,7 +143,7 @@ export default async function dress({here, shade, tex, mirror, walls, step}) {
   hen.l.position.set(.034, .205, 0); hen.r.position.set(-.034, .205, 0)
   let gone = -1, wait = 5, stage = {x: hx, z: hz, yaw: .6, to: [hx, hz], rest: 2, step: 0}
   const targets = [
-    {id: 'beeeater', name: 'Rainbow bee-eaters', at: () => sitter.g.position, range: 24, live: () => true},
+    {id: 'beeeater', name: 'Rainbow bee-eaters', at: () => sitter.g.position, range: 24, most: 32, live: () => true},
     {id: 'kite', name: 'Black-shouldered kite', at: () => hawk.g.position, range: 95, live: () => true},
     {id: 'swamphen', name: 'Swamphen', at: () => hen.g.position, range: 24, live: () => true}
   ]

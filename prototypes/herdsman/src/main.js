@@ -416,15 +416,20 @@ function aside(p, yaw) {
 const LATE = .25, follows = (t, a) => { v3.copy(a).project(world.camera); const q = t.past ??= []; while (q.length && q[0][0] < run.time - .7) q.shift(); if (v3.z < 1) q.push([run.time, (v3.x + 1) / 2 * win.w, (1 - v3.y) / 2 * win.h]) }
 const missed = (t, x, y, since) => Math.min(...(t.past ?? []).filter(q => q[0] >= since - LATE).map(q => Math.hypot(q[1] - x, q[2] - y)), 1e9)
 const spotter = new Spotter(), view = {known: t => trip.seen.includes(t.id)}
+const inView = a => { v3.copy(a).project(world.camera); return v3.z < 1 && Math.abs(v3.x) < .95 && Math.abs(v3.y) < .9 }
+/** Once something is pointed out it may go behind a runner for a moment, but not for good. */
+view.lost = t => inView(t.at()) && (world.shows.ask(t, cam.p), world.shows.lost(t) > .9)
 /** Whether something low can be seen from here: nobody runs in front of it, and there are no tall reeds or thick trunks in between. */
-view.plain = t => { const p = cam.p, a = t.at(); if (bunch()?.blocks?.(p, a)) return false; const d = Math.hypot(a.x - p.x, a.z - p.z), stops = solids(); for (let k = 2; k < d - 1.2; k += 1.5) { const f = k / d, x = lerp(p.x, a.x, f), z = lerp(p.z, a.z, f), y = lerp(p.y, a.y, f); if (y < floor(x, z) + 2 && (reeds(x, z) > .25 || stops.some(q => q.solid(x, z, -.1)))) return false } return true }
+view.open = t => { const p = cam.p, a = t.at(); if (bunch()?.blocks?.(p, a)) return false; const d = Math.hypot(a.x - p.x, a.z - p.z), stops = solids(); for (let k = 2; k < d - 1.2; k += 1.5) { const f = k / d, x = lerp(p.x, a.x, f), z = lerp(p.z, a.z, f), y = lerp(p.y, a.y, f); if (y < floor(x, z) + 2 && (reeds(x, z) > .25 || stops.some(q => q.solid(x, z, -.1)))) return false } return true }
+/** And whether it really shows among the leaves, which only the picture knows. */
+view.plain = t => view.open(t) && (!inView(t.at()) || world.shows.ask(t, cam.p))
 function ring(p) { // a circle round an animal you have not spotted yet, or an arrow at the edge if it is out of the picture
   const {camera} = world, free = run.mode === 'free', shut = busy || !$('book').hidden || !$('log').hidden || run.shooting || run.mode === 'finale' || run.mode === 'sign' || run.mode === 'end', r = $('ring'), o = $('aside')
   spotter.wide = free ? 1.6 : 1; view.x = p.x; view.y = p.y; view.z = p.z; view.v = run.v; view.way = free || run.mode === 'there' ? cam.yaw : run.head; view.quiet = quiet() && !shut; view.now = run.time
   for (const t of world.targets) { const a = t.at(); if (Math.abs(a.x - p.x) + Math.abs(a.z - p.z) < 160 && !view.known(t) && t.live() && a.distanceTo(p) < spotter.reach(t, run.v) * 1.15) follows(t, a) }
   for (const g of boards) if (Math.abs(g.x - p.x) < 30 && Math.abs(g.z - p.z) < 30) follows(g, v3.set(g.x, floor(g.x, g.z) + 1.24, g.z))
   const was = spotter.now, now = spotter.update(run.time - (ring.t ?? run.time), view, world.targets); ring.t = run.time; if (now && now !== was && !known.has('bird') && !run.drag) run.seek = {t: now, until: run.time + SEEK} // your eyes go to the first one by themselves, which shows what the rest is about
-  const put = t => { v3.copy(t.at()); v3.y += t.id === 'swans' ? .5 : .06; v3.project(camera); const x = (v3.x + 1) / 2 * win.w, y = (1 - v3.y) / 2 * win.h; r.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; r.classList.toggle('edge', x > win.w - 90); r.classList.toggle('left', x < 90); return v3.z < 1 && Math.abs(v3.x) < .92 && Math.abs(v3.y) < .8 }
+  const put = t => { v3.copy(t.at()); v3.y += t.tall ? t.tall * .6 : .06; v3.project(camera); const x = (v3.x + 1) / 2 * win.w, y = (1 - v3.y) / 2 * win.h; r.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; r.classList.toggle('edge', x > win.w - 90); r.classList.toggle('left', x < 90); return v3.z < 1 && Math.abs(v3.x) < .92 && Math.abs(v3.y) < .8 }
   const seen = now && !shut && put(now); run.off = now && !seen && !shut && !run.seek && (run.mode === 'run' || free) && !run.drag ? now : null; o.hidden = !run.off
   if (run.off) { const a = run.off.at(), left = turn(cam.yaw, Math.atan2(a.x - p.x, p.z - a.z)) < 0; o.classList.toggle('left', left); o.setAttribute('aria-label', `Something is moving on your ${left ? 'left' : 'right'}. Look that way.`) }
   if (run.got) { if (run.time > run.got.until || shut) { run.got = null; r.classList.remove('got') } else { put(run.got.t); r.hidden = v3.z > 1; run.target = null; return } }
@@ -483,7 +488,7 @@ function tap(x, y, since = run.time) {
   const near = (list, reach) => { let best = null, least = 0; for (const t of list) { const d = missed(t, x, y, since) - reach(t); if (d < least) { least = d; best = t } } return best }
   // What was pointed out to you a moment ago is easy to hit. What nobody pointed out you have to see for yourself, and a finger that drums on the glass has to be on it.
   const drums = run.time - (tap.last ?? -9) < .6, told = t => run.time - (t.told ?? -99) < 20; tap.last = run.time
-  if (run.mode !== 'finale' && run.mode !== 'sign') { const t = near(world.targets.filter(t => t.id !== 'crates' && !trip.seen.includes(t.id) && t.live() && t.at().distanceTo(cam.p) < (told(t) ? spotter.reach(t, run.v) : t.range) * 1.15 && (told(t) || view.plain(t))), t => told(t) ? drums ? 60 : 96 : drums ? 26 : 64); if (t) { spot(t); return } }
+  if (run.mode !== 'finale' && run.mode !== 'sign') { const t = near(world.targets.filter(t => t.id !== 'crates' && !trip.seen.includes(t.id) && t.live() && t.at().distanceTo(cam.p) < (told(t) ? spotter.reach(t, run.v) : t.range) * 1.15 && (told(t) || view.open(t))), t => told(t) ? drums ? 60 : 96 : drums ? 26 : 64); if (t) { spot(t); return } }
   const far = g => Math.hypot(g.x - cam.p.x, g.z - cam.p.z), g = near(boards.filter(g => far(g) < 26), g => Math.max(56, 1.1 / Math.max(1, far(g)) / Math.tan(world.camera.fov * Math.PI / 360) * win.h / 2)); if (g && (run.mode === 'run' || run.mode === 'free')) { openSign(g); return }
   if (!wrist.up) { learn('watch'); wrist.raise() } else if (run.free ? !ride.v : run.mode === 'run' && !run.go) go(true); else if (run.mode === 'run') go(false); else wrist.lower()
 }
