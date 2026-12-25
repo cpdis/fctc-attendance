@@ -8,7 +8,7 @@ import {bytes, clamp, lap, lerp, random, smooth} from './world.js'
 import {OUT, U, material} from './light.js'
 import {Parked} from './parked.js'
 
-const BASE = 384, SMALL = 128, NEAR = 320, CLOSE = 110 // metres across a piece of walls and roofs, and of small things; how far you see those, and the smallest
+const BASE = 448, SMALL = 192, NEAR = 280, CLOSE = 90 // metres across a piece of walls and roofs, and of small things; how far you see those, and the smallest
 const SHADE = 125, SHADES = 96 // how far from the trail things still throw shadows on it, and metres across one piece of them
 const columns = (b, n) => { const u = unzlibSync(bytes(b)), a = new Int16Array(u.buffer, u.byteOffset, u.byteLength / 2), l = a.length / n; return Array.from({length: n}, (_, i) => a.subarray(i * l, (i + 1) * l)) }
 /** Two whole numbers hold four bytes: how far down a wall the light comes, for four heights of the sun. */
@@ -351,7 +351,7 @@ export async function town(stage) {
   for (const b of T.blocks) { const x = b[0] / 10, z = b[1] / 10; block(pile(x, z), way(x, z)[0] < SHADE + 25 ? caster(x, z) : null, r => out.add(r), b, T); await rest() }
   for (const f of T.fences) { fence(pile, cast, out, f, T); await rest() }
   for (const p of T.plants) plant(pile(p[1], p[2]), p); for (const k of T.kerbs) kerb(more(k[1], k[2]), k)
-  const built = performance.now(); const parked = new Parked(stage, T.cars, cast, out, {Pile, surface, lines}), all = [], near = [], solid = surface(), fine = surface(); fine.uniforms.reach = {value: new THREE.Vector2(-99, NEAR)}; await rest()
+  const parked = new Parked(stage, T.cars, cast, out, {Pile, surface, lines}), all = [], near = [], solid = surface(), fine = surface(); fine.uniforms.reach = {value: new THREE.Vector2(-99, NEAR)}; await rest()
   for (const p of base.values()) { const m = p.mesh(solid); m.layers.enable(mirror); scene.add(m); all.push(m); await rest() }
   for (const p of small.values()) { const m = p.mesh(fine), b = m.geometry.boundingBox; m.userData.box = [b.min.x * .01 + p.x, b.min.z * .01 + p.z, b.max.x * .01 + p.x, b.max.z * .01 + p.z]; m.visible = false; scene.add(m); near.push(m); await rest() }
   for (const c of casts.values()) if (c.i.length) { shade.add(c.mesh(dark)); await rest() } out.done()

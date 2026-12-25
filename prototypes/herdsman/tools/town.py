@@ -325,7 +325,8 @@ def main(refs):
         if not drive: continue
         m = math.ceil(drive / 2.5) + 1; u, v, nu, nv = way or (0, 0, 0, 0); c, s = math.cos(h[2] / 1000), math.sin(h[2] / 1000); q = [(u + nu * drive * k / (m - 1), v + nv * drive * k / (m - 1)) for k in range(m)]
         if way: mail += [(h[0] / 10 + a * c - b * s, h[1] / 10 + a * s + b * c) for o in (-3.7, 3.7) for a, b in [(u + nu * drive - nv * o, v + nv * drive + nu * o)]]  # where the letterbox may be
-        lies += [[round(float(y) * 100) - h[3]] for y in ground([h[0] / 10 + a * c - b * s for a, b in q], [h[1] / 10 + a * s + b * c for a, b in q])]
+        # Where the floor lies high above the ground, the drive climbs to the door.
+        lies += [[round(max(float(y) * 100 - h[3], min(float(y) * 100 - h[3] + 45, -14 - 30 * drive * k / (m - 1))))] for k, y in enumerate(ground([h[0] / 10 + a * c - b * s for a, b in q], [h[1] / 10 + a * s + b * c for a, b in q]))]
 
     # ------------------------------------------------------------ fences, plants and what stands along the streets
     fences = [[k, h, ps] for k, h, ps in looks.FENCES]

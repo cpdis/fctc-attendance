@@ -1,12 +1,12 @@
 // Parked cars on the drives, in the car parks and along the streets round the lake. Where each one stands is baked and checked by tools/town.py. They are
-// all copies of a few: the ones by you are the full cars of src/sets/cars.js, farther off simpler ones, and from a hundred metres or so a plain body with
+// all copies of a few: the ones by you are the full cars of src/sets/cars.js, farther off simpler ones, and from ninety metres or so a plain body with
 // glass and wheels. One gives way to the next speck by speck.
 import * as THREE from 'three'
 import {Cars, bodies, car, dressCars} from './sets/cars.js'
 import {material} from './light.js'
 
 const PAINT = [[.56, .56, .55], [.56, .56, .55], [.27, .28, .29], [.07, .075, .08], [.14, .15, .16], [.33, .33, .32], [.05, .09, .17], [.22, .03, .025]]
-const KINDS = ['wagon', 'hatch', 'sedan', 'ute'], NEAR = 32, MID = 125, FAR = 620, BAND = 8, MOST = [20, 90, 700] // metres, and how many of one kind can be sent
+const KINDS = ['wagon', 'hatch', 'sedan', 'ute'], NEAR = 32, MID = 95, FAR = 620, BAND = 8, MOST = [20, 90, 700] // metres, and how many of one kind can be sent
 const OWN = 9 // stands for the paint of the car itself, where a corner gets its colour
 /** A shape that is sent many times, each with a place, a way it looks and a colour. */
 function copies(geo, most, index = geo.index) {
@@ -33,7 +33,7 @@ function plain(Pile) {
   return p.geometry()
 }
 const patch = () => material({transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8,
-  vertex: 'in vec4 place;out vec2 vQ;out float vA;void main(){float c=cos(place.w),s=sin(place.w);vQ=position.xz;vec3 p=vec3(vQ.x*c-vQ.y*s,.03,vQ.x*s+vQ.y*c)+place.xyz;vA=smoothstep(110.,85.,distance(p,cameraPosition));gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
+  vertex: 'in vec4 place;out vec2 vQ;out float vA;void main(){float c=cos(place.w),s=sin(place.w);vQ=position.xz;vec3 p=vec3(vQ.x*c-vQ.y*s,.03,vQ.x*s+vQ.y*c)+place.xyz;vA=smoothstep(94.,72.,distance(p,cameraPosition));gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
   fragment: 'in vec2 vQ;in float vA;void main(){if(reflecting>.5)discard;vec2 d=abs(vQ)-vec2(2.24,.9)+vec2(.34,.30);float e=length(max(d,0.))+min(max(d.x,d.y),0.),k=1.-smoothstep(-.12,.62,e);k*=k*(3.-2.*k)*vA;outColor=vec4(vec3(1.-.74*k)*mix(vec3(1.),vec3(1.,1.02,1.06),k),1.);}'}) // the dark under a car
 
 export class Parked {
@@ -56,7 +56,7 @@ export class Parked {
     const send = (s, c) => { if (s.n >= s.most) return; const {place, coat, line} = s.geos[0].userData.fill, n = s.n++; place[n * 4] = c.x; place[n * 4 + 1] = c.y; place[n * 4 + 2] = c.z; place[n * 4 + 3] = c.turn; coat.set(c.coat, n * 3); line.set(c.line, n * 4) }
     for (const c of this.list) {
       const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz); if (d > FAR || d > 6 && dx * fx + dz * fz < d * cos) continue
-      if (d < NEAR + 1) send(this.levels[0][c.kind], c); if (d > NEAR - BAND - 1 && d < MID + 1) send(this.levels[1][c.kind], c); if (d > MID - BAND - 1) send(this.plain, c); if (d < 112) send(this.under, c)
+      if (d < NEAR + 1) send(this.levels[0][c.kind], c); if (d > NEAR - BAND - 1 && d < MID + 1) send(this.levels[1][c.kind], c); if (d > MID - BAND - 1) send(this.plain, c); if (d < 95) send(this.under, c)
     }
     for (const s of this.all) { for (const m of s.meshes) m.visible = s.n > 0; for (const g of s.geos) g.instanceCount = s.n; if (s.n) for (const k of ['place', 'coat', 'line']) { const b = s.geos[0].attributes[k]; b.clearUpdateRanges(); b.addUpdateRange(0, s.n * b.itemSize); b.needsUpdate = true } }
   }
