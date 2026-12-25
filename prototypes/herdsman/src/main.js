@@ -9,7 +9,7 @@ import {$, buzz, calm, el, figures, pause, press, touch} from './dom.js'
 import {END, START, clock, detours, keep, km, metresAt, minutes, outline, saved, seats, stopAt, stops, store} from './lap.js'
 import {PACES, follow, plan as course, reading, speed} from './director.js'
 import {GAITS, TOP, Walker, gait, leverAt, paceOf, speedAt} from './free.js'
-import {Body, LATE, going} from './body.js'
+import {Body, LATE, REACH, going} from './body.js'
 import {Splash} from './splash.js'
 import {Chart, Corner} from './map.js'
 import {drawBook, logbook, page} from './page.js'
@@ -174,7 +174,7 @@ function closeBook() {
 const VIEW = {mound: 118}, facing = side => { const to = side.look ?? VIEW[side.kind]; return to === undefined ? side.heading(side.length) : to * Math.PI / 180 }
 const longWay = () => run.side.length > 40, sideSpeed = side => side.kind === 'hide' ? 2.6 : [4.4, 5, 5.8][run.pace]
 function turnOff(d) { run.side = d; run.route = 'side'; run.h = 0; run.dir = 1; run.mode = 'run'; blendFrom(.8); run.look = 0; go(true); prompts() }
-function arrive() { run.mode = 'there'; blendFrom(1.5); go(false); run.v = run.a = 0; run.look = 0; run.tilt = 0; if (mark(trip.been, run.side.kind)) say(arrived[run.side.kind]?.(me) ?? [], {now: true}); prompts() }
+function arrive() { buzz(12); run.mode = 'there'; blendFrom(1.5); go(false); run.v = run.a = 0; run.look = 0; run.tilt = 0; if (mark(trip.been, run.side.kind)) say(arrived[run.side.kind]?.(me) ?? [], {now: true}); prompts() }
 function backToTrail() {
   const {side} = run, missed = side.kind === 'hide' && !trip.book ? leftBook(me) : []; if (missed.length) trip.book = true
   if (longWay()) { const s = side.junction + 1; hop('Back on the trail', `${km(s)}, ${clock(s)}`, ...trail.at(s), () => { put(s, true); go(true); say(missed) }); return } // nobody wants to run the same boards twice
@@ -359,8 +359,8 @@ function rushing(s) {
 const seen = []
 function widen(dt, p) {
   const {camera} = world, to = run.mode === 'run' && !calm ? 4 * smooth(6, 19, run.v) + 3.5 * body.good : 0; run.wide = lerp(run.wide ?? 0, to, 1 - Math.exp(-dt * .9)); const fov = lerp(baseFov(), 16, Math.pow(run.zoom ?? 0, .8)) + (run.zoom ? 0 : run.wide); if (Math.abs(fov - camera.fov) > .015) { camera.fov = fov; camera.updateProjectionMatrix() }
-  sound.good = body.good; const b = bunch(); if (b) b.beat = run.mode === 'run' && run.v > 2 ? [body.phase, body.good] : null
-  if (run.mode === 'run') { const x = clamp(body.u / 1.7, -1, 1); if (Math.abs(x - (run.knob ?? 9)) > .012) $('run').style.setProperty('--x', (run.knob = x).toFixed(2)); teach() }
+  sound.good = body.good; sound.talk = radio.open; const b = bunch(); if (b) b.beat = run.mode === 'run' && run.v > 2 ? [body.phase, body.good] : null
+  if (run.mode === 'run') { const x = clamp(body.u / REACH, -1, 1); if (Math.abs(x - (run.knob ?? 9)) > .012) $('run').style.setProperty('--x', (run.knob = x).toFixed(2)); teach() }
   if (!seen.length || run.time - seen.at(-1).t > .04) { const v = seen.length > 5 ? seen.shift() : {m: new THREE.Matrix4(), p: new THREE.Vector3()}; v.t = run.time; v.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse.copy(camera.matrixWorld).invert()); v.p.copy(p); seen.push(v) }
 }
 /** Tells the ones who run with you where you are and what you are doing. */

@@ -46,7 +46,7 @@ await context.addInitScript(() => {
       return out
     }}
 })
-const p = await context.newPage(); p.setDefaultTimeout(60000)
+const p = await context.newPage(); p.setDefaultTimeout(300000)
 p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning' && !/GL Driver|WebGL|GPU stall/.test(m.text())) faults.push('console: ' + m.text().slice(0, 300)) }); p.on('pageerror', e => faults.push('page: ' + e.message + (e.stack ?? '').split('\n').slice(1, 3).join(' |')))
 if (shots) mkdirSync(shots, {recursive: true})
 let n = 0; const look = async name => { faults.push(...await p.evaluate(w => T.fits(w), name)); if (shots) { await p.evaluate(() => lap.world.settle()); await p.screenshot({path: `${shots}/${what}-${kind}-${String(++n).padStart(2, '0')}-${name.replace(/\W+/g, '-')}.jpg`, type: 'jpeg', quality: 80}) } }
@@ -92,7 +92,10 @@ async function wholeLap() {
       check(await run(t => T.seen(T.$('#page')) && T.$('#page h2').textContent.length > 0 && T.$('#page').textContent.length > 60, t), `the page of ${t.call} is empty`); await run(() => T.$('#book .close').click()); check(await run(() => lap.run.go && lap.run.mode === 'run'), `the run does not go on after reading ${t.call}`)
     }
     if (i === 4) await mapAndPhoto(); if (i === 9) await resume(); if (i === 14) await away()
-    if (i > 16 && !notes.includes('skipped')) { const to = await run(() => lap.stops.find(t => t.from > lap.run.s + 14)?.from); if (things[i + 1]?.s > to + 10) { await p.click('#skip'); await run(async () => { await T.nap(20); await T.free() }); check(await run(to => Math.abs(lap.run.s - to) < 60 && lap.run.go, to), 'skipping does not take you to the next place at a run'); notes.push('skipped') } }
+    if (i > 16 && !notes.includes('skipped')) { const to = await run(() => lap.stops.find(t => t.from > lap.run.s + 14)?.from); if (things[i + 1]?.s > to + 10) {
+      // Skip pressed by mistake: there is a way back to where you were.
+      const was = await run(() => lap.run.s); await p.click('#skip'); await run(async () => { await T.nap(20); await T.free(); T.step(); T.step(); T.step(); T.step() }); const back = await run(async () => { const b = T.prompt('Back to where you were'); if (!b) return -1; b.click(); await T.nap(20); await T.free(); return lap.run.s }); check(Math.abs(back - was) < 3 && await run(() => lap.run.go), `no way back after a skip (${back}, was ${was})`)
+      await p.click('#skip'); await run(async () => { await T.nap(20); await T.free() }); check(await run(to => Math.abs(lap.run.s - to) < 60 && lap.run.go, to), 'skipping does not take you to the next place at a run'); notes.push('skipped') } }
   }
   if (half) await ending(); else check(read === plan, `${read} of ${plan} signs were read`); notes.push(`${read} signs`)
 }

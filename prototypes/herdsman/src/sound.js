@@ -28,7 +28,7 @@ const SONGS = 3, BIRDSONG = .30 // how many ways each bird has of singing its so
 const LEVEL = 1.75 // loud enough for a phone held in one hand, with room left before anything clips
 export class Sound {
   constructor() {
-    this.on = true; this.next = {bird: 1, frog: 5, car: 6, cup: 3, set: 0}; this.singers = []; this.songs = {}; this.heard = new Set(); this.me = {x: 0, z: 0, yaw: 0}; this.more = {yaw: 0, inside: 0, cars: null}; this.v = 0; this.t = 0; this.heardAt = 0; this.good = 0 // how well the running goes: the birds come closer and there are more of them
+    this.on = true; this.next = {bird: 1, frog: 5, car: 6, cup: 3, set: 0}; this.singers = []; this.songs = {}; this.heard = new Set(); this.me = {x: 0, z: 0, yaw: 0}; this.more = {yaw: 0, inside: 0, cars: null}; this.v = 0; this.t = 0; this.heardAt = 0; this.good = 0; this.talk = false // how well the running goes: the birds come closer and there are more of them. While somebody talks they step back
     this.around = {seen: LOOK.map(() => new Float32Array(4)), now: new Float32Array(4), hum: .2, wet: 9, i: 0, fresh: true}
   }
   /** After a jump to somewhere else. */
@@ -161,7 +161,7 @@ export class Sound {
       next.set = .1; const t = this.c.currentTime, {now, hum} = A, w = Math.min(wet(x, z), wet(x + Math.sin(yaw) * 9, z - Math.cos(yaw) * 9)); this.inside = inside
       // Air is only heard when a gust goes through the leaves. A steady hiss sounds like a radio between stations, not like a morning.
       const gust = Math.max(0, .8 * (1 + Math.sin(this.t * .23)) - .75) ** 2; this.wind.gain.setTargetAtTime(.002 + gust * .007, t, 1.6); this.leaves.gain.setTargetAtTime(.0002 + gust * .0032 * now[2], t, 1.4); this.lap.gain.setTargetAtTime(smooth(8, 0, w) * (.05 + .03 * Math.sin(t * 1.7)), t, .6)
-      this.road.gain.setTargetAtTime(hum * .045, t, 1.2); this.tyres.gain.setTargetAtTime(hum * hum * .0028, t, 1.2); this.wall.frequency.setTargetAtTime(inside > .02 ? 900 + 7000 * (1 - inside) ** 2 : 20000, t, .5); this.open.gain.setTargetAtTime((1 - .72 * inside) * (.88 + .34 * this.good), t, .8)
+      this.road.gain.setTargetAtTime(hum * .045, t, 1.2); this.tyres.gain.setTargetAtTime(hum * hum * .0028, t, 1.2); this.wall.frequency.setTargetAtTime(inside > .02 ? 900 + 7000 * (1 - inside) ** 2 : 20000, t, .5); this.open.gain.setTargetAtTime((1 - .72 * inside) * (.88 + .34 * this.good) * (this.talk ? .72 : 1), t, .6)
       if (cars) this.traffic(cars); else if (this.lanes) for (const l of this.lanes) l.g.gain.setTargetAtTime(0, t, .2)
     }
     if (!this.on) return

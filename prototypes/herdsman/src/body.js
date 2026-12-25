@@ -3,7 +3,7 @@
 // Nothing here can stop you or cost you your pace: where a trunk, a post or the end of a board comes up, the way narrows in good time and takes you along.
 import {clamp, floor, lerp, offDeck, onDeck, smooth, tile, tileOf, wet} from './place.js'
 
-export const REACH = 1.7, LATE = .35 // how far from the middle you can go, onto the verge and no farther, and the seconds for which something still counts after its edge
+export const REACH = 1.9, LATE = .35 // how far from the middle you can go, onto the verge and no farther, and the seconds for which something still counts after its edge
 /** What is underfoot: how deep a landing goes, how hard it is, how well it holds in a bend, and how fast it is when you go where you like. */
 const FEEL = {road: [.88, .24, 1, 1], concrete: [.88, .26, 1, 1], deck: [1.12, .04, .9, 1], sand: [1, .12, .62, .97], grass: [1.22, 0, .7, .91], puddle: [1.15, .10, .5, .95]}
 const PUSH = 4.2, SHIFT = 1.9 // the hardest you push off to the side, metres a second each second, and the fastest you move across
@@ -25,7 +25,7 @@ export class Body {
     const [x, z] = way.at(i), h = way.heading(i), c = Math.cos(h), s = Math.sin(h), {branches: B, solids} = this, lap = easy !== null; if (!tile(tileOf(x, z)) || lap && !B.ready(i)) { this.at = NARROW; return 0 } // not here yet
     const mid = lap ? easy(i) : 0, y = floor(x, z), parts = solids(), hit = (X, Z, r) => parts.some(p => p.solid(X, Z, r))
     for (const side of [-1, 1]) {
-      let u = mid, near = 9; for (;;) { const t = u + side * .1, X = x + c * t, Z = z + s * t; if (Math.abs(t) > REACH || offDeck(X, Z, .42) || wet(X, Z) < .1 && !onDeck(X, Z) || Math.abs(floor(X, Z) - y) > .4 || lap && B.least(i, t) > .34 || hit(X, Z, .27)) break; u = t }
+      let u = mid, near = 9; for (;;) { const t = u + side * .1, X = x + c * t, Z = z + s * t; if (Math.abs(t) > REACH || offDeck(X, Z, .42) || wet(X, Z) < .1 && !onDeck(X, Z) || Math.abs(floor(X, Z) - y) > .4 || lap && Math.max(B.least(i, t), B.least(i + .5, t)) > .34 || hit(X, Z, .27)) break; u = t }
       for (let t = Math.abs(u - mid); t < 2.6 && near > 8; t += .25) if (hit(x + c * (mid + side * t), z + s * (mid + side * t), .15)) near = t
       R[o + (side > 0)] = u; R[o + 2 + (side > 0)] = near
     }
@@ -43,13 +43,13 @@ export class Body {
     if (L > R) L = R = (L + R) / 2; this.left = L; this.right = R
     let k = way.heading(s + 7) - way.heading(s - 7); k = (k - Math.round(k / TAU) * TAU) / 14 * dir; this.bend = k; const pull = v * v * k, [, , hold] = FEEL[this.ground]
     // A line you chose stays yours for a good while, and then you drift back to where everybody runs.
-    this.mine += ((this.line !== null && t - this.held < 14 ? 1 : 0) - this.mine) * ease(dt, this.line !== null && t - this.held < 14 ? 9 : .5); if (this.mine < .01) this.line = null
+    const own = this.line !== null && t - this.held < 14; this.mine += (own - this.mine) * ease(dt, own ? 9 : .5); if (this.mine < .01) this.line = null
     // In a bend taken fast, loose ground lets you run a little wide. Lean against it and you hold your line.
-    const wide = clamp(pull * .034 * (1.5 - hold), -.42, .42) * (t - this.held < .4 ? .35 : 1), to = clamp(lerp(easy ? easy(s + v * .12) : 0, this.line ?? 0, this.mine) - wide, L, R)
+    const wide = clamp(pull * .034 * (1.5 - hold), -.42, .42) * (t - this.held < .4 ? .35 : 1), to = clamp(lerp(easy?.(s + v * .12) ?? 0, this.line ?? 0, this.mine) - wide, L, R)
     const most = Math.min(SHIFT, .15 + v * .5), want = clamp((to - this.u) * 3.4, -most, most), push = clamp((want - this.uv) * (6 + 5 * hold), -PUSH, PUSH); this.ua += (push - this.ua) * ease(dt, 24); this.uv += this.ua * dt; this.u += this.uv * dt
     if (this.u < L - .02 || this.u > R + .02) { const e = ease(dt, 10); this.u = lerp(this.u, clamp(this.u, L, R), e) }
     // Under a branch you are down before you get there and up again once it is behind you.
-    let low = 0; if (easy) for (let d = -.7; d <= .8 + v * .26; d += .5) low = Math.max(low, Math.min(.34, this.branches.least(s + d, this.u))); this.ducks = low > .05; spring(this.low, low * smooth(.05, .8, v), dt, 13, 1)
+    let low = 0; if (easy) for (let d = -.7; d <= .8 + v * .26; d += .5) { const n = this.branches.least(s + d, this.u); if (n <= .34) low = Math.max(low, n) } this.ducks = low > .05; spring(this.low, low * smooth(.05, .8, v), dt, 13, 1)
     this.weigh(dt, v, a, pull, this.ua); this.settle(dt, t, v, Math.abs(this.ua))
   }
   /** Weight: you lean into a bend and into a step to the side, go down a little as you push off or pull up, and come back with a small rebound. */
