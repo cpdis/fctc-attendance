@@ -3,7 +3,7 @@
 **Proven**: follows from the few lines of code named, by the argument given. **Tested**: no counterexample found, no more than that. **False**: here is the counterexample.
 The judge (`tools/bots.mjs`) finds walls, water and height in its own way and shares no code with `src/free.js`, but it reads the same shapes and the same ground. That node walks like the page is meant to be shown by `node tools/swarm.mjs page`; it has not been seen to finish yet.
 "Swarm" is `node tools/swarm.mjs`, "walk" and "lap" are `tests/walk.test.mjs` and `tests/lap.test.mjs`.
-"Rats" is `node tools/rats.mjs`: a thousand laps in the real page by 28 kinds of player and every name on the list, on a phone, on a phone that asks for less motion and at a desk. The failures it found are in `tests/laps`, and `tests/rats.test.mjs` does them again with every `npm test`, press by press, if there is a build and Playwright.
+"Rats" is `node tools/rats.mjs`: a thousand laps in the real page by 27 kinds of player and every name on the list, on a phone, on a phone that asks for less motion and at a desk. The failures it found are in `tests/laps`, and `tests/rats.test.mjs` does them again with every `npm test`, press by press, if there is a build and Playwright.
 
 ## On foot (src/free.js)
 | | how it is checked | |

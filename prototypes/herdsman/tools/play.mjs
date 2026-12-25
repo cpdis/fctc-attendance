@@ -107,14 +107,14 @@ async function wholeLap() {
     if (i === 4) await mapAndPhoto(); if (i === 9) await resume(); if (i === 14) await away()
     if (i > 16 && !notes.includes('skipped')) { const to = await run(() => lap.stops.find(t => t.from > lap.run.s + 14)?.from); if (things[i + 1]?.s > to + 10) {
       // Skip pressed by mistake: there is a way back to where you were.
-      const was = await run(() => lap.run.s); await run(() => T.wake()); await p.click('#skip'); await run(async () => { await T.nap(20); await T.free(); T.step(); T.step(); T.step(); T.step() }); const back = await run(async () => { const b = T.prompt('Back to where you were'); if (!b) return -1; b.click(); await T.nap(20); await T.free(); return lap.run.s }); check(Math.abs(back - was) < 3 && await run(() => lap.run.go), `no way back after a skip (${back}, was ${was})`)
+      await run(() => T.wake()); const was = await run(() => lap.run.s); await p.click('#skip'); await run(async () => { await T.nap(20); await T.free(); T.step(); T.step(); T.step(); T.step() }); const back = await run(async () => { const b = T.prompt('Back to where you were'); if (!b) return -1; b.click(); await T.nap(20); await T.free(); return lap.run.s }); check(Math.abs(back - was) < 3 && await run(() => lap.run.go), `no way back after a skip (${back}, was ${was})`)
       await run(() => T.wake()); await p.click('#skip'); await run(async () => { await T.nap(20); await T.free() }); check(await run(to => Math.abs(lap.run.s - to) < 60 && lap.run.go, to), 'skipping does not take you to the next place at a run'); notes.push('skipped') } }
   }
   if (half) await ending(); else check(read === plan, `${read} of ${plan} signs were read`); notes.push(`${read} signs`)
 }
 
 async function mapAndPhoto() {
-  check(await run(() => T.wake()), 'a tap on the ground does not bring up your watch'); await look('watch'); await p.click('#b-log'); await look('map'); const got = await run(() => ({rows: document.querySelectorAll('#places section').length, chips: document.querySelectorAll('.chips button:not(.spot)').length, been: document.querySelectorAll('.chips .been').length, plan: lap.plan.length, stops: lap.stops.length, passed: lap.trip.passed.length, said: document.querySelectorAll('#said p').length}))
+  check(await run(() => T.wake()), 'a tap on the ground does not bring up your watch'); await run(() => T.nap(450)); /* the words slide up out of its way */ await look('watch'); await p.click('#b-log'); await look('map'); const got = await run(() => ({rows: document.querySelectorAll('#places section').length, chips: document.querySelectorAll('.chips button:not(.spot)').length, been: document.querySelectorAll('.chips .been').length, plan: lap.plan.length, stops: lap.stops.length, passed: lap.trip.passed.length, said: document.querySelectorAll('#said p').length}))
   check(got.rows === got.stops && got.chips === got.plan, 'the map does not list every place and sign'); check(got.been === got.passed && got.passed > 0, `the map ticks ${got.been} signs, ${got.passed} were passed`); check(got.said > 0, 'nothing that was said is listed')
   // One tap on a name takes you to that sign.
   const goal = await run(async () => { const q = lap.plan.filter(q => q.s > lap.run.s)[0], back = lap.run.s, find = c => [...document.querySelectorAll('.chips button')].find(b => b.textContent === c); find(q.person === lap.me ? 'You' : q.person.call).click(); await T.nap(20); await T.free(); for (let k = 0; k < 8; k++) T.step(); const ok = !!T.prompt(q.person === lap.me ? 'your sign' : q.person.call); await lap.travel(back); return ok }); check(goal, 'a tap on a name on the map does not take you to the sign')
@@ -132,7 +132,7 @@ async function resume() {
 
 /** Leaves the lap to look round, and comes back to it. */
 async function away() {
-  const s = await run(() => lap.run.s); await run(() => T.wake()); await p.click('#b-log'); await p.click('#other'); await look('left the lap'); check(await run(() => lap.run.free && T.seen(T.$('#lever'))), 'there is no lever once you leave the run'); await run(() => { lap.throttle(3); for (let k = 0; k < 60; k++) T.step(); T.wake() }); await p.click('#watch'); await p.click('#other'); await run(async () => { await T.nap(20); await T.free(); if (!lap.run.go) T.$('#run').click() })
+  await run(() => T.wake()); const s = await run(() => lap.run.s); await p.click('#b-log'); await p.click('#other'); await look('left the lap'); check(await run(() => lap.run.free && T.seen(T.$('#lever'))), 'there is no lever once you leave the run'); await run(() => { lap.throttle(3); for (let k = 0; k < 60; k++) T.step(); T.wake() }); await p.click('#watch'); await p.click('#other'); await run(async () => { await T.nap(20); await T.free(); if (!lap.run.go) T.$('#run').click() })
   const now = await run(() => ({s: lap.run.s, free: lap.run.free})); check(!now.free && Math.abs(now.s - s) < 3, `back on the lap at ${now.s}, not ${s}`); notes.push('left and came back')
 }
 
