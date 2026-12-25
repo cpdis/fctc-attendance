@@ -46,7 +46,7 @@ export function bindMaps() {
   U.deck.value.set(BRIDGE.x0, BRIDGE.x1, BRIDGE.z)
 }
 /** Where the sun stands `metres` round the lap, by the clock of 14 October 2026: compass bearing and height in degrees. */
-const SUN = [[0, 100.83, -2.13], [400, 100.5, -0.89], [800, 100.17, -0.44], [1200, 99.84, -0.01], [1600, 99.52, 0.43], [2200, 99.03, 1.1], [3000, 98.38, 2.05], [4000, 97.57, 3.27], [5000, 96.76, 4.53], [6000, 95.96, 5.8], [7000, 95.16, 7.09], [8139, 94.25, 8.56]]
+const SUN = [[-2020, 102.2, -4.75], [0, 100.83, -2.13], [400, 100.5, -0.89], [800, 100.17, -0.44], [1200, 99.84, -0.01], [1600, 99.52, 0.43], [2200, 99.03, 1.1], [3000, 98.38, 2.05], [4000, 97.57, 3.27], [5000, 96.76, 4.53], [6000, 95.96, 5.8], [7000, 95.16, 7.09], [8139, 94.25, 8.56], [11600, 91.5, 13]]
 export let sunAt = {az: 95, alt: 6}
 /** The light and the air, and how the country is, at some distance round the lap. Cheap enough for every frame. `when` moves the clock without moving you. */
 export function mood(metres, when = metres) {
