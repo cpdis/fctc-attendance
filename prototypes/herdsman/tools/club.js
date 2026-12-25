@@ -20,7 +20,7 @@ export function club(csv, year, morning, earlier = []) {
     let run = 0, wed = 0, end = 0; wednesday.forEach((r, i) => { run = r.attendance[name] ? run + 1 : 0; if (run > wed) { wed = run; end = i } })
     const passed = runs.map((r, i) => [(before[name] ?? 0) + i + 1, iso(r.parsedDate)]).filter(([n]) => n % 50 === 0)
     return {
-      name, passed, runs: s.totalRuns, km: Math.round(s.totalKm), lake: lake.filter(r => r.attendance[name]).length,
+      name, passed, runs: s.totalRuns, km: Math.round(s.totalKm), lake: lake.filter(r => r.attendance[name]).length, mondays: runs.filter(r => r.dayOfWeek === 'Mon').length,
       wed, wedFrom: wed ? iso(wednesday[end - wed + 1].parsedDate) : null, wedTo: wed ? iso(wednesday[end].parsedDate) : null, streak: c.best, from: c.bestFrom, to: c.bestTo, months, best: months.flatMap((n, m) => n === top ? [m] : []),
       type: s.favoriteRunType.type, typeRuns: s.favoriteRunType.count, with: s.topCoRunners.slice(0, 3), met: s.uniqueCoRunners,
       first: iso(runs[0].parsedDate), last: iso(runs.at(-1).parsedDate), here: lake.some(r => iso(r.parsedDate) === morning && r.attendance[name])

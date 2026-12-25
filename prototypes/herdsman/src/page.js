@@ -8,6 +8,8 @@ const tallies = n => { const d = el('div', null, 'tally'), NS = 'http://www.w3.o
 export function page(p, note) {
   const root = $('page'); root.textContent = ''; const h = el('h2', p.call); h.id = 'book-name'; root.append(h); const dl = el('dl'), row = (t, ...d) => { const dd = el('dd'); dd.append(...d); dl.append(el('dt', t), dd) }
   row('All runs this year', `${p.runs} ${p.runs === 1 ? 'run' : 'runs'}, ${p.km.toLocaleString('en-AU')} km`)
+  // Some of the club are Monday people, and their page says so first.
+  if (p.mondays > p.lake) row(`Mondays: ${p.mondays}`, tallies(p.mondays))
   if (p.lake) row(`Lake Wednesdays: ${p.lake} of ${club.wednesdays}`, tallies(p.lake))
   dl.append(el('dd', note.join(' '), 'note'))
   const dated = rows => rows.flatMap(([t, d], i) => [...i ? [el('br')] : [], t + ' ', el('small', day(d), 'date')])
