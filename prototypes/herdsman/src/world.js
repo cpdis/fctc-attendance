@@ -1,7 +1,7 @@
 // The ground on the page's side. It rolls along with you: tiles ahead are fetched, made ready in the worker and laid into five pictures for the
 // graphics chip, and the ones far behind are let go. The pictures repeat every SIZE metres, so a tile always has the same place in them.
 import * as THREE from 'three'
-import {COLS, COVER, ROWS, SIZE, SPAN, T, X0, Z0, clamp, exists, put, random, take, tile as stored} from './place.js'
+import {COLS, COVER, ROWS, SIZE, SPAN, T, X0, Z0, clamp, exists, put, take, tile as stored} from './place.js'
 import work from './worker.text.js'
 export * from './place.js'
 

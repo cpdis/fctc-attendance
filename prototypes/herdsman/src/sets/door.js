@@ -3,14 +3,14 @@
 import * as THREE from 'three'
 import {height, lap, pathDistance, random, smooth, trail} from '../world.js'
 import {flatDepth} from '../bridge.js'
-import {OUT, U, material} from '../light.js'
+import {U, material} from '../light.js'
 import {Solid, solidMaterial} from '../solid.js'
 import filament from './filament.js'
 import finale from './finale.js'
-import {BULB, Kit, LEAF, PAINT, PLAIN, SHINY, STONE, aside, even, glows, kitMaterial, land, paintMaterial} from './kit.js'
+import {BULB, Kit, LEAF, PAINT, SHINY, STONE, aside, even, glows, kitMaterial, land, paintMaterial} from './kit.js'
 import {Cars, dressCars, moving, park as parkCar} from './cars.js'
 
-const LANES = 7.2, WHITE = [.66, .66, .63], STEEL = [.33, .34, .35], POLE = [.21, .17, .125], BLACK = [.02, .02, .022], GLASSY = [.012, .014, .016], PINE = [.34, .255, .15], BLUE = [.03, .10, .36]
+const LANES = 7.2, WHITE = [.66, .66, .63], STEEL = [.33, .34, .35], POLE = [.21, .17, .125], BLACK = [.02, .02, .022], PINE = [.34, .255, .15], BLUE = [.03, .10, .36]
 /** The parts of a line where `keep` holds, so a kerb can stop at a driveway. */
 function parts(line, keep) { const out = []; let run = null; for (const p of even(line, 1)) { if (keep(p.x, p.z)) (run ??= (out.push([]), out.at(-1))).push([p.x, p.z]); else run = null } return out.filter(r => r.length > 1) }
 

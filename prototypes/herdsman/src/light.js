@@ -2,7 +2,6 @@
 import * as THREE from 'three'
 import {BRIDGE, HALF, SHADOWS, SIZE, lay, maps, nature, random} from './world.js'
 
-export const TORCHES = 4
 /** What lies behind everything that stands on it, and costs the most to paint, is painted last (renderOrder), so that only what still shows of it is worked out. */
 export const LAST = 1.5
 // The light that throws the shadows, looked at along its own beams: across it, up it, and toward the sun. It is the same all round the lake.
@@ -23,7 +22,6 @@ export const U = {
   deck: {value: new THREE.Vector3(9e3, 8e3, 9e3)}, // both ends and the middle line of the timber bridge
   // Street lamps: a map of their light on the ground, a map of which way it comes from, and how bright the brightest spot is. See lamps.js.
   tLamp: {value: null}, tLampTo: {value: null}, lampOn: {value: 0},
-  torch: {value: Array.from({length: TORCHES}, () => v(0, -99, 0))}, torchWay: {value: Array.from({length: TORCHES}, () => v(0, 0, 1))}, torchOn: {value: 0}, torchPower: {value: .5},
   // Shadows near you: a sheet of columns, and for each slot which column stands in it, how high up the light it begins, and where it lies on the sheet. See Shadow.
   tShadow: {value: null}, shadowOn: {value: 0}, shCell: {value: Array.from({length: SLOTS}, () => new THREE.Vector4(1e6, 0, 0, 0))}, shSize: {value: new THREE.Vector4()},
   lampBox: {value: new THREE.Vector4(0, 0, 1, 1)}, // the square the lamp maps cover: its first corner and its width
@@ -62,7 +60,7 @@ const glsl = v => `vec3(${v.map(x => x.toFixed(9)).join()})`
 export const COMMON = /* glsl */`
 precision highp float; precision highp sampler2DShadow;
 uniform vec3 sun,sunCol,zenith,horizon,glow,belt,bounce,cloud; uniform float straw,bare,turf,dry,wetness,haze,mist,exposure,time,clipY,sunMap,reflecting;
-uniform vec4 lampBox; uniform sampler2D tPlace,tLand,tSun,tCover,tNoise,tKind,tLamp,tLampTo; uniform vec3 deck,torch[${TORCHES}],torchWay[${TORCHES}]; uniform float lampOn,torchOn,torchPower; uniform sampler2DShadow tShadow; uniform float shadowOn,pix,sparse; uniform vec4 shCell[${SLOTS}],shSize;
+uniform vec4 lampBox; uniform sampler2D tPlace,tLand,tSun,tCover,tNoise,tKind,tLamp,tLampTo; uniform vec3 deck; uniform float lampOn; uniform sampler2DShadow tShadow; uniform float shadowOn,pix,sparse; uniform vec4 shCell[${SLOTS}],shSize;
 const vec3 shSun=${glsl(TO_SUN)},shRight=${glsl(RIGHT)},shUp=${glsl(UP)};
 #define HALF ${HALF.toFixed(1)}
 #define CELLS ${SIZE}
@@ -154,13 +152,9 @@ vec3 lightOn(vec3 n,vec3 v,float sv,float ao,float s,float thru){
 vec2 opening(vec3 p){float b=beyond(p);if(b>=1.)return vec2(0.);vec2 uv=mapUV(p);float g0=texture(tLand,uv).b;return vec2(texture(tLand,uv+vec2(7./(2.*HALF),0.)).b-g0,texture(tLand,uv+vec2(0.,7./(2.*HALF))).b-g0)*(1.-b);}
 float openSide(vec3 p,vec3 n){float b=beyond(p);if(b>=1.)return 1.;vec2 uv=mapUV(p);return clamp(1.+(texture(tLand,uv+n.xz*(7./(2.*HALF))).b-texture(tLand,uv).b)*5.*(1.-b),.45,1.7);} // light under trees comes in from the side that is more open
 float skyShare(vec3 p,vec3 n,float ao,float thru){return pow(mix(skyVis(p),1.,thru*.3),.72)*ao*openSide(p,n);}
-// Lamps and head torches. thru is how much of the light goes round or through, for leaves.
+// Lamps. thru is how much of the light goes round or through, for leaves.
 vec3 lamps(vec3 p,vec3 n,float thru){
-  vec3 c=vec3(0.);
-  if(lampOn>0.){vec2 uv=(p.xz-lampBox.xy)/lampBox.zw;vec3 a=texture(tLamp,uv).rgb;vec4 to=texture(tLampTo,uv);c+=a*a*lampOn*step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.)*mix(max(dot(n,normalize(to.xyz*2.-1.)),0.)*1.15+.06,.7,thru)*smoothstep(to.a*24.+2.2,to.a*24.+.4,p.y);}
-  if(torchOn>0.)for(int i=0;i<${TORCHES};i++){if(float(i)>=torchOn)break;vec3 q=torch[i]-p;float l=length(q);if(l>24.)continue;q/=l;
-    c+=vec3(1.,.96,.88)*torchPower*(smoothstep(.86,.99,dot(-q,torchWay[i]))+.05)*mix(max(dot(n,q),0.)*1.6,.8,thru)*smoothstep(24.,4.,l)*3./(1.4+l*.55);}
-  return c;
+  if(lampOn<=0.)return vec3(0.);vec2 uv=(p.xz-lampBox.xy)/lampBox.zw;vec3 a=texture(tLamp,uv).rgb;vec4 to=texture(tLampTo,uv);return a*a*lampOn*step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.)*mix(max(dot(n,normalize(to.xyz*2.-1.)),0.)*1.15+.06,.7,thru)*smoothstep(to.a*24.+2.2,to.a*24.+.4,p.y);
 }
 vec3 shade(vec3 alb,vec3 n,vec3 p,float ao,float thru,float gloss){
   vec3 v=normalize(cameraPosition-p);float sv=skyShare(p,n,ao,thru),s=sunlight(p,n);
@@ -224,8 +218,7 @@ const PER_ROW = 10, REACH = 41, SLACK = 45 // cells side by side on the sheet, m
  *
  * TO THROW A SHADOW: add a THREE.Mesh to `stage.shade`, built in world metres (or moved there by its matrix), with a material that writes nothing of note, such
  * as flatDepth() or depthMaterial(). Everything there must stand still. Give every piece of up to some 30 m a mesh of its own, with a true `geometry.boundingSphere`
- * (three.js works it out for a plain mesh; for instances use `Batch.fix()` or set it by hand), for a column draws every mesh whose sphere it touches.
- * What is added or taken away after the start, near to somebody, must be told with `stage.shadow.touch(x, z, r)`.
+ * (three.js works it out for a plain mesh; for instances set it by hand), for a column draws every mesh whose sphere it touches.
  */
 export class Shadow {
   constructor(renderer, width = 4096) {
@@ -275,8 +268,6 @@ export class Shadow {
   }
   /** Meshes that came without a bounding sphere get one, so that none is drawn where it cannot be. */
   tidy() { for (const g of this.scene.children) if (!this.known.has(g)) { this.known.add(g); g.traverse(o => { if (!o.isMesh || o.userData.roams) return; if (o.geometry.isInstancedBufferGeometry && !o.geometry.boundingSphere) { if (o.geometry.attributes.iA) around(o.geometry); else { console.warn('A caster without a boundingSphere is drawn into every column.'); return } } o.frustumCulled = true }) } }
-  /** Something that throws a shadow has come or gone here. */
-  touch(x, z, r) { const u = across(x, z), reach = r + TALL / Math.tan(ALT); for (const s of this.slots) if (s.cell >= 0 && u + r > s.c * WIDE && u - r < (s.c + 1) * WIDE && Math.abs(toward(x, z) - toward(this.x, this.z)) < reach) s.stale = this.stale = true }
   /** Has all shadows round a place ready at once. */
   bring(x, z) { for (const s of this.slots) s.stale = true; this.x = this.z = 1e6; this.follow(x, z, 0, 0, true) }
 }

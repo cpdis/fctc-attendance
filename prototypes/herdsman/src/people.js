@@ -191,7 +191,6 @@ const E0 = new THREE.Euler(), pose = {a: Q(), b: Q(), c: Q()}, tmp1 = Q(), v = V
 const UPPER = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand'].map(b => at[b])
 const LEGS = new Set(['Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToe', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToe'].map(b => at[b]))
 const BEND = Object.entries({Hips: .20, Spine: .48, Spine1: .78, Spine2: 1.02, Neck: .96, Head: .62, Shoulder: .94, Arm: .56, ForeArm: .56, Hand: .56, UpLeg: -.52, Leg: .42}).flatMap(([b, a]) => (at[b] === undefined ? ['Left' + b, 'Right' + b] : [b]).map(n => [at[n], a]))
-export const hipsOf = k => new Int16Array(buf, meta.clips[k].hips, meta.clips[k].frames * 3)
 export {at, meta}
 /** Whether somebody's words are on the screen right now. */
 export const voice = {on: false}

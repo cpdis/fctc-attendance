@@ -53,7 +53,7 @@ function straw(K) {
   }
 }
 function things(K, B) {
-  const side = FACE, y = K.o[1], TANK = [.60, .60, .58]
+  const side = FACE, y = K.o[1]
   // Gas on a low pad beside the door: a steel flask and two white bottles, chained, with their pipes going up the wall.
   K.box(side + .04, -.02, -754.55, side + .72, .06, -752.7, STONEY); const flask = (x, z, r, h, t, kind) => { // a gas bottle: foot ring, straight body, low dome, and a collar round the valve with two openings
     K.tube([[x, .06, z], [x, .13, z]], r * .88, t.map(v => v * .7), {sides: 24, kind}); K.tube([[x, .11, z], [x, .15, z], [x, h - .30, z], [x, h - .24, z], [x, h - .19, z], [x, h - .165, z], [x, h - .155, z]], [r * .90, r, r, r * .96, r * .80, r * .50, r * .05], t, {sides: 24, kind, caps: false}); for (const y of [.42, h - .52]) K.tube([[x, y, z], [x, y + .014, z]], r * 1.010, t.map(v => v * .82), {sides: 24, kind, caps: false})

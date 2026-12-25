@@ -10,7 +10,7 @@ import {Rails, railMaterial} from './crafts.js'
 
 // Metres past the pony club's gate: where the old trees close overhead, and where the ground between them never dries. "from()" is that gate, in metres round the lap.
 const TUNNEL = [82, 172], WET = [104, 150], from = () => W.lap.stops.find(s => s.id === 'home').lap
-const PINE = [.25, .215, .17], GREY = [.30, .285, .255], WHITE = [.62, .60, .56]
+const PINE = [.25, .215, .17], GREY = [.30, .285, .255]
 
 // Each old tree is a few stems from one foot, given as points: metres toward the trail, up, and along it, then the thickness at both ends.
 // The first goes up before it leans, so its limbs close over the runners and nobody has to climb through.

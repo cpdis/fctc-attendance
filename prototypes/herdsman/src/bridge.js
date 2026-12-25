@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import {BRIDGE, DECK, height, random, lerp} from './world.js'
 import {material, OUT} from './light.js'
-import {tube, skeleton, meshes} from './grow.js'
+import {skeleton, meshes} from './grow.js'
 import {Batch, geometry} from './forest.js'
 import {places} from './sets/places.js'
 

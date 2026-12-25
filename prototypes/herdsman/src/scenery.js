@@ -1,6 +1,6 @@
 // The sky. It ends a little below the horizon, for there is always land or water under that, and nobody should pay for a sky behind it.
 import * as THREE from 'three'
-import {material, OUT} from './light.js'
+import {material} from './light.js'
 
 export function sky(scene, mirror) {
   const g = new THREE.SphereGeometry(900, 40, 13, 0, Math.PI * 2, 0, Math.PI / 2 + .05), m = new THREE.Mesh(g, material({

@@ -115,8 +115,6 @@ export class Batch {
     if (this.like) this.n = this.like.n; this.geo.instanceCount = this.n; this.mesh.visible = this.n > 0; if (!this.n || this.like) return
     fresh(this.a, this.n); fresh(this.b, this.n); if (this.c) fresh(this.c, this.n)
   }
-  /** For a batch that never changes again: it is only drawn when some of it is in view. */
-  fix() { this.flush(); around(this.geo); this.mesh.frustumCulled = true; return this }
 }
 /** A few great trees of one shape, that never turn into pictures: near ones whole, and the others with fewer corners. `look(eye)` sorts them out as you move. */
 export class Stand {

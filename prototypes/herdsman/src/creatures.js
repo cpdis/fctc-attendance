@@ -141,7 +141,7 @@ const OVER = {
   lorikeet: {name: 'Rainbow lorikeets', many: 6, v: 17, high: [9, 18], beat: 8.5, amp: .62, body: [.07, .22, .05], wing: [.05, .10, .04], neck: 0, size: .32, loose: 1.6, wet: 1},
   corella: {name: 'Little corellas', many: 9, v: 13, high: [12, 24], beat: 4.6, amp: .55, body: [.74, .74, .70], wing: [.74, .72, .62], neck: .05, size: .45, loose: 2.6, wet: 1},
   duck: {name: 'Black ducks', many: 4, v: 18, high: [8, 20], beat: 6.5, amp: .45, body: [.10, .07, .05], wing: [.14, .11, .08], neck: .5, size: .6, vee: 1.4, wet: 2}
-}, FLYERS = 24, V = new THREE.Vector3()
+}, FLYERS = 24
 const turn = a => a - 6.283185307 * Math.round(a / 6.283185307), stand = (x, z) => wet(x, z) > .15 && pathDistance(x, z) > 1.2 && !onDeck(x, z)
 
 /** Where a kind of bird is close by, for src/sound.js: a song comes from whoever sings it. */

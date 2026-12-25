@@ -28,16 +28,16 @@ export class Branches {
   /** Takes in what people put up: posts, rails, walls, parked cars. The edges of their triangles are kept, as points along the trail. What moves has a
    *  place of its own and is left out, and so is anything instanced, which is what grows. */
   learn(built) {
-    const still = new THREE.Matrix4(), done = new Set(), dots = new Set(), key = p => Math.round(p[0] * 8) * 73856093 ^ Math.round(p[1] * 8) * 19349663 ^ Math.round(p[2] * 8) * 83492791, {near, posts} = this; let took = 0
+    const still = new THREE.Matrix4(), done = new Set(), dots = new Set(), key = p => Math.round(p[0] * 8) * 73856093 ^ Math.round(p[1] * 8) * 19349663 ^ Math.round(p[2] * 8) * 83492791, {near, posts} = this
     built.updateMatrixWorld(true); built.traverse(o => {
       const P = o.geometry?.attributes.position, I = o.geometry?.index?.array; if (!o.isMesh || !P || !I || o.isInstancedMesh || o.geometry.isInstancedBufferGeometry || o.geometry.attributes.bone || o.userData.soft || !o.matrixWorld.equals(still)) return
       const A = P.array, w = P.itemSize, n = P.count, close = new Uint8Array(n); let some = false; for (let i = 0, k = 0; i < n; i++, k += w) { const a = (A[k] - X0) / CELL, b = (A[k + 2] - Z0) / CELL; if (a > 0 && b > 0 && a < CW && b < CH && near[(b | 0) * CW + (a | 0)]) close[i] = some = 1 } if (!some) return
       const at = i => [A[i * w], A[i * w + 1], A[i * w + 2]]
       for (let i = 0; i < I.length; i += 3) for (let k = 0; k < 3; k++) {
         const m = I[i + k], q = I[i + (k + 1) % 3]; if (!close[m] && !close[q]) continue; const a = at(m), b = at(q), e = key(a) + key(b); if (done.has(e)) continue; done.add(e)
-        const l = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / .15)); if (l > 400) continue; for (let t = 0; t < l; t++) { const f = t / l, i = this.spot(lerp(a[0], b[0], f), lerp(a[2], b[2], f)); if (i >= 0) { let r = posts.get(i); if (!r) posts.set(i, r = []); const y = lerp(a[1], b[1], f), e = (i * 128 + Math.round((this.u + 2) * 30)) * 4096 + Math.round((y % 100 + 5) * 30); if (dots.has(e)) continue; dots.add(e); r.push(this.u, y, .03, .16); took++ } }
+        const l = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / .15)); if (l > 400) continue; for (let t = 0; t < l; t++) { const f = t / l, i = this.spot(lerp(a[0], b[0], f), lerp(a[2], b[2], f)); if (i >= 0) { let r = posts.get(i); if (!r) posts.set(i, r = []); const y = lerp(a[1], b[1], f), e = (i * 128 + Math.round((this.u + 2) * 30)) * 4096 + Math.round((y % 100 + 5) * 30); if (dots.has(e)) continue; dots.add(e); r.push(this.u, y, .03, .16) } }
       }
-    }); return took
+    })
   }
   /** One line past everything, for somebody who likes to run `lane` metres right of the middle and stands `tall`. It fills up as the pieces are done. */
   line(lane, tall) {
@@ -53,22 +53,22 @@ export class Branches {
   known(i) { const o = i * 4; return !!tile(tileOf(this.grid[o], this.grid[o + 1])) }
   /** Goes on with the work for at most `most` milliseconds, from a little behind `s` to well ahead of it. */
   work(s, most = .4, ahead = MOST) {
-    if (!this.lines.length) return false; const end = now() + most; let any = false
+    const end = now() + most
     do {
       if (!this.job) { // the first row ahead that is not done yet
-        const first = Math.floor((s - 45) / STEP), last = Math.floor((s + ahead) / STEP); let i = first; while (i < last && this.done[this.wrap(i)]) i++; if (i >= last) return any; for (let k = 0; k <= PIECE + AHEAD; k += 44) if (!this.known(this.wrap(i + k))) return any // the ground there is still on its way
+        const first = Math.floor((s - 45) / STEP), last = Math.floor((s + ahead) / STEP); let i = first; while (i < last && this.done[this.wrap(i)]) i++; if (i >= last) return false; for (let k = 0; k <= PIECE + AHEAD; k += 44) if (!this.known(this.wrap(i + k))) return false // the ground there is still on its way
         const joins = this.done[this.wrap(i - 1)]; this.job = {from: i, row: 0, on: 0, rows: PIECE + AHEAD, bad: this.bads ??= [], joins, need: this.need ??= this.talls.map(() => []), walk: null}; if (this.need.length < this.talls.length) this.need = this.talls.map(() => []), this.job.need = this.need
         for (const l of this.lines) { if (joins) { l.cost.fill(1e12); l.cost[clamp(Math.round((l.raw[this.wrap(i - 1)] + WIDE) / SIDE), 0, COLS - 1)] = 0 } else l.cost.fill(0) }
       }
-      any = true; if (this.job.on < this.job.rows) this.chunk(this.job); else if (this.settle(this.job)) this.job = null
-    } while (now() < end); return any
+      if (this.job.on < this.job.rows) this.chunk(this.job); else if (this.settle(this.job)) this.job = null
+    } while (now() < end); return true
   }
   /** Has everything round `s` worked out at once: for behind a black screen. */
   finish(s, ahead = 130) { this.job = null; const t = now(); while (this.work(s, 20, ahead) && now() - t < 900); }
   /** Sorts the branches of the next stretch into its rows, about a millisecond's worth at a time: there can be a thousand of them. */
   gather(J) {
     const first = J.from + J.row, rows = J.wood = this.rows ??= Array.from({length: WOOD}, () => []), mid = this.wrap(first + WOOD / 2) * 4, s0 = this.wrap(first) * STEP
-    if (!J.list) { for (const r of rows) r.length = 0; J.list = this.limbs?.(s0 - .5, s0 + WOOD * STEP + .5) ?? []; J.at = 0; if (J.list.length) return }
+    if (!J.list) { for (const r of rows) r.length = 0; J.list = this.limbs(s0 - .5, s0 + WOOD * STEP + .5); J.at = 0; if (J.list.length) return }
     const end = now() + .8; while (J.at < J.list.length) { this.sort(J.list[J.at++], first, mid, rows); if (!(J.at & 15) && now() > end) return }
     J.list = null; J.till = J.row + WOOD
   }
@@ -118,6 +118,6 @@ export class Branches {
       const hold = r => { let m = 0; for (let k = -2; k <= 2; k++) m = Math.max(m, low[row(r + k)]); return m }; for (let r = start; r < keep; r++) { let d = 0, t = 0; for (let k = -2; k <= 2; k++) { const g = 1 + Math.cos(k / 3 * Math.PI); d += hold(r + k) * g; t += g } D[row(r)] = d / t }
       if (!J.joins) for (let r = 1; r < 30; r++) { const i = this.wrap(a - r); if (this.done[i]) break; U[i] = lerp(U[this.wrap(a)], l.lane, smooth(0, 30, r)) } // from where nobody has looked yet
     }
-    if (J.line < this.lines.length - 1) return false; for (let r = 0; r < keep; r++) this.done[this.wrap(a + r)] = 1; this.pieces = (this.pieces ?? 0) + 1; return true
+    if (J.line < this.lines.length - 1) return false; for (let r = 0; r < keep; r++) this.done[this.wrap(a + r)] = 1; return true
   }
 }

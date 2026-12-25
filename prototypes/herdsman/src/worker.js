@@ -2,7 +2,7 @@
 import * as P from './place.js'
 import {sow} from './sow.js'
 
-const {T, SPAN, COLS, ROWS} = P, KEEP = 20, files = new Map() // the files taken apart, the one used last at the end
+const {T, SPAN, COLS} = P, KEEP = 20, files = new Map() // the files taken apart, the one used last at the end
 let list
 self.onmessage = ({data: m}) => {
   if (m.lap) { P.setLap(m.lap); list = P.trees(); return }

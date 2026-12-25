@@ -8,7 +8,7 @@ import {Beds, blades, clump} from './tufts.js'
 import {material, OUT} from '../light.js'
 
 // ---------------------------------------------------------------- walls, boards and the court, all in one mesh
-const STONE = 0, BOARDS = 1, COURT = 2, PLAIN = 3
+const STONE = 0, BOARDS = 1, COURT = 2
 class Built {
   constructor() { this.p = []; this.n = []; this.uv = []; this.k = []; this.i = [] }
   /** An upright box from one point on the ground to another. */

@@ -12,7 +12,7 @@ export const DOOR = [-758.5, -754.9], HIGH = 3.55
 export const roof = x => x > RIDGE ? 3.82 + (E - x) / (E - RIDGE) * 1.75 : 4.0 + (x - W) / (RIDGE - W) * 1.57
 // What things are made of in here.
 export const MATT = 0, CORR = 1, BLOCK = 2, FOIL = 3, FLOOR = 4, STEELY = 5, ENAMEL = 6, GLOW = 7, PRINT = 8, SKY = 9, LENS = 10
-const WHITE = [.74, .72, .67], BLACK = [.020, .020, .021], IRON = [.050, .046, .043], ZINC = [.33, .34, .35], PALE = [.72, .72, .70], MINT = [.40, .64, .50], YELLOW = [.78, .60, .03], ORANGE = [.80, .30, .02], RED = [.55, .055, .030], WOOD = [.42, .25, .12], CARTON = [.40, .27, .16], TUB = [.022, .023, .025], SLATE = [.215, .23, .245], AMBER = [.78, .36, .015], ALU = [.62, .63, .64], STEEL = [.21, .205, .195]
+const WHITE = [.74, .72, .67], BLACK = [.020, .020, .021], IRON = [.050, .046, .043], ZINC = [.33, .34, .35], PALE = [.72, .72, .70], MINT = [.40, .64, .50], YELLOW = [.78, .60, .03], RED = [.55, .055, .030], WOOD = [.42, .25, .12], CARTON = [.40, .27, .16], TUB = [.022, .023, .025], SLATE = [.215, .23, .245], AMBER = [.78, .36, .015], ALU = [.62, .63, .64], STEEL = [.21, .205, .195]
 /** The lamps: where and how big. Two round ones hang from the roof over the middle, one over the tanks, and a work lamp on the keg shelves shines up into the gable. */
 export const LAMPS = [[-945.3, 4.05, -756.9], [-950.6, 4.55, -758.2], [-947.6, 4.75, -761.0]], FLOOD = [-953.42, 2.60, -760.95]
 

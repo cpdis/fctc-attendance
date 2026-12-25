@@ -7,7 +7,7 @@ import {Face, Rig, at as bone, voice} from '../people.js'
 import {LOOKS, MATE, figure, recast, wear} from '../runners.js'
 import {Solid, solidMaterial} from '../solid.js'
 
-const {clamp, lerp, noise, smooth} = W, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), Z = V(0, 0, 1), Y = V(0, 1, 0)
+const {clamp, lerp, noise, smooth} = W, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), Y = V(0, 1, 0)
 const CRATE = .28, SIZE = .335
 export const SECONDS = 9.5 // how long k should take from 0 to 1
 
@@ -91,7 +91,7 @@ export default async function finale({here: home, shade, tex, mirror, lane, step
   const here = new THREE.Group(); here.visible = false; home.add(here)
   const {crates: C, facing} = lane, f = V(Math.sin(facing), 0, Math.cos(facing)), left = V().crossVectors(Y, f), yaw = Math.atan2(f.x, f.z), ground = (x, z) => W.floor(x, z)
   // Everything below is said from the crates: `a` to the left of whoever stands on them, `b` out in front.
-  const spot = (a, b, y = 0) => { const x = C.x + left.x * a + f.x * b, z = C.z + left.z * a + f.z * b; return V(x, ground(x, z) + y, z) }, toward = (p, q) => Math.atan2(q.x - p.x, q.z - p.z), local = (p, e, out = V()) => out.copy(e).sub(p.p).applyAxisAngle(Y, -p.yaw)
+  const spot = (a, b, y = 0) => { const x = C.x + left.x * a + f.x * b, z = C.z + left.z * a + f.z * b; return V(x, ground(x, z) + y, z) }, toward = (p, q) => Math.atan2(q.x - p.x, q.z - p.z)
   const S = new Solid(), put = (a, b, y, turn, colour) => crate(S, new THREE.Matrix4().makeRotationY(yaw + turn).setPosition(spot(a, b, y)), colour), RED = [.34, .034, .023], WORN = [.29, .042, .032]
   put(.172, 0, 0, .03, RED); put(-.172, .01, 0, -.02, WORN); put(1.02, -.12, 0, .4, WORN); put(1.02, -.10, CRATE, .22, RED); put(-1.40, .55, 0, -.5, RED); put(.62, -2.62, 0, .25, RED); put(.60, -2.60, CRATE, .05, WORN)
   const at = spot(1.02, -.10, CRATE * 2); keg(S, at.x, at.y, at.z); { const b = spot(.60, -2.60, CRATE * 2); binoculars(S, b.x, b.y, b.z, yaw + .5) }
@@ -105,7 +105,7 @@ export default async function finale({here: home, shade, tex, mirror, lane, step
   let met = 0, meeting = 0
   const crew = GUESTS.map(g => { const p = new Person(g.look, tex, here); p.p.copy(spot(...g.at)); p.g = g; p.cup = serve(); p.turn = p.yaw = toward(p.p, spot(0, .4)); return p }), busy = new Person(HAND, tex, here), host = new Person(MATE, tex, here), me = new Person({...LOOKS[0], style: {}}, tex, here, {arms: true}); me.show(false)
   let k = 0, time = 0, near = false
-  const stage = spot(0, .02, CRATE), step = spot(0, .92), wait = spot(0, 3.3, 1.64), arms = .30 // where he stands, where he steps down to, where you wait, and the gap between two chests
+  const stage = spot(0, .02, CRATE), step = spot(0, .92), arms = .30 // where he stands, where he steps down to, and the gap between two chests
   const seg = (a, b) => smooth(a, b, k), pour = serve(), mine = serve(); pour.visible = mine.visible = false // his glass and yours, for afterwards
   /** Where you are and what you look at. k runs from 0 to 1 over SECONDS. */
   function view(q = k) {
