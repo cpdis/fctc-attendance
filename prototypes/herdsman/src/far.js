@@ -3,7 +3,7 @@
 // run: which things are near enough to look better is settled by distance, in the programs of the graphics chip.
 import * as THREE from 'three'
 import {COLS, ROWS, SHADOWS, T, X0, Z0, exists, noise, random, trail, trees} from './world.js'
-import {CORNER, FINISH, HAND_OVER, OUT, PIXEL, U, material} from './light.js'
+import {CORNER, FINISH, NEAR, OUT, PIXEL, U, material} from './light.js'
 import {B, MIDDLE, SECTORS, atlas, block, columns, drop, known, lie, tones, unfold} from './beyond.js'
 
 /** The part. It gives back `ground(x, z)`, the height of land anywhere with the earth's curve taken off, and what each piece of it is, for counting. */
@@ -64,8 +64,9 @@ function land() {
 }
 const landMaterial = () => material({
   lit: true, uniforms: {tNear: {value: tones.near}, tWide: {value: tones.far}},
-  vertex: `in float bed;out vec3 vP,vN;out float vR;${CORNER}void main(){vP=position;vN=normal;vR=bed;corner(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-  fragment: `in vec3 vP,vN;in float vR;uniform sampler2D tNear,tWide;${PIXEL}${HAND_OVER}void main(){if(vP.y<clipY||handOver(vP)<=.5)discard;vec2 g=vP.xz;float l=length(vP-cameraPosition),near=smoothstep(420.,120.,l);vec4 M=texture(tNoise,g*.013),N=texture(tNoise,g*.21);
+  // Where the near ground gives way speck by speck this land already lies whole behind it, a little lower, so that no speck looks through to nothing.
+  vertex: `in float bed;out vec3 vP,vN;out float vR;${CORNER}void main(){vP=position;float in_=smoothstep(${NEAR[1] + 6}.,${NEAR[0] - 8}.,distance(vP.xz,cameraPosition.xz));vP.y=max(vP.y-in_*(.3+bed*.8),min(vP.y,.04));vN=normal;vR=bed;corner(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+  fragment: `in vec3 vP,vN;in float vR;uniform sampler2D tNear,tWide;${PIXEL}void main(){vec2 g=vP.xz;if(vP.y<clipY||distance(g,cameraPosition.xz)<${NEAR[0] - 10}.)discard;float l=length(vP-cameraPosition),near=smoothstep(420.,120.,l);vec4 M=texture(tNoise,g*.013),N=texture(tNoise,g*.21);
     vec2 q=(g-vec2(${B.lake[0]}.,${B.lake[1]}.))/vec2(${B.lake[2] * 5}.,${B.lake[3] * 5}.),e=min(q,1.-q);vec3 t=texture(tWide,(g+${B.r}.)/${B.r * 2}.).rgb;t=mix(t,texture(tNear,q).rgb,smoothstep(0.,.05,min(e.x,e.y)));t*=t*.5;
     // Up close the beds match the reeds that stand there. From above they look mauve-brown where the bulrush is dry and green where the sedge grows. Farther off the picture says how pale.
     vec4 F=farMap(g);float r=smoothstep(.35,.65,max(F.r,vR*.5)),dry=smoothstep(-.03,.06,(t.r-t.g)/(t.r+t.g)),tuft=mix(.5,N.b*.6+N.r*.4,near),away=smoothstep(230.,700.,l);vec3 s=reedTone(M.a+(dry-.5)*.6*away)*mix(.62,.30+.95*tuft,near)*mix(1.,.6+7.*dot(t,vec3(.33)),away)*mix(.3,1.,smoothstep(.2,1.2,vP.y));
@@ -120,13 +121,15 @@ class Walls {
     const m = material({
       side: THREE.DoubleSide, vertex: 'in vec4 tone,turn;in vec2 wall;out vec3 vP,vN,vC,vW;void main(){vP=position;vN=turn.xyz;vC=tone.rgb*tone.rgb;vW=vec3(wall,turn.w*127.);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
       fragment: `in vec3 vP,vN,vC,vW;void main(){if(vP.y<clipY)discard;vec3 v=normalize(cameraPosition-vP),n=normalize(vN);if(dot(n,v)<0.)n=-n;float px=pix*distance(vP,cameraPosition),k=floor(vW.z+.5);vec3 a=vC,col;float g=.04;
+        // The sun is so low that the next house and its trees keep it off all but the tops of ordinary houses.
+        float s=farLit(vP)*(vW.y<0.?.3:mix(.3,1.,smoothstep(1.5,mix(9.,6.,smoothstep(.02,.11,sun.y)),vW.y)));
         // Windows are drawn where they can be seen, and thin out to the right shade of grey where they cannot.
         if(k>.5&&k<1.5)a=mix(vec3(.055,.062,.034),a*.82,smoothstep(-.3,2.6,vW.y)); // hedges, fences and the next house stand before the foot of a house
         if(k>.5){float fine=smoothstep(1.6,.5,px),row,cut;
           if(k<1.5){row=step(.9,mod(vW.y,2.7))*step(mod(vW.y,2.7),2.1);cut=mix(.28,row*step(.52,fract(vW.x*.23+.1)),fine);a=mix(a,vec3(.06,.07,.085),cut*.8);}
           else if(k<2.5){row=smoothstep(.0,.25,sin(vW.y*1.963));cut=mix(.45,row*(.6+.4*step(.3,fract(vW.x*.31))),smoothstep(2.6,.9,px));a=mix(a,vec3(.07,.085,.105),cut*.85);g=.3;}
           else{row=step(.35,fract(vW.y*.27));cut=mix(.72,row*step(.12,fract(vW.x*.33)),smoothstep(2.4,.8,px));a=mix(a*.7,vec3(.035,.05,.07),cut);g=.9;}}
-        vec3 r=reflect(-v,n);r.y=abs(r.y)+.03;col=a*lightOn(n,v,1.,1.,1.,0.);if(k>1.5&&abs(n.y)<.5){float f=(.10+.75*pow(clamp(1.-dot(n,v),0.,1.),4.))*g;vec3 s=skyBase(normalize(r));col=mix(col,s*vec3(.80,.92,1.),f+(k>2.5?.22:.04));col+=sunCol*pow(max(dot(normalize(r),sun),0.),60.)*g*.5;}${OUT}}`
+        vec3 r=reflect(-v,n);r.y=abs(r.y)+.03;col=a*lightOn(n,v,1.,1.,s,0.);if(k>1.5&&abs(n.y)<.5){float f=(.10+.75*pow(clamp(1.-dot(n,v),0.,1.),4.))*g;vec3 s=skyBase(normalize(r));col=mix(col,s*vec3(.80,.92,1.),f+(k>2.5?.22:.04));col+=sunCol*pow(max(dot(normalize(r),sun),0.),60.)*g*.5;}${OUT}}`
     })
     return this.parts.filter(q => q.i.length).map(({p, n, c, w, i}) => {
       const g = new THREE.BufferGeometry(), at = new Float32Array(p); g.setAttribute('position', new THREE.BufferAttribute(at, 3)); g.setAttribute('turn', new THREE.BufferAttribute(new Int8Array(n), 4, true)); g.setAttribute('tone', new THREE.BufferAttribute(new Uint8Array(c), 4, true)); g.setAttribute('wall', new THREE.BufferAttribute(new Float32Array(w), 2))
@@ -143,8 +146,8 @@ function homes(W) {
     const warm = roof[0] / Math.max(.01, roof[2]), dark = roof[0] + roof[1] + roof[2] < .42, t = .86 + R() * .28, wall = (white ? [.66, .65, .62] : kind ? [.47, .46, .43] : warm > 1.65 ? [.40, .31, .215] : dark ? [.52, .49, .43] : [.46, .42, .36]).map(v => v * t)
     const C = Math.cos(a), S = Math.sin(a), y = lie(x, z) - drop(x, z), foot = y - 1.5, top = y + h, at = (u, v, h) => [x + u * C - v * S, h, z + u * S + v * C], P = w / 2, Q = d / 2, q = [[-P, -Q], [P, -Q], [P, Q], [-P, Q]]; W.at(x, z)
     q.forEach(([u, v], i) => { const [s, t] = q[(i + 1) % 4]; W.face([at(u, v, foot), at(s, t, foot), at(s, t, top), at(u, v, top)], wall, kind === 2 ? 2 : 1, foot + 1.5) })
-    if (kind) W.face(q.map(([u, v]) => at(u, v, top)), roof, 0, 0)
-    else { const up = top + Q * .46, r = Math.max(.2, P - Q), e = .5, I = at(-r, 0, up), J = at(r, 0, up), [A, B, E, F] = q.map(([u, v]) => at(u + Math.sign(u) * e, v + Math.sign(v) * e, top - .1)); W.face([A, I, J, B], roof, 0, 0); W.face([E, J, I, F], roof, 0, 0); W.face([B, J, E], roof, 0, 0); W.face([F, I, A], roof, 0, 0) }
+    if (kind) W.face(q.map(([u, v]) => at(u, v, top)), roof, 0, foot + 1.5)
+    else { const up = top + Q * .46, r = Math.max(.2, P - Q), e = .5, I = at(-r, 0, up), J = at(r, 0, up), [A, B, E, F] = q.map(([u, v]) => at(u + Math.sign(u) * e, v + Math.sign(v) * e, top - .1)); W.face([A, I, J, B], roof, 0, foot + 1.5); W.face([E, J, I, F], roof, 0, foot + 1.5); W.face([B, J, E], roof, 0, foot + 1.5); W.face([F, I, A], roof, 0, foot + 1.5) }
   }
 }
 /** The city: each tall building from its own outline, with its own height and top. */

@@ -179,7 +179,7 @@ vec3 shadeFast(vec3 alb,vec3 n,vec3 p,float ao,float s,float gloss){
   return mix(c,vHaze.rgb,vHaze.a);
 }`
 /** For the near ground and the far land, where one gives way to the other. */
-export const HAND_OVER = /* glsl */`// The near ground gives way to the far land speck by speck. One of the two draws where this is above .5, the other where it is not.
+export const HAND_OVER = /* glsl */`// The near ground gives way to the far land speck by speck. The near ground leaves out the specks where this is above .5, and there the far land shows, which lies whole behind them.
 float handOver(vec3 p){float b=beyond(p);return b<=0.?0.:b>=1.?1.:step(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),b);}`
 export const FINISH = 'outColor=vec4(film(col)+(hash1(gl_FragCoord.xy)-.5)*.004,1.);'
 export const OUT = /* glsl */`
