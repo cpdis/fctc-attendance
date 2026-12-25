@@ -39,7 +39,8 @@ const canvas = () => { const c = {width: 1, height: 1, style: {}, addEventListen
 /** The program as one file for node, made again only when something in it has changed. */
 export async function program() {
   const key = stamp(), out = at('dist', `still-${key}.mjs`); mkdirSync(at('dist'), {recursive: true})
-  if (!existsSync(out)) { for (const f of readdirSync(at('dist'))) if (/^still-/.test(f) && !f.includes(key) && Date.now() - statSync(at('dist', f)).mtimeMs > 6e5) rmSync(at('dist', f)); const tmp = out + process.pid; await build({stdin: {contents: ENTRY, resolveDir: at()}, bundle: true, platform: 'node', target: 'node22', format: 'esm', outfile: tmp, allowOverwrite: true, loader: {'.json': 'text', '.bin': 'binary'}, plugins: [plain], logLevel: 'error'}); renameSync(tmp, out) }
+  if (!existsSync(out)) { for (const f of readdirSync(at('dist'))) if (/^still-/.test(f) && !f.includes(key) && Date.now() - (statSync(at('dist', f), {throwIfNoEntry: false})?.mtimeMs ?? 1e15) > 6e5) rmSync(at('dist', f), {force: true}); // several of these may start at once
+     const tmp = out + process.pid; await build({stdin: {contents: ENTRY, resolveDir: at()}, bundle: true, platform: 'node', target: 'node22', format: 'esm', outfile: tmp, allowOverwrite: true, loader: {'.json': 'text', '.bin': 'binary'}, plugins: [plain], logLevel: 'error'}); renameSync(tmp, out) }
   globalThis.document ??= {createElement: canvas, createElementNS: canvas, baseURI: 'file:///'}; globalThis.devicePixelRatio ??= 1; globalThis.innerWidth ??= 390; globalThis.innerHeight ??= 844
   return {key, M: await import(pathToFileURL(out))}
 }

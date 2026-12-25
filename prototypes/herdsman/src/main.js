@@ -5,7 +5,7 @@ import {createScene} from './scene.js'
 import {mood} from './light.js'
 import {get, lap as text} from './files.js'
 import {canopy, clamp, concrete, floor, grass, hollow, lap as lake, lapNear, lawn, lerp, mulch, onDeck, pathDistance, paving, reeds, smooth, trail, wet} from './world.js'
-import {$, buzz, calm, el, figures, pause, press, touch} from './dom.js'
+import {$, buzz, calm, el, figures, pause, press, touch, win} from './dom.js'
 import {END, START, clock, detours, done, keep, km, metresAt, minutes, outline, saved, seats, stopAt, stops, store, take} from './lap.js'
 import {PACES, follow, plan as course, reading, speed} from './director.js'
 import {GAITS, TOP, Walker, gait, leverAt, paceOf, speedAt} from './free.js'
@@ -334,7 +334,7 @@ const eye = (s, v, u = (bunch()?.mine ?? flat).side(s)) => { const h = trail.hea
 function update(dt) {
   run.time += dt; const {camera} = world; let roll = 0
   world.U.time.value = run.time
-  if (run.mode === 'title') { const t = run.time * .05; cam.p.set(...eye(START + .7 + Math.sin(t) * .6, 0)); cam.yaw = trail.heading(START + 6) + Math.sin(t * 1.3) * .10 - (innerWidth < 820 ? 0 : .34); cam.pitch = innerWidth < 820 && innerHeight > 500 ? -.22 : .03 } // the names cover the lower part of a phone and the left half of anything wider, so those who wait go above them or beside them
+  if (run.mode === 'title') { const t = run.time * .05; cam.p.set(...eye(START + .7 + Math.sin(t) * .6, 0)); cam.yaw = trail.heading(START + 6) + Math.sin(t * 1.3) * .10 - (win.w < 820 ? 0 : .34); cam.pitch = win.w < 820 && win.h > 500 ? -.22 : .03 } // the names cover the lower part of a phone and the left half of anything wider, so those who wait go above them or beside them
   else {
     if (run.mode === 'run') lapping(dt); else if (run.mode === 'free') wandering(dt)
     // Feet, breath and eyes go together. No steps at all once it is a ride.
@@ -348,7 +348,7 @@ function update(dt) {
     if (run.mode === 'sign') { const g = run.sign, v = g.board?.view(camera.aspect, camera.fov, beside()) ?? {p: new THREE.Vector3(...eye(g.s - 2, 0)), look: new THREE.Vector3(g.x, floor(g.x, g.z) + 1.24, g.z)}, [a, b] = face2(v.p, v.look); cam.p.copy(v.p); cam.yaw = a + run.look * .4; cam.pitch = b + (run.free ? 0 : run.tilt * .4) }
     else if (run.mode === 'finale') {
       // On a phone the words are at the bottom, so everyone goes a little higher, except in a photo.
-      const F = finale(); embrace(dt); F.meet?.(!run.hug.on && Math.abs(run.look) > .3); if (!run.drag && run.glance && !run.hug.on) { run.look = lerp(gaze() ?? 0, run.look, Math.exp(-dt * 1.5)); run.home = 2.5 } else if (run.home > 0 && !run.drag && run.touched < run.time - 2) { run.home -= dt; run.look *= Math.exp(-dt * 1.8) } const words = innerWidth > innerHeight * .8 || run.shooting ? 0 : .13 * (1 - smooth(.08, .3, run.hug.k)) + ($('end').hidden && quiet() ? .06 : .17) * smooth(.8, 1, run.hug.k); run.low = lerp(run.low ?? words, words, calm ? 1 : 1 - Math.exp(-dt * 3))
+      const F = finale(); embrace(dt); F.meet?.(!run.hug.on && Math.abs(run.look) > .3); if (!run.drag && run.glance && !run.hug.on) { run.look = lerp(gaze() ?? 0, run.look, Math.exp(-dt * 1.5)); run.home = 2.5 } else if (run.home > 0 && !run.drag && run.touched < run.time - 2) { run.home -= dt; run.look *= Math.exp(-dt * 1.8) } const words = win.w > win.h * .8 || run.shooting ? 0 : .13 * (1 - smooth(.08, .3, run.hug.k)) + ($('end').hidden && quiet() ? .06 : .17) * smooth(.8, 1, run.hug.k); run.low = lerp(run.low ?? words, words, calm ? 1 : 1 - Math.exp(-dt * 3))
       const {k, on, done} = run.hug, v = F.view(k), [a, b] = face2(v.p, v.look), free = on && !done ? 0 : 1; cam.p.copy(v.p); cam.yaw = a + run.look * free; cam.pitch = b + run.tilt * free - run.low; roll = v.roll ?? 0
     }
     else if (run.mode === 'there') { const {side} = run, [x, z] = side.at(side.length), h = side.kind === 'hide' ? part('hide') : null; if (h?.eye) { cam.p.copy(h.eye); cam.yaw = h.dir + run.look; cam.pitch = run.tilt - .05 } else { cam.p.set(x, floor(x, z) + 1.64, z); cam.yaw = facing(side) + run.look; cam.pitch = run.tilt - .04 } }
@@ -401,17 +401,17 @@ function noises(dt, p, yaw, place) {
   for (const r of bunch()?.list ?? []) if (r.clap > .5 && r.mesh.visible) { const beat = Math.floor(r.time * 1.9 + r.phase0 + .5); if (beat !== r.beat) { r.beat = beat; const dx = r.x - p.x, dz = r.z - p.z; sound.clap?.(1 / (1 + (dx * dx + dz * dz) / 60), Math.sin(Math.atan2(dx, -dz) - yaw) * .8) } }
   const w = Math.min(...[0, 8, 16].map(d => wet(p.x + Math.sin(yaw) * d, p.z - Math.cos(yaw) * d)), wet(p.x, p.z)); sound.update?.(dt, {water: smooth(9, 0, w), frogs: Math.max(smooth(26, 6, Math.hypot(p.x - 5, p.z - 4)), smooth(12, 2, w) * .7), wind: .5 + .5 * Math.sin(run.time * .23), road: paving(p.x, p.z) < 4 ? 1 : .6, end: run.mode === 'finale' ? 1 : 0, cars, me: {x: p.x, z: p.z, yaw}, wet, seen: id => world.targets.find(t => t.id === id && t.live())?.at()})
 }
-const beside = () => { const W = innerWidth, H = innerHeight, b = W >= 820 ? 464 : H <= 500 && W > H ? Math.min(430, W * .56) : 0; return b ? {cx: (W - b) / 2 / W, cy: .5, w: (W - b) / W} : {cx: .5, cy: .235, w: 1} }
+const beside = () => { const W = win.w, H = win.h, b = W >= 820 ? 464 : H <= 500 && W > H ? Math.min(430, W * .56) : 0; return b ? {cx: (W - b) / 2 / W, cy: .5, w: (W - b) / W} : {cx: .5, cy: .235, w: 1} }
 
 const v3 = new THREE.Vector3()
 /** The mark over what he says points at him: from under his feet while he is in the picture, and from the side he is on when he is not. */
 function aside(p, yaw) {
   if ($('pop').hidden) return; const r = run.mode === 'finale' ? null : bunch()?.list?.find(r => r.talks && r.mesh.visible && r.x !== undefined), f = $('from'); f.hidden = !r; if (!r) return
-  const w = $('pop').offsetWidth, a = turn(yaw, Math.atan2(r.x - p.x, p.z - r.z)), wide = Math.atan(Math.tan(world.camera.fov * Math.PI / 360) * world.camera.aspect), out = Math.abs(a) > wide, x = clamp((innerWidth - w) / 2 + w / 2 + Math.tan(clamp(a, -wide, wide)) / Math.tan(wide) * innerWidth / 2 - $('pop').getBoundingClientRect().left, 4, w - 4)
+  if (!((aside.wait = (aside.wait ?? 0) - 1) > 0)) { const b = $('pop').getBoundingClientRect(); aside.wait = 30; aside.w = b.width; aside.x = b.left } const {w} = aside, a = turn(yaw, Math.atan2(r.x - p.x, p.z - r.z)), wide = Math.atan(Math.tan(world.camera.fov * Math.PI / 360) * world.camera.aspect), out = Math.abs(a) > wide, x = clamp((win.w - w) / 2 + w / 2 + Math.tan(clamp(a, -wide, wide)) / Math.tan(wide) * win.w / 2 - aside.x, 4, w - 4)
   const key = out ? a < 0 ? 'left' : 'right' : Math.round(x); if (aside.key !== key) { aside.key = key; f.style.transform = out ? `translateX(${a < 0 ? 0 : w}px) rotate(${a < 0 ? -90 : 90}deg)` : `translateX(${x}px)` }
 }
 /** Where a thing in the world was on the screen over the last moments, so that a finger that was right when it set out is still right when it lands. */
-const LATE = .25, follows = (t, a) => { v3.copy(a).project(world.camera); const q = t.past ??= []; while (q.length && q[0][0] < run.time - .7) q.shift(); if (v3.z < 1) q.push([run.time, (v3.x + 1) / 2 * innerWidth, (1 - v3.y) / 2 * innerHeight]) }
+const LATE = .25, follows = (t, a) => { v3.copy(a).project(world.camera); const q = t.past ??= []; while (q.length && q[0][0] < run.time - .7) q.shift(); if (v3.z < 1) q.push([run.time, (v3.x + 1) / 2 * win.w, (1 - v3.y) / 2 * win.h]) }
 const missed = (t, x, y, since) => Math.min(...(t.past ?? []).filter(q => q[0] >= since - LATE).map(q => Math.hypot(q[1] - x, q[2] - y)), 1e9)
 const spotter = new Spotter(), view = {known: t => trip.seen.includes(t.id)}
 /** Whether something low can be seen from here: nobody runs in front of it, and there are no tall reeds or thick trunks in between. */
@@ -422,7 +422,7 @@ function ring(p) { // a circle round an animal you have not spotted yet, or an a
   for (const t of world.targets) { const a = t.at(); if (Math.abs(a.x - p.x) + Math.abs(a.z - p.z) < 160 && !view.known(t) && t.live() && a.distanceTo(p) < spotter.reach(t, run.v) * 1.15) follows(t, a) }
   for (const g of boards) if (Math.abs(g.x - p.x) < 30 && Math.abs(g.z - p.z) < 30) follows(g, v3.set(g.x, floor(g.x, g.z) + 1.24, g.z))
   const was = spotter.now, now = spotter.update(run.time - (ring.t ?? run.time), view, world.targets); ring.t = run.time; if (now && now !== was && !known.has('bird') && !run.drag) run.seek = {t: now, until: run.time + SEEK} // your eyes go to the first one by themselves, which shows what the rest is about
-  const put = t => { v3.copy(t.at()); v3.y += t.id === 'swans' ? .5 : .06; v3.project(camera); const x = (v3.x + 1) / 2 * innerWidth, y = (1 - v3.y) / 2 * innerHeight; r.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; r.classList.toggle('edge', x > innerWidth - 90); r.classList.toggle('left', x < 90); return v3.z < 1 && Math.abs(v3.x) < .92 && Math.abs(v3.y) < .8 }
+  const put = t => { v3.copy(t.at()); v3.y += t.id === 'swans' ? .5 : .06; v3.project(camera); const x = (v3.x + 1) / 2 * win.w, y = (1 - v3.y) / 2 * win.h; r.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; r.classList.toggle('edge', x > win.w - 90); r.classList.toggle('left', x < 90); return v3.z < 1 && Math.abs(v3.x) < .92 && Math.abs(v3.y) < .8 }
   const seen = now && !shut && put(now); run.off = now && !seen && !shut && !run.seek && (run.mode === 'run' || free) && !run.drag ? now : null; o.hidden = !run.off
   if (run.off) { const a = run.off.at(), left = turn(cam.yaw, Math.atan2(a.x - p.x, p.z - a.z)) < 0; o.classList.toggle('left', left); o.setAttribute('aria-label', `Something is moving on your ${left ? 'left' : 'right'}. Look that way.`) }
   if (run.got) { if (run.time > run.got.until || shut) { run.got = null; r.classList.remove('got') } else { put(run.got.t); r.hidden = v3.z > 1; run.target = null; return } }
@@ -440,11 +440,11 @@ function spot(t = run.target) {
 // ---------------------------------------------------------------- photographs
 const saver = window.claude?.use?.('downloads') // asked for early, so the button answers quickly
 function photo(on) { if (on) { if (run.mode === 'run' || run.free) go(false); $('hour').hidden = true; $('log').hidden = true; $('book').hidden = true; if (run.mode === 'sign') { run.mode = run.free ? 'free' : 'run'; run.sign = null; run.resume = false } } $('hud').hidden = on; $('camera').hidden = !on; $('end').hidden = on || !run.ended || $('end').dataset.back !== '1'; run.shooting = on; if (!on) { $('zoom').querySelector('input').value = 0; zoom(0); prompts() } }
-const baseFov = () => { const a = innerWidth / innerHeight; return a > 1 ? 56 : a > .75 ? 62 : 68 }
+const baseFov = () => { const a = win.w / win.h; return a > 1 ? 56 : a > .75 ? 62 : 68 }
 function zoom(k) { run.zoom = k; world.camera.fov = lerp(baseFov(), 16, Math.pow(k, .8)); world.camera.updateProjectionMatrix(); world.render.fresh = true }
 let shot = null
 async function shutter() {
-  sound.click(); const {renderer, camera} = world, W = innerWidth, H = innerHeight, old = renderer.getPixelRatio(), k = Math.min(2.5, 1800 / Math.max(W, H)); world.resize(W, H, k); camera.fov = lerp(baseFov(), 16, Math.pow(run.zoom ?? 0, .8)); world.settle(24)
+  sound.click(); const {renderer, camera} = world, W = win.w, H = win.h, old = renderer.getPixelRatio(), k = Math.min(2.5, 1800 / Math.max(W, H)); world.resize(W, H, k); camera.fov = lerp(baseFov(), 16, Math.pow(run.zoom ?? 0, .8)); world.settle(24)
   const c = document.createElement('canvas'), w = canvas.width, h = canvas.height, b = Math.round(Math.min(w, h) * .035), foot = Math.round(b * 3.1); c.width = w + b * 2; c.height = h + b + foot; const g = c.getContext('2d'); g.fillStyle = '#f6f0e2'; g.fillRect(0, 0, c.width, c.height); g.drawImage(canvas, b, b); g.fillStyle = '#1d2f52'; g.font = `${Math.round(b * 1.75)}px "Reenie Beanie"`; g.textBaseline = 'middle'; g.fillText(`${me ? me.call + ', ' : ''}Herdsman Lake, 14 October 2026`, b * 1.2, h + b + foot / 2, w * .96)
   world.resize(W, H, old); zoom(run.zoom ?? 0); const url = c.toDataURL('image/jpeg', .92); shot = url; $('print').querySelector('img').src = url; $('print').querySelector('img').alt = 'Your photo of Herdsman Lake'; $('p-note').textContent = ''; $('print').hidden = false
 }
@@ -459,7 +459,7 @@ let grab = null
 // The bottom of the picture is for your line: a thumb that slides there takes you across the path. Everywhere else a finger looks around, and both can be down at once.
 const WIDTH = 62, LOW = .74, DOUBLE = 350; let thumb = null // dots to a metre, where the bottom begins, and the milliseconds in which a second tap belongs to the first
 canvas.addEventListener('pointerdown', e => {
-  if (touch && !thumb && run.mode === 'run' && run.go && e.clientY > innerHeight * LOW) thumb = {id: e.pointerId, x: e.clientX, x0: e.clientX, y0: e.clientY, t: performance.now(), at: run.time}
+  if (touch && !thumb && run.mode === 'run' && run.go && e.clientY > win.h * LOW) thumb = {id: e.pointerId, x: e.clientX, x0: e.clientX, y0: e.clientY, t: performance.now(), at: run.time}
   else if (!grab) { grab = {id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), at: run.time}; run.drag = true } else return
   try { canvas.setPointerCapture(e.pointerId) } catch { /* already released */ }
 })
@@ -482,7 +482,7 @@ function tap(x, y, since = run.time) {
   // What was pointed out to you a moment ago is easy to hit. What nobody pointed out you have to see for yourself, and a finger that drums on the glass has to be on it.
   const drums = run.time - (tap.last ?? -9) < .6, told = t => run.time - (t.told ?? -99) < 20; tap.last = run.time
   if (run.mode !== 'finale' && run.mode !== 'sign') { const t = near(world.targets.filter(t => t.id !== 'crates' && !trip.seen.includes(t.id) && t.live() && t.at().distanceTo(cam.p) < t.range * 1.15 && (told(t) || view.plain(t))), t => told(t) ? drums ? 60 : 96 : drums ? 26 : 64); if (t) { spot(t); return } }
-  const far = g => Math.hypot(g.x - cam.p.x, g.z - cam.p.z), g = near(boards.filter(g => far(g) < 26), g => Math.max(56, 1.1 / Math.max(1, far(g)) / Math.tan(world.camera.fov * Math.PI / 360) * innerHeight / 2)); if (g && (run.mode === 'run' || run.mode === 'free')) { openSign(g); return }
+  const far = g => Math.hypot(g.x - cam.p.x, g.z - cam.p.z), g = near(boards.filter(g => far(g) < 26), g => Math.max(56, 1.1 / Math.max(1, far(g)) / Math.tan(world.camera.fov * Math.PI / 360) * win.h / 2)); if (g && (run.mode === 'run' || run.mode === 'free')) { openSign(g); return }
   if (!wrist.up) { learn('watch'); wrist.raise() } else if (run.free ? !ride.v : run.mode === 'run' && !run.go) go(true); else if (run.mode === 'run') go(false); else wrist.lower()
 }
 /** The lever: put a thumb anywhere on it and slide. Where you leave it, it stays. A tap stops you, and another sets you going again. */
@@ -566,7 +566,7 @@ on('start', () => begin(me, me && saved(me.name))); on('over', () => begin(me));
 /** Says how far along the building is: under the title while that shows, and on the dark in between if you are quicker than it is. It counts what is really done. */
 const told = (f, text) => { told.f = f; if (!ready) loaded.show(.5 + f / 2, text); const F = $('fade'); F.querySelector('i i').style.transform = `scaleX(${clamp(f)})`; if (text != null) F.querySelector('small').textContent = text }
 const dpr = () => Math.min(devicePixelRatio || 1, touch ? 2 : 1.75); let last = 0
-function fit() { if (!$('log').hidden) places(); if (!world) return; world.resize(innerWidth, innerHeight, dpr()); zoom(run.zoom ?? 0) }
+function fit() { if (!$('log').hidden) places(); if (!world) return; world.resize(win.w, win.h, dpr()); zoom(run.zoom ?? 0) }
 addEventListener('resize', fit)
 const pacer = new Pacer(e => world.ease(e)), meter = new Meter({pacer, get world() { return world }, busy: () => busy || !ready, hop, back: () => { $('log').hidden = true; if (run.free) goTo(cam.p.x, cam.p.z); else travel(run.s) }, hold: on => { loading = on } })
 function frame(t) {
