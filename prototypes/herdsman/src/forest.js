@@ -222,7 +222,7 @@ const square = (x, z) => clamp((z - Z0) / SQUARE | 0, 0, SH - 1) * SW + clamp((x
  */
 export class Forest {
   constructor(renderer, tex, scene, shadow, mirror) {
-    this.shadow = shadow; this.trees = []; this.extra = []; shadow.casters.push(this)
+    this.shadow = shadow; this.trees = []; this.extra = []; this.close = NEAR; shadow.casters.push(this)
     const look = [{map: tex.paperbark, tint: [1.30, 1.27, 1.17], sat: .12}, {map: tex.gumbark, tint: [6.35, 6.3, 5.85], sat: .08, pale: 1}, {map: tex.paperbark, tint: [.86, .82, .74], sat: .18}]; look.push(look[2])
     const bark = look.map(b => barkMaterial(b.map, tex.bark_n, b.tint, b.sat, .05, false, b.pale)), thin = look.map(b => barkMaterial(b.map, tex.bark_n, b.tint, b.sat, .05, true, b.pale)), leaves = leafMaterial(tex.atlas), dw = depthMaterial(), dl = depthMaterial(tex.atlas)
     const geos = this.geos = Array.from({length: PAPER + GUM + ROUND + CLEAR}, (_, k) => { const kind = k < PAPER ? 0 : k < PAPER + GUM ? 1 : k < PAPER + GUM + ROUND ? 2 : 3, sk = skeleton(kind, k + 1, k === PAPER + GUM - 1 ? {stems: 4, tilt: .26, r: .15} : {}), m = meshes(sk, tex.atlas.userData.cut, tex.atlas.userData.solid); return {kind, wood: sk.wood, near: geometry(m.near), far: geometry(m.far), leaf: geometry(m.leaf), thin: geometry(m.thin)} })
@@ -283,7 +283,7 @@ export class Forest {
     const F = f.planes, a = F[0].normal, b = F[1].normal, c = F[5].normal, ad = F[0].constant, bd = F[1].constant, cd = F[5].constant, {x, z} = cam.position, {tiles, A, H, dist, idx, sorted, count, farTiles, farKey} = this; let n = 0, m2 = 0; count.fill(0)
     for (let k = 0; k < tiles.length; k++) {
       const t = tiles[k], r = -t.r; if (a.x * t.x + a.y * t.y + a.z * t.z + ad < r || b.x * t.x + b.y * t.y + b.z * t.z + bd < r || c.x * t.x + c.y * t.y + c.z * t.z + cd < r) continue
-      const d = Math.sqrt((t.x - x) * (t.x - x) + (t.z - z) * (t.z - z)); if (d - HALF_TILE > NEAR) { if (!this.hidden(t, d)) { farTiles[m2] = k; farKey[m2++] = d / 24 | 0 } continue }
+      const d = Math.sqrt((t.x - x) * (t.x - x) + (t.z - z) * (t.z - z)); if (d - HALF_TILE > this.close) { if (!this.hidden(t, d)) { farTiles[m2] = k; farKey[m2++] = d / 24 | 0 } continue }
       for (let i = t.from; i < t.to; i++) {
         const h = H[i], X = A[i * 4], Y = A[i * 4 + 1] + h * .5, Z = A[i * 4 + 2], q = -h * .6 - 1; if (a.x * X + a.y * Y + a.z * Z + ad < q || b.x * X + b.y * Y + b.z * Z + bd < q || c.x * X + c.y * Y + c.z * Z + cd < q || n >= MOST) continue
         const e = Math.sqrt((X - x) * (X - x) + (Z - z) * (Z - z)); idx[n] = i; dist[n++] = e; count[Math.min(BINS - 1, e * 2 | 0) + 1]++
