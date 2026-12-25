@@ -1,14 +1,13 @@
-// A bare viewer for checking the scene against photographs.
+// A bare viewer for checking the scene against photographs. window.at is where to start, in metres round the lap.
 import * as THREE from 'three'
-window.THREE = THREE
 import {createScene} from './scene.js'
-import {looks} from './story.js'
-window.looks = looks
-const canvas = document.querySelector('canvas')
-window.ready = createScene(canvas).then(async w => { await w.show(new URLSearchParams(location.search).get('stretch') || window.stretch || 'woods'); window.world = w; w.signs.forEach(g => g.set(null)); window.look = (x, y, z, yaw, pitch = 0, fov = 62) => { w.camera.fov = fov; w.camera.position.set(x, y, z); w.aim(yaw * Math.PI / 180, pitch * Math.PI / 180); w.settle(); return w.stats() } })
-// Same place at the end of the day, when the photographs were taken.
-window.evening = (az, alt) => { const r = Math.PI / 180, U = world.U; U.sun.value.set(Math.sin(az * r) * Math.cos(alt * r), Math.sin(alt * r), -Math.cos(az * r) * Math.cos(alt * r)); U.sunMap.value = 0 }
-window.mirror = () => { const {renderer, target} = world, w = target.width, h = target.height, c = new Float32Array(w * h * 4); renderer.readRenderTargetPixels(target, 0, 0, w, h, c); const k = document.createElement('canvas'); k.width = w; k.height = h; const g = k.getContext('2d'), im = g.createImageData(w, h); for (let i = 0; i < c.length; i++) im.data[i] = Math.min(255, c[i] * 255); g.putImageData(im, 0, 0); return k.toDataURL('image/jpeg') }
+import {mood} from './light.js'
+import {get, lap} from './files.js'
+window.THREE = THREE; window.mood = mood
+const canvas = document.querySelector('canvas'), q = new URLSearchParams(location.search)
+window.ready = createScene(canvas, {lap, get, at: +(q.get('at') || window.at || 6356), quality: +(q.get('quality') ?? 1), progress: (f, t) => t && console.info('#', f.toFixed(2), t)}).then(w => { window.world = w; window.W = w.W
+  /** Looks from a place in the world, h metres above the ground. */
+  window.look = async (x, z, yaw, pitch = 0, fov = 62, h = 1.64, when = w.W.lapNear(x, z)) => { await w.bring(x, z); mood(w.W.lapNear(x, z), when); w.camera.fov = fov; w.camera.position.set(x, w.W.floor(x, z) + h, z); w.aim(yaw * Math.PI / 180, pitch * Math.PI / 180); w.settle(); w.settle(); return w.stats() }
+  /** Looks along the trail from some way round the lap. `turn` is degrees to the right of the way you run. */
+  window.along = (s, turn = 0, pitch = -2, fov = 62, h = 1.64) => { const [x, z] = w.W.trail.at(s); return window.look(x, z, w.W.trail.heading(s) * 180 / Math.PI + turn, pitch, fov, h, s) } })
 window.count = () => { const o = {}; world.scene.traverse(m => { if (!m.isMesh || !m.visible) return; const g = m.geometry, n = g.isInstancedBufferGeometry ? 'plants' : 'fixed'; o[n] = (o[n] ?? 0) + Math.min(g.index?.count ?? g.attributes.position.count, g.drawRange.count) / 3 * (g.instanceCount ?? 1) }); return o }
-window.sunOnly = () => { for (const k of ['zenith', 'horizon', 'glow']) world.U[k].value.set(0, 0, 0) }
-window.only = k => { world.forest.trees = world.forest.trees.filter(t => t.k === k).slice(0, 1).map(t => ({...t, x: 34, z: -8, y: 1, h: 9.6, s: 1, rot: 0})) }

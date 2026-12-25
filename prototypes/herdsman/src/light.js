@@ -1,8 +1,10 @@
 // One light model shared by every surface: a low sun, the sky seen through the canopy, and haze.
 import * as THREE from 'three'
-import {BRIDGE, HALF, data, maps, random, seasonSun} from './world.js'
+import {BRIDGE, HALF, SIZE, maps, nature, random} from './world.js'
 
 export const STRIPS = 8, TORCHES = 4
+/** Metres from you where the near ground begins to give way to the far land, and where it has gone. The maps reach at least 216 m. */
+export const NEAR = [186, 212]
 const v = (x, y, z) => new THREE.Vector3(x, y, z)
 export const U = {
   sun: {value: v(0, 1, 0)}, sunCol: {value: v(9.0, 6.4, 4.0)},
@@ -16,6 +18,7 @@ export const U = {
   torch: {value: Array.from({length: TORCHES}, () => v(0, -99, 0))}, torchWay: {value: Array.from({length: TORCHES}, () => v(0, 0, 1))}, torchOn: {value: 0}, torchPower: {value: .5},
   // The sun does not move, so every shadow on the stretch is drawn once, in strips side by side across the light.
   tShadow: {value: null}, shadowOn: {value: 0}, shRight: {value: v(1, 0, 0)}, shUp: {value: v(0, 1, 0)}, shRow: {value: Array.from({length: STRIPS}, () => new THREE.Vector4())}, shBox: {value: new THREE.Vector4()}, shDepth: {value: new THREE.Vector4()},
+  lampBox: {value: new THREE.Vector4(0, 0, 1, 1)}, // the square the lamp maps cover: its first corner and its width
   tNoise: {value: null}, pix: {value: .001} // width of one pixel, seen from one metre
 }
 /** The colours of the morning by how high the sun is, in degrees: sun, overhead, horizon, glow, the band opposite, light off the ground, cloud, and how far the eye opens. */
@@ -29,20 +32,29 @@ const MORNING = [
 export let opened = 1
 function morning(alt) {
   const j = Math.max(1, Math.min(MORNING.length - 1, MORNING.findIndex(m => m[0] >= alt) < 0 ? 9 : MORNING.findIndex(m => m[0] >= alt))), a = MORNING[j - 1], b = MORNING[j], t = Math.min(1, Math.max(0, (alt - a[0]) / (b[0] - a[0])))
-  ;['sunCol', 'zenith', 'horizon', 'glow', 'belt', 'bounce', 'cloud'].forEach((k, i) => U[k].value.set(...a[i + 1].map((v, n) => v + (b[i + 1][n] - v) * t))); opened = (a[8] + (b[8] - a[8]) * t) * (data.dim ?? 1)
+  ;['sunCol', 'zenith', 'horizon', 'glow', 'belt', 'bounce', 'cloud'].forEach((k, i) => U[k].value.set(...a[i + 1].map((v, n) => v + (b[i + 1][n] - v) * t))); opened = (a[8] + (b[8] - a[8]) * t)
 }
+const compass = (az, alt, to) => { const k = Math.PI / 180; return to.set(Math.sin(az * k) * Math.cos(alt * k), Math.sin(alt * k), -Math.cos(az * k) * Math.cos(alt * k)) }
 export function bindMaps() {
   for (const [k, t] of [['tPlace', 'place'], ['tLand', 'land'], ['tSun', 'sun'], ['tCover', 'cover'], ['tKind', 'kind']]) U[k].value = maps[t]
-  U.sun.value.copy(seasonSun); morning(data.sun[1]); U.mist.value = data.mist ?? .6; U.haze.value = data.haze ?? .0011; U.straw.value = data.straw ?? .35; U.bare.value = data.bare ?? 0; U.turf.value = data.turf ?? 1; U.dry.value = data.dry ?? .21 + .32 * (data.gold ?? 0); U.wetness.value = data.puddles ?? 0
-  for (const k in data.light ?? {}) U[k].value.set(...data.light[k]) // a stretch may have a light of its own
-  BRIDGE ? U.deck.value.set(BRIDGE.x0, BRIDGE.x1, BRIDGE.z) : U.deck.value.set(9e3, 8e3, 9e3)
+  U.deck.value.set(BRIDGE.x0, BRIDGE.x1, BRIDGE.z)
+}
+/** Where the sun stands `metres` round the lap, by the clock of 14 October 2026: compass bearing and height in degrees. */
+const SUN = [[0, 100.83, -2.13], [400, 100.5, -0.89], [800, 100.17, -0.44], [1200, 99.84, -0.01], [1600, 99.52, 0.43], [2200, 99.03, 1.1], [3000, 98.38, 2.05], [4000, 97.57, 3.27], [5000, 96.76, 4.53], [6000, 95.96, 5.8], [7000, 95.16, 7.09], [8139, 94.25, 8.56]]
+export let sunAt = {az: 95, alt: 6}
+/** The light and the air, and how the country is, at some distance round the lap. Cheap enough for every frame. `when` moves the clock without moving you. */
+export function mood(metres, when = metres) {
+  const j = Math.max(1, SUN.findIndex(s => s[0] >= when) < 0 ? SUN.length - 1 : SUN.findIndex(s => s[0] >= when)), a = SUN[j - 1], b = SUN[j], t = Math.min(1, Math.max(0, (when - a[0]) / (b[0] - a[0]))); sunAt = {az: a[1] + (b[1] - a[1]) * t, alt: a[2] + (b[2] - a[2]) * t}
+  compass(sunAt.az, sunAt.alt, U.sun.value); morning(sunAt.alt); const n = nature(metres)
+  U.mist.value = n.mist ?? .6; U.haze.value = n.haze ?? .0011; U.straw.value = n.straw ?? .35; U.bare.value = n.bare ?? 0; U.turf.value = n.turf ?? 1; U.dry.value = n.dry ?? .21 + .32 * (n.gold ?? 0); U.wetness.value = n.puddles ?? 0
 }
 
 export const COMMON = /* glsl */`
 precision highp float; precision highp sampler2DShadow;
 uniform vec3 sun,sunCol,zenith,horizon,glow,belt,bounce,cloud; uniform float straw,bare,turf,dry,wetness,haze,mist,exposure,time,clipY,sunMap,reflecting;
-uniform sampler2D tPlace,tLand,tSun,tCover,tNoise,tKind,tLamp,tLampTo; uniform vec3 deck,torch[${TORCHES}],torchWay[${TORCHES}]; uniform float lampOn,torchOn,torchPower; uniform sampler2DShadow tShadow; uniform float shadowOn,pix; uniform vec3 shRight,shUp; uniform vec4 shRow[${STRIPS}],shBox,shDepth;
+uniform vec4 lampBox; uniform sampler2D tPlace,tLand,tSun,tCover,tNoise,tKind,tLamp,tLampTo; uniform vec3 deck,torch[${TORCHES}],torchWay[${TORCHES}]; uniform float lampOn,torchOn,torchPower; uniform sampler2DShadow tShadow; uniform float shadowOn,pix; uniform vec3 shRight,shUp; uniform vec4 shRow[${STRIPS}],shBox,shDepth;
 #define HALF ${HALF.toFixed(1)}
+#define CELLS ${SIZE}
 float hash1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash1(i),hash1(i+vec2(1,0)),f.x),mix(hash1(i+vec2(0,1)),hash1(i+1.),f.x),f.y);}
 float fbm(vec2 p){float a=0.,w=.5;for(int i=0;i<4;i++){a+=w*vnoise(p);p=p*2.07+17.3;w*=.5;}return a;}
@@ -54,8 +66,10 @@ vec3 reedTone(float k){return mix(vec3(.078,.108,.036),vec3(.200,.180,.132),clam
 float standing(vec3 v,float t){return mix(1.,max(smoothstep(.55,1.05,t)*.8,smoothstep(-.25,.55,dot(normalize(v.xz),normalize(sun.xz)))),smoothstep(.35,.10,sun.y));}
 // The glow round the rising sun is bright but small, so it colours the land less the lower the sun is.
 float warm(){return mix(.17,.5,smoothstep(.0,.10,sun.y));}
-vec2 mapUV(vec3 p){return clamp((p.xz+HALF)/(2.*HALF),.001,.999);}
-float beyond(vec3 p){vec2 a=abs(p.xz);return step(HALF,max(a.x,a.y));} // past the edge of the maps nothing is in the shade
+// The maps show the ground round the viewer and repeat past that, so nothing may read them where beyond() is 1.
+vec2 mapUV(vec3 p){return p.xz/(2.*HALF);}
+ivec2 cellOf(vec2 p){return ivec2(floor(p))&(CELLS-1);} // for texelFetch
+float beyond(vec3 p){return smoothstep(${NEAR[0]}.,${NEAR[1]}.,distance(p.xz,cameraPosition.xz));}
 vec3 skyBase(vec3 d){
   float h=max(d.y,0.),mu=dot(d,sun);float az=dot(normalize(d.xz+1e-5),normalize(sun.xz));
   vec3 c=mix(horizon,zenith,1.-exp(-h*3.1));
@@ -126,7 +140,7 @@ float skyShare(vec3 p,vec3 n,float ao,float thru){return pow(mix(skyVis(p),1.,th
 // Lamps and head torches. thru is how much of the light goes round or through, for leaves.
 vec3 lamps(vec3 p,vec3 n,float thru){
   vec3 c=vec3(0.);
-  if(lampOn>0.){vec2 uv=mapUV(p);vec3 a=texture(tLamp,uv).rgb;vec4 to=texture(tLampTo,uv);c+=a*a*lampOn*(1.-beyond(p))*mix(max(dot(n,normalize(to.xyz*2.-1.)),0.)*1.15+.06,.7,thru)*smoothstep(to.a*24.+2.2,to.a*24.+.4,p.y);}
+  if(lampOn>0.){vec2 uv=(p.xz-lampBox.xy)/lampBox.zw;vec3 a=texture(tLamp,uv).rgb;vec4 to=texture(tLampTo,uv);c+=a*a*lampOn*step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.)*mix(max(dot(n,normalize(to.xyz*2.-1.)),0.)*1.15+.06,.7,thru)*smoothstep(to.a*24.+2.2,to.a*24.+.4,p.y);}
   if(torchOn>0.)for(int i=0;i<${TORCHES};i++){if(float(i)>=torchOn)break;vec3 q=torch[i]-p;float l=length(q);if(l>24.)continue;q/=l;
     c+=vec3(1.,.96,.88)*torchPower*(smoothstep(.86,.99,dot(-q,torchWay[i]))+.05)*mix(max(dot(n,q),0.)*1.6,.8,thru)*smoothstep(24.,4.,l)*3./(1.4+l*.55);}
   return c;
@@ -157,6 +171,9 @@ vec3 shadeFast(vec3 alb,vec3 n,vec3 p,float ao,float s,float gloss){
   vec3 c=alb*(lightOn(n,v,sv,ao,s,0.)+lamps(p,n,0.)),hv=normalize(v+sun);c+=sunCol*s*max(dot(n,sun),0.)*gloss*pow(max(dot(n,hv),0.),mix(8.,60.,gloss))*.22;
   return mix(c,vHaze.rgb,vHaze.a);
 }`
+/** For the near ground and the far land, where one gives way to the other. */
+export const HAND_OVER = /* glsl */`// The near ground gives way to the far land speck by speck. One of the two draws where this is above .5, the other where it is not.
+float handOver(vec3 p){float b=beyond(p);return b<=0.?0.:b>=1.?1.:step(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),b);}`
 export const FINISH = 'outColor=vec4(film(col)+(hash1(gl_FragCoord.xy)-.5)*.004,1.);'
 export const OUT = /* glsl */`
   col=hazed(col,vP);
@@ -185,7 +202,7 @@ export class Shadow {
   constructor(renderer, width = 4096) {
     this.r = renderer; this.scene = new THREE.Scene(); const w = width, h = Math.round(w * 5 / 32) * ROWS
     this.target = new THREE.WebGLRenderTarget(w, h, {depthBuffer: true, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false})
-    const d = this.target.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedShortType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; U.tShadow.value = d
+    const d = this.target.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedShortType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; U.tShadow.value = d; const old = renderer.getRenderTarget(); renderer.setRenderTarget(this.target); renderer.clear(); renderer.setRenderTarget(old)
   }
   /** Lays the strips out for the points along one stretch and where the sun is there. A third number is how far a point stands above the usual ground. */
   fit(points) {

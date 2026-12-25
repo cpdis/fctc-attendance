@@ -1,7 +1,7 @@
 // The trail, the ground, the inside of the reed beds, and water.
 import * as THREE from 'three'
-import {HALF, clamp, data, height, lerp, noise, pathDistance, paving, random, reeds, smooth} from './world.js'
-import {CORNER, FINISH, OUT, PIXEL, material} from './light.js'
+import {lerp, random} from './world.js'
+import {CORNER, FINISH, HAND_OVER, OUT, PIXEL, material} from './light.js'
 import {TILE, TONE} from './turf.js'
 
 /** One square of bark litter, 2.6 m wide, painted once: strips of paperbark and gum leaves lying over the litter photograph. */
@@ -32,16 +32,25 @@ export function trackTexture(photo, size = 1024) {
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const k = (y * size + x) * 4, f = lerp(1, mean / soft(x, y), .85), q = [0, 1, 2].map(i => (d[k + i] * f / 255) ** 2), l = (q[0] + q[1] + q[2]) * .33; for (let i = 0; i < 3; i++) d[k + i] = Math.min(255, Math.sqrt(lerp(l, q[i], .4)) * 255) } g.putImageData(im, 0, 0)
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 6; return t
 }
+const RINGS = 5, N = 48, FINE = .002, DEEP = -4 // rings of ground, the squares from the middle of a ring to its edge, and how heights are written: see src/place.js
 function groundMaterial(tex) {
-  const u = {sand: {value: tex.track}, sand_n: {value: tex.sand_n}, floor_: {value: tex.floor}, litter_n: {value: tex.litter_n}, above: {value: tex.above}}
+  const u = {rings: {value: Array.from({length: RINGS}, () => new THREE.Vector4())}, sand: {value: tex.track}, sand_n: {value: tex.sand_n}, floor_: {value: tex.floor}, litter_n: {value: tex.litter_n}, above: {value: tex.above}}
   return material({
     uniforms: u,
-    lit: true, vertex: `out vec3 vP,vN;${CORNER}void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=normal;
-      // Long grass too far off for its blades still stands as high as it is.
-      vP.y+=texture(tCover,mapUV(vP)).a*uv.x*.42*smoothstep(24.,60.,distance(vP.xz,cameraPosition.xz));corner(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-    fragment: /* glsl */`in vec3 vP,vN;${PIXEL}uniform sampler2D sand,sand_n,floor_,litter_n,above;${TONE}
+    // The corners of the ground lie in rings round you, each twice as coarse as the one inside it, and take their height from the map. position is
+    // the ring, then the corner's number in it. Toward its outer edge a ring settles onto the coarser one, so nothing jumps as you move.
+    lit: true, vertex: `uniform vec4 rings[${RINGS}];out vec3 vP,vN;${CORNER}
+      float landOf(ivec2 c){vec4 t=texelFetch(tLand,c&(CELLS-1),0);return (t.r*65280.+t.g*255.)*${FINE}+${DEEP.toFixed(1)};}
+      float landAt(vec2 p){vec2 q=p-.5,f=fract(q);ivec2 c=ivec2(floor(q));return mix(mix(landOf(c),landOf(c+ivec2(1,0)),f.x),mix(landOf(c+ivec2(0,1)),landOf(c+1),f.x),f.y);}
+      void main(){vec4 r=rings[int(position.y)];float w=r.z;vec2 g=position.xz,p=r.xy+g*w,odd=mod(g,2.);vP=vec3(p.x,landAt(p),p.y);
+        vec2 a=abs(p-cameraPosition.xz)/w;float ease=smoothstep(${(N * .78).toFixed(1)},${(N * .94).toFixed(1)},max(a.x,a.y));
+        if(ease>0.&&odd.x+odd.y>0.){vec2 e=vec2(odd.x,-odd.y)*w;if(odd.x*odd.y<.5)e=odd*w;vP.y=mix(vP.y,(landAt(p-e)+landAt(p+e))*.5,ease);}
+        float e=max(.7,w);vN=normalize(vec3(landAt(p-vec2(e,0.))-landAt(p+vec2(e,0.)),2.*e,landAt(p-vec2(0.,e))-landAt(p+vec2(0.,e))));vP.y-=uv.y;
+        // Long grass too far off for its blades still stands as high as it is.
+        vP.y+=texture(tCover,mapUV(vP)).a*uv.x*.42*smoothstep(24.,60.,distance(vP.xz,cameraPosition.xz));corner(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+    fragment: /* glsl */`in vec3 vP,vN;${PIXEL}${HAND_OVER}uniform sampler2D sand,sand_n,floor_,litter_n,above;${TONE}
     vec3 sq(vec3 c){return c*c;}
-    void main(){if(vP.y<clipY)discard;
+    void main(){if(vP.y<clipY||handOver(vP)>.5)discard;
       vec2 p=vP.xz;float l=length(vP-cameraPosition),near=smoothstep(26.,5.,l);
       vec4 cov=texture(tCover,mapUV(vP)),place=texture(tPlace,mapUV(vP));float d=place.r*12.75,crown=place.g*25.5;
       vec4 N=texture(tNoise,p*.10625),M=texture(tNoise,p*.0287+.37);float n=N.r,n2=texture(tNoise,p*.394).g,big=M.a;
@@ -78,7 +87,7 @@ function groundMaterial(tex) {
       a=mix(a,vec3(.050,.045,.028)*(.6+.8*n2),smoothstep(-.8,.5,bed));
       // Long grass seen from above, or from too far off for its blades.
       if(cov.a>.02){vec3 q=turfTone(dryness*.9,T2.g,mix(M.g,N.g,.4))*mix(1.,T2.r*T2.r*2.,.7)*(.62+.5*n2);a=mix(a,mix(q*.62,q*1.05,smoothstep(12.,45.,l)),smoothstep(.1,.7,cov.a)*(1.-path));}
-      float seal=0.,brown=0.,soft=0.;if(laid>0.){float c=floor(texelFetch(tKind,ivec2(mapUV(vP)*vec2(textureSize(tKind,0))),0).a*255./64.+.5),old=fract(texelFetch(tKind,ivec2(mapUV(vP)*vec2(textureSize(tKind,0))),0).a*255./32.),grain=mix(1.,.45+1.25*stone,near*.8+.1);vec3 q;
+      float seal=0.,brown=0.,soft=0.;if(laid>0.){float cl=texelFetch(tKind,cellOf(vP.xz),0).a*255.,c=floor(cl/64.+.5),old=fract(cl/32.),grain=mix(1.,.45+1.25*stone,near*.8+.1);vec3 q;
         // Sun and tyres take the black off asphalt, and the lake path is laid with red stone that has gone a dull brown. Sand and leaves gather along the sides.
         float line=abs(M.g-.5+(n2-.5)*.035+(T2.b-.47)*.05+(T.b-.47)*.012),crack=smoothstep(.0075,.0015,line)*smoothstep(.62,.80,M.r+n*.25)*near,side_=smoothstep(-.42,.0,pv+(n-.5)*.34+(n2-.5)*.2)*(.55+.45*stone);vec3 dust=dot(s0,vec3(.35,.45,.2))*vec3(1.10,.94,.70);
         if(c<.5){q=mix(vec3(.128,.118,.101),vec3(.190,.188,.160),clamp(old*2.,0.,1.))*(.80+.40*big)*grain;q=mix(q,vec3(.034),crack*.7);q=mix(q,dust*.75,side_*.40);}
@@ -99,61 +108,26 @@ function groundMaterial(tex) {
       ${FINISH}}`
   })
 }
-function patch(x0, z0, w, step, drop, rise = 1) {
-  const n = Math.round(w / step), p = [], idx = []
-  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = x0 + i * step, z = z0 + j * step; p.push(x, height(x, z) - drop, z) }
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i; idx.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2) }
-  const nor = []
-  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = x0 + i * step, z = z0 + j * step, e = step * .6, a = height(x - e, z) - height(x + e, z), b = height(x, z - e) - height(x, z + e), v = new THREE.Vector3(a, 2 * e, b).normalize(); nor.push(v.x, v.y, v.z) }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.length / 3 * 2).fill(rise), 2)); g.setIndex(idx); return g
-}
-/** The ground in squares of 4 m, cut in four again and again where a runner comes near, where the land bends, and along anything paved. A square beside smaller ones takes in their corners along its sides, so there is no crack. */
-export function ground(tex, scene, mirror) {
-  const mat = groundMaterial(tex), N = HALF * 4, T = 160, Q = HALF / 2, off = new Float32Array(Q * Q).fill(999), corner = new Uint8Array((N + 1) * (N + 1)), tiles = Array.from({length: Math.ceil(N / T) ** 2}, () => []) // counted in half metres
-  for (const way of [data.path, data.side?.path ?? []]) for (let s = 0; s < way.length; s += 3) { const [x, z] = way[s], i0 = Math.floor((x + HALF) / 4), j0 = Math.floor((z + HALF) / 4); for (let j = Math.max(0, j0 - 30); j < Math.min(Q, j0 + 31); j++) for (let i = Math.max(0, i0 - 30); i < Math.min(Q, i0 + 31); i++) off[j * Q + i] = Math.min(off[j * Q + i], Math.hypot(i * 4 + 2 - HALF - x, j * 4 + 2 - HALF - z)) }
-  const H = (i, j) => height(i / 2 - HALF, j / 2 - HALF), bend = (i, j, w) => { const h = w / 2, a = H(i, j), b = H(i + w, j), c = H(i, j + w), d = H(i + w, j + w); return Math.max(Math.abs(H(i + h, j + h) - (a + b + c + d) / 4), Math.abs(H(i + h, j) - (a + b) / 2), Math.abs(H(i, j + h) - (a + c) / 2), Math.abs(H(i + w, j + h) - (b + d) / 2), Math.abs(H(i + h, j + w) - (c + d) / 2)) }
-  const cut = (i, j, w) => {
-    const x = (i + w / 2) / 2 - HALF, z = (j + w / 2) / 2 - HALF, d = off[clamp(j >> 3, 0, Q - 1) * Q + clamp(i >> 3, 0, Q - 1)]
-    if (w > 1 && (w === 2 ? pathDistance(x, z) < 4.2 : d < (w === 4 ? 9 : 24) || Math.abs(paving(x, z)) < (w === 4 ? 1.6 : 3) && d < 34 || bend(i, j, w) > .03 + Math.min(d, 200) * .003)) { const h = w / 2; cut(i, j, h); cut(i + h, j, h); cut(i, j + h, h); cut(i + h, j + h, h); return }
-    tiles[Math.floor(j / T) * Math.ceil(N / T) + Math.floor(i / T)].push([i, j, w]); for (const [a, b] of [[0, 0], [w, 0], [0, w], [w, w]]) corner[(j + b) * (N + 1) + i + a] = 1
+/** The bare ground, always round you. Give it to the scene once and call `follow` every frame. */
+export function groundRings(tex, scene, mirror) {
+  const mat = groundMaterial(tex), U = mat.uniforms.rings.value, parts = [], C = 16 // squares along one side of a piece that is drawn or left out as a whole
+  const piece = (ring, i0, j0, n, hole, rise, down) => {
+    const p = [], uv = [], idx = [], w = .5 * 2 ** ring; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { p.push(i0 + i, ring, j0 + j); uv.push(rise, down) }
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = i0 + i, z = j0 + j; if (hole && x >= -N / 2 + 1 && x < N / 2 && z >= -N / 2 + 1 && z < N / 2) continue; const a = j * (n + 1) + i; idx.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2) }
+    if (!idx.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(p.length), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx)
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3((i0 + n / 2) * w, 3, (j0 + n / 2) * w), Math.hypot(n * w * .71, 9)); const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; scene.add(m); parts.push([m, ring]); return m
   }
-  for (let j = 0; j < N; j += 8) for (let i = 0; i < N; i += 8) cut(i, j, 8)
-  for (const list of tiles) {
-    const p = [], nor = [], idx = [], own = new Map(), at = (i, j) => {
-      const k = j * 2000 + i; if (own.has(k)) return own.get(k); const x = i / 2 - HALF, z = j / 2 - HALF, e = pathDistance(x, z) < 9 ? .4 : 1, v = new THREE.Vector3(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize()
-      p.push(x, height(x, z), z); nor.push(v.x, v.y, v.z); own.set(k, p.length / 3 - 1); return p.length / 3 - 1
-    }
-    for (const [i, j, w] of list) {
-      const r = []; for (const [a, b, da, db] of [[0, 0, 0, 1], [0, w, 1, 0], [w, w, 0, -1], [w, 0, -1, 0]]) for (let k = 0; k < w; k++) { const u = i + a + da * k, v = j + b + db * k; if (!k || corner[v * (N + 1) + u]) r.push(at(u, v)) }
-      if (r.length === 4) idx.push(r[0], r[1], r[3], r[3], r[1], r[2]); else { const c = at(i + w / 2, j + w / 2); r.forEach((q, k) => idx.push(c, q, r[(k + 1) % r.length])) }
-    }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.length / 3 * 2).fill(1), 2)); g.setIndex(idx); scene.add(new THREE.Mesh(g, mat))
-  }
-  const still = new THREE.Mesh(patch(-HALF, -HALF, HALF * 2, 8, .16, .7), mat); still.layers.set(mirror); scene.add(still) // the lake mirrors a plain copy
-  return mat
-}
-
-/** The inside of the reed beds: a solid block a little lower than the reeds that stand singly in front of it and stick out of its top. */
-export function reedBed(scene, mirror) {
-  const p = [], n = [], idx = [], B = 4, M = HALF * 2 / B, own = new Map(), at = (x, z) => reeds(clamp(x, 1 - HALF, HALF - 1), clamp(z, 1 - HALF, HALF - 1)), top = (i, j) => {
-    const k = j * 999 + i; if (own.has(k)) return own.get(k); const x = -HALF + i * B, z = -HALF + j * B, a = .6 + noise(x * .21, z * .21) * .9
-    p.push(x, lerp(-.3, 1.12 + a * .42, smooth(1.4, 5, at(x, z))), z); n.push((noise(x * .4, z * .4) - .5) * .6, 1, (noise(x * .4 + 9, z * .4) - .5) * .6); own.set(k, p.length / 3 - 1); return p.length / 3 - 1
-  }
-  for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { let most = -99; for (const a of [0, 1]) for (const b of [0, 1]) most = Math.max(most, at(-HALF + (i + a) * B, -HALF + (j + b) * B)); if (most < 1.4) continue; const a = top(i, j), b = top(i + 1, j), d = top(i, j + 1), e = top(i + 1, j + 1); idx.push(a, d, b, b, d, e) }
-  if (!idx.length) return
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.length / 3 * 2), 2)); g.setIndex(idx)
-  const m = new THREE.Mesh(g, material({lit: true, vertex: `out vec3 vP,vN;${CORNER}void main(){vP=position;vN=normal;corner(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-    fragment: `in vec3 vP,vN;${PIXEL}void main(){if(vP.y<clipY)discard;vec2 p=vP.xz;float near=smoothstep(260.,40.,length(vP-cameraPosition));vec4 M=texture(tNoise,p*.013),N=texture(tNoise,p*.21);
-      float tuft=mix(.5,N.b*.6+N.r*.4,near);vec3 a=reedTone(M.a)*mix(.62,.30+.95*tuft,near)*mix(.25,1.,smoothstep(.5,1.25,vP.y));vec3 col=shadeFast(a,normalize(normalize(vN)+vec3(N.r-.5,0.,N.g-.5)*.8*near),vP,1.,vBase*standing(cameraPosition-vP,.85),.02);${FINISH}}`}))
-  m.layers.enable(mirror); scene.add(m)
+  for (let r = 0; r < RINGS; r++) for (let j = -N; j < N; j += C) for (let i = -N; i < N; i += C) piece(r, i, j, C, r > 0, 1, 0)
+  const still = piece(RINGS - 1, -30, -30, 60, false, .7, .16); still.layers.set(mirror) // the lake mirrors a plain copy
+  return {material: mat, follow(x, z) { for (let r = 0; r < RINGS; r++) { const w = .5 * 2 ** r, two = w * 2; U[r].set(Math.floor(x / two) * two, Math.floor(z / two) * two, w, 0) } for (const [m, r] of parts) { m.matrixWorld.makeTranslation(U[r].x, 0, U[r].y); m.matrix.copy(m.matrixWorld) } }}
 }
 
 // ---------------------------------------------------------------- water
 export function water(scene) {
-  const g = new THREE.PlaneGeometry(2800, 2800); g.rotateX(-Math.PI / 2)
+  const g = new THREE.PlaneGeometry(6400, 6400); g.rotateX(-Math.PI / 2)
   const u = {mirror: {value: null}, mirrorOn: {value: 0}, screen: {value: new THREE.Vector2(1, 1)}}
   const m = new THREE.Mesh(g, material({
-    uniforms: u, transparent: true, depthWrite: true, vertex: 'out vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
+    uniforms: u, transparent: true, depthWrite: true, vertex: 'out vec3 vP;void main(){vP=position+vec3(cameraPosition.x,0.,cameraPosition.z);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
     fragment: /* glsl */`in vec3 vP;uniform sampler2D mirror;uniform float mirrorOn;uniform vec2 screen;
     vec2 wave(vec2 p,float t){float e=.0136;vec2 q=p*.125+vec2(t,t*.6)*.125;float a=texture(tNoise,q).a;return vec2(a-texture(tNoise,q+vec2(e,0.)).a,a-texture(tNoise,q+vec2(0.,e)).a)*9.;}
     void main(){

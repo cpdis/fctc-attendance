@@ -3,3 +3,5 @@ data/cache/
 dist/
 private/
 __pycache__/
+data/world
+data/lap.json
