@@ -23,7 +23,7 @@ export function places(stage) {
       const here = new THREE.Group(); here.name = name; let t = performance.now(), work = 0; stage.scene.add(here); await ahead(stage.W)[name]; const ground = performance.now() - t; t = performance.now()
       const step = async () => { work += performance.now() - t; await stage.step(); t = performance.now() }, set = await dress({...stage, here, walls, step}); await step()
       here.updateMatrixWorld(true); box.makeEmpty(); here.traverse(o => { if (o.isMesh && !o.geometry.isInstancedBufferGeometry) { o.geometry.boundingBox ?? o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere() } })
-      ms[name] = [Math.round(work + performance.now() - t), Math.round(ground)]; all.set(name, {here, far, x0: box.min.x, x1: box.max.x, z0: box.min.z, z1: box.max.z, near: true}); return set
+      ms[name] = [Math.round(work + performance.now() - t), Math.round(ground)]; const [x0, z0, x1, z1] = GROUND[name]; all.set(name, {here, far, x0: Math.max(x0, box.min.x), x1: Math.min(x1, box.max.x), z0: Math.max(z0, box.min.z), z1: Math.min(z1, box.max.z), near: true}); return set // what moves may still lie at 0, 0, so nothing counts that is off the place's own ground
     },
     near: name => all.get(name)?.near,
     lists(camera) { const {x, z} = camera.position; for (const p of all.values()) p.here.visible = p.near = Math.hypot(Math.max(p.x0 - x, 0, x - p.x1), Math.max(p.z0 - z, 0, z - p.z1)) < p.far },

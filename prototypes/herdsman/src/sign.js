@@ -77,10 +77,10 @@ export class Sign {
   }
 }
 const SEEN = 130 // metres from which a board is still more than a few dots wide
-/** A part: every sign round the lake, in the order you come to them. `stage.signs` and `signs.list` hold them. */
+/** A part: every sign round the lake, in the order you come to them. The part is the list itself: `stage.signs[i]`, each with its `s`. */
 export async function signs(stage) {
   const walls = new Solids(), list = stage.signs, t0 = performance.now()
   await signGround(stage.W); const t1 = performance.now(); let work = 0
   for (const spot of lap.signs) { const t = performance.now(), g = new Sign(spot, stage), c = Math.cos(g.group.rotation.y), q = Math.sin(g.group.rotation.y), {x, z} = g.centre; g.set(null); list.push(g); walls.line([x - c * W / 2, z + q * W / 2], [x + c * W / 2, z - q * W / 2], .08); work += performance.now() - t; await stage.step() }
-  return {list, ms: {signs: [Math.round(work), Math.round(t1 - t0)]}, solid: (x, z, r) => walls.hit(x, z, r), lists(camera) { for (const g of list) g.group.visible = g.centre.distanceTo(camera.position) < SEEN }}
+  return Object.assign(list, {ms: {signs: [Math.round(work), Math.round(t1 - t0)]}, solid: (x, z, r) => walls.hit(x, z, r), lists(camera) { for (const g of list) g.group.visible = g.centre.distanceTo(camera.position) < SEEN }})
 }
