@@ -199,7 +199,7 @@ def table(stops, total, seen):
             rows += [(st['lap'] + max(0, st['start'] - 40) * (st['id'] != 'door'), row), (st['lap'] + st['end'] + 30, row)]; held.append((rows[-2][0] - 40, rows[-1][0] + 40))
     between = [r for r in seen.nature if not any(a < r[0] < b for a, b in held)]
     for s, n in between:
-        near = min(rows[:0] or rows, key=lambda r: abs(r[0] - s))[1]; here = [w for a, b, _, w in seen.sides if a - 1 <= s <= b + 1]; row = {**near, **n}
+        near = min(rows, key=lambda r: abs(r[0] - s))[1]; here = [w for a, b, _, w in seen.sides if a - 1 <= s <= b + 1]; row = {**near, **n}
         kinds = [w['trees']['kinds'] for w in here if w['trees']['kinds']] or [dict(paperbark=.5, gum=.3, round=.2)]
         row['mix'] = tuple(np.mean([k.get(q, 0) for k in kinds]) for q in ('paperbark', 'gum')); way = [w for a, b, w in seen.way if a - 1 <= s <= b + 1]
         row['wide'] = way[0]['width'] / 2 if way and way[0]['surface'] == 'limestone' else 1.25

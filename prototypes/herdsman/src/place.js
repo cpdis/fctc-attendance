@@ -1,5 +1,5 @@
 // Places round the lake, in metres. +x is east, +z is south, y = 0 is the lake, and 0, 0 is the middle of the timber bridge. Everything here is
-// plain numbers, so the page and the worker behind it share it. The ground comes in tiles of 64 m, which src/loader.js puts here and takes away.
+// plain numbers, so the page and the worker behind it share it. The ground comes in tiles of 64 m, which src/world.js puts here and takes away.
 import {unzlibSync} from 'fflate'
 
 export const T = 64, SPAN = 4 // metres in a tile, tiles in a file: see tools/tiles.py
