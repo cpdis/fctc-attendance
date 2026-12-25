@@ -6,7 +6,7 @@ import {mood} from './light.js'
 import {get, lap as text} from './files.js'
 import {canopy, clamp, concrete, floor, grass, hollow, lap as lake, lapNear, lawn, lerp, mulch, onDeck, pathDistance, paving, reeds, smooth, trail} from './world.js'
 import {$, buzz, calm, el, figures, pause, press, touch, win} from './dom.js'
-import {END, START, clock, detours, done, keep, km, metresAt, minutes, outline, saved, seats, stopAt, stops, store, take} from './lap.js'
+import {END, START, clock, covered, detours, done, keep, km, metresAt, minutes, outline, saved, seats, stopAt, stops, store, take} from './lap.js'
 import {PACES, follow, plan as course, reading, speed} from './director.js'
 import {GAITS, TOP, Walker, gait, leverAt, paceOf, speedAt} from './free.js'
 import {Body, LATE as LINGER, going} from './body.js'
@@ -216,7 +216,7 @@ function embrace(dt) {
 }
 function endCard() {
   const kinds = [...new Set(trip.seen.map(id => trip.animals[id]).filter(Boolean))], found = kinds.map((k, i) => i ? k.toLowerCase() : k)
-  const whole = goal(), rows = [['Once round', `${km(whole)}, back at ${clock(whole)}`], ['Signs passed', trip.passed.length === plan.length ? `All ${plan.length}` : `${trip.passed.length} of ${plan.length}`], ['Animals', !found.length ? 'None yet' : found.length < 4 ? found.join(', ') : `${found.slice(0, 3).join(', ')} and ${found.length - 3} more`]], d = $('end-facts'); d.textContent = ''; for (const [a, b] of rows) d.append(el('dt', a), el('dd', b))
+  const whole = goal(), ran = covered(trip.ran), rows = [ran > whole - 200 ? ['Once round', `${km(whole)}, back at ${clock(whole)}`] : ['You ran', `${(ran / 1000).toFixed(2)} of ${km(whole)}`], ['Signs passed', trip.passed.length === plan.length ? `All ${plan.length}` : `${trip.passed.length} of ${plan.length}`], ['Animals', !found.length ? 'None yet' : found.length < 4 ? found.join(', ') : `${found.slice(0, 3).join(', ')} and ${found.length - 3} more`]], d = $('end-facts'); d.textContent = ''; for (const [a, b] of rows) d.append(el('dt', a), el('dd', b))
   $('end').hidden = false; hush(); prompts(); $('again').focus({preventScroll: true})
 }
 

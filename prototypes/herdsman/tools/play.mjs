@@ -88,7 +88,7 @@ async function wholeLap() {
   const whole = await run(() => { const c = lap.courses[lap.run.pace], heard = new Map(T.told); return {seconds: T.clock, minutes: lap.PACES[lap.run.pace].minutes, unsaid: c.beats.filter(b => !b.small && !heard.has(b.key)).map(b => b.key), far: Math.max(...c.beats.filter(b => heard.has(b.key) && !b.small).map(b => Math.abs(heard.get(b.key) - b.at))), passed: lap.trip.passed.length} })
   const wrist = await run(() => ({ups: T.ups, bare: Math.round(T.bare / T.clock * 100)})); check(wrist.ups >= 6 && wrist.ups <= 9, `your wrist came up ${wrist.ups} times on a lap of eight kilometres`); notes.push(`nothing on the screen for ${wrist.bare}% of it, your wrist up ${wrist.ups} times`)
   check(Math.abs(whole.seconds - whole.minutes * 60) < 35, `the lap takes ${Math.round(whole.seconds)} s instead of ${whole.minutes * 60}`); check(!whole.unsaid.length, `never said: ${whole.unsaid.join(', ')}`); check(whole.far < 60, `a line is said ${Math.round(whole.far)} m from its place`); check(whole.passed === plan, `${whole.passed} of ${plan} signs were passed`)
-  notes.push(`a lap in ${Math.floor(whole.seconds / 60)}:${String(Math.round(whole.seconds % 60)).padStart(2, '0')}`); await ending()
+  notes.push(`a lap in ${Math.floor(whole.seconds / 60)}:${String(Math.round(whole.seconds % 60)).padStart(2, '0')}`); await ending(true)
   if (half === 'a') return
   }
   // Then again, stopping for everything.
@@ -144,10 +144,10 @@ async function standIn() {
     const {W, camera} = lap.world, at = lap.END - 20, V = camera.position.constructor, spot = (s, y) => { const [x, z] = W.trail.at(s); return new V(x, W.floor(x, z) + y, z) }; lap.world.stage.sets = {...lap.world.stage.sets, finale: {at, stand: true, view: k => ({p: spot(at + 2 * k, 1.64), look: spot(at + 5, 1.7)}), set(k) { window.hugged = k }, dress() {}}}
   }); if (await run(() => !!lap.world.stage.sets.finale.stand) && !notes.includes('stand-in for the last scene')) notes.push('stand-in for the last scene')
 }
-async function ending() {
+async function ending(once = false) {
   await run(async () => { await T.nap(20); await T.till(() => lap.run.mode === 'finale', 'the last scene'); for (let k = 0; k < 30; k++) T.step() }); await look('last scene')
   await run(async () => { const words = lap.finale(lap.me); await T.till(() => T.prompt(words.hug), 'the hug', 90); T.prompt(words.hug).click(); await T.till(() => window.hugged === 1, 'the end of the hug', 14) }); await look('hug')
-  await run(() => T.till(() => T.seen(T.$('#end')), 'the end card', 40)); await look('end card'); check(await run(() => T.$('#end-facts').textContent.includes(lap.trip.passed.length === lap.plan.length ? `All ${lap.plan.length}` : `${lap.trip.passed.length} of ${lap.plan.length}`)), 'the end card does not count the signs')
+  await run(() => T.till(() => T.seen(T.$('#end')), 'the end card', 40)); await look('end card'); if (once) check(await run(() => T.$('#end-facts').textContent.startsWith('Once round')), 'a whole lap does not count as one'); check(await run(() => T.$('#end-facts').textContent.includes(lap.trip.passed.length === lap.plan.length ? `All ${lap.plan.length}` : `${lap.trip.passed.length} of ${lap.plan.length}`)), 'the end card does not count the signs')
   await p.click('#end-look'); await run(() => T.step()); check(await run(() => !!T.prompt('Finish')), 'no way back to the end card'); await run(() => T.prompt('Finish').click()); await p.click('#again'); await run(async () => { await T.nap(20); await T.free(); T.step() }); check(await run(() => lap.run.s < 20 && !lap.trip.passed.length), 'running it again does not start afresh')
 }
 

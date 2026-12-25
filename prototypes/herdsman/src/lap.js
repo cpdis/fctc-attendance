@@ -18,6 +18,8 @@ export const START = stops[0].from, END = Math.min(stops.at(-1).to, trail.length
 /** The time of morning. Away at half past five and a bit, 6:11 a kilometre, at the timber bridge by 6:12. */
 const AWAY = 332.5, EACH = 6.182, hour = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')} am`
 export const clock = metres => hour(AWAY + metres / 1000 * EACH), minutes = metres => AWAY + metres / 1000 * EACH, metresAt = minutes => (minutes - AWAY) / EACH * 1000
+/** Metres of the lap in a list of stretches, those that lie over each other counted once. */
+export const covered = list => { let sum = 0, end = 0; for (const [a, b] of [...list].sort((p, q) => p[0] - q[0])) { sum += Math.max(0, b - Math.max(a, end)); end = Math.max(end, b) } return sum }
 export const km = metres => (metres / 1000).toFixed(2) + ' km'
 
 /** Everything the ground has to say about how to run it: where the detours leave, where to take it slowly, and how sharply the trail bends. */
