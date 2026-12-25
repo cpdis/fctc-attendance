@@ -347,6 +347,14 @@ def land(refs, gpx):
     for n in ('door', 'home'):
         (x, z), r = OLD[n]['centre'], 258
         drawn |= (abs(gx - x) < r) & (abs(gz - z) < r)
+    def rest(q, keep):
+        """What is left of a path of the map where it is not the lap itself, led on to the lap at the ends that were cut."""
+        out = []
+        for a, b in np.flatnonzero(np.diff(np.r_[0, keep.astype(int), 0])).reshape(-1, 2):
+            if b - a > 4:
+                r = q[a:b]; to_ = lambda end, back: path[cKDTree(path).query(end + (end - back) / max(.1, np.hypot(*(end - back))) * 7)[1]][None]
+                out.append(np.vstack([to_(r[0], r[3]) if a else r[:0], r, to_(r[-1], r[-4]) if b < len(q) else r[:0]]))
+        return out
     roads = {}
     for p, e in features(maps, 'roads.geojson'):
         k, how = p.get('class'), str(p.get('road_surface'))
@@ -363,15 +371,17 @@ def land(refs, gpx):
                 for a, b_ in cut:
                     if b_ - a > 14:
                         keep_[a + 2 * (a > 0):b_ - 2 * (b_ < len(q))] = False
-                runs = np.flatnonzero(np.diff(np.r_[0, keep_.astype(int), 0])).reshape(-1, 2)
-                roads.setdefault((k, True), []).extend(q[a:b_] for a, b_ in runs if b_ - a > 1); continue
+                roads.setdefault((k, True), []).extend(rest(q, keep_)); continue
             q = even(e) if len(e) > 1 else e; mine = at(drawn, *q.T)
             if k in ('primary', 'cycleway') or not mine.any() or at(byhand, *q[mine].T).mean() < 15:  # the squares have this one already
                 roads.setdefault((k, True), []).append(e)
             else:
                 roads.setdefault((k, False), []).append(e)
+    paved = [(path[int(s0):int(s1) + 1], w) for s0, s1, w in seen.way if 'asphalt' in w['surface'] and w['line']] if seen else []
+    sealed = np.min([distance([q]) - w['width'] / 2 for q, w in paved] or [np.full((H, W), 99.)], 0)
     for k in ('cycleway', 'unknown', 'service', 'unclassified', 'residential', 'tertiary', 'secondary', 'primary'):
         d = np.minimum(np.where(drawn & (byhand < 8), 99, distance(roads.get((k, True), []), 14)), distance(roads.get((k, False), []), 14)) - WIDTH[k] / 2
+        d = d if k == 'cycleway' else np.maximum(d, 1.7 - sealed)  # there is always a strip of verge between a road and the way
         lay(d, RED if k == 'cycleway' else ASPHALT if k in ('primary', 'secondary', 'service') else 12)
     for s0, s1, w in seen.way if seen else []:
         if 'asphalt' in w['surface'] and not any(a + 30 < (s0 + s1) / 2 < b for a, b in [(stops[2]['lap'] + 400, stops[2]['lap'] + 420)]):
@@ -474,7 +484,7 @@ def land(refs, gpx):
             for a, b_ in np.flatnonzero(np.diff(np.r_[0, same.astype(int), 0])).reshape(-1, 2):
                 keep_[a:b_] = b_ - a < 17
             hard = "'paved'" in how or p.get('subclass') == 'sidewalk' or k == 'footway' and 'paved' not in how and at(green, *q.T).mean() < .5
-            (walks if hard else tracks).extend(q[a:b_] for a, b_ in np.flatnonzero(np.diff(np.r_[0, keep_.astype(int), 0])).reshape(-1, 2) if b_ - a > 2)
+            (walks if hard else tracks).extend(rest(q, keep_))
     gone = (1 - left) * 4 + to(1.4, .4, out['wet']) * 5 + to(-.4, .3, out['bed']) * 5; walk, track = distance(walks) + gone, distance(tracks) + .4 + gone
     lay(np.where((pave < .3) | (solid > 0), 99, walk - .8), CONCRETE); dpath = np.minimum(dpath, track); tracks = np.minimum(walk, track)
     for q in ('long', 'shrub', 'cover'):
