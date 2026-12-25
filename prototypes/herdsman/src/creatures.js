@@ -204,7 +204,6 @@ export class Creatures {
   /** Whether a round thing of so many metres might be in the picture. */
   facing(x, z, wide) { const dx = x - this.eye.x, dz = z - this.eye.z, d = Math.hypot(dx, dz); if (d < wide + 3) return true; const f = (dx * this.fx + dz * this.fz) / d; return Math.acos(clamp(f, -1, 1)) < this.half + wide / d }
   update(camera, dt) {
-    if (!camera?.isCamera) return // the page used to call this itself
     const jump = dt > 1 || this.jumped; dt = Math.min(dt, .1); this.jumped = false; const t = this.t += dt, e = camera.position, m = camera.matrixWorld.elements, l = Math.hypot(m[8], m[10]) || 1; this.fx = -m[8] / l; this.fz = -m[10] / l; this.half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) + .12
     if (dt > 0) { const vx = (e.x - this.eye.x) / dt, vz = (e.z - this.eye.z) / dt; if (Math.hypot(vx, vz) < 40) { this.vx = lerp(this.vx, vx, 1 - Math.exp(-dt * 2)); this.vz = lerp(this.vz, vz, 1 - Math.exp(-dt * 2)) } } this.eye.copy(e)
     if (jump) this.hand(99); else if ((this.tick -= dt) < 0) { this.tick = .16; this.hand(1) }

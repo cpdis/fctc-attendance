@@ -170,8 +170,8 @@ export class Rig {
   clap(t, k) {
     const apart = .035 + .10 * (.5 + .5 * Math.cos(t * Math.PI * 2)); this.place()
     for (const [s, m] of [['Left', 1], ['Right', -1]]) {
-      const A = at[s + 'Arm'], F = at[s + 'ForeArm'], H = at[s + 'Hand'], from = this.pos[A], a = this.rest[A].distanceTo(this.rest[F]), b = this.rest[F].distanceTo(this.rest[H]), d = V(m * apart, this.height * .70, .30).applyQuaternion(this.flat(this.q[at.Hips])).sub(from), l = clamp(d.length(), .12, (a + b) * .99); d.normalize()
-      const c = clamp((a * a + l * l - b * b) / (2 * a * l), -1, 1), out = V(m * .5, -1, -.35).applyQuaternion(this.flat(this.q[at.Hips])); out.addScaledVector(d, -out.dot(d)).normalize(); const up = d.clone().multiplyScalar(c).addScaledVector(out, Math.sqrt(1 - c * c)), fore = d.multiplyScalar(l).addScaledVector(up, -a).normalize()
+      const A = at[s + 'Arm'], F = at[s + 'ForeArm'], H = at[s + 'Hand'], from = this.pos[A], a = this.rest[A].distanceTo(this.rest[F]), b = this.rest[F].distanceTo(this.rest[H]), d = V(m * apart, this.height * .70, .30).applyQuaternion(this.flat(this.q[at.Hips])).sub(from)
+      const [up, fore] = elbow(d, a, b, V(m * .5, -1, -.35).applyQuaternion(this.flat(this.q[at.Hips])), .99)
       this.q[A].slerp(Q().setFromUnitVectors(this.dir[A], up), k); tmp1.setFromUnitVectors(this.dir[F], fore); this.q[F].slerp(tmp1, k); this.q[H].slerp(tmp1, k)
     }
   }
@@ -188,8 +188,12 @@ export class Rig {
   }
 }
 const E0 = new THREE.Euler(), pose = {a: Q(), b: Q(), c: Q()}, tmp1 = Q(), v = V(), v2 = V(), v3 = V(), X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1)
-const UPPER = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand'].map(b => at[b])
-const LEGS = new Set(['Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToe', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToe'].map(b => at[b]))
+/** The ways an upper arm of a metres and a forearm of b point when the wrist reaches from the shoulder over `d`. The elbow points along `out`, and the arm is stretched to `most` of its length at most. */
+export function elbow(d, a, b, out, most) {
+  const l = clamp(d.length(), .12, (a + b) * most), c = clamp((a * a + l * l - b * b) / (2 * a * l), -1, 1); d.normalize(); out.addScaledVector(d, -out.dot(d)).normalize()
+  const up = d.clone().multiplyScalar(c).addScaledVector(out, Math.sqrt(1 - c * c)); return [up, d.multiplyScalar(l).addScaledVector(up, -a).normalize()]
+}
+const UPPER = ORDER.slice(1, 14), LEGS = new Set([ORDER[0], ...ORDER.slice(14)]) // from the spine to the hands, and the hips with all below
 const BEND = Object.entries({Hips: .20, Spine: .48, Spine1: .78, Spine2: 1.02, Neck: .96, Head: .62, Shoulder: .94, Arm: .56, ForeArm: .56, Hand: .56, UpLeg: -.52, Leg: .42}).flatMap(([b, a]) => (at[b] === undefined ? ['Left' + b, 'Right' + b] : [b]).map(n => [at[n], a]))
 export {at, meta}
 /** Whether somebody's words are on the screen right now. */

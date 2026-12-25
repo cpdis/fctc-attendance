@@ -74,11 +74,12 @@ export function region(ri, rj, text) {
 }
 const store = new Array(COLS * ROWS)
 export const put = t => { store[t.n] = t }, take = n => { store[n] = undefined }, tile = n => store[n]
+/** The tile that is u and v metres from the corner of the map, if it is here. */
+const over = (u, v) => { const i = Math.floor(u / T), j = Math.floor(v / T); return i >= 0 && j >= 0 && i < COLS && j < ROWS ? store[j * COLS + i] : undefined }
 const N = T + 1; let ct, ck, ca, cb // the last place looked up: its tile, its cell and how far between cells it lies
 function find(x, z) {
-  const u = x - X0 - .5, v = z - Z0 - .5; let i = Math.floor(u / T), j = Math.floor(v / T), t = i >= 0 && j >= 0 && i < COLS && j < ROWS ? store[j * COLS + i] : undefined
-  if (!t) { i = Math.floor((x - X0) / T); j = Math.floor((z - Z0) / T); t = i >= 0 && j >= 0 && i < COLS && j < ROWS ? store[j * COLS + i] : undefined; if (!t) return false } // half a metre short of a tile that is not here
-  const p = clamp(u - i * T, 0, T - .001), q = clamp(v - j * T, 0, T - .001), a = p | 0, b = q | 0; ct = t; ck = b * N + a; ca = p - a; cb = q - b; return true
+  const u = x - X0 - .5, v = z - Z0 - .5, t = over(u, v) ?? over(x - X0, z - Z0); if (!t) return false // the second for half a metre short of a tile that is not here
+  const p = clamp(u - t.i * T, 0, T - .001), q = clamp(v - t.j * T, 0, T - .001), a = p | 0, b = q | 0; ct = t; ck = b * N + a; ca = p - a; cb = q - b; return true
 }
 const mix = a => { const k = ck, p = a[k], q = a[k + N]; return p + (a[k + 1] - p) * ca + (q + (a[k + N + 1] - q) * ca - p - (a[k + 1] - p) * ca) * cb }
 export const height = (x, z) => find(x, z) ? mix(ct.land) : lay(x, z)
@@ -90,7 +91,7 @@ export const lawn = (x, z) => find(x, z) ? mix(ct.lawn) / 255 : 0
 export const reeds = (x, z) => find(x, z) ? mix(ct.bed) / 8 - 16 : known(x, z) === 2 ? 8 : -16
 export const paving = (x, z) => find(x, z) ? mix(ct.pave) / 32 - 4 : 4
 /** What the paving is made of, and whether that is concrete or pavers. Otherwise it is asphalt. */
-export const cloth = (x, z) => { const i = Math.floor((x - X0) / T), j = Math.floor((z - Z0) / T), t = i >= 0 && j >= 0 && i < COLS && j < ROWS ? store[j * COLS + i] : undefined; return t ? t.cloth[Math.floor(z - t.z) * N + Math.floor(x - t.x)] : 0 }
+export const cloth = (x, z) => { const t = over(x - X0, z - Z0); return t ? t.cloth[Math.floor(z - t.z) * N + Math.floor(x - t.x)] : 0 }
 export const concrete = (x, z) => cloth(x, z) >= 96
 /** Whether this is a bed of bark mulch: paved on the map, soft underfoot. */
 export const mulch = (x, z) => paving(x, z) < 0 && cloth(x, z) >= 224
@@ -187,5 +188,5 @@ export function buildCover(t, list) {
     }
   }
 }
-const under = (x, z, c) => { const i = Math.floor((x - X0) / T), j = Math.floor((z - Z0) / T), t = i >= 0 && j >= 0 && i < COLS && j < ROWS ? store[j * COLS + i] : undefined; return t?.cover ? t.cover[(Math.floor((z - t.z) * 2) * COVER + Math.floor((x - t.x) * 2)) * 4 + c] / 255 : 0 }
+const under = (x, z, c) => { const t = over(x - X0, z - Z0); return t?.cover ? t.cover[(Math.floor((z - t.z) * 2) * COVER + Math.floor((x - t.x) * 2)) * 4 + c] / 255 : 0 }
 export const grass = (x, z) => under(x, z, 0), tall = (x, z) => under(x, z, 3)

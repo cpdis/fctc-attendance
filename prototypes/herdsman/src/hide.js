@@ -1,17 +1,11 @@
 // The bird hide at the water's edge and the boards that lead to it. The place comes from the map, the shape from photographs.
 import * as THREE from 'three'
-import {clamp, decks, height, lerp, random, sides, wet} from './world.js'
+import {clamp, decks, height, lerp, random, sides} from './world.js'
+import {HUT, lakeSide} from './nook.js'
 import {places} from './sets/places.js'
 import {Timber, timberMaterial, flatDepth} from './bridge.js'
 import {Solid, solidMaterial, pictureMaterial} from './solid.js'
 
-/** The walls of the hide, in metres from the end of the path: to the left and right, and toward the lake. */
-export const HUT = {left: -3.0, right: .8, back: -1.5, front: 1.15}
-export const lakeSide = () => {
-  const side = sides.find(s => s.kind === 'hide'), [x, z] = side.at(side.length); let best = -1e9, dir = 0
-  for (let a = 0; a < 6.283; a += .05) { let v = 0; for (let d = 4; d <= 12; d += 2) v -= wet(x + Math.sin(a) * d, z - Math.cos(a) * d); if (v > best) { best = v; dir = a } }
-  return {x, z, dir}
-}
 /** Boards from the bank to the hide, on short legs, with a kerb on both sides and two rails over the last few metres. */
 function boardwalk(T, d, line, inside, walls) {
   const P = [0]; for (let i = 1; i < d.points.length; i++) P.push(P[i - 1] + Math.hypot(d.points[i][0] - d.points[i - 1][0], d.points[i][1] - d.points[i - 1][1]))

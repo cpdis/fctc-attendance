@@ -6,6 +6,7 @@ import {unzlibSync} from 'fflate'
 import text from '../data/town.json'
 import {bytes, clamp, lap, lerp, random, smooth} from './world.js'
 import {OUT, U, material} from './light.js'
+import {flatDepth} from './bridge.js'
 import {Parked} from './parked.js'
 
 const BASE = 448, SMALL = 192, NEAR = 280, CLOSE = 90 // metres across a piece of walls and roofs, and of small things; how far you see those, and the smallest
@@ -77,7 +78,6 @@ class Caster {
   roof(a, b, c, d, s, t, along) { if (along) { this.poly(b, a, s, t); this.poly(d, c, t, s); this.poly(a, d, s); this.poly(c, b, t) } else { this.poly(a, d, t, s); this.poly(c, b, s, t); this.poly(b, a, s); this.poly(d, c, t) } }
   mesh(mat) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setIndex(this.i); g.computeBoundingSphere(); return new THREE.Mesh(g, mat) }
 }
-const flat = () => new THREE.RawShaderMaterial({glslVersion: THREE.GLSL3, side: THREE.DoubleSide, vertexShader: 'precision highp float;uniform mat4 modelMatrix,viewMatrix,projectionMatrix;in vec3 position;void main(){gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}', fragmentShader: 'precision highp float;out vec4 o;void main(){o=vec4(1.);}'})
 
 /** What stands in your way: outlines on the ground, each listed in every square of a grid that it touches. */
 export class Outlines {
@@ -338,7 +338,7 @@ function poles(sticks) {
 
 /** Everything people built within 450 m of the trail, all round the lake. */
 export async function town(stage) {
-  const {scene, shade, mirror, step} = stage, T = book(), base = new Map(), small = new Map(), casts = new Map(), out = new Outlines(), path = lap.path, dark = flat()
+  const {scene, shade, mirror, step} = stage, T = book(), base = new Map(), small = new Map(), casts = new Map(), out = new Outlines(), path = lap.path, dark = flatDepth()
   const at = (map, size, make) => (x, z) => { const i = Math.floor(x / size), j = Math.floor(z / size), k = i + j * 4096; return map.get(k) ?? map.set(k, make((i + .5) * size, (j + .5) * size)).get(k) }
   const pile = at(base, BASE, (x, z) => new Pile(x, z)), more = at(small, SMALL, (x, z) => new Pile(x, z)), caster = at(casts, SHADES, () => new Caster())
   const way = (x, z) => { let d = 1e9, w = 0; for (let i = 0; i < path.length; i += 9) { const e = (path[i][0] - x) ** 2 + (path[i][1] - z) ** 2; if (e < d) { d = e; w = i } } return [Math.sqrt(d), path[w]] }, cast = (x, z) => way(x, z)[0] < SHADE ? caster(x, z) : null

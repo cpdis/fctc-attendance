@@ -7,7 +7,7 @@ import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import * as P from '../src/place.js'
 
-const at = (...p) => join(dirname(fileURLToPath(import.meta.url)), '..', ...p), {T, X0, Z0, COLS, ROWS, wet, reeds, lawn, height, pathDistance, canopy} = P
+const at = (...p) => join(dirname(fileURLToPath(import.meta.url)), '..', ...p), {T, X0, Z0, COLS, ROWS, wet, reeds, lawn, height, pathDistance} = P
 P.setLap(readFileSync(at('data/lap.json'), 'utf8')); const trees = P.trees(), {trail, lap} = P
 for (const f of readdirSync(at('data/world'))) { const [, i, j] = f.match(/r_(\d+)_(\d+)/) ?? []; if (i) for (const t of P.region(+i, +j, readFileSync(at('data/world', f), 'utf8')).values()) P.put(t) }
 

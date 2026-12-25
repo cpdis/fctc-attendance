@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import {decks, height, lerp, noise, pathDistance, random, smooth, wet} from '../world.js'
 import {Timber, timberMaterial, flatDepth} from '../bridge.js'
 import {Solid, solidMaterial} from '../solid.js'
-import {Beds, blades, clump} from './tufts.js'
+import {Beds, blades, clump, shades} from '../plants.js'
 import {material, OUT} from '../light.js'
 
 // ---------------------------------------------------------------- walls, boards and the court, all in one mesh
@@ -133,7 +133,7 @@ export default async function dress({here, shade, tex, mirror, walls}) {
 
   // Grass on the mound grows long over winter and has mostly dried by October.
   const dry = [], green = []; for (let i = 0; i < 15000; i++) { const x = lerp(-1480, -1302, R()), z = lerp(362, 434, R()), h = height(x, z); if (h < 1.05 || pathDistance(x, z) < 1.98) continue; const n = noise((x + 1420) * .16, (z - 490) * .16) * .6 + noise((x + 1420) * .5 + 8, (z - 490) * .5) * .4; if (R() > smooth(.30, .72, n) * .40) continue; (R() < .74 ? dry : green).push([x, h - .03, z, R() * 6.283, .7 + R() * .8, R()]) }
-  const beds = [new Beds(clump(11, .46, .26, .0048, 71, 1.15), blades([[.11, .092, .045], [.34, .275, .125], [.52, .43, .24]], .0048, 15, 36), dry, here, 36, .8, 32), new Beds(clump(10, .30, .24, .0052, 72, .9), blades([[.03, .045, .014], [.17, .215, .055], [.34, .32, .13]], .0052, 13, 30), green, here, 30, .6, 32)]
+  const beds = [new Beds(clump(11, .46, .26, .0048, 71, 1.15), blades(shades([.11, .092, .045], [.34, .275, .125], [.52, .43, .24]), .0048, 15, 36), dry, here, 36, .8, 32), new Beds(clump(10, .30, .24, .0052, 72, .9), blades(shades([.03, .045, .014], [.17, .215, .055], [.34, .32, .13]), .0052, 13, 30), green, here, 30, .6, 32)]
 
   // ---------------------------------------------------------------- birds
   const feathers = solidMaterial(.12), flock = make => { const [body, l, r] = make(), g = new THREE.Group(), [b, L_, R_] = [body, l, r].map(q => { const m = new THREE.Mesh(q, feathers); g.add(m); return m }); here.add(g); g.rotation.order = 'YXZ'; return {g, b, l: L_, r: R_} }

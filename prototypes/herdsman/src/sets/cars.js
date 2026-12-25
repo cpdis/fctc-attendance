@@ -4,9 +4,9 @@
 import * as THREE from 'three'
 import bin from '../../data/cars.bin'
 import {OUT, material} from '../light.js'
+import {smooth} from '../world.js'
 import {Kit, land} from './kit.js'
 
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
 const BLACK = [.020, .020, .022], TRIM = [.034, .034, .037], RUBBER = [.022, .021, .021], ALLOY = [.36, .37, .39], CLOTH = [.075, .075, .080], PLATE = [.60, .60, .57]
 // What a surface is made of. FRONT and BACK are the skin, which looks itself up in the picture: its lamps are clear or red.
 const MATT = 0, FRONT = 1, BACK = 2, METAL = 3, GLOW = 4, MIRROR = 5, CABIN = 6, GLOSS = 7
@@ -165,12 +165,14 @@ const windows = () => panes ??= material({
 /** Gives the cars their picture. Called once. */
 export function dressCars(tex) { for (const m of [paintwork(), windows()]) m.uniforms.tSkin.value = tex.cars }
 
+/** For what darkens the ground that it lies on. */
+export const DARK = {transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8}
 let dark = null
 /** The dark patch under every car: little of the sky reaches the ground there. */
 function contact(feet) {
   const p = [], q = [], b = [], ix = []; for (const f of feet) { const c = Math.cos(f.t), s = Math.sin(f.t), o = p.length / 3, L = (f.b - f.a) / 2, m = (f.a + f.b) / 2, A = L + .55, B = f.w + .5; for (let j = 0; j <= 4; j++) for (let i = 0; i <= 8; i++) { const u = (i / 4 - 1) * A, v = (j / 2 - 1) * B, x = f.x + (u + m) * c + v * s, z = f.z - (u + m) * s + v * c; p.push(f.loose ? (u + m) * 1 : x, (f.loose ? 0 : land(x, z) + f.up) + .022, f.loose ? v : z); q.push(u, v); b.push(L, f.w) } for (let j = 0; j < 4; j++) for (let i = 0; i < 8; i++) { const k = o + j * 9 + i; ix.push(k, k + 10, k + 1, k, k + 9, k + 10) } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.map(() => 0), 3)); g.setAttribute('spot', new THREE.Float32BufferAttribute(q, 2)); g.setAttribute('half_', new THREE.Float32BufferAttribute(b, 2)); g.setIndex(ix)
-  dark ??= material({transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8, vertex: 'in vec2 spot,half_;out vec2 vQ,vB;out vec3 vP;void main(){vQ=spot;vB=half_;vP=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}', fragment: 'in vec2 vQ,vB;in vec3 vP;void main(){if(reflecting>.5)discard;vec2 d=abs(vQ)-vB+vec2(.34,.30);float e=length(max(d,0.))+min(max(d.x,d.y),0.),k=1.-smoothstep(-.12,.62,e);k*=k*(3.-2.*k);outColor=vec4(vec3(1.-.74*k)*mix(vec3(1.),vec3(1.,1.02,1.06),k),1.);}'})
+  dark ??= material({...DARK, vertex: 'in vec2 spot,half_;out vec2 vQ,vB;out vec3 vP;void main(){vQ=spot;vB=half_;vP=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}', fragment: 'in vec2 vQ,vB;in vec3 vP;void main(){if(reflecting>.5)discard;vec2 d=abs(vQ)-vB+vec2(.34,.30);float e=length(max(d,0.))+min(max(d.x,d.y),0.),k=1.-smoothstep(-.12,.62,e);k*=k*(3.-2.*k);outColor=vec4(vec3(1.-.74*k)*mix(vec3(1.),vec3(1.,1.02,1.06),k),1.);}'})
   const m = new THREE.Mesh(g, dark); m.renderOrder = 3; m.userData.soft = true; return m
 }
 /** A car that moves: its own small group, with the patch below it. */

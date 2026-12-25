@@ -7,7 +7,7 @@ import {Timber, flatDepth, timberMaterial} from '../bridge.js'
 import {Solid, solidMaterial} from '../solid.js'
 import {Batch, geometry} from '../forest.js'
 import {meshes} from '../grow.js'
-import {Beds, blades, clump} from './tufts.js'
+import {Beds, blades, clump, shades} from '../plants.js'
 
 /** The boardwalk, as a detour from the trail. */
 let side = null
@@ -130,7 +130,7 @@ function rushes(P, here) {
     if (r < -.7 || taken.has(k) || onDeck(x, z, .55, .6)) continue; taken.add(k); if (noise(x * .3, z * .3) < (r < 3 ? .24 : .1)) continue
     const t = R(), up = smooth(3.4, 7.5, r); if (r < 4) front.push([x, Math.max(-.3, height(x, z)) - .05, z, R() * 6.283, (.62 + R() * .46) * (r < 0 ? .8 : 1), t]); else heart.push([x, lerp(0, 1.15, up) + noise(x * .21, z * .21) * .5 * up, z, R() * 6.283, .75 + R() * .4, t])
   }
-  const look = wide => blades([[.03, .03, .014], [.13, .155, .05], [.30, .235, .10]], wide, 23, 34); return [new Beds(clump(24, 2.05, .42, .0075, 9, .12), look(.0075), front, here, 34, 2.8), new Beds(clump(13, 1.25, .62, .010, 10, .22), look(.010), heart, here, 34, 1.8)]
+  const look = wide => blades(shades([.03, .03, .014], [.13, .155, .05], [.30, .235, .10]), wide, 23, 34); return [new Beds(clump(24, 2.05, .42, .0075, 9, .12), look(.0075), front, here, 34, 2.8), new Beds(clump(13, 1.25, .62, .010, 10, .22), look(.010), heart, here, 34, 1.8)]
 }
 
 // ---------------------------------------------------------------- things to spot

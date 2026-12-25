@@ -1,12 +1,12 @@
 // Everything small that grows or lies on the ground: grass, reeds, low shrubs, leafy cover, litter and fallen limbs. Here is what they look like and
-// how they are drawn. Where they stand is worked out tile by tile in the worker: see src/sow.js.
+// how they are drawn. Where they stand is worked out tile by tile in the worker: see src/sow.js. Places built by hand set out tufts of their own with `Beds`.
 import * as THREE from 'three'
 import {SIZE, T as TILE, X0, Z0, clamp, floor, lerp, random, smooth} from './place.js'
 import {CORNER, FINISH, HAND_OVER, NEAR, OUT, PIXEL, U, material} from './light.js'
+import {geometry} from './forest.js'
 import {Mesh, tube} from './grow.js'
 import {STRIP, Swarm, cardMaterial, cardShape, eye, here, many} from './turf.js'
 
-const geometry = m => { const g = new THREE.BufferGeometry(), a = (k, v, n) => g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); a('position', m.p, 3); a('normal', m.n, 3); a('uv', m.uv, 2); a('tone', m.a, 1); a('far', m.q, 3); if (m.r) a('rad', m.r, 1); g.setIndex(m.i); return g }
 /** The near land ends here, and with it all that grows on it: what stands tall sinks into the beds and the scrub of the far land before that. */
 const END = NEAR[1], SINK = [158, NEAR[1]]
 // Each blade comes and goes with distance at its own moment, by growing.
@@ -23,6 +23,8 @@ void main(){float d=distance(iA.xz,cameraPosition.xz),fat=max(1.,d*pix*.8/${wide
  vec3 p=(mid+(position-mid)*min(fat,${most.toFixed(1)}))*iB.x;p.y*=(.75+.5*fract(iB.y*7.3))*smoothstep(rank,rank+.16,keep*1.16);stand(p);vD=iB.z;
  vec3 n=normalize(vN),v=normalize(cameraPosition-vP),hv=normalize(v+sun);float t=min(tone,1.),ao=.35+.65*t,sv=skyShare(vP,n,ao,.85*t),s=sunlight1(vP)${dense?'*standing(v,t)':''};
  vL=lightOn(n,v,sv,ao,s,.85*t)+lamps(vP,n,.6)*ao;vG=sunCol*s*max(dot(n,sun),0.)*pow(max(dot(n,hv),0.),17.)*.04;vH=hazeAt(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`
+/** What a list of corners is, when each belongs to something with a middle and a turn to go. */
+function ranked(m, rank) { const g = geometry(m); g.setAttribute('mid', g.attributes.far); g.deleteAttribute('far'); g.setAttribute('rank', new THREE.Float32BufferAttribute(rank, 1)); return g }
 /** A tuft. Blades come in the order they stay, so a tuft far away can be cut short. `heads` adds that many bulrush heads on stalks. */
 export function clump(blades, tall, spread, wide, seed, lean, {steps = 3, droop = .12, heads = 0} = {}) {
   const R = random(seed), m = new Mesh(), rank = []
@@ -35,7 +37,7 @@ export function clump(blades, tall, spread, wide, seed, lean, {steps = 3, droop 
     }
     for (let k = 0; k < steps; k++) m.quad(rows[k][0], rows[k][1], rows[k + 1][1], rows[k + 1][0])
   }
-  const g = geometry(m); g.setAttribute('mid', g.attributes.far); g.deleteAttribute('far'); g.setAttribute('rank', new THREE.Float32BufferAttribute(rank, 1)); g.userData = {blades, wide}; return g
+  const g = ranked(m, rank); g.userData = {blades, wide}; return g
 }
 /** How far off all but the first `part` of a tuft's blades have gone, on this screen. A shorter tuft can take over from there unseen. */
 const thinned = (part, a, b, wide, spread = .7) => () => { let d = a; const slack = (b - a) * spread * .5; while (d < b + slack && Math.min(1, LEAN_ON / Math.max(1, d * U.pix.value * .8 / wide)) * smooth(b, a, d - slack) * 1.17 > part) d += .5; return d }
@@ -88,7 +90,7 @@ function shrubShape({cut, solid}, part = 1, plain = false) {
     }
   }
   sprays.sort((a, b) => a[0] - b[0]).slice(0, Math.ceil(sprays.length * part)).forEach(([, put], i) => { for (let k = put(); k > 0; k--) rank.push(i / sprays.length) })
-  const g = geometry(m); g.setAttribute('mid', g.attributes.far); g.deleteAttribute('far'); g.setAttribute('rank', new THREE.Float32BufferAttribute(rank, 1)); return g
+  return ranked(m, rank)
 }
 /** Round leaves on short stalks, as pennywort and young nasturtium grow over damp litter. From `corners` 6 with a dent in the middle down to 4, as large, for a leaf of a few dots. */
 function leafy(corners = 6, fine = false) {
@@ -99,7 +101,7 @@ function leafy(corners = 6, fine = false) {
     if (fine) for (let k = 0; k < 6; k++) m.i.push(c, ring[k], ring[(k + 1) % 6]); else for (let k = 1; k < corners - 1; k++) m.i.push(ring[0], ring[k], ring[k + 1])
     for (let k = 0; k <= corners; k++) rank.push(i / N)
   }
-  const g = geometry(m); g.setAttribute('mid', g.attributes.far); g.deleteAttribute('far'); g.setAttribute('rank', new THREE.Float32BufferAttribute(rank, 1)); g.userData = {blades: N, wide: .026}; return g
+  const g = ranked(m, rank); g.userData = {blades: N, wide: .026}; return g
 }
 /** A dropped stick about as long as a forearm, a little crooked, with one short fork. */
 function stick() {
@@ -120,20 +122,20 @@ function deadLimb(seed) {
   grow([-1.1, .06, 0], 0, 1.9 + R() * 1.1, .042 + R() * .03, 0); return geometry(m)
 }
 
-/** Plants that stay where they are put, for places built by hand: points of [x, y, z, turn, size, own number, tone], in one mesh for each square of ground. */
+/** Tufts of one sort at `points`, [x, y, z, turn, size, a number from 0 to 1], in squares of ground that come and go by themselves. Call `update` when the eye has moved. */
 export class Beds {
-  constructor(geo, mat, points, scene, reach, tall, layer, BED = 16) {
-    this.reach = reach; this.list = []; this.cut = geo.userData.blades && mat.userData.b ? {...geo.userData, ...mat.userData, index: geo.index.count} : null; const sort = new Map()
-    for (const p of points) { const k = Math.floor(p[0] / BED) + ',' + Math.floor(p[2] / BED); sort.get(k)?.push(p) ?? sort.set(k, [p]) }
+  constructor(geo, mat, points, scene, reach, tall, BED = 16) {
+    this.reach = reach; this.list = []; this.cut = {...geo.userData, ...mat.userData, index: geo.index.count}; const sort = new Map()
+    for (const p of points) { const k = Math.floor(p[0] / BED) * 65536 + Math.floor(p[2] / BED); const l = sort.get(k); l ? l.push(p) : sort.set(k, [p]) }
     for (const ps of sort.values()) {
-      const g = new THREE.InstancedBufferGeometry(), a = new Float32Array(ps.length * 4), b = new Float32Array(ps.length * 4), box = new THREE.Box3(); for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); g.setIndex(geo.index)
-      ps.forEach((p, i) => { a.set(p.slice(0, 4), i * 4); b.set([p[4], p[5], p[6] ?? 0, 0], i * 4); box.expandByPoint(new THREE.Vector3(p[0], p[1], p[2])) }); g.setAttribute('iA', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(b, 4)); g.instanceCount = ps.length
-      box.expandByScalar(tall); g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); const mesh = new THREE.Mesh(g, mat); if (layer) mesh.layers.enable(layer); scene.add(mesh); this.list.push({mesh, box})
+      const g = new THREE.InstancedBufferGeometry(), a = new Float32Array(ps.length * 4), b = new Float32Array(ps.length * 2), box = new THREE.Box3(), v = new THREE.Vector3(); for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); g.setIndex(geo.index)
+      ps.forEach((p, i) => { a[i * 4] = p[0]; a[i * 4 + 1] = p[1]; a[i * 4 + 2] = p[2]; a[i * 4 + 3] = p[3]; b[i * 2] = p[4]; b[i * 2 + 1] = p[5]; box.expandByPoint(v.set(p[0], p[1], p[2])) }); g.setAttribute('iA', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(b, 2)); g.instanceCount = ps.length
+      box.expandByScalar(tall); g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); const mesh = new THREE.Mesh(g, mat); scene.add(mesh); this.list.push({mesh, box})
     }
   }
   update(x, z) {
-    for (const o of this.list) {
-      const {min, max} = o.box, dx = Math.max(min.x - x, 0, x - max.x), dz = Math.max(min.z - z, 0, z - max.z), d = Math.max(0, Math.hypot(dx, dz) - 1.2); o.mesh.visible = d < this.reach; const c = this.cut; if (!c || !o.mesh.visible) continue
+    const c = this.cut; for (const o of this.list) {
+      const {min, max} = o.box, dx = Math.max(min.x - x, 0, x - max.x), dz = Math.max(min.z - z, 0, z - max.z), d = Math.max(0, Math.hypot(dx, dz) - 1.2); o.mesh.visible = d < this.reach; if (!o.mesh.visible) continue
       // Blades whose turn has gone for every tuft in the bed are left off the end of the list. The picture is the same without them.
       const keep = Math.min(1, LEAN_ON / Math.max(1, d * U.pix.value * .76 / c.wide)) * smooth(c.b, c.a, d - .35 * (c.b - c.a)); o.mesh.geometry.setDrawRange(0, Math.ceil(clamp(keep * 1.17) * c.blades) * c.index / c.blades); if (keep <= 0) o.mesh.visible = false
     }

@@ -125,8 +125,8 @@ const runnerMaterial = (bones, look, tex) => material({uniforms: {bones: {value:
       col=shade(c,n,vP,ao,0.,.05);
     }
     ${OUT}outColor.a=a;}`.replace('MARK', () => { const [x, y, w, h] = SHEET.mark; return `vec2(${x}+m.x*${w},${y}+m.y*${h})` })})
-// Soft shade under the feet.
-const BLOT = {}, blot = () => material({transparent: true, depthWrite: false, vertex: 'out vec2 vUv;void main(){vUv=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragment: 'in vec2 vUv;void main(){float r=length(vUv)*2.;outColor=vec4(0.,0.,0.,.5*pow(max(0.,1.-r),1.5));}'})
+// Soft shade under the feet: red, green, blue and how much of it, at `vUv` from the middle.
+export const blot = shade => material({transparent: true, depthWrite: false, vertex: 'out vec2 vUv;void main(){vUv=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragment: `in vec2 vUv;void main(){outColor=vec4(${shade});}`}), BLOT = {}
 
 /**
  * A head torch, for the part of the lap that is run before the sun is up. It is a spark you see when they look your way, and a pool of
@@ -155,7 +155,7 @@ class Runner {
   constructor(look, tex, scene, phase, lane, gap) {
     this.body = look.body; this.head = look.head; this.face = new Face(phase * 97 + gap); this.phase = this.phase0 = phase; this.lane = lane; this.gap = gap; this.v = 0; this.yaw = null; this.look = this.out = this.clap = 0; this.time = phase * 7; this.legs = 0; this.at = this.duck = null; this.yield = 0; this.root = new THREE.Matrix4(); this.up = null
     this.rig = new Rig(look.body, look.style, look.head); this.pace = look.pace; this.mesh = figure(this.rig.mats, look, tex); scene.add(this.mesh)
-    this.blot = new THREE.Mesh(BLOT.geo ??= new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), BLOT.mat ??= blot()); this.blot.name = 'runner blot'; this.blot.renderOrder = 2; scene.add(this.blot)
+    this.blot = new THREE.Mesh(BLOT.geo ??= new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), BLOT.mat ??= blot('0.,0.,0.,.5*pow(max(0.,1.-length(vUv)*2.),1.5)')); this.blot.name = 'runner blot'; this.blot.renderOrder = 2; scene.add(this.blot)
   }
   pose(dt, s, eye) {
     const {x, z, h} = onWay(s), {way: line} = this, fast = smooth(4, 9, this.v), v = this.legs, on = s + this.v * .1 * fast; let to_ = line.side(on) + this.out, low = line.drop(s)

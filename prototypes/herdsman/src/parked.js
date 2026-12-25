@@ -2,7 +2,7 @@
 // all copies of a few: the ones by you are the full cars of src/sets/cars.js, farther off simpler ones, and from ninety metres or so a plain body with
 // glass and wheels. One gives way to the next speck by speck.
 import * as THREE from 'three'
-import {Cars, bodies, car, dressCars} from './sets/cars.js'
+import {Cars, DARK, bodies, car, dressCars} from './sets/cars.js'
 import {material} from './light.js'
 
 const PAINT = [[.56, .56, .55], [.56, .56, .55], [.27, .28, .29], [.07, .075, .08], [.14, .15, .16], [.33, .33, .32], [.05, .09, .17], [.22, .03, .025]]
@@ -32,7 +32,7 @@ function plain(Pile) {
   for (const u of [-1.4, 1.35]) for (const side of [-1, 1]) { const q = Array.from({length: 6}, (_, k) => [u + Math.cos(k * 1.0472) * .36, .34 + Math.sin(k * 1.0472) * .36, side * .91]); p.face(side < 0 ? q.reverse() : q, q.map(() => [0, 9]), {wall: [.010, .010, .011]}) }
   return p.geometry()
 }
-const patch = () => material({transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8,
+const patch = () => material({...DARK,
   vertex: 'in vec4 place;out vec2 vQ;out float vA;void main(){float c=cos(place.w),s=sin(place.w);vQ=position.xz;vec3 p=vec3(vQ.x*c-vQ.y*s,.03,vQ.x*s+vQ.y*c)+place.xyz;vA=smoothstep(94.,72.,distance(p,cameraPosition));gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
   fragment: 'in vec2 vQ;in float vA;void main(){if(reflecting>.5)discard;vec2 d=abs(vQ)-vec2(2.24,.9)+vec2(.34,.30);float e=length(max(d,0.))+min(max(d.x,d.y),0.),k=1.-smoothstep(-.12,.62,e);k*=k*(3.-2.*k)*vA;outColor=vec4(vec3(1.-.74*k)*mix(vec3(1.),vec3(1.,1.02,1.06),k),1.);}'}) // the dark under a car
 

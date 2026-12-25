@@ -2,9 +2,8 @@
 import * as THREE from 'three'
 import * as W from '../world.js'
 import {flatDepth} from '../bridge.js'
-import {material} from '../light.js'
-import {Face, Rig, at as bone, voice} from '../people.js'
-import {LOOKS, MATE, figure, recast, wear} from '../runners.js'
+import {Face, Rig, at as bone, elbow, voice} from '../people.js'
+import {LOOKS, MATE, blot, figure, recast, wear} from '../runners.js'
 import {Solid, solidMaterial} from '../solid.js'
 
 const {clamp, lerp, noise, smooth} = W, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), Y = V(0, 1, 0)
@@ -12,7 +11,7 @@ const CRATE = .28, SIZE = .335
 export const SECONDS = 9.5 // how long k should take from 0 to 1
 
 // Deeper shade than the runners have, since everyone here stands still and you look at the ground between them.
-const PLANE = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), SHADE = material({transparent: true, depthWrite: false, vertex: 'out vec2 vUv;void main(){vUv=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragment: 'in vec2 vUv;void main(){float r=dot(vUv,vUv)*4.;outColor=vec4(.012,.010,.012,.78*pow(max(0.,1.-r),1.7));}'})
+const PLANE = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), SHADE = blot('.012,.010,.012,.78*pow(max(0.,1.-dot(vUv,vUv)*4.),1.7)')
 const under = (here, w, d) => { const m = new THREE.Mesh(PLANE, SHADE); m.renderOrder = 2; m.scale.set(w, 1, d); here.add(m); return m }
 
 /** A figure that stands about, with arms that can go where they are told. Its own frame has +z ahead and +x to its left. */
@@ -25,8 +24,7 @@ class Person {
   show(on) { this.mesh.visible = on; if (this.blot) this.blot.visible = on }
   /** Bends one arm so the wrist reaches a point in the figure's own frame. `pole` is the way the elbow points, `w` how much of it to do, `roll` turns the hand about the forearm. */
   reach(side, to, pole, w = 1, roll = 0) {
-    const r = this.rig, A = bone[side + 'Arm'], F = bone[side + 'ForeArm'], H = bone[side + 'Hand']; r.place(); const s = r.pos[A], a = r.rest[A].distanceTo(r.rest[F]), b = r.rest[F].distanceTo(r.rest[H]), d = to.clone().sub(s), l = clamp(d.length(), .12, (a + b) * .995); d.normalize()
-    const c = clamp((a * a + l * l - b * b) / (2 * a * l), -1, 1), out = pole.clone().addScaledVector(d, -pole.dot(d)).normalize(), up = d.clone().multiplyScalar(c).addScaledVector(out, Math.sqrt(1 - c * c)), fore = d.multiplyScalar(l).addScaledVector(up, -a).normalize()
+    const r = this.rig, A = bone[side + 'Arm'], F = bone[side + 'ForeArm'], H = bone[side + 'Hand']; r.place(); const s = r.pos[A], a = r.rest[A].distanceTo(r.rest[F]), b = r.rest[F].distanceTo(r.rest[H]), [up, fore] = elbow(to.clone().sub(s), a, b, pole.clone(), .995)
     const turn = (i, v, spin = 0) => { const q = Q().setFromUnitVectors(r.dir[i], v); if (spin) q.premultiply(Q().setFromAxisAngle(v, spin)); r.q[i].slerp(q, w) }
     turn(A, up, roll * .3); turn(F, fore, roll * .75); turn(H, r.dir[F].clone().applyQuaternion(r.q[F]).lerp(r.dir[H].clone().applyQuaternion(r.q[F]), .3).normalize(), roll)
   }

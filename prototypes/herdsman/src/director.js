@@ -1,6 +1,8 @@
 // How fast the lap goes by. Run for real it takes fifty minutes; here it takes eight to ten. So the ground goes by quickly where it is quiet, and
 // at something like a real run wherever there is a name to read, a bird to spot or somebody talking. Nobody is ever shown that speed: the clock
 // and the kilometres always read like the real run. Everything here is plain numbers, worked out once when a lap starts. tools/pace.mjs checks it.
+import {clamp, lerp} from './place.js'
+
 /** `brief` is how long lines stay up, against the usual: whoever is in a hurry reads a little faster too. Told in full, and each line at its place, the story alone takes over four minutes. */
 export const PACES = [{name: 'Easy', minutes: 10, brief: 1}, {name: 'Steady', minutes: 9.2, brief: .9}, {name: 'Quick', minutes: 8.5, brief: .8}]
 /** Seconds that a line stays up. */
@@ -12,9 +14,8 @@ const words = t => reading(typeof t === 'string' ? t : t.text)
 export const opening = ({say = [], ask}) => ask ? reading(ask) + ASK : words(say[0])
 export const talk = ({say = [], ask, replies = []}) => ask ? reading(ask) + ASK + Math.max(0, ...replies.map(r => r.say.reduce((s, t) => s + reading(t), 0))) : say.reduce((s, t) => s + words(t), 0)
 
-const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t
 /** The speeds in metres a second for one level between 0 (dawdling) and 1 (in a hurry): where it is quiet, past a sight, near your own sign or your friend's and while somebody talks, past everyone else's sign, and how fast the view may turn in a bend. */
-const speeds = k => ({quiet: mix(16, 25, k), sight: mix(7.5, 17, k), near: mix(4.6, 10.5, k), pass: mix(5.4, 18, k), turn: mix(.44, .85, k)}), SLOWEST = 4.4
+const speeds = k => ({quiet: lerp(16, 25, k), sight: lerp(7.5, 17, k), near: lerp(4.6, 10.5, k), pass: lerp(5.4, 18, k), turn: lerp(.44, .85, k)}), SLOWEST = 4.4
 const EASE = 3.7, ROUND = 8, GAP = .4 // metres a second gained or lost each second on a ramp, metres over which its corners are rounded, seconds between two beats
 
 /**
@@ -59,7 +60,7 @@ export function plan(lap, {minutes, brief}) {
 }
 /** How fast to go here and now. `owed` is how many seconds of talk are still to come, and `next` where the next beat has its place: if somebody took their time over an answer, the ground waits a little. */
 export function speed(plan, s, owed = 0, next = 1e9) {
-  const at = clamp(s, 0, plan.speed.length - 1.001), i = at | 0, v = mix(plan.speed[i], plan.speed[i + 1], at - i); if (owed <= .3) return v
+  const at = clamp(s, 0, plan.speed.length - 1.001), i = at | 0, v = lerp(plan.speed[i], plan.speed[i + 1], at - i); if (owed <= .3) return v
   return Math.min(v, Math.max(plan.near * .72, (next - s) / owed))
 }
 /** One step towards a wanted speed. Gaining and losing are eased, so that nothing about them feels like a jerk. `state` is {v, a}. */
