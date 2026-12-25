@@ -5,7 +5,7 @@ import {T, X0, Z0, COLS as WIDTH, ROWS as DEPTH, clamp, floor, lerp, offDeck, sm
 
 const STEP = .5, SIDE = .05, WIDE = 1.15, COLS = Math.round(WIDE * 2 / SIDE) + 1
 const HEAD = .15, BODY = .27, SHOULDER = .34, ROOM = .07, DEEPEST = .34 // half widths, the gap left over, and the lowest anybody goes
-const CHUNK = 16, PIECE = 128, AHEAD = 48, MOST = 220, KEEP = 3 // rows taken at a time, rows settled at once, rows looked at beyond them, metres of way kept ready ahead, and rows before and after something in which they are clear of it already
+const CHUNK = 8, WOOD = 32, PIECE = 128, AHEAD = 48, MOST = 220, KEEP = 3 // rows taken at a time, rows whose branches are fetched at a time, rows settled at once, rows looked at beyond them, metres of way kept ready ahead, and rows before and after something in which they are clear of it already
 const across = j => j * SIDE - WIDE, REACH = 5, CELL = 4, CW = WIDTH * T / CELL, CH = DEPTH * T / CELL
 const now = () => performance.now()
 
@@ -28,14 +28,14 @@ export class Branches {
   /** Takes in what people put up: posts, rails, walls, parked cars. The edges of their triangles are kept, as points along the trail. What moves has a
    *  place of its own and is left out, and so is anything instanced, which is what grows. */
   learn(built) {
-    const still = new THREE.Matrix4(), done = new Set(), key = p => Math.round(p[0] * 8) * 73856093 ^ Math.round(p[1] * 8) * 19349663 ^ Math.round(p[2] * 8) * 83492791, {near, posts} = this; let took = 0
+    const still = new THREE.Matrix4(), done = new Set(), dots = new Set(), key = p => Math.round(p[0] * 8) * 73856093 ^ Math.round(p[1] * 8) * 19349663 ^ Math.round(p[2] * 8) * 83492791, {near, posts} = this; let took = 0
     built.updateMatrixWorld(true); built.traverse(o => {
       const P = o.geometry?.attributes.position, I = o.geometry?.index?.array; if (!o.isMesh || !P || !I || o.isInstancedMesh || o.geometry.isInstancedBufferGeometry || o.geometry.attributes.bone || o.userData.soft || !o.matrixWorld.equals(still)) return
       const A = P.array, w = P.itemSize, n = P.count, close = new Uint8Array(n); let some = false; for (let i = 0, k = 0; i < n; i++, k += w) { const a = (A[k] - X0) / CELL, b = (A[k + 2] - Z0) / CELL; if (a > 0 && b > 0 && a < CW && b < CH && near[(b | 0) * CW + (a | 0)]) close[i] = some = 1 } if (!some) return
       const at = i => [A[i * w], A[i * w + 1], A[i * w + 2]]
       for (let i = 0; i < I.length; i += 3) for (let k = 0; k < 3; k++) {
         const m = I[i + k], q = I[i + (k + 1) % 3]; if (!close[m] && !close[q]) continue; const a = at(m), b = at(q), e = key(a) + key(b); if (done.has(e)) continue; done.add(e)
-        const l = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / .15)); if (l > 400) continue; for (let t = 0; t < l; t++) { const f = t / l, i = this.spot(lerp(a[0], b[0], f), lerp(a[2], b[2], f)); if (i >= 0) { let r = posts.get(i); if (!r) posts.set(i, r = []); r.push(this.u, lerp(a[1], b[1], f), .02, .16); took++ } }
+        const l = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / .15)); if (l > 400) continue; for (let t = 0; t < l; t++) { const f = t / l, i = this.spot(lerp(a[0], b[0], f), lerp(a[2], b[2], f)); if (i >= 0) { let r = posts.get(i); if (!r) posts.set(i, r = []); const y = lerp(a[1], b[1], f), e = (i * 128 + Math.round((this.u + 2) * 30)) * 4096 + Math.round((y % 100 + 5) * 30); if (dots.has(e)) continue; dots.add(e); r.push(this.u, y, .03, .16); took++ } }
       }
     }); return took
   }
@@ -50,7 +50,7 @@ export class Branches {
   /** Whether the ground is here, so that heights can be trusted. */
   known(i) { const o = i * 4; return !!tile(tileOf(this.grid[o], this.grid[o + 1])) }
   /** Goes on with the work for at most `most` milliseconds, from a little behind `s` to well ahead of it. */
-  work(s, most = 1.2, ahead = MOST) {
+  work(s, most = .4, ahead = MOST) {
     if (!this.lines.length) return false; const end = now() + most; let any = false
     do {
       if (!this.job) { // the first row ahead that is not done yet
@@ -63,16 +63,19 @@ export class Branches {
   }
   /** Has everything round `s` worked out at once: for behind a black screen. */
   finish(s, ahead = 130) { this.job = null; const t = now(); while (this.work(s, 20, ahead) && now() - t < 900); }
+  /** Sorts the branches of the next stretch into its rows. This and working out what they mean are never done in one go. */
+  gather(J) {
+    const {grid} = this, first = J.from + J.row, rows = J.wood = this.rows ??= Array.from({length: WOOD}, () => []), mid = this.wrap(first + WOOD / 2) * 4, s0 = this.wrap(first) * STEP; for (const r of rows) r.length = 0; J.till = J.row + WOOD
+    for (const l of this.limbs?.(s0 - .5, s0 + WOOD * STEP + .5) ?? []) for (let i = 1; i < l.length; i++) {
+      const a = l[i - 1], b = l[i]; if (Math.hypot((a[0] + b[0]) / 2 - grid[mid], (a[2] + b[2]) / 2 - grid[mid + 1]) > 13 || Math.min(a[1], b[1]) > floor(a[0], a[2]) + 2.4) continue; const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / .07)); if (n > 300) continue
+      for (let k = 0; k < n; k++) { const f = k / n, x = lerp(a[0], b[0], f), z = lerp(a[2], b[2], f), i = this.spot(x, z); if (i < 0) continue; const q = this.wrap(i - first), y = lerp(a[1], b[1], f) - floor(x, z), r = lerp(a[3], b[3], f); if (q < WOOD && y - r < 2.05 && y > -.1) rows[q].push(this.u, y - r, r) }
+    }
+  }
   /** The next few rows: what is in the way there, and how each line gets that far. */
   chunk(J) {
-    const {grid, talls} = this, first = J.from + J.row, rows = this.rows ??= Array.from({length: CHUNK}, () => []); for (const r of rows) r.length = 0
-    const put = (i, u, y, r, low) => { const k = this.wrap(i - first); if (k >= CHUNK) return; if (y - r < 2.05 && y > low) rows[k].push(u, y - r, r) }
-    const s0 = this.wrap(first) * STEP; for (const l of this.limbs?.(s0 - .5, s0 + CHUNK * STEP + .5) ?? []) for (let i = 1; i < l.length; i++) {
-      const a = l[i - 1], b = l[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / .07)); if (n > 300) continue; const mx = (a[0] + b[0]) / 2, mz = (a[2] + b[2]) / 2, o = this.wrap(first + CHUNK / 2) * 4; if (Math.hypot(mx - grid[o], mz - grid[o + 1]) > 7 + n * .04) continue
-      for (let k = 0; k < n; k++) { const f = k / n, x = lerp(a[0], b[0], f), z = lerp(a[2], b[2], f), i = this.spot(x, z); if (i >= 0) put(i, this.u, lerp(a[1], b[1], f) - floor(x, z), lerp(a[3], b[3], f), -.1) }
-    }
+    if (J.row >= (J.till ?? 0)) { this.gather(J); return } const {grid, talls} = this
     for (let k = 0; k < CHUNK; k++, J.row++) {
-      const i = this.wrap(J.from + J.row), o = i * 4, x = grid[o], z = grid[o + 1], c = grid[o + 2], s = grid[o + 3], here = rows[k], fixed = this.posts.get(i); if (fixed) { const y = floor(x, z); for (let q = 0; q < fixed.length; q += 4) { const h = fixed[q + 1] - y; if (h > fixed[q + 3] && h < 2.05) here.push(fixed[q], h, fixed[q + 2]) } }
+      const i = this.wrap(J.from + J.row), o = i * 4, x = grid[o], z = grid[o + 1], c = grid[o + 2], s = grid[o + 3], here = J.wood[J.row - J.till + WOOD], fixed = this.posts.get(i); if (fixed) { const y = floor(x, z); for (let q = 0; q < fixed.length; q += 4) { const h = fixed[q + 1] - y; if (h > fixed[q + 3] && h < 2.05) here.push(fixed[q], h, fixed[q + 2]) } }
       const bad = J.bad[J.row] ??= new Float32Array(COLS); for (let j = 0; j < COLS; j++) { const u = across(j), X = x + c * u, Z = z + s * u, off = offDeck(X, Z, .42); let b = off ? 300 + off * 200 : 0; if (j % 3 === 1) { const w = wet(X, Z); this.damp = w < .25 && !off && floor(X, Z) < .35 ? 200 + (.25 - w) * 90 : 0; for (const f of this.solids) if (f(X, Z, .24)) this.damp += 350 } bad[j] = b + (this.damp ?? 0) }
       for (let t = 0; t < talls.length; t++) { const row = J.need[t][J.row] ??= new Float32Array(COLS), tall = talls[t]; for (let j = 0; j < COLS; j++) row[j] = here.length ? this.drop(here, across(j), tall) : 0 }
     }
