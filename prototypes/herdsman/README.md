@@ -69,6 +69,7 @@ buttons; without all seven files everything is set in National Park.
 | `src/page.js`, `dom.js` | The page for each runner, the logbook, and small helpers for the page |
 | `tools/play.mjs` | Plays the whole lap in fast time and checks it |
 | `tools/feel.mjs` | Measures how the running feels (steps, bends, stops, a restless thumb all the way round), and makes strips of pictures of it |
+| `tools/rats.mjs` | Runs a thousand laps as the laziest and nastiest players would, and says what each way of playing gets you and how dull it is. What must always be so is in `tests/INVARIANTS.md` |
 
 Units are metres. The origin is the timber bridge (-31.914825, 115.811812), +x is east, +z is south and y = 0 is
 the lake surface. The sun is placed from the date and time.
