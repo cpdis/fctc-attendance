@@ -56,8 +56,10 @@ The judge (`tools/bots.mjs`) finds walls, water and height in its own way and sh
 | Always a way on, by the buttons alone | rats: from wherever each player left it, to the end card | Tested |
 | Skip always takes you on | rats, `skips`: pressed the moment it can be, all the way round | Tested. Was false: Skip puts you down up to 60 m before a place, and the next press took you to the same one, 1 m on |
 | Two presses are no more than one | rats: mashes | Tested. Was false: the way back after a skip, pressed twice, broke the page (`slip-twice`) |
-| Something every 40 s | rats: the longest stretch of a lap without a line, a sign, a circle or a side path | Tested at each pace: see the last run of rats |
-| Blind tapping finds no animal that nobody pointed out | rats | Proven for what is out of sight (`view.plain`). In plain sight it counts, if the finger is on it |
+| Something every 40 s on the lap | rats: the longest stretch of a lap without a line, a sign, a circle or a side path | Tested at each pace: see the last run of rats |
+| Something every 40 s, more often than not, wherever you explore | `tools/alone.mjs`: two minutes from each of eight places, on the path and straight off it | Tested. Was false: two minutes with nothing was usual off the path. At worst it is still about a minute, deep in the reeds |
+| Blind tapping finds no animal that nobody pointed out | rats | Proven for what is out of sight (`view.open`). In plain sight it counts, if the finger is on it |
+| Only an animal that shows is pointed out, and the circle goes within a second when it is hidden for good | `tests/spotter.test.mjs`, 500 mornings; whether it shows is asked of the picture itself (`src/shows.js`) | Tested. Was false: of ten circles looked at, three were round a post, a hedge and reeds |
 
 ## What nobody checks
 Hand-placed trees at the timber bridge, street lights, bus stops, post boxes and ponies have no shape to bump into, as far as the code shows, so the judge does not know them either. Reeds higher than your eyes are not kept out of. How anything looks.
