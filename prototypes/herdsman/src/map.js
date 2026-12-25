@@ -4,6 +4,7 @@
 import raw from '../data/map.json'
 import {clamp, lerp, noise, random} from './world.js'
 import {clock, km, stops} from './lap.js'
+import {figures} from './dom.js'
 
 const map = JSON.parse(raw), whole = b => new Int16Array(Uint8Array.from(atob(b), c => c.charCodeAt(0)).buffer), pairs = b => { const a = whole(b), o = []; for (let i = 0; i + 1 < a.length; i += 2) o.push([a[i], a[i + 1]]); return o }
 const LAP = pairs(map.lap), water = map.water.map(pairs), reeds = map.reeds.map(pairs), roofs = whole(map.roofs), trees = whole(map.trees), roads = map.roads.map(b => { const a = whole(b), o = []; for (let i = 1; i + 1 < a.length; i += 2) o.push([a[i], a[i + 1]]); return {k: a[0], line: o} })
@@ -86,15 +87,15 @@ const ease = t => t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2, undo = v => v <
 export class Card {
   constructor(root, calm) { this.root = root; this.calm = calm; this.chart = new Chart(root.querySelector('.chart')); this.parts = []; const $ = c => root.querySelector(c); this.name = $('h2'); this.line = $('.line'); this.km = $('.far'); this.time = $('.when'); this.ahead = $('.ahead'); this.bar = $('.bar i'); this.doing = $('.bar span'); this.dot = el('dot'); root.addEventListener('click', () => this.hurry()) }
   /** Lays the map out for this screen: a heading above it and the distance below, or both to its left when the screen is wide. */
-  lay() { const wide = innerWidth > innerHeight * 1.05, tight = innerHeight < 700; this.root.classList.toggle('wide', wide); const pad = this.root.querySelector('.head').offsetHeight, foot = this.root.querySelector('.foot').offsetHeight; this.chart.fit(wide ? [Math.min(innerWidth * .46, 460), 30, 34, tight ? 26 : 44] : [30, pad + (tight ? 4 : 14), 30, foot + (tight ? 20 : 22)]) }
+  lay() { const wide = innerWidth > innerHeight * 1.05, tight = innerHeight < 700; this.root.classList.toggle('wide', wide); const pad = this.root.querySelector('.head').offsetHeight, foot = this.root.querySelector('.foot').offsetHeight; this.chart.fit(wide ? [Math.min(innerWidth * .46, 460), 30, 34, tight ? 26 : 44] : [30, pad + 14, 30, foot + (tight ? 32 : 24)]) }
   async open({name, line, ahead = '', from, to, run, skipped}) {
-    this.name.textContent = name; this.ahead.textContent = ahead; this.told(0, ''); this.root.classList.remove('late'); this.line.textContent = line; this.from = from; this.to = to; this.root.hidden = false; this.root.classList.remove('off'); this.lay(); this.chart.mark(run, skipped); this.chart.top.textContent = ''
+    this.name.textContent = name; this.ahead.textContent = ahead; this.told(0, ''); this.root.classList.remove('late'); this.line.textContent = line; this.from = from; this.to = to; this.root.hidden = false; this.root.classList.remove('off'); this.count(0); this.lay(); this.chart.mark(run, skipped); this.chart.top.textContent = ''
     for (const s of stops) { const p = el('post'); p.textContent = s.i + 1; if (s.name === name) p.classList.add('on'); this.chart.pin(s.lap + s.start + (s.end - s.start) * .5, p, OUT) }
-    this.chart.pin(from, this.dot); this.count(0); await new Promise(r => setTimeout(r, this.calm ? 30 : 300))
+    this.chart.pin(from, this.dot); await new Promise(r => setTimeout(r, this.calm ? 30 : 300))
   }
   /** How much of the next stretch has been built. What is being built only shows if the pen gets there first. */
   told(f, text) { this.bar.style.transform = `scaleX(${clamp(f)})`; this.doing.textContent = text }
-  count(t) { const m = lerp(this.from, this.to, t); this.km.textContent = km(m); this.time.textContent = clock(m) }
+  count(t) { const m = lerp(this.from, this.to, t); figures(this.km, km(m)); figures(this.time, clock(m)) }
   /** Draws the way to the next stretch. Resolves when the pen gets there. */
   draw(ms) {
     const {from, to, chart} = this, far = Math.abs(to - from), back = to < from, n = Math.round(clamp(far * chart.k / 7, 4, 90)), at = i => chart.at(...onLap(lerp(from, to, i / n))); this.parts = []

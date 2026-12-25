@@ -19,6 +19,11 @@ The narrator is a swappable script. `private/story.js` holds the one told by a r
 `private/story.json` holds club moments, PBs and races; both stay out of git. Without them, or with
 `node build.mjs --pop`, the page builds with Pop, a made-up neighbour on the radio, from `src/story.js`.
 
+Two more things are private, and the page builds without either. `private/signs.webp` is the artwork on the boards at the warehouse, which
+carries real business names; `private/signs/art.mjs` draws it, `src/sets/atlas-signs.js` says where each board sits in it, and without it the
+boards are blank. `private/fonts/` holds Parkly Soft and Flyrail, bought from SimpleBits, for the jarrah signs, the title, the clock and the
+buttons; without all seven files everything is set in National Park.
+
 ## Where things are
 
 | File | What it does |

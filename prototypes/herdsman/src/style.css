@@ -1,3 +1,7 @@
+:root{--sign:"National Park",system-ui,sans-serif;--sign-w:var(--sign);--rail:var(--sign);--rail-c:var(--sign);--rail-w:var(--sign);--caps:none;--track:0em}
+/* Three voices. --sign is for what a park board would say: the title, the names of the stretches and the numbers on the map. --rail is for
+   what a timetable would say: the clock, the distance, buttons, names and headings. Sentences are always National Park, and what a hand wrote
+   is Reenie Beanie. The first two are private fonts that build.mjs puts in when it has them. They have capitals only. */
 :root{--night:#11140f;--paper:#f1e8d4;--ink:#2b2620;--pink:#d75b77;--teal:#a0dcdc;--glass:rgba(16,19,14,.74);--edge:rgba(241,232,212,.20);--safe-b:max(14px,env(safe-area-inset-bottom));--safe-t:max(12px,env(safe-area-inset-top));--side:max(16px,env(safe-area-inset-left))}
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
@@ -6,6 +10,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webki
 canvas{outline:0}
 button:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 h1,h2{font-weight:700;line-height:1.05;text-wrap:balance}
+h1,#card h2,#end h2,#places h3 b,.post{font-family:var(--sign);text-transform:var(--caps)}
+h2,.main,.plain,.close,.chips button,#names button,#prompts button,#pace b,#skip b,#pop b,#tag,#ring span,#zoom,#where,#places h3 small,#card .far,#card .when{font-family:var(--rail-c);text-transform:var(--caps);letter-spacing:var(--track)}
+h2,#where b,#card .far{font-family:var(--rail);letter-spacing:0}#run{font-family:var(--rail-w)}
+#where i,#card .far i,#card .when i{font-style:normal;display:inline-block;width:.94ch;text-align:center}#where small,#card .foot small{font-size:.66em}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 #view:active{cursor:grabbing}
 #fade{position:fixed;inset:0;background:var(--night);pointer-events:none;opacity:1;transition:opacity .45s}
@@ -34,16 +42,16 @@ h1,h2{font-weight:700;line-height:1.05;text-wrap:balance}
 #hud{position:fixed;inset:0;pointer-events:none;transition:opacity .3s}
 #hud button{pointer-events:auto}
 #hud header{display:flex;justify-content:space-between;align-items:flex-start;padding:var(--safe-t) var(--side) 0}
-#where{text-shadow:0 0 3px rgba(0,0,0,.75),0 1px 9px rgba(0,0,0,.85);line-height:1.2;padding-top:4px}#where b{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;display:block}
+#where{text-shadow:0 0 3px rgba(0,0,0,.75),0 1px 9px rgba(0,0,0,.85);line-height:1.2;padding-top:4px}#where{font-size:18px}#where b{font-size:27px;margin-bottom:1px;font-weight:700;font-variant-numeric:tabular-nums;display:block}
 nav{display:flex;gap:8px}
 .tool{width:46px;height:46px;border-radius:50%;background:var(--glass);display:grid;place-items:center;border:1px solid transparent}.tool:hover{border-color:var(--edge)}
 .tool svg{width:24px;height:24px;fill:none;stroke:var(--paper);stroke-width:1.700;stroke-linecap:round;stroke-linejoin:round}
 .tool .cross{display:none}.tool[aria-pressed=false] .wave{display:none}.tool[aria-pressed=false] .cross{display:block}
-#ring{position:absolute;left:0;top:0;width:64px;height:64px;margin:-32px 0 0 -32px;display:grid;place-items:center;will-change:transform}
-#ring i{width:42px;height:42px;border:2.500px solid var(--paper);border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.35),inset 0 0 0 1px rgba(0,0,0,.35);animation:pulse 1.600s ease-in-out infinite}
-#ring span{position:absolute;top:58px;white-space:nowrap;font-size:16px;text-shadow:0 1px 6px #000,0 0 2px #000}
+#ring{position:absolute;left:0;top:0;width:148px;height:148px;margin:-74px 0 0 -74px;border-radius:50%;display:grid;place-items:center;will-change:transform;cursor:pointer;touch-action:manipulation}
+#ring i{width:66px;height:66px;border:3px solid var(--paper);border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.35),inset 0 0 0 1px rgba(0,0,0,.35);animation:pulse 1.600s ease-in-out infinite}
+#ring span{position:absolute;top:114px;white-space:nowrap;font-size:18px;text-shadow:0 1px 6px #000,0 0 2px #000}
 @keyframes pulse{50%{transform:scale(1.180)}}
-#aside{position:absolute;right:10px;top:38%;width:52px;height:52px;border-radius:50%;background:var(--glass);display:grid;place-items:center;border:2.500px solid var(--paper);animation:pulse 1.600s ease-in-out infinite}#aside.left{right:auto;left:10px}#aside.left svg{transform:scaleX(-1)}#aside svg{width:26px;height:26px;fill:none;stroke:var(--paper);stroke-width:2.600;stroke-linecap:round;stroke-linejoin:round}
+#aside{position:absolute;right:10px;top:36%;width:72px;height:72px;border-radius:50%;background:var(--glass);display:grid;place-items:center;border:2.500px solid var(--paper);animation:pulse 1.600s ease-in-out infinite}#aside.left{right:auto;left:10px}#aside.left svg{transform:scaleX(-1)}#aside svg{width:32px;height:32px;fill:none;stroke:var(--paper);stroke-width:2.600;stroke-linecap:round;stroke-linejoin:round}
 #low{position:absolute;left:0;right:0;bottom:0;padding:0 var(--side) var(--safe-b);display:flex;flex-direction:column;align-items:center;gap:10px}
 #pop{align-self:stretch;max-width:560px;width:100%;margin:0 auto;background:var(--glass);border-radius:10px;padding:11px 16px 13px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 #pop.wait{display:none}
@@ -64,12 +72,12 @@ nav{display:flex;gap:8px}
 aside{position:fixed;overflow-y:auto;transition:transform .38s cubic-bezier(.2,.8,.25,1),visibility 0s;-webkit-overflow-scrolling:touch}
 #book{left:0;right:0;bottom:0;max-height:58%;color:var(--ink);background-color:var(--paper);background-image:linear-gradient(rgba(84,128,152,.24) 1.500px,transparent 1.500px),linear-gradient(90deg,transparent 43px,rgba(206,84,96,.36) 43px,rgba(206,84,96,.36) 44.500px,transparent 44.500px);background-size:100% 34px,100% 100%;background-position:0 27px,0 0;background-attachment:local;border-radius:6px 6px 0 0;box-shadow:0 -6px 40px rgba(0,0,0,.45);padding:20px 18px calc(var(--safe-b) + 6px) 58px;font:400 27px/34px "Reenie Beanie","Bradley Hand",cursive}
 #book .close{position:sticky;float:right;top:0;margin:-6px -6px 0 0}
-.close{font:700 16px/1 "National Park",sans-serif;min-height:44px;padding:0 14px;border-radius:22px;background:var(--ink);color:var(--paper)}
-#page h2{font:400 50px/68px "Reenie Beanie",cursive}
+.close{font-weight:700;font-size:17px;line-height:1;min-height:44px;padding:0 14px;border-radius:22px;background:var(--ink);color:var(--paper)}
+#page h2{font:400 50px/68px "Reenie Beanie",cursive;text-transform:none}
 #page dd.note{color:#a33a53}
 #page dl{display:grid;grid-template-columns:1fr}
 #page dt{color:#6b5a48}#page dd{margin:0 0 34px;color:#1d2f52}#page dd:last-child{margin-bottom:0}
-#page dd small{font-size:25px;color:#4d4336}
+#page dd small{font-size:25px;color:#4d4336}.date{white-space:nowrap}
 .tally{display:flex;flex-wrap:wrap;gap:0 13px}.tally svg{height:34px;width:38px;overflow:visible;fill:none;stroke:#1d2f52;stroke-width:2.200;stroke-linecap:round}
 .year{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;max-width:430px}.year div{text-align:center;color:#6b5a48;font-size:23px}.year b{display:block;font-weight:400;color:#1d2f52;font-size:28px}.year .top b{text-decoration:underline 2.500px #c74562;text-underline-offset:3px}
 #log{right:0;top:0;bottom:0;width:min(420px,100vw);background:var(--night);padding:0 var(--side) var(--safe-b)}
@@ -90,17 +98,17 @@ aside{position:fixed;overflow-y:auto;transition:transform .38s cubic-bezier(.2,.
 .dot{width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--pink);border:3px solid var(--paper);box-shadow:0 0 0 2px var(--ink);will-change:transform}
 #card .dot:after{content:"";position:absolute;inset:-3px;border-radius:50%;border:2px solid var(--pink);animation:ping 1.500s ease-out infinite}
 @keyframes ping{from{transform:scale(1);opacity:.9}80%,to{transform:scale(2.700);opacity:0}}
-.post{width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;background:var(--paper);border:2px solid var(--ink);color:var(--ink);font:700 15px/24px "National Park",sans-serif;text-align:center}.post.on{background:var(--ink);color:var(--paper)}
+.post{width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;background:var(--paper);border:2px solid var(--ink);color:var(--ink);font-weight:700;font-size:16px;line-height:24px;text-align:center}.post.on{background:var(--ink);color:var(--paper)}
 .post.tap{pointer-events:auto;width:44px;height:44px;margin:-22px 0 0 -22px;background:none;border:0;display:grid;place-items:center;padding:0;line-height:1}.post.tap:before{content:"";position:absolute;inset:7px;border-radius:50%;background:var(--paper);border:2px solid var(--ink);z-index:-1}.post.tap.on:before{background:var(--ink)}.post.tap:hover:before{border-color:var(--pink)}
 #card{position:fixed;inset:0;background:var(--paper);color:var(--ink);animation:deal .28s ease-out;transition:opacity .45s;cursor:default;user-select:none;-webkit-user-select:none}
 @keyframes deal{from{opacity:0}}
 #card.off{opacity:0;pointer-events:none}
 #card .chart{position:absolute;inset:0}
-#card .head{position:absolute;left:0;right:0;top:0;padding:calc(var(--safe-t) + 8px) 22px 0}#card h2{font:400 clamp(50px,14vw,68px)/.86 "Reenie Beanie",cursive}#card .line{font-size:18px;line-height:1.3;margin-top:6px;max-width:32ch}
+#card .head{position:absolute;left:0;right:0;top:0;padding:calc(var(--safe-t) + 8px) 22px 0}#card h2{font-size:clamp(30px,9.4vw,56px);line-height:1;letter-spacing:0}#card .line{font-size:18px;line-height:1.3;margin-top:6px;max-width:32ch}
 #card .foot{position:absolute;left:0;right:0;bottom:0;padding:0 22px calc(var(--safe-b) + 26px);display:flex;justify-content:space-between;align-items:baseline;font-variant-numeric:tabular-nums}#card .far{font-size:30px;line-height:1}#card .when{font-size:24px}
 #card .foot{flex-wrap:wrap;gap:8px 0}#card .ahead{flex:1 0 100%;font-size:17px;line-height:1.3;text-wrap:balance}
 #card .bar{position:absolute;left:0;right:0;bottom:0}#card .bar>i{height:5px;border-radius:0;background:var(--pink);transform:scaleX(0);transform-origin:0 50%;transition:transform .2s}#card .bar span{position:absolute;left:22px;bottom:12px;font-size:15px;opacity:0;transition:opacity .3s}#card.late .bar span{opacity:.8}
-#card.wide .head{right:auto;width:min(44vw,440px);top:0;bottom:50%;display:flex;flex-direction:column;justify-content:flex-end;padding:0 0 10px max(34px,5vw)}#card.wide h2{font-size:clamp(46px,7vw,92px)}#card.wide .line{font-size:20px}
+#card.wide .head{right:auto;width:min(44vw,440px);top:0;bottom:50%;display:flex;flex-direction:column;justify-content:flex-end;padding:0 0 10px max(34px,5vw)}#card.wide h2{font-size:clamp(38px,5.2vw,72px);line-height:.98}#card.wide .line{font-size:20px}
 #card.wide .foot{top:50%;bottom:auto;right:auto;flex-direction:column;gap:4px;padding:18px 0 0 max(34px,5vw);width:min(44vw,440px);align-items:flex-start}#card.wide .far{font-size:38px}#card.wide .ahead{order:3;flex:none;margin-top:12px}
 
 #camera .frame{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 0 10px rgba(241,232,212,.88)}

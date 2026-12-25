@@ -21,7 +21,7 @@ export class Sound {
     this.out = c.createGain(); this.out.gain.value = this.on ? LEVEL : 0; const k = c.createDynamicsCompressor(); this.out.connect(k).connect(c.destination)
     const ir = c.createBuffer(2, c.sampleRate * 1.1, c.sampleRate); for (let q = 0; q < 2; q++) { const a = ir.getChannelData(q); for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / a.length, 3.2) * (i < 900 ? i / 900 : 1) }
     this.wood = c.createConvolver(); this.wood.buffer = ir; const wet = c.createGain(); wet.gain.value = .5; this.wood.connect(wet).connect(this.out)
-    this.wind = this.bed(420, .5, 'lowpass'); this.leaves = this.bed(3600, .4, 'bandpass'); this.lap = this.bed(260, 1.2, 'bandpass'); this.road = this.bed(130, .4, 'lowpass'); this.tyres = this.bed(760, .5, 'bandpass'); this.steam = this.bed(5200, .7, 'highpass'); this.wind.gain.value = .05; this.leaves.gain.value = .008
+    this.wind = this.bed(420, .5, 'lowpass'); this.leaves = this.bed(3600, .4, 'bandpass'); this.lap = this.bed(260, 1.2, 'bandpass'); this.road = this.bed(130, .4, 'lowpass'); this.tyres = this.bed(760, .5, 'bandpass'); this.steam = this.bed(5200, .7, 'highpass'); this.wind.gain.value = .004; this.leaves.gain.value = .0004
   }
   /** The cars you can see: each has its own tyres, louder and higher as it comes at you. `cars` are {near, pan, closing}. */
   traffic(cars) {
@@ -90,8 +90,9 @@ export class Sound {
   frog(near) { const t = this.c.currentTime + .05, pan = Math.random() * .8 - .4; for (let i = 0; i < 9; i++) { const f = 96 + i * 7; this.tone(t + i * .085, .06, f, f * 1.1, .05 * near, {type: 'sawtooth', pan, send: .5, dry: .5}) } } // motorbike frog, changing up a gear
   update(dt, {water, frogs, wind, road = 1, end = 0, cars = null}) {
     if (!this.c) return; const t = this.c.currentTime, {here, next} = this
-    this.wind.gain.setTargetAtTime(.035 + wind * .05, t, .8); this.leaves.gain.setTargetAtTime(.004 + wind * .010, t, .6); this.lap.gain.setTargetAtTime(water * (.05 + .03 * Math.sin(t * 1.7)), t, .4)
-    this.road.gain.setTargetAtTime(here.road * road * .16, t, 1.2); this.tyres.gain.setTargetAtTime(here.road * road * .012, t, 1.2)
+    // Air is only heard when a gust goes through. A steady hiss sounds like a radio between stations, not like a morning.
+    const gust = Math.max(0, wind * 1.6 - .75) ** 2; this.wind.gain.setTargetAtTime(.004 + gust * .018, t, 1.4); this.leaves.gain.setTargetAtTime(.0004 + gust * .0045, t, 1.1); this.lap.gain.setTargetAtTime(water * (.05 + .03 * Math.sin(t * 1.7)), t, .4)
+    this.road.gain.setTargetAtTime(here.road * road * .05, t, 1.2); this.tyres.gain.setTargetAtTime(here.road * road * .0025, t, 1.2)
     if (cars) this.traffic(cars); else this.lanes?.forEach(l => l.g.gain.setTargetAtTime(0, t, .2))
     if (!this.on) return
     if ((next.bird -= dt) < 0) { next.bird = here.pause * (.7 + Math.random() * 2.6); let k = Math.random() * Object.values(here.birds).reduce((s, v) => s + v); this.bird(Object.keys(here.birds).find(b => (k -= here.birds[b]) < 0)) }

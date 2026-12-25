@@ -1,7 +1,7 @@
 // Bundles the stretch into one HTML file. The result holds names and results, so dist/ stays out of git.
 import {build, transform} from 'esbuild'
 import {readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync} from 'node:fs'
-import {basename, dirname, join} from 'node:path'
+import {basename, dirname, join, resolve} from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url)), at = (...p) => join(here, ...p)
 const outdir = at('dist'); mkdirSync(outdir, {recursive: true})
@@ -18,14 +18,16 @@ const dev = process.argv.includes('--dev'), entry = dev ? 'dev' : 'main'
 // Pictures and maps are most of the page. In the real one each goes in a script of its own, ahead of the program, so that the page
 // can count them in as they arrive. `loaded` in index.html shows the count.
 const parts = [], part = (name, text) => { parts.push([name, text]); return `loaded.part[${JSON.stringify(name)}]` }
+// The signs on the buildings carry real business names, so their picture is private too. Without it the boards are blank: see src/sets/signs.js.
+const pictures = [...readdirSync(at('textures')).map(f => at('textures', f)), at('private/signs.webp')].filter(f => existsSync(f))
 const embed = {name: 'embed', setup(b) {
   if (!dev) {
     b.onLoad({filter: /data\/\w+\.json$/}, a => ({contents: 'export default ' + part(basename(a.path), readFileSync(a.path, 'utf8'))}))
     b.onLoad({filter: /data\/\w+\.bin$/}, a => ({contents: `export default Uint8Array.from(atob(${part(basename(a.path), readFileSync(a.path).toString('base64'))}),c=>c.charCodeAt(0))`}))
-    b.onLoad({filter: /src\/textures\.js$/}, () => ({contents: `export default {${readdirSync(at('textures')).map(f => `${JSON.stringify(f.replace('.webp', ''))}:${part(f, readFileSync(at('textures', f)).toString('base64'))}`).join()}}`}))
+    b.onLoad({filter: /src\/textures\.js$/}, () => ({contents: `export default {${pictures.map(f => `${JSON.stringify(basename(f, '.webp'))}:${part(basename(f), readFileSync(f).toString('base64'))}`).join()}}`}))
   }
   if (teller) b.onResolve({filter: /^\.\/story\.js$/}, () => ({path: teller}))
-  b.onLoad({filter: /src\/textures\.js$/}, () => ({contents: 'export default ' + JSON.stringify(Object.fromEntries(readdirSync(at('textures')).map(f => [f.replace('.webp', ''), readFileSync(at('textures', f)).toString('base64')])))}))
+  b.onLoad({filter: /src\/textures\.js$/}, () => ({contents: 'export default ' + JSON.stringify(Object.fromEntries(pictures.map(f => [basename(f, '.webp'), readFileSync(f).toString('base64')])))}))
   b.onLoad({filter: /src\/club\.js$/}, () => ({contents: 'export default ' + JSON.stringify(club)}))
   b.onLoad({filter: /src\/asides\.js$/}, () => ({contents: 'export default ' + asides}))
 }}
@@ -34,11 +36,14 @@ if (dev) writeFileSync(at('dist/dev.html'), `<!DOCTYPE html><meta charset="utf-8
 else {
   const quote = t => "'" + t.replace(/[\\'\n\r]/g, c => ({'\n': '\\n', '\r': '\\r'}[c] ?? '\\' + c)).replaceAll('</script', '<\\/script').replaceAll('<!--', '<\\!--') + "'"
   // The names go in as buttons, so there is something to choose from while the rest is still on its way. main.js takes the choice over.
-  const face = (family, weight, file) => `@font-face{font-family:"${family}";font-weight:${weight};font-display:block;src:url(data:font/woff2;base64,${readFileSync(at('node_modules/@fontsource', file)).toString('base64')}) format("woff2")}`
+  const face = (family, weight, file) => `@font-face{font-family:"${family}";font-weight:${weight};font-display:block;src:url(data:font/woff2;base64,${readFileSync(resolve(at('node_modules/@fontsource'), file)).toString('base64')}) format("woff2")}`
   const fonts = face('National Park', 500, 'national-park/files/national-park-latin-500-normal.woff2') + face('National Park', 700, 'national-park/files/national-park-latin-700-normal.woff2') + face('Reenie Beanie', 400, 'reenie-beanie/files/reenie-beanie-latin-400-normal.woff2')
+  // Two bought typefaces for the lettering, whose files may not be passed on. Without them --sign and --rail in src/style.css stay on National Park.
+  const bought = {'Parkly C': 'Parkly-CondensedSoft', Parkly: 'Parkly-Soft', 'Parkly W': 'Parkly-WideSoft', 'Parkly XW': 'Parkly-ExtraWideSoft', 'Flyrail C': 'Flyrail-Condensed', Flyrail: 'Flyrail-Medium', 'Flyrail W': 'Flyrail-Wide'}, extra = Object.entries(bought).filter(([, f]) => existsSync(at('private/fonts', f + '.woff2')))
+  const lettering = extra.length === Object.keys(bought).length ? extra.map(([family, f]) => face(family, '100 900', at('private/fonts', f + '.woff2'))).join('') + ':root{--sign:"Parkly","National Park",sans-serif;--sign-w:"Parkly W","National Park",sans-serif;--rail:"Flyrail","National Park",sans-serif;--rail-c:"Flyrail C","National Park",sans-serif;--rail-w:"Flyrail W","National Park",sans-serif;--caps:uppercase;--track:.035em}' : ''
   const names = club.people.map(p => `<button type="button" role="radio" aria-checked="false" onclick="loaded.pick=this.textContent;for(const b of this.parentNode.children)b.setAttribute('aria-checked',b===this)">${callOf(p.name)}</button>`).join('')
   const css = (await transform(readFileSync(at('src/style.css'), 'utf8'), {loader: 'css', minify: true})).code, all = parts.reduce((s, p) => s + p[1].length, js.length); let sent = 0
   const tags = parts.map(([name, text]) => { sent += text.length; return `<script>loaded.part[${JSON.stringify(name)}]=${quote(text)};loaded(${(sent / all).toFixed(3)},${(all / 1e6).toFixed(1)})</script>` }).join('\n')
-  writeFileSync(at('dist/index.html'), readFileSync(at('src/index.html'), 'utf8').replace('/* style */', () => fonts + css).replace('<!-- names -->', () => names).replace('<!-- script -->', () => `${tags}\n<script type="module">${js}</script>`))
+  writeFileSync(at('dist/index.html'), readFileSync(at('src/index.html'), 'utf8').replace('/* style */', () => fonts + css + lettering).replace('<!-- names -->', () => names).replace('<!-- script -->', () => `${tags}\n<script type="module">${js}</script>`))
 }
 console.log(entry, ((parts.reduce((s, p) => s + p[1].length, js.length)) / 1e6).toFixed(2), 'MB, of which the program', (js.length / 1e6).toFixed(2))

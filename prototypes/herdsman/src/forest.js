@@ -10,6 +10,12 @@ import seen from '../data/seen.bin'
 // Metres from the eye. Near limbs have turned into far limbs by SIMPLE. Between FLAT[0] and FLAT[3] a tree hands over to a picture of itself.
 const SIMPLE = 14, SPARSE = 27, FLAT = [34, 40, 41, 47]
 const HOLD = `const float SIMPLE=${SIMPLE.toFixed(1)};const vec4 FLAT=vec4(${FLAT.map(v => v.toFixed(1)).join()});`
+// A light wind off the land. The whole crown leans and comes back, limbs farther out move more and in their own time, and gusts wander over the wood.
+// Limbs, leaves and the pictures of far trees all move by this, so nothing comes apart. `p` is a place on the tree, `out_` how far it is from the trunk.
+const WIND = /* glsl */`vec3 breeze(vec3 p,float out_){
+  float ph=iA.x*.37+iA.z*.23,gust=.35+.65*smoothstep(-.5,1.,sin(time*.21-iA.x*.035-iA.z*.02)+.4*sin(time*.53+iA.z*.05)),w=max(0.,p.y-1.2)*(.0095+.0046*out_)*gust;
+  return vec3(sin(time*1.15+ph+p.y*.12)+.45*sin(time*2.4+ph*1.7+p.x*.7+p.y*.5),-.22*sin(time*1.9+ph+p.x*.6-p.z*.5),.7*cos(time*.95+ph*1.3+p.y*.1)+.4*sin(time*2.15+ph+p.z*.7+p.y*.4))*w;
+}`
 const PLACE = /* glsl */`
 in vec4 iA;in vec3 iB,iC;in float tone,rad;in vec3 far;out vec3 vP,vN;out vec2 vUv;out float vS,vT,vUp;
 ${HOLD}
@@ -18,9 +24,9 @@ float away(){return iB.z>1.5?min(distance(iA.xz,cameraPosition.xz),30.):iB.z>.5?
 vec3 spin(vec3 p){float c=cos(iA.w),s=sin(iA.w);return vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c);}
 // A dome beside the trail is kept clipped like a hedge: what would hang over it is pressed back to a leafy face, up to head height. iC is the way to the trail and how far off it is.
 vec3 clipped(vec3 q){float lim=min(2.3,iC.z-.35),over=lim-iC.z+dot(q.xz,iC.xy);return iC.z>0.&&over>0.?-vec3(iC.x,0.,iC.y)*over*.93*smoothstep(3.7,2.7,q.y):vec3(0.);}
+${WIND}
 void place(vec3 p,vec3 n,float sway){
-  vN=spin(n);vP=spin(p*iB.x);vUp=p.y;vP+=clipped(vP)+iA.xyz;
-  float b=sway*max(0.,p.y-1.5)*.13;vP.xz+=vec2(sin(time*.9+iA.x*.4+p.y*.3),cos(time*.7+iA.z*.4))*b*.035;
+  vN=spin(n);vP=spin(p*iB.x);vUp=p.y;vP+=clipped(vP)+iA.xyz+sway*breeze(p,length(p.xz));
   vUv=uv;vS=tone;vT=iB.y;
 }`
 // The bark photograph, greyed and tinted. A flooded gum is rough and grey-brown only as far as its first forks; above that it is smooth and pale, with a few old plates hanging on. `pale` is 1 for those.
@@ -33,7 +39,7 @@ export const barkMaterial = (map, normal, tint, sat = 1, gloss = .05, distant = 
   vertex: `${PLACE}\n${CORNER}${distant ? 'out float vA;' : 'out float vA,vNear;'}void main(){float d=away();
     ${distant ? // Both sets of limbs look up the sun at every dot, so a trunk is lit the same before and after one takes over from the other.
       // Twigs thinner than a pixel fade instead of glittering, and the whole tree slims away behind its own picture.
-      'float r=rad*(1.-smoothstep(FLAT.z,FLAT.w,d)),w=max(r,d*pix*.55/iB.x);vA=clamp(r/w,0.,1.);place(position+normal*(w-rad),normal,.4);' : 'float t=smoothstep(9.5,SIMPLE,d),w=max(rad,d*pix*.55/iB.x)*t;vA=rad>0.&&w>rad?rad/w:1.;vNear=smoothstep(SIMPLE,10.,d);place(mix(position,far,t)+normal*(rad>0.?max(0.,w-rad):0.),normal,.4);'}
+      'float r=rad*(1.-smoothstep(FLAT.z,FLAT.w,d)),w=max(r,d*pix*.55/iB.x);vA=clamp(r/w,0.,1.);place(position+normal*(w-rad),normal,1.);' : 'float t=smoothstep(9.5,SIMPLE,d),w=max(rad,d*pix*.55/iB.x)*t;vA=rad>0.&&w>rad?rad/w:1.;vNear=smoothstep(SIMPLE,10.,d);place(mix(position,far,t)+normal*(rad>0.?max(0.,w-rad):0.),normal,1.);'}
     corner(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
   fragment: `in vec3 vP,vN;in vec2 vUv;in float vS,vT,vUp;${distant ? 'in float vA;' : 'in float vA,vNear;'}${PIXEL}uniform sampler2D map,nmap;uniform vec3 tint;uniform float sat,pale;${BARK}
   void main(){if(vP.y<clipY)discard;if(vA<.06)discard;
@@ -56,8 +62,7 @@ export const leafMaterial = map => material({
     k*=smoothstep(.75,1.8,eye)*(iC.z>0.?1.:mix(1.,smoothstep(1.,2.1,path),smoothstep(3.7,2.8,c.y)));
     if(k<=.004&&vIn<.5){gl_Position=vec4(2.,2.,2.,1.);return;}
     vec3 card=spin(far*iB.x)*min(2.15,inversesqrt(keep))*k,q=c+card;
-    vN=spin(normal);float b=max(0.,position.y-1.5)*.13;q.xz+=vec2(sin(time*.9+iA.x*.4+position.y*.3),cos(time*.7+iA.z*.4))*b*.035;
-    vP=q+vec3(sin(time*2.3+position.x*3.+iA.z),sin(time*2.9+position.z*4.),cos(time*2.1+position.y*3.))*.012;vUv=uv;vS=tone;vT=iB.y;vUp=0.;
+    vN=spin(normal);vP=q+breeze(position,length(position.xz))+vec3(sin(time*2.3+position.x*3.+iA.z),sin(time*2.9+position.z*4.),cos(time*2.1+position.y*3.))*(.008+.045*length(card));vUv=uv;vS=tone;vT=iB.y;vUp=0.;
     // Light and haze change slowly across a card, so its corners are enough.
     // Farther off a card is lit by the light at its middle: it is drawn with fewer corners there, and must not change as they go.
     vec3 lit=mix(vP,c,smoothstep(8.,SIMPLE,d)),v=normalize(cameraPosition-vP),n=normalize(vN);float thru=uv.x<.5&&uv.y>.5?.15:.75;vL=lightOn(n,v,skyShare(vP,n,vS,thru),vS,mix(farSun(lit),sunlight1(lit),.78),thru)+lamps(vP,n,thru);vH=hazeAt(vP);
@@ -69,7 +74,9 @@ export const leafMaterial = map => material({
     vec4 t=texture(map,vUv);vec2 q=vUv*2048.;float lod=max(0.,.5*log2(max(dot(dFdx(q),dFdx(q)),dot(dFdy(q),dFdy(q)))));
     // Close leaves have crisp edges. Farther ones thin out into a veil, as needles do.
     float a=clamp((t.a-.45)/max(fwidth(t.a),.08)+.5,0.,1.);a=mix(a,t.a*1.05,smoothstep(.6,2.4,lod));float leafy=1.;
-    if(vIn>.5){vec3 w=abs(vN);vec2 c=w.y>.6?vP.xz:w.x>w.z?vP.zy:vP.xy;float q=texture(tNoise,c*1.9).b*.55+texture(tNoise,c*.61).g*.45;a=clamp((q+vF*1.5-1.05)/.10,0.,1.);q=mix(q,texture(tNoise,c*4.3).r,.45);leafy=mix(.8,.10+1.35*q,smoothstep(.09,.03,length(fwidth(c))));}
+    if(vIn>.5){vec3 w=abs(vN);vec2 c=w.y>.6?vP.xz:w.x>w.z?vP.zy:vP.xy;float q=texture(tNoise,c*1.9).b*.55+texture(tNoise,c*.61).g*.45,near=smoothstep(.10,.03,length(fwidth(c))),e=mix(q,texture(tNoise,c*4.3).r,.55*near);
+      // Its edge is eaten away in clumps the size of leaves, or it would stand in the crown as a smooth black ball against the sky.
+      float rim=smoothstep(.88,.30,abs(dot(normalize(vN),normalize(cameraPosition-vP))));a=clamp((e+vF*1.5-1.05-rim*1.02)/.12,0.,1.);leafy=mix(2.1,.2+6.5*e*e*e+2.*e*e,near);}
     if(a<.12)discard;
     vec3 alb=mix(vec3(dot(t.rgb,vec3(.3,.6,.1))),t.rgb,.74)*mix(vec3(.52,.62,.42),vec3(.86,.90,.56),vT)*leafy;
     outColor=vec4(film(mix(alb*vL,vH.rgb,vH.a)),a);}`
@@ -143,13 +150,14 @@ const flatMaterial = ([A, B], edge, K) => material({
   lit: true, uniforms: {A: {value: A}, B: {value: B}, edge: {value: edge}}, side: THREE.DoubleSide, alphaToCoverage: true,
   vertex: /* glsl */`in vec4 iA;in vec3 iB;uniform sampler2D edge;out vec3 vP;out vec4 vUv;out vec4 vH;flat out vec3 vSun,vE;out vec3 vW,vLm;out float vSv,vSl;flat out float vT,vSee;
   ${HOLD}
+  ${WIND}
   void main(){
     vec2 to=cameraPosition.xz-iA.xz;float d=length(to);to/=max(d,.01);
     // The mirror in the lake only ever sees pictures. Up close, the real tree stands here instead.
     float see=reflecting>.5?1.:smoothstep(FLAT.x,FLAT.y,d);
     float a=atan(to.x,to.y)-iA.w,i=a/6.2831853*${VIEWS}.+${VIEWS}.,k=floor(i),f=i-k;
     vec2 e2=texelFetch(edge,ivec2(int(mod(k,${VIEWS}.)),int(iB.z)*${ROWS + 1}+int(position.z)),0).rg*2.-1.;float x=mix(e2.x,e2.y,position.x);
-    vec3 p=vec3(to.y*x,0.,-to.x*x)*${BOX.r.toFixed(2)};p.y=position.y;vP=iA.xyz+p*iB.x;
+    vec3 p=vec3(to.y*x,0.,-to.x*x)*${BOX.r.toFixed(2)};p.y=position.y;vP=iA.xyz+p*iB.x+breeze(vec3(0.,p.y,0.),abs(x)*3.);
     vec2 c=vec2(clamp(x*.5+.5,.004,.996),(iB.z+uv.y)/${K}.);vUv=vec4((mod(k,${VIEWS}.)+c.x)/${VIEWS}.,(mod(k+1.,${VIEWS}.)+c.x)/${VIEWS}.,c.y,smoothstep(.32,.68,f));
     float q=cos(iA.w),s=sin(iA.w);vSun=vec3(sun.x*q-sun.z*s,sun.y,sun.x*s+sun.z*q);vec3 e=normalize(vec3(sun.x,0.,sun.z));vE=vec3(e.x*q-e.z*s,0.,e.x*s+e.z*q);
     vW=normalize(cameraPosition-vP);vec3 out_=normalize(vec3(p.x,1.2,p.z));vSv=pow(skyVis(vP),.72)*openSide(vP,out_);vSl=sunlight1(vP);vH=hazeAt(vP);vLm=lamps(vP,out_,.6);vT=iB.y;vSee=see;

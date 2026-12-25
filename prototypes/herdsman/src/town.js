@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import text from '../data/town.json'
 import {HALF, clamp, data, height, lerp, random, smooth, trail} from './world.js'
 import {OUT, material} from './light.js'
+import {Cars, dressCars, park} from './sets/cars.js'
 
 const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0)), whole = b => new Int16Array(bytes(b).buffer)
 let read
@@ -129,8 +130,12 @@ function house(pile, h, [cx, cz], line, away, T, toward) {
 }
 const q01 = v => Math.abs(v * .37) % 1
 const PAINT = [[.56, .56, .55], [.56, .56, .55], [.27, .28, .29], [.07, .075, .08], [.14, .15, .16], [.33, .33, .32], [.05, .09, .17], [.22, .03, .025]]
+let lot = null // the cars that stand near enough to the trail to be real ones
 /** A parked car, nose along `turn`: a body, the glass above it and four dark wheels. */
 function car(pile, [x, y, z], turn, line, R) {
+  let way = 1e9; for (let i = 0; i <= trail.length; i += 4) { const p = trail.at(i); way = Math.min(way, Math.hypot(p[0] - x, p[1] - z)) }
+  if (way < 62) { const paint = PAINT[Math.floor(R() * PAINT.length)], k = R(); return park(lot, x + data.centre[0], z + data.centre[1], -turn * 180 / Math.PI, k < .5 ? 'wagon' : k < .74 ? 'hatch' : 'sedan', paint, way < 24 ? 1 : 2, y - height(x, z)) }
+  (pile.cars ??= []).push({x: x + (data.centre?.[0] ?? 0), z: z + (data.centre?.[1] ?? 0), t: -turn, a: -2.25, b: 2.24, w: .9}) // for tools/parked.mjs
   const c = Math.cos(turn), s = Math.sin(turn), P = (u, h, v) => [x + u * c - v * s, y + h, z + u * s + v * c], paint = PAINT[Math.floor(R() * PAINT.length)], tall = R() < .5 ? 1.12 : 1, o = {wall: paint, line}, glass = {wall: paint.map(v => v * .5), trim: [.02, .024, .028], line, kind: GLASS, bay: 1.4, floor: .7, hw: .66, hh: .27, cy: .32}
   const hull = [[-2.2, .30], [2.2, .30], [2.24, .72], [1.25, .95 * tall], [-1.95, 1. * tall], [-2.25, .82]], cab = [[-1.95, .97 * tall], [1.2, .95 * tall], [.35, 1.47 * tall], [-1.6, 1.5 * tall]]
   for (const [ring, W, w, skin] of [[hull, .9, .9, o], [cab, .86, .68, glass]]) {
@@ -282,8 +287,8 @@ function poles(sticks) {
   const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', p, 3], ['normal', p, 3], ['uv', new Float32Array(s.length * 2), 2], ['far', q, 3], ['tone', c, 3], ['rad', r, 1], ['side', s, 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); g.setIndex(idx); return new THREE.Mesh(g, pole())
 }
 /** Puts up everything built that shows from this stretch. `ground` gives the height of dry land past the maps. */
-export function town({here, mirror, ground}) {
-  dry = ground
+export function town({here, mirror, ground, tex}) {
+  dry = ground; lot = new Cars()
   const T = book(), centre = data.centre ?? [0, 0], [who, , dim] = T.seen[data.name], list = new Uint16Array(bytes(who).buffer), line = bytes(dim), piles = new Map(), mat = surface(), alt = data.sun[1]
   // A few kitchens are lit before sunrise, and fewer as the light comes up.
   mat.uniforms.lit.value = lerp(.09, .012, smooth(-1.5, 2.5, alt))
@@ -305,7 +310,8 @@ export function town({here, mirror, ground}) {
     const X = x - centre[0], Z = z - centre[1]; if (near(X, Z) > 520) continue; const R = random(Math.round(x * 3 + z)), a = az * Math.PI / 180, l = line[closest(x, z)]
     for (let i = 0; i < n; i++) if (R() < .72) { const o = (i - (n - 1) / 2) * gap, px = X + Math.cos(a) * o, pz = Z + Math.sin(a) * o; car(pile(X, Z), [px, foot(px, pz) + .03, pz], a - Math.PI / 2 + (R() < .3 ? Math.PI : 0) + (R() - .5) * .05, l, R) }
   }
-  for (const p of piles.values()) if (p.p.length) { const m = p.mesh(mat); m.layers.enable(mirror); here.add(m) }
+  for (const p of piles.values()) if (p.p.length) { const m = p.mesh(mat); m.userData.cars = p.cars; m.layers.enable(mirror); here.add(m) }
+  if (lot.feet.length) { dressCars(tex); here.add(...lot.meshes()) }
   const sticks = [], steel = [.36, .37, .38]
   for (const [x, z, az] of T.lights) { const X = x - centre[0], Z = z - centre[1]; if (near(X, Z) > 500) continue; const y = foot(X, Z), a = az * Math.PI / 180, dx = Math.sin(a), dz = -Math.cos(a); sticks.push([[X, y - .2, Z], [X, y + 7.8, Z], .085, .05, steel], [[X, y + 7.75, Z], [X + dx * 1.9, y + 8.15, Z + dz * 1.9], .04, .035, steel], [[X + dx * 1.8, y + 8.12, Z + dz * 1.8], [X + dx * 2.4, y + 8.16, Z + dz * 2.4], .09, .07, steel]) }
   if (sticks.length) { const m = poles(sticks); m.layers.enable(mirror); here.add(m) }

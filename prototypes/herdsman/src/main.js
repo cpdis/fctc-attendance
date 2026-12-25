@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import {createScene} from './scene.js'
 import {END, START, clamp, concrete, data, floor, lerp, onDeck, paving, side, smooth, trail, wet} from './world.js'
-import {$, calm, el, pause, press, touch} from './dom.js'
+import {$, calm, el, figures, pause, press, touch} from './dom.js'
 import {clock, keep, km, lapAt, saved, seats, stop, stops, store} from './lap.js'
 import {Card, Chart} from './map.js'
 import {drawBook, logbook, page} from './page.js'
@@ -38,7 +38,7 @@ function speak(dt) {
 }
 /** Turns your head for you, gently, towards what is being talked about, unless you are looking somewhere yourself. `to` is degrees to the
  *  right of the way you run, or 'sun'. A list looks from one to the next. */
-const SEEK = 6
+const SEEK = 6, HOP = 45 // metres before the end of a stretch, where the hint says that the map takes over
 function glance(to, seconds) { if (!calm) run.glance = {list: [].concat(to), from: run.time, each: seconds / [].concat(to).length} }
 function gaze() {
   if (run.seek) { const {t, until} = run.seek, a = t.at(), c = cam.p; if (run.time < until && !trip.seen.includes(t.id) && t.live() && run.touched < until - SEEK) { run.up = clamp(Math.atan2(a.y - c.y, Math.hypot(a.x - c.x, a.z - c.z)), -.6, .8); return clamp(turn(run.head, Math.atan2(a.x - c.x, c.z - a.z)), -2.5, 2.5) } run.seek = null }
@@ -66,7 +66,7 @@ let lock = null
 async function awake(on) { try { if (on && !lock) lock = await navigator.wakeLock?.request('screen') ?? null; else if (!on) { await lock?.release(); lock = null } } catch { lock = null } }
 function hint(text, ms = 5000) { $('hint').textContent = text; clearTimeout(hint.t); if (ms) hint.t = setTimeout(() => { $('hint').textContent = '' }, ms) }
 function go(on) { run.go = on; $('run').setAttribute('aria-pressed', on); $('run').firstChild.textContent = on ? 'Stop' : 'Run'; awake(on); if (on) hint(''); if (on && !run.hinted) { run.hinted = true; hint(touch ? 'Drag anywhere to look around.' : 'Drag to look around. Space stops and starts.', 6000) } }
-const tell = () => { const lap = here(); $('km').textContent = km(lap); $('time').textContent = clock(lap); return lap }
+const tell = () => { const lap = here(); figures($('km'), km(lap)); figures($('time'), clock(lap)); return lap }
 /** Puts you somewhere on the stretch that is loaded. */
 function put(s, moving = false) { leave(); run.route = 'trail'; run.mode = 'run'; run.s = clamp(s, START, END - .5); run.v = 0; run.head = trail.heading(run.s + 3); run.look = 0; run.tilt = -.03; run.blend = null; world.bunch.show(true); world.bunch.place(run.s, null, moving ? speedOf(run.pace) : 0, at === stops[0] && s < START + 2); run.glance = null; hush(); shown = ''; prompts(); tell() }
 function leave() { for (const id of ['book', 'log', 'end']) $(id).hidden = true; run.sign = null; run.ending = 0; run.resume = false }
@@ -167,7 +167,7 @@ function prompts() {
 // ---------------------------------------------------------------- places: the map, every stretch and every sign
 const chart = new Chart($('chart'))
 function places() {
-  $('log').hidden = false; chart.fit([34, 24, 34, 24]); chart.top.textContent = ''; chart.mark(trip.ran, trip.skipped)
+  $('log').hidden = false; chart.fit([34, 24, 34, 40]); chart.top.textContent = ''; chart.mark(trip.ran, trip.skipped)
   const visit = (t, s) => { $('log').hidden = true; if (t === at) jump(s); else travel(t, s) }, list = $('places'); list.textContent = ''
   for (const t of stops) { const b = press(String(t.i + 1), () => visit(t, t.start), 'post tap' + (t === at ? ' on' : '')); b.setAttribute('aria-label', t.name); chart.pin(lapAt(t, (t.start + t.end) / 2), b, 21) }
   if (at) chart.pin(here(), el('i', null, 'dot'))
@@ -191,6 +191,7 @@ function update(dt) {
       const d = run.v * dt; if (run.v > .3 && run.route === 'trail') trip.moving += dt
       if (run.route === 'trail') {
         const was = run.s; run.s += d; if (d && !busy) remark(was)
+        const to = next(); if (to && !busy && was < END - HOP && run.s >= END - HOP) hint(`Coming up: the map hops you ${km(lapAt(to, to.start) - lapAt(at, END))} on, to ${to.short}.`, 0)
         if (run.finale && !run.ended && run.s >= run.finale.at) lastScene()
         else if (run.s >= END) { if (next()) { if (!busy) travel(next(), next().start, {skipping: true}) } else { run.s = END; finish() } }
       } else { const was = run.h; run.h += d * run.dir; if (run.dir > 0) for (const l of along[side.kind]?.(me) ?? []) if (was < l.at && run.h >= l.at && mark(trip.said, side.kind + l.at)) say(l.say); if (run.dir > 0 && run.h > side.length - (side.kind === 'hide' ? 2.2 : .4)) arrive(); else if (run.dir < 0 && run.h <= 0) { run.route = 'trail'; run.s = junction + .5; blendFrom(.7); prompts() } }
@@ -278,13 +279,16 @@ for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.add
 /** A tap on a sign opens it, and a tap on what is being said moves it on. */
 function tap(x, y) {
   const b = $('pop').getBoundingClientRect(); if (!$('pop').hidden && !radio.asked && y > b.top && y < b.bottom && x > b.left && x < b.right) { radio.until = 0; return }
-  if (run.mode !== 'run' || run.shooting || busy) return
-  for (const g of world.signs) { v3.copy(g.centre); const d = v3.distanceTo(world.camera.position); if (!g.person || d > 26) continue; v3.project(world.camera); if (v3.z > 1) continue; const r = Math.max(28, .75 / d / Math.tan(world.camera.fov * Math.PI / 360) * innerHeight / 2); if (Math.hypot((v3.x + 1) / 2 * innerWidth - x, (1 - v3.y) / 2 * innerHeight - y) < r) { openSign(g); return } }
+  if (run.shooting || busy) return
+  // Near enough is good enough for something that swims, hops or flies.
+  if (run.mode === 'run' || run.mode === 'there') { let best = null, r = 96; for (const t of world.targets) { if (t.id === 'crates' || trip.seen.includes(t.id) || !t.live()) continue; const a = t.at(); if (a.distanceTo(world.camera.position) > t.range * 1.15) continue; v3.copy(a).project(world.camera); if (v3.z > 1) continue; const d = Math.hypot((v3.x + 1) / 2 * innerWidth - x, (1 - v3.y) / 2 * innerHeight - y); if (d < r) { r = d; best = t } } if (best) { run.target = best; spot(); return } }
+  if (run.mode !== 'run') return
+  for (const g of world.signs) { v3.copy(g.centre); const d = v3.distanceTo(world.camera.position); if (!g.person || d > 26) continue; v3.project(world.camera); if (v3.z > 1) continue; const r = Math.max(52, .95 / d / Math.tan(world.camera.fov * Math.PI / 360) * innerHeight / 2); if (Math.hypot((v3.x + 1) / 2 * innerWidth - x, (1 - v3.y) / 2 * innerHeight - y) < r) { openSign(g); return } }
 }
 const pace = () => { $('pace').firstChild.textContent = PACES[run.pace][0]; $('pace').lastChild.textContent = PACES[run.pace][1] + ' /km' }, on = (id, f) => $(id).addEventListener('click', f)
 on('run', () => { if (run.mode === 'run') go(!run.go) }); on('pace', () => { run.pace = (run.pace + 1) % 3; pace() }); on('skip', skip)
 on('b-sound', () => { const v = $('b-sound').getAttribute('aria-pressed') !== 'true'; $('b-sound').setAttribute('aria-pressed', v); sound.mute(!v) })
-on('b-log', () => { if (busy) return; if (!$('log').hidden) { $('log').hidden = true; return } if (!$('book').hidden) closeBook(); go(false); places(); $('log').scrollTop = 0; $('log').querySelector('.close').focus({preventScroll: true}) }); on('b-photo', () => { if (!busy) photo(true) }); on('ring', spot); on('aside', lookThere)
+on('b-log', () => { if (busy) return; if (!$('log').hidden) { $('log').hidden = true; return } if (!$('book').hidden) closeBook(); go(false); places(); $('log').scrollTop = 0; $('log').querySelector('.close').focus({preventScroll: true}) }); on('b-photo', () => { if (!busy) photo(true) }); for (const [id, act] of [['ring', spot], ['aside', lookThere]]) { on(id, act); $(id).addEventListener('pointerdown', e => { e.preventDefault(); act() }) } // it moves as you run, so it has gone from under the finger by the time that lifts
 $('book').querySelector('.close').addEventListener('click', closeBook); $('log').querySelector('.close').addEventListener('click', () => { $('log').hidden = true })
 on('change', () => { if (busy) return; leave(); go(false); hush(); $('pop').hidden = true; radio.open = false; save(); run.mode = 'title'; run.finale?.set?.(0); world.bunch.show(true); $('hud').hidden = true; $('title').classList.remove('gone'); choose(me) })
 on('c-close', () => photo(false)); on('shutter', shutter); $('zoom').querySelector('input').addEventListener('input', e => zoom(+e.target.value)); on('p-close', () => { $('print').hidden = true }); on('p-save', keepPhoto)
@@ -351,7 +355,7 @@ function broken(e) { console.error(e); $('fade').classList.add('off'); $('card')
 names()
 /** The first stretch goes up while you pick a name. If you are quicker than it is, the map card takes over. */
 const opening = (async () => {
-  await Promise.all(['500 20px "National Park"', '700 20px "National Park"', '400 20px "Reenie Beanie"'].map(f => document.fonts.load(f)).concat(probe()))
+  await Promise.all(['500 20px "National Park"', '700 20px "National Park"', '400 20px "Reenie Beanie"', ...['Parkly C', 'Parkly', 'Parkly W', 'Parkly XW', 'Flyrail C', 'Flyrail', 'Flyrail W'].map(f => `20px "${f}"`)].map(f => document.fonts.load(f)).concat(probe()))
   world = await createScene(canvas, {quality: (navigator.deviceMemory ?? 8) < 4 ? .6 : 1, progress: (f, text) => told(f * .5, text)}); plan = seats(club.people, me, null, byName(who(me))); await load(stops[0], .3); fit(); if (run.mode === 'title') { run.s = START; run.head = trail.heading(START) } else put(START)
   update(.016); world.warm(); world.settle(); if (!world.steady.check()) world.settle(); ready = true; loaded.show(1, 'Ready'); $('load').classList.add('off'); if (!busy) loading = false
   window.lap = {run, who, script, finale: lastWords, detour, arrived, atSign, world, sound, update, begin, club, jump, radio, pacer, openSign, turnOff, arrive, photo, shutter, spot, page, travel, skip, stops, seats, lastScene, card, places, get plan() { return plan }, get trip() { return trip }, get at() { return at }, get busy() { return busy }, get junction() { return junction }, get me() { return me }, get mate() { return mate }}

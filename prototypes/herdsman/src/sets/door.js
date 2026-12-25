@@ -6,7 +6,8 @@ import {flatDepth} from '../bridge.js'
 import {OUT, material} from '../light.js'
 import {Solid, solidMaterial} from '../solid.js'
 import filament from './filament.js'
-import {GLASS, Kit, LEAF, LIT, PAINT, PLAIN, SHINY, STONE, aside, even, glows, kitMaterial, land, paintMaterial} from './kit.js'
+import {Kit, LEAF, LIT, PAINT, PLAIN, SHINY, STONE, aside, even, glows, kitMaterial, land, paintMaterial} from './kit.js'
+import {Cars, dressCars, moving, park as parkCar} from './cars.js'
 
 const LANES = 7.2, WHITE = [.66, .66, .63], STEEL = [.33, .34, .35], POLE = [.21, .17, .125], BLACK = [.02, .02, .022], GLASSY = [.012, .014, .016], PINE = [.34, .255, .15], BLUE = [.03, .10, .36]
 const [gx, gz] = [-950, -575]
@@ -14,36 +15,6 @@ const [gx, gz] = [-950, -575]
 const rel = (x, z) => [x - data.centre[0], z - data.centre[1]]
 /** The parts of a line where `keep` holds, so a kerb can stop at a driveway. */
 function parts(line, keep) { const out = []; let run = null; for (const p of even(line, 1)) { if (keep(p.x, p.z)) (run ??= (out.push([]), out.at(-1))).push([p.x, p.z]); else run = null } return out.filter(r => r.length > 1) }
-
-// ---------------------------------------------------------------- cars
-/** A car in metres, nose along +x. Stations run nose to tail: [x, sill, belt, top, half width, half width of the top, glass over this and the next]. */
-const SHAPES = {
-  sedan: {wheels: [1.4, -1.36], r: .325, at: [[2.33, .42, .60, .64, .74, .62], [2.22, .24, .68, .74, .85, .74], [1.25, .21, .82, .91, .90, .78], [.92, .20, .87, .95, .905, .74, 1], [.14, .20, .91, 1.40, .91, .60, 2], [-.42, .20, .92, 1.44, .91, .60, 0], [-.50, .20, .92, 1.44, .91, .60, 2], [-1.12, .20, .93, 1.36, .905, .58, 1], [-1.72, .22, .94, 1.02, .89, .70], [-2.22, .28, .90, .98, .86, .72], [-2.33, .42, .74, .80, .78, .64]]},
-  wagon: {wheels: [1.48, -1.38], r: .40, at: [[2.46, .55, .92, .98, .82, .70], [2.36, .36, 1.04, 1.10, .93, .80], [1.30, .34, 1.12, 1.20, .97, .84], [1.08, .34, 1.14, 1.22, .975, .80, 1], [.52, .34, 1.16, 1.84, .975, .68, 2], [-.26, .34, 1.17, 1.89, .975, .69, 0], [-.35, .34, 1.17, 1.89, .975, .69, 2], [-1.30, .34, 1.17, 1.88, .975, .69, 0], [-1.39, .34, 1.17, 1.88, .975, .69, 2], [-2.18, .36, 1.17, 1.84, .965, .68, 1], [-2.40, .40, 1.14, 1.20, .95, .82], [-2.46, .52, .96, 1.0, .88, .74]]},
-  van: {wheels: [1.36, -1.34], r: .315, at: [[2.20, .40, .70, .76, .72, .58], [2.14, .30, .86, .93, .83, .72], [1.96, .23, .96, 1.03, .885, .80], [1.28, .21, 1.03, 1.12, .90, .81], [1.03, .21, 1.06, 1.17, .90, .78, 1], [.27, .21, 1.10, 1.74, .90, .69, 2], [-.36, .21, 1.12, 1.82, .90, .73, 0], [-.44, .21, 1.12, 1.82, .90, .73], [-1.96, .22, 1.12, 1.81, .895, .72], [-2.14, .26, 1.11, 1.78, .885, .70], [-2.20, .40, 1.08, 1.70, .86, .67]]},
-  hatch: {wheels: [1.22, -1.24], r: .31, at: [[1.98, .42, .62, .66, .70, .58], [1.88, .24, .72, .78, .82, .70], [1.12, .21, .88, .98, .865, .74], [.88, .20, .92, 1.01, .87, .70, 1], [.12, .20, .95, 1.47, .875, .58, 2], [-.45, .20, .96, 1.51, .875, .58, 0], [-.53, .20, .96, 1.51, .875, .58, 2], [-1.35, .20, .97, 1.44, .87, .56, 1], [-1.86, .24, .96, 1.04, .84, .68], [-1.95, .40, .80, .86, .76, .60]]}
-}
-function car(K, kind, paint, on = false) {
-  const {at, wheels, r} = SHAPES[kind], tint = [.15, .15, .155], n = at.length
-  K.sheet(at.map(([x, lo, belt, top, w, wt]) => { const m = lo + (belt - lo) * .55; return [[-w * .93, lo], [-w, m], [-w * .985, belt], [-wt, top], [wt, top], [w * .985, belt], [w, m], [w * .93, lo]].map(([z, y]) => [x, y, z]) }), (i, j) => {
-    const g = at[i][6]; if (j === 3) return g === 1 ? [GLASSY, GLASS] : [paint, SHINY]; if (j === 2 || j === 4) return g ? [GLASSY, GLASS] : [paint, SHINY]; return [paint, SHINY]
-  })
-  const [a, b] = [at[0], at[n - 1]]; for (const [s, e] of [[a, 1], [b, -1]]) { const [x, lo, belt, top, w, wt] = s, m = lo + (belt - lo) * .55; K.face([[x, lo, -w * .93], [x, m, -w], [x, belt, -w * .985], [x, top, -wt], [x, top, wt], [x, belt, w * .985], [x, m, w], [x, lo, w * .93]], paint, SHINY)
-    for (const z of [-1, 1]) K.box(x - .10 * (e > 0 ? 1 : 0) - .02 * e, belt - .15, z * w * .62 - .15, x + .10 * (e > 0 ? 0 : 1) + .015 * e, belt - .01, z * w * .62 + .15, e > 0 ? on ? [9, 8.6, 7.6] : tint : on ? [1.3, .02, .012] : [.20, .012, .012], on ? LIT : SHINY); K.box(x - .03, lo - .02, -w * .8, x + .03, lo + .13, w * .8, BLACK); K.box(x + .012 * e - .005, m - .05, -.19, x + .012 * e + .005, m + .05, .19, WHITE) }
-  for (const x of wheels) for (const z of [-1, 1]) { const w = at[3][4]; K.tube([[x, r, z * (w - .22)], [x, r, z * (w + .006)]], r * 1.17, [.012, .012, .013], {sides: 18}); K.tube([[x, r, z * (w - .2)], [x, r, z * (w + .015)]], r, [.028, .028, .030], {sides: 18}); K.tube([[x, r, z * (w - .1)], [x, r, z * (w + .02)]], r * .62, tint, {sides: 10, kind: SHINY}) }
-  const under = at[3][1]; K.box(b[0] + .3, under - .05, -.7, a[0] - .3, under + .1, .7, BLACK); for (const z of [-1, 1]) K.box(at[3][0] - .24, at[3][2], z * (at[3][4] + .02) - .09, at[3][0] - .06, at[3][2] + .15, z * (at[3][4] + .02) + .09, paint, SHINY)
-  return a[0]
-}
-/** What makes a van of it: pillars between the panes, a dark strip along the side, the lines of its doors, handles, lights and a grille. */
-function trim(K, paint) {
-  for (const s of [-1, 1]) {
-    K.tube([[1.05, 1.13, s * .81], [.27, 1.735, s * .685], [-.38, 1.80, s * .72]], .030, paint, {sides: 6, kind: SHINY}); K.box(-.44, 1.10, s * .905 - .012, -.34, 1.5, s * .87 + .012, paint, SHINY)
-    K.box(-1.02, .60, s * .902 - .008, 1.02, .655, s * .902 + .008, BLACK); K.box(-2.10, .60, s * .895 - .008, -1.70, .655, s * .895 + .008, BLACK); for (const [x, y] of [[1.0, 1.05], [-.40, 1.10], [-1.50, 1.10]]) K.box(x - .004, .30, s * .901 - .003, x + .004, y, s * .901 + .003, [.10, .10, .10]); for (const x of [-.24, -.56]) K.box(x - .075, .93, s * .905 - .014, x + .075, .957, s * .905 + .014, BLACK)
-    K.face([[2.185, .72, s * .44], [2.10, .72, s * .80], [2.06, .90, s * .84], [2.155, .86, s * .46]], [.40, .41, .43], SHINY); K.box(-2.215, .72, s * .80 - .05, -2.17, 1.22, s * .80 + .05, [.26, .014, .012], SHINY)
-  }
-  K.box(2.15, .72, -.42, 2.20, .80, .42, BLACK); K.box(2.08, .28, -.80, 2.23, .50, .80, BLACK)
-}
-const parked = (K, x, z, deg, kind, paint) => { K.at(x, z, deg * Math.PI / 180); car(K, kind, paint); if (kind === 'van') trim(K, paint) }
 
 // ---------------------------------------------------------------- the roads
 function roads(K, F, P) {
@@ -93,7 +64,17 @@ function yard(K, F) { // the fenced car yard between the two roads
   const box = [[-918, -718.4], [-854.6, -719.2], [-850.2, -715.9], [-849.7, -701.7], [-918, -702.4], [-918, -718.4]]; K.map(0)
   for (const p of even(box, 3)) K.post(p.x, p.z, land(p.x, p.z) - .1, land(p.x, p.z) + 1.85, .03, STEEL, {sides: 6}); for (const o of [.12, 1.8]) K.tube(even(box, 3).map(p => [p.x, land(p.x, p.z) + o, p.z]), .02, STEEL, {sides: 4, caps: false})
   for (let x = -915; x < -853; x += 2.7) for (const [a, b] of [[-718, -713], [-707.6, -702.8]]) F.strip([[x, a], [x, b]], -.05, .05, .008, WHITE, PAINT)
-  const Q = [[-913.7, -704.9, 90, 'hatch', [.24, .245, .25]], [-908.3, -704.8, 90, 'sedan', [.045, .05, .058]], [-900.2, -704.9, 90, 'wagon', [.42, .42, .41]], [-894.8, -715.6, -90, 'hatch', [.26, .025, .02]], [-884, -715.4, -90, 'sedan', [.30, .30, .295]], [-878.6, -704.9, 90, 'sedan', [.02, .036, .075]]]; for (const q of Q) parked(K, ...q)
+}
+const SILVER = [.40, .41, .42], WHITEPAINT = [.60, .60, .59]
+/** Every parked car: x, z, turn in degrees, kind, colour, and how far off you ever see it (0 near, 2 distant). The van stands nose to the wall as it does
+ *  in the video; the ones in the yard stand square in their bays. tools/parked.mjs checks that none of them is in a fence, a wall or another car. */
+export const PARKED = {
+  shed: [[-943.77, -741.49, 92.8, 'van', WHITEPAINT], [-950.5, -741.12, 89, 'sedan', [.018, .021, .028], 1]],
+  yard: [
+    [-910.95, -715.42, -90, 'sedan', SILVER, 1], [-905.55, -715.5, -90, 'hatch', [.012, .035, .095], 1], [-894.75, -715.6, 90, 'hatch', [.25, .016, .014], 2], [-883.95, -715.4, -90, 'sedan', [.26, .26, .255], 2],
+    [-913.65, -705.15, 90, 'hatch', [.17, .175, .18], 1], [-908.25, -705.49, 90, 'ute', [.20, .205, .21], 1], [-900.15, -705.1, 90, 'wagon', WHITEPAINT, 2], [-878.55, -705.05, 90, 'sedan', [.010, .024, .060], 2],
+    [-872.23, -620.88, -78.2, 'wagon', [.15, .16, .15], 1]
+  ]
 }
 /** Metres to the line you run, which also crosses paving, where `pathDistance` knows of no path. */
 const offTrail = (x, z) => { let d = 1e9; for (let i = 0; i <= trail.length; i++) { const p = trail.at(i); d = Math.min(d, Math.hypot(p[0] - x, p[1] - z)) } return d }
@@ -137,8 +118,8 @@ function bike(K, x, z, turn) {
 const beam = () => { const g = new THREE.PlaneGeometry(17, 7, 12, 4).rotateX(-Math.PI / 2).translate(10.8, .06, 0), m = new THREE.Mesh(g, material({transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -10, vertex: 'uniform vec3 at;out vec2 vQ;out vec3 vP;void main(){vQ=position.xz;vP=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}', fragment: 'in vec2 vQ;in vec3 vP;void main(){float d=vQ.x-2.;float a=0.;for(int i=0;i<2;i++){float z=vQ.y+(i==0?-.6:.6);a+=exp(-z*z/(.12+d*d*.022))*smoothstep(0.,2.5,d)*exp(-d*.17);}vec3 c=vec3(1.,.95,.84)*.10*a*smoothstep(3.5,2.,abs(vQ.y));outColor=vec4(film(c),0.);}'})); m.renderOrder = 4; return m }
 class Traffic {
   constructor(here, line, kind, paint) {
-    this.pts = even(line, 1); this.g = new THREE.Group(); const K = new Kit().loose(), nose = car(K, kind, paint, true), tail = SHAPES[kind].at.at(-1), w = tail[4] * .62, f = SHAPES[kind].at[0], b = K.geometry(); this.g.add(this.body = new THREE.Mesh(b, kitMaterial()))
-    this.g.add(this.lamps = glows([[nose + .06, f[2] - .08, -f[4] * .62, 7, 6.6, 5.6, 1], [nose + .06, f[2] - .08, f[4] * .62, 7, 6.6, 5.6, 1]]), this.tails = glows([[tail[0] - .06, tail[2] - .08, -w, 2.2, .09, .05, .42], [tail[0] - .06, tail[2] - .08, w, 2.2, .09, .05, .42]]), this.beam = beam()); here.add(this.g); this.g.visible = false
+    this.pts = even(line, 1); this.g = new THREE.Group(); const {parts, lamps: {front: [x, y, z], back: [u, v, w]}} = moving(kind, paint); this.body = new THREE.Group(); this.body.add(...parts); this.g.add(this.body)
+    this.g.add(this.lamps = glows([[x + .06, y, -z, 7, 6.6, 5.6, 1], [x + .06, y, z, 7, 6.6, 5.6, 1]]), this.tails = glows([[u - .06, v, -w, 2.2, .09, .05, .42], [u - .06, v, w, 2.2, .09, .05, .42]]), this.beam = beam()); here.add(this.g); this.g.visible = false
   }
   place(s, eye) {
     const n = this.pts.length, i = Math.min(n - 2, Math.max(0, s | 0)), f = s - i, a = this.pts[i], b = this.pts[i + 1], x = a.x + (b.x - a.x) * f, z = a.z + (b.z - a.z) * f, y = land(x, z), yaw = Math.atan2(-(b.z - a.z), b.x - a.x); this.g.position.set(x - gx, y, z - gz); this.g.rotation.set(0, yaw, 0)
@@ -170,7 +151,7 @@ export default function dress(stage) {
   const {here, shade} = stage, P = data.props, K = new Kit(), Q = new Kit(), F = new Kit(), lamps = [], lane = filament(stage)
   roads(K, F, P); furniture(K, F, P, lamps); yard(K, F); park(Q, F, P)
   palm(K, -958.2, -735.8, 7.4); for (let k = 0; k < 7; k++) agave(K, -920.4 + k * 1.6, -737.6 + k * .55 + (k % 2) * .5, .55 + (k * 7 % 4) * .1, k + 3); for (let k = 0; k < 5; k++) agave(K, -960.6 + k * 1.15, -734.2 + (k % 2) * .8, .5, k + 20)
-  parked(K, -946.35, -742.75, 1, 'van', [.62, .62, .61]); parked(K, -952.9, -741.2, 4, 'sedan', [.03, .033, .038]); parked(K, -918.3, -714.6, 62, 'sedan', [.17, .175, .18]); parked(K, -914.9, -711.6, 55, 'hatch', [.02, .045, .10]); parked(Q, -871.4, -621.6, -101, 'wagon', [.20, .21, .20])
+  dressCars(stage.tex); for (const lot of Object.values(PARKED)) { const C = new Cars(); for (const c of lot) parkCar(C, ...c); const cars = C.meshes(); here.add(...cars); shade.add(new THREE.Mesh(cars[0].geometry, flatDepth())) }
   bike(K, -942.62, -748.4, Math.PI / 2)
   const solid = [K, Q].map(k => new THREE.Mesh(k.geometry(), kitMaterial())), paint = new THREE.Mesh(F.geometry(), paintMaterial()); here.add(...solid, paint); for (const m of solid) shade.add(new THREE.Mesh(m.geometry, flatDepth()))
   // The flood lights at the corner of the shed, what spills out of the open door, and the light in the room for whoever stands there.

@@ -27,7 +27,7 @@ async function loadTextures(gl) {
   const out = {}
   await Promise.all(Object.entries(textures).map(async ([k, url]) => {
     const b = Uint8Array.from(atob(url), c => c.charCodeAt(0)), im = await createImageBitmap(new Blob([b], {type: 'image/webp'}), {colorSpaceConversion: 'none', premultiplyAlpha: 'none'})
-    const t = out[k] = new THREE.Texture(im); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = /_n$|grass/.test(k) ? 2 : 4; t.needsUpdate = true
+    const t = out[k] = new THREE.Texture(im); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = k === 'signs' ? 8 : /_n$|grass/.test(k) ? 2 : 4; t.needsUpdate = true
   }))
   return out
 }
@@ -63,7 +63,7 @@ export async function createScene(canvas, {quality = 1, progress = () => {}} = {
     }); W.buildCover(list); bindMaps()
     const along = []; for (const line of side ? [trail, side] : [trail]) for (let i = 0; i <= line.length; i += 2) { const p = line.at(i); along.push([...p, Math.max(0, W.height(...p) - 2)]) }
     shadow.fit(along); const close = [], far = farTrees(close); forest.plant([...list, ...close], far)
-    await step(.5, 'Laying the trail'); town({here, mirror: MIRROR, ground: (x, z) => lie(x, z) - drop(x, z)}); farLand(here, MIRROR); farCrowns(here, MIRROR); farHomes(here, MIRROR); city(here, MIRROR); poles(here, MIRROR); ground(tex, here, MIRROR)
+    await step(.5, 'Laying the trail'); town({here, mirror: MIRROR, ground: (x, z) => lie(x, z) - drop(x, z), tex}); farLand(here, MIRROR); farCrowns(here, MIRROR); farHomes(here, MIRROR); city(here, MIRROR); poles(here, MIRROR); ground(tex, here, MIRROR)
     await step(.6, 'Planting the reeds'); reedBed(here, MIRROR); set.scatter = new Scatter(tex, here, MIRROR, shade)
     await step(.7, 'Building the bridge'); if (W.BRIDGE) bridge(tex, here, shade, forest)
     set.hide = hide ? birdHide(tex, here, shade) : null; set.signs = boards.map(p => new Sign(p, tex, here, shade)); set.creatures = new Creatures(here, MIRROR, nook ?? data.swans ?? null); set.dress = SETS[name]?.({here, shade, tex, forest, mirror: MIRROR, step}) ?? null; bunch.learn(forest.limbs(), here)

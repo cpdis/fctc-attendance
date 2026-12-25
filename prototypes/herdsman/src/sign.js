@@ -20,13 +20,13 @@ function board(g, person) {
     g.lineJoin = 'round'; g.strokeStyle = 'rgba(20,6,3,.9)'; g.lineWidth = 9; g.strokeText(text, x - 1.5, y - 4, max); g.strokeStyle = 'rgba(214,140,102,.5)'; g.lineWidth = 6; g.strokeText(text, x + 1.5, y + 4, max)
     g.fillStyle = fill; g.fillText(text, x, y, max)
   }
-  if (!person) { cut('Room for', PX / 2, PY * .46, '700 180px "National Park"', '#f0e6d0', 'center'); cut('one more', PX / 2, PY * .80, '700 180px "National Park"', PINK, 'center') } else {
-  let size = 250; g.font = `700 ${size}px "National Park"`; while (g.measureText(person.call).width > PX - 200) { size -= 6; g.font = `700 ${size}px "National Park"` }
-  cut(person.call, 92, PY * .50, `700 ${size}px "National Park"`, '#f0e6d0')
-  cut(String(person.runs), 92, PY * .845, '700 190px "National Park"', PINK); g.font = '700 190px "National Park"'; const w = g.measureText(String(person.runs)).width
-  cut(person.runs === 1 ? 'run' : 'runs', 92 + w + 26, PY * .845, '700 78px "National Park"', '#f0e6d0')
-  cut(person.km.toLocaleString('en-AU') + ' km', PX - 92, PY * .845, '700 78px "National Park"', '#f0e6d0', 'right')
-  cut('2026', PX - 92, PY * .175, '700 54px "National Park"', '#d9c6a6', 'right')
+  // Park signs are lettered in capitals, and the letters are drawn wider or narrower to fill the board. The widest cut that holds its height wins.
+  const face = (cuts, size) => `700 ${size}px "${cuts}", "National Park", sans-serif`, fill = (text, wide, tall) => { let best = ''; for (const c of ['Parkly XW', 'Parkly W', 'Parkly', 'Parkly C']) { g.font = face(c, 100); const size = Math.floor(Math.min(tall, wide / g.measureText(text).width * 100)); best = face(c, size); if (size >= tall) break } return best }
+  const cream = '#f0e6d0', L = 92, wide = PX - L * 2, foot = PY * .855
+  if (!person) { const f = fill('ROOM FOR', wide, 236); cut('ROOM FOR', PX / 2, PY * .455, f, cream, 'center'); cut('ONE MORE', PX / 2, PY * .80, f, PINK, 'center') } else {
+    const name = person.call.toUpperCase(); cut(name, L, PY * .535, fill(name, wide, 306), cream)
+    const runs = String(person.runs), big = face('Parkly W', 206), small = face('Parkly', 82); cut(runs, L, foot, big, PINK); g.font = big; const w = g.measureText(runs).width
+    cut(person.runs === 1 ? 'RUN' : 'RUNS', L + w + 24, foot, small, cream); cut(person.km.toLocaleString('en-AU') + ' KM', PX - L, foot, small, cream, 'right'); cut('2026', PX - L, PY * .155, face('Parkly', 58), '#d9c6a6', 'right')
   }
   for (const [x, y] of [[40, 46], [PX - 40, 46], [40, PY - 46], [PX - 40, PY - 46]]) { const q = g.createRadialGradient(x - 4, y - 4, 2, x, y, 16); q.addColorStop(0, '#cfcac0'); q.addColorStop(.7, '#7c766c'); q.addColorStop(1, '#1c0c07'); g.fillStyle = q; g.beginPath(); g.arc(x, y, 15, 0, 7); g.fill() }
   g.strokeStyle = 'rgba(20,7,4,.8)'; g.lineWidth = 12; g.strokeRect(0, 0, PX, PY)
