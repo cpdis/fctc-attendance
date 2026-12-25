@@ -121,9 +121,10 @@ export class Swarm {
     }
     for (let i = 0; i < STEPS; i++) first[i + 1] += first[i]; for (let i = 0; i < n; i++) order[first[far[i] * scale | 0]++] = i // nearest first, near enough
     for (let j = 0; j < n; j++) {
-      const i = order[j], d = far[i], own = tiles[whose[i]].sown[this.kind], from = own.squares[square[i]]; let m = own.squares[square[i] + 1], l = null; for (const v of levels) if (d < v.end) { l = v; break } if (!l) continue
+      const i = order[j], d = far[i], own = tiles[whose[i]].sown[this.kind], from = own.squares[square[i]]; let m = own.squares[square[i] + 1], l = null
       if (keep) { const most = keep(d) + .02, a = own.a; let lo = 0; while (lo < m) { const c = lo + m >> 1; if (rank(a[(from + c) * 6 + 3]) < most) lo = c + 1; else m = c } }
-      if (m > l.max - l.n) m = l.max - l.n; if (m <= 0) continue; const to = l.words, src = own.words; for (let c = from * 3, o = l.n * 3, e = c + m * 3; c < e;) to[o++] = src[c++]; l.n += m
+      for (const v of levels) if (d < v.end) { l = v; if (v.n + m <= v.max) break } if (!l || !m) continue // where one level is full the next one helps out
+      if (m > l.max - l.n) m = l.max - l.n; const to = l.words, src = own.words; for (let c = from * 3, o = l.n * 3, e = c + m * 3; c < e;) to[o++] = src[c++]; l.n += m
     }
     for (const l of levels) l.sent()
   }
