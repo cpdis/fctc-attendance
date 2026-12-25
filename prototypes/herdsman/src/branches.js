@@ -58,15 +58,21 @@ export class Branches {
         const joins = this.done[this.wrap(i - 1)]; this.job = {from: i, row: 0, on: 0, rows: PIECE + AHEAD, bad: this.bads ??= [], joins, need: this.need ??= this.talls.map(() => []), walk: null}; if (this.need.length < this.talls.length) this.need = this.talls.map(() => []), this.job.need = this.need
         for (const l of this.lines) { if (joins) { l.cost.fill(1e12); l.cost[clamp(Math.round((l.raw[this.wrap(i - 1)] + WIDE) / SIDE), 0, COLS - 1)] = 0 } else l.cost.fill(0) }
       }
-      this.chunk(this.job); any = true; if (this.job.on >= this.job.rows) { this.settle(this.job); this.job = null }
+      any = true; if (this.job.on < this.job.rows) this.chunk(this.job); else if (this.settle(this.job)) this.job = null
     } while (now() < end); return any
   }
   /** Has everything round `s` worked out at once: for behind a black screen. */
   finish(s, ahead = 130) { this.job = null; const t = now(); while (this.work(s, 20, ahead) && now() - t < 900); }
-  /** Sorts the branches of the next stretch into its rows. This and working out what they mean are never done in one go. */
+  /** Sorts the branches of the next stretch into its rows, about a millisecond's worth at a time: there can be a thousand of them. */
   gather(J) {
-    const {grid} = this, first = J.from + J.row, rows = J.wood = this.rows ??= Array.from({length: WOOD}, () => []), mid = this.wrap(first + WOOD / 2) * 4, s0 = this.wrap(first) * STEP; for (const r of rows) r.length = 0; J.till = J.row + WOOD
-    for (const l of this.limbs?.(s0 - .5, s0 + WOOD * STEP + .5) ?? []) for (let i = 1; i < l.length; i++) {
+    const first = J.from + J.row, rows = J.wood = this.rows ??= Array.from({length: WOOD}, () => []), mid = this.wrap(first + WOOD / 2) * 4, s0 = this.wrap(first) * STEP
+    if (!J.list) { for (const r of rows) r.length = 0; J.list = this.limbs?.(s0 - .5, s0 + WOOD * STEP + .5) ?? []; J.at = 0; if (J.list.length) return }
+    const end = now() + .8; while (J.at < J.list.length) { this.sort(J.list[J.at++], first, mid, rows); if (!(J.at & 15) && now() > end) return }
+    J.list = null; J.till = J.row + WOOD
+  }
+  /** One branch, into the rows it hangs over. */
+  sort(l, first, mid, rows) {
+    const {grid} = this; for (let i = 1; i < l.length; i++) {
       const a = l[i - 1], b = l[i]; if (Math.hypot((a[0] + b[0]) / 2 - grid[mid], (a[2] + b[2]) / 2 - grid[mid + 1]) > 13 || Math.min(a[1], b[1]) > floor(a[0], a[2]) + 2.4) continue; const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / .07)); if (n > 300) continue
       for (let k = 0; k < n; k++) { const f = k / n, x = lerp(a[0], b[0], f), z = lerp(a[2], b[2], f), i = this.spot(x, z); if (i < 0) continue; const q = this.wrap(i - first), y = lerp(a[1], b[1], f) - floor(x, z), r = lerp(a[3], b[3], f); if (q < WOOD && y - r < 2.05 && y > -.1) rows[q].push(this.u, y - r, r) }
     }
@@ -95,10 +101,11 @@ export class Branches {
     let most = 0; for (let i = 0; i < row.length; i += 3) { const y = row[i + 1], d = Math.abs(row[i] - u) - row[i + 2] - ROOM, need = d < (y < 1.45 ? BODY : HEAD) ? tall + ROOM - y : d < SHOULDER ? tall * .835 + ROOM - y : 0; if (need > most) most = need }
     return most > DEEPEST ? Infinity : most
   }
-  /** Walks back from the end of a piece along the cheapest way, and keeps all of it but the last bit, which the next piece does again knowing more. */
+  /** Walks back from the end of a piece along the cheapest way, and keeps all of it but the last bit, which the next piece does again knowing more.
+   *  One line at a time; true once all of them are done. */
   settle(J) {
-    const keep = PIECE, a = J.from, n = this.count
-    for (const l of this.lines) {
+    const keep = PIECE, a = J.from, l = this.lines[J.line = (J.line ?? -1) + 1]
+    if (l) {
       const {cost, from, raw, low, U, D} = l, need = J.need[l.t]; let j = 0; for (let k = 1; k < COLS; k++) if (cost[k] < cost[j]) j = k
       for (let r = J.rows - 1; r >= 0; r--) { raw[this.wrap(a + r)] = across(j); j += from[r * COLS + j] }
       const start = J.joins ? -8 : 0, reach = J.rows - 1, row = r => this.wrap(a + clamp(r, start * 2, reach)), col = u => clamp(Math.round((u + WIDE) / SIDE), 0, COLS - 1)
@@ -109,6 +116,6 @@ export class Branches {
       const hold = r => { let m = 0; for (let k = -2; k <= 2; k++) m = Math.max(m, low[row(r + k)]); return m }; for (let r = start; r < keep; r++) { let d = 0, t = 0; for (let k = -2; k <= 2; k++) { const g = 1 + Math.cos(k / 3 * Math.PI); d += hold(r + k) * g; t += g } D[row(r)] = d / t }
       if (!J.joins) for (let r = 1; r < 30; r++) { const i = this.wrap(a - r); if (this.done[i]) break; U[i] = lerp(U[this.wrap(a)], l.lane, smooth(0, 30, r)) } // from where nobody has looked yet
     }
-    for (let r = 0; r < keep; r++) this.done[this.wrap(a + r)] = 1; this.pieces = (this.pieces ?? 0) + 1
+    if (J.line < this.lines.length - 1) return false; for (let r = 0; r < keep; r++) this.done[this.wrap(a + r)] = 1; this.pieces = (this.pieces ?? 0) + 1; return true
   }
 }
