@@ -6,6 +6,10 @@ const {T, SPAN, COLS, ROWS} = P, KEEP = 20, files = new Map() // the files taken
 let list
 self.onmessage = ({data: m}) => {
   if (m.lap) { P.setLap(m.lap); list = P.trees(); return }
+  if (m.lend) { // only to be measured, for something that is built there: see `need` in src/world.js
+    const key = m.region.join(); if (!files.has(key)) { const tiles = P.region(...m.region, m.text); for (const t of tiles.values()) P.put(t); files.set(key, tiles) } const file = files.get(key)
+    for (const n of m.lend) { const t = file.get(n), out = {n, lent: true}, send = []; if (t) for (const k in t) { const v = t[k]; if (k !== 'cover') out[k] = ArrayBuffer.isView(v) ? v.slice() : v; if (out[k]?.buffer) send.push(out[k].buffer) } self.postMessage(out, send) } return
+  }
   if (m.region) {
     const tiles = P.region(...m.region, m.text); for (const t of tiles.values()) P.put(t); files.set(m.region.join(), tiles)
     while (files.size > KEEP) { const [k, old] = files.entries().next().value; files.delete(k); for (const n of old.keys()) P.take(n) } return

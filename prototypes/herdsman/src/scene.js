@@ -37,6 +37,7 @@ export async function createScene(canvas, {quality = 1, lap, get, at = 0, progre
   /** What every part gets, and where parts find each other: a part called forest is `stage.forest` for those built after it. */
   const stage = {renderer, scene, camera, tex, shadow, shade: shadow.scene, mirror: MIRROR, quality, step, W, U, targets: [], lamps: [], signs: []}, live = []
   for (const [i, [name, build]] of PARTS.entries()) { await step(.4 + i / PARTS.length * .55, null); const part = stage[name] = await build(stage) ?? {}; live.push(part); if (part.targets) stage.targets.push(...part.targets); if (part.come || part.go) { W.followers.push(part); for (const n of W.ground.here) part.come?.(W.tile(n)) } }
+  W.ground.free()
 
   const mirrorCam = new THREE.PerspectiveCamera(); mirrorCam.layers.set(MIRROR)
   const target = new THREE.WebGLRenderTarget(quality > .6 ? 512 : 384, quality > .6 ? 384 : 288, {type: THREE.HalfFloatType, generateMipmaps: false})
@@ -80,8 +81,8 @@ export async function createScene(canvas, {quality = 1, lap, get, at = 0, progre
   }
   /** Draws everything there is once, in view or not, so that no texture or program is first prepared halfway round. */
   function warm() {
-    const was = []; scene.traverse(o => { if (!o.isMesh) return; was.push([o, o.visible, o.frustumCulled, o.geometry.instanceCount]); o.visible = true; o.frustumCulled = false; if (o.geometry.instanceCount === 0) o.geometry.instanceCount = 1 })
-    wetAhead = 1; reflect(0); steady.render(scene, camera); for (const [o, v, f, n] of was) { o.visible = v; o.frustumCulled = f; if (n === 0) o.geometry.instanceCount = 0 }
+    const was = []; scene.traverse(o => { if (!o.isMesh) { if (!o.visible) { was.push([o, false]); o.visible = true } return } was.push([o, o.visible, o.frustumCulled, o.geometry.instanceCount]); o.visible = true; o.frustumCulled = false; if (o.geometry.instanceCount === 0) o.geometry.instanceCount = 1 })
+    wetAhead = 1; reflect(0); steady.render(scene, camera); for (const [o, v, f, n] of was) { o.visible = v; if (!o.isMesh) continue; o.frustumCulled = f; if (n === 0) o.geometry.instanceCount = 0 }
   }
   const stats = () => ({calls: renderer.info.render.calls, triangles: Math.round(renderer.info.render.triangles), missing: stats.missing})
   return {...stage, stage, target, lake, aim, render, get yaw() { return yaw }, stats, warm, steady,

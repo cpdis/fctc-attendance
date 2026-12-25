@@ -1,10 +1,10 @@
 // A box of parts for the things people build: walls, posts, kerbs, wires, cars. Everything made with one kit ends up in one mesh.
 import * as THREE from 'three'
-import {data, height, random} from '../world.js'
+import {height, random} from '../world.js'
 import {OUT, material} from '../light.js'
 
 // What a surface is made of. The shader draws the pattern in real metres and lets it fade before it gets finer than the pixels.
-export const PLAIN = 0, RIBS = 1, BRICK = 2, SLATS = 3, PAINTED = 4, GLASS = 5, LIT = 6, LITRIBS = 7, LEAF = 8, PAINT = 9, STONE = 10, SHINY = 11, SPRAY = 12, RENDER = 13, TRIM = 14
+export const PLAIN = 0, RIBS = 1, BRICK = 2, SLATS = 3, PAINTED = 4, GLASS = 5, LIT = 6, LITRIBS = 7, LEAF = 8, PAINT = 9, STONE = 10, SHINY = 11, SPRAY = 12, RENDER = 13, TRIM = 14, BULB = 15
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 const unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
@@ -15,15 +15,17 @@ export function even(line, step = 1.6) {
   return out.map((p, i) => { const a = out[Math.max(0, i - 1)], b = out[Math.min(out.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return {x: p[0], z: p[1], rx: -(b[1] - a[1]) / l, rz: (b[0] - a[0]) / l} })
 }
 export const aside = (line, off) => even(line, 1e9).map(p => [p.x + p.rx * off, p.z + p.rz * off])
-/** Height of the ground at a place on the real map. */
-export const land = (x, z) => height(x - data.centre[0], z - data.centre[1])
+/** Height of the ground at a place. */
+export const land = height
+/** Whether the lamps in the lane and the street burn: 1 before sunrise, 0 by day. What is made of BULB glows with it. */
+export const bulbs = {value: 1}
 
 export class Kit {
   constructor() { this.p = []; this.n = []; this.c = []; this.s = []; this.i = []; this.f = []; this.map(0) } // `f` holds the first corner of each flat piece and how many it has
   /** From here on, x and z are places on the real map and y counts up from `y`. */
-  map(y) { this.o = [-data.centre[0], y, -data.centre[1]]; this.cos = 1; this.sin = 0; return this }
+  map(y) { this.o = [0, y, 0]; this.cos = 1; this.sin = 0; return this }
   /** From here on, everything is measured from one place on the map, turned like rotation.y. */
-  at(x, z, turn = 0, y = land(x, z)) { this.o = [x - data.centre[0], y, z - data.centre[1]]; this.cos = Math.cos(turn); this.sin = Math.sin(turn); return this }
+  at(x, z, turn = 0, y = land(x, z)) { this.o = [x, y, z]; this.cos = Math.cos(turn); this.sin = Math.sin(turn); return this }
   /** For something that moves and is placed later. */
   loose() { this.o = [0, 0, 0]; this.cos = 1; this.sin = 0; return this }
   put(p, n, tone, u, v, kind, thin = 0) {
@@ -104,15 +106,16 @@ export class Kit {
   get empty() { return !this.i.length }
 }
 
-export const VERTEX = /* glsl */`in vec3 tone;in vec4 skin;out vec3 vP,vN,vC;out vec2 vU;out float vA;flat out float vK;
+// vR is the way from the eye: places far from the origin are too coarse for how fast something changes from one pixel to the next.
+export const VERTEX = /* glsl */`in vec3 tone;in vec4 skin;out vec3 vP,vR,vN,vC;out vec2 vU;out float vA;flat out float vK;
 void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=mat3(modelMatrix)*normal;vA=1.;if(skin.w>0.){float w=max(skin.w,distance(vP,cameraPosition)*pix*.6);vP+=vN*(w-skin.w);vA=skin.w/w;}
- vC=tone;vU=skin.xy;vK=skin.z;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`
+ vR=vP-cameraPosition;vC=tone;vU=skin.xy;vK=skin.z;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`
 export const kitMaterial = (more = {}) => material({
-  side: THREE.DoubleSide, alphaToCoverage: true, vertex: VERTEX,
-  fragment: /* glsl */`in vec3 vP,vN,vC;in vec2 vU;in float vA;flat in float vK;
+  side: THREE.DoubleSide, alphaToCoverage: true, vertex: VERTEX, uniforms: {bulbs},
+  fragment: /* glsl */`in vec3 vP,vR,vN,vC;uniform float bulbs;in vec2 vU;in float vA;flat in float vK;
   float fine(float x,float pitch){return smoothstep(.45,.18,fwidth(x)/pitch);}
   void main(){if(vP.y<clipY||vA<.08)discard;
-    vec3 X=dFdx(vP),Y=dFdy(vP),g=normalize(cross(X,Y)),v=normalize(cameraPosition-vP);if(dot(g,v)<0.)g=-g;vec3 n=normalize(vN);if(dot(n,g)<0.)n=-n;
+    vec3 X=dFdx(vR),Y=dFdy(vR),g=normalize(cross(X,Y)),v=normalize(-vR);if(dot(g,v)<0.)g=-g;vec3 n=normalize(vN);if(dot(n,g)<0.)n=-n;
     float d=distance(vP,cameraPosition),near=smoothstep(22.,5.,d),k=vK,gloss=.05,ao=1.,thru=0.,cover=1.;vec3 a=vC;
     // Which way u and v run across the surface.
     vec2 ux=dFdx(vU),uy=dFdy(vU);vec3 T=X*uy.y-Y*ux.y,B=Y*ux.x-X*uy.x;T/=max(length(T),1e-6);B/=max(length(B),1e-6);
@@ -132,6 +135,7 @@ export const kitMaterial = (more = {}) => material({
     else if(k>12.5&&k<13.5){ // render, put on with a round sweep of the trowel
       vec2 c=floor(vU*vec2(2.1,2.6)),f=fract(vU*vec2(2.1,2.6))-.5+(vec2(hash1(c),hash1(c+7.))-.5)*.5;float r=length(f*vec2(1.,.8)),way=hash1(c+3.)*6.283,h=sin(r*84.+way)*smoothstep(.10,.24,r)*smoothstep(.55,.36,r)*smoothstep(.15,.75,dot(f,vec2(cos(way),sin(way)))/max(r,.05))*smoothstep(.42,.62,texture(tNoise,vU*.37).r)*fine(vU.y,.045)*near;n=normalize(n+(T*f.x+B*f.y)/max(r,.05)*h*.26);n=normalize(n+(T*(small-.5)+B*(texture(tNoise,vU*1.3+.4).b-.5))*.10*near);
       a*=(.86+.24*big+.10*(small-.5))*(1.+.05*h);a=mix(a,a*vec3(.62,.60,.60),smoothstep(.42,.0,vU.y+small*.2)*.7);a=mix(a,vec3(.42,.33,.28),smoothstep(.70,.80,texture(tNoise,vec2(vU.x*1.3,vU.y*.22)).r)*.09);}
+    else if(k>14.5){if(bulbs>.5){k=6.;a*=bulbs;}else{a=mix(vec3(.30,.30,.28),a/max(a.r,.001),.15);gloss=.8;}}
     else if(k>13.5){ // sheets with flat pans and a narrow rib between them, dusty, and rusting from the foot
       float p=.19,f=fine(vU.x,p*.6),q=fract(vU.x/p),e=smoothstep(.02,.09,q)*smoothstep(.34,.27,q),side=(smoothstep(.0,.05,q)*smoothstep(.11,.06,q)-smoothstep(.25,.30,q)*smoothstep(.36,.31,q));n=normalize(n-T*side*1.1*f);
       float run=vnoise(vec2(vU.x*9.,vU.y*.5)),panel=hash1(vec2(floor(vU.x/.76),5.));a*=(.86+.10*panel+.16*big)*(.90+.16*run)*mix(1.,1.-.10*e-.22*abs(side),f);a=mix(a,vec3(.36,.34,.31),smoothstep(.55,.9,run)*.10);a=mix(a,vec3(.135,.062,.030),smoothstep(.20,.02,vU.y+small*.14)*.75);gloss=.2;}
@@ -147,7 +151,7 @@ export const kitMaterial = (more = {}) => material({
 /** Paint and patches lie on the road, so they are drawn a touch nearer than it. */
 export const paintMaterial = () => kitMaterial({polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6, alphaToCoverage: false})
 
-/** Lights that move, or are too small for src/lamps.js, glowing in damp air. Each is [x, y, z, r, g, b, size], in metres from the middle of the stretch. */
+/** Lights that move, or are too small for src/lamps.js, glowing in damp air. Each is [x, y, z, r, g, b, size], in metres on the map. */
 export function glows(list) {
   const p = [], c = [], s = [], i = []; list.forEach(([x, y, z, r, g, b, size], k) => { for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { p.push(x, y, z); c.push(r, g, b); s.push(u, v, size) } i.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3) })
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.map(() => 0), 3)); g.setAttribute('tone', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('corner', new THREE.Float32BufferAttribute(s, 3)); g.setIndex(i)

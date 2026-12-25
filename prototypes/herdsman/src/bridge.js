@@ -4,6 +4,7 @@ import {BRIDGE, DECK, height, random, lerp} from './world.js'
 import {material, OUT} from './light.js'
 import {tube, skeleton, meshes} from './grow.js'
 import {Batch, geometry} from './forest.js'
+import {places} from './sets/places.js'
 
 class Timber {
   constructor() { this.p = []; this.n = []; this.uv = []; this.c = []; this.i = []; this.R = random(8) }
@@ -38,7 +39,9 @@ function smoothLine(points, r0, r1, step = .32) {
   const c = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))), n = Math.max(4, Math.round(c.getLength() / step))
   return Array.from({length: n + 1}, (_, i) => { const t = i / n, p = c.getPointAt(t), d = c.getTangentAt(t); return {p: p.toArray(), d: d.toArray(), r: lerp(r0, r1, Math.pow(t, .8)), r0} })
 }
-export function bridge(tex, scene, shadowScene, forest) {
+/** A part: the bridge, and the few trees round it that were placed by hand. */
+export async function bridge(stage) { const live = places(stage); await live.build('bridge', [-30, -30, 40, 40], 420, dress); return live }
+async function dress({tex, here: scene, shade: shadowScene, forest, walls, step}) {
   const T = new Timber(), {x0, x1, z, width: w} = BRIDGE, L = x0 - x1, R = random(3)
   for (let x = x0 - .1, k = 0; x > x1 + .02; x -= .192, k++) { const y = DECK - .022 + (R() - .5) * .007, o = (R() - .5) * .02; T.beam([x, y, z - w / 2 - .16 + o], [x, y + (R() - .5) * .006, z + w / 2 + .16 + o], .182, .044) }
   T.beam([x0 + .02, DECK - .03, z - w / 2 - .2], [x0 + .02, DECK - .03, z + w / 2 + .2], .2, .1, [0, 1, 0], .85)
@@ -57,6 +60,9 @@ export function bridge(tex, scene, shadowScene, forest) {
   // Low timber edging holds the earth back where the trail widens out from the deck.
   const E = new Timber(); for (const s of [-1, 1]) { const a = [x0 + .1, z + s * 1.62], b = [x0 + 4.4, z + s * 2.75]; E.beam([a[0], height(...a) + .03, a[1]], [b[0], height(...b) + .03, b[1]], .07, .16, [0, 1, 0], .8) }
   scene.add(new THREE.Mesh(E.geometry(), timberMaterial(tex)))
+
+  for (const s of [-1, 1]) walls.line([x0 + .7, z + s * (w / 2 + .05)], [x1 - .7, z + s * (w / 2 + .05)], .05).line([x0 + .1, z + s * 1.62], [x0 + 4.4, z + s * 2.75], .04); walls.round(x0 + 1.55, z - .28, .08)
+  if (!forest) return; await step()
 
   // The trees that frame the deck, placed from the same photographs.
   const hero = (kind, seed, stems, extra = {}) => {

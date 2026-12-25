@@ -1,13 +1,14 @@
 // The bird hide at the water's edge and the boards that lead to it. The place comes from the map, the shape from photographs.
 import * as THREE from 'three'
-import {clamp, decks, height, lerp, random, side, wet} from './world.js'
+import {clamp, decks, height, lerp, random, sides, wet} from './world.js'
+import {places} from './sets/places.js'
 import {Timber, timberMaterial, flatDepth} from './bridge.js'
 import {Solid, solidMaterial, pictureMaterial} from './solid.js'
 
 /** The walls of the hide, in metres from the end of the path: to the left and right, and toward the lake. */
 export const HUT = {left: -3.0, right: .8, back: -1.5, front: 1.15}
 export const lakeSide = () => {
-  const [x, z] = side.at(side.length); let best = -1e9, dir = 0
+  const side = sides.find(s => s.kind === 'hide'), [x, z] = side.at(side.length); let best = -1e9, dir = 0
   for (let a = 0; a < 6.283; a += .05) { let v = 0; for (let d = 4; d <= 12; d += 2) v -= wet(x + Math.sin(a) * d, z - Math.cos(a) * d); if (v > best) { best = v; dir = a } }
   return {x, z, dir}
 }
@@ -26,8 +27,9 @@ function boardwalk(T, d, line, inside) {
   return {posts: S, plate: {x: x0 + a[0] * 1.3 - Math.sin(h) * .072, z: z0 + a[1] * 1.3 + Math.cos(h) * .072, h}}
 }
 /** Baumea Bird Hide: a dark box of upright palings on the reed edge, with a doorway at the right, one long opening at eye height and a flat iron roof on heavy beams. */
-export function birdHide(tex, scene, shadowScene) {
-  const {x, z, dir} = lakeSide(), f = [Math.sin(dir), -Math.cos(dir)], r = [Math.cos(dir), Math.sin(dir)], walk = decks.find(d => d.kind === 'hide'), y = walk?.y ?? Math.max(.62, height(x, z) + .08)
+export async function hide(stage) { const live = places(stage); return Object.assign(await live.build('hide', [-160, -220, -40, -100], 300, dress), live) }
+function dress({tex, here: scene, shade: shadowScene, walls}) {
+  const side = sides.find(s => s.kind === 'hide'), {x, z, dir} = lakeSide(), f = [Math.sin(dir), -Math.cos(dir)], r = [Math.cos(dir), Math.sin(dir)], walk = decks.find(d => d.kind === 'hide'), y = walk?.y ?? Math.max(.62, height(x, z) + .08)
   const at = (a, h, b) => [x + r[0] * a + f[0] * b, y + h, z + r[1] * a + f[1] * b], T = new Timber(), F = [r[0], 0, r[1]], G = [f[0], 0, f[1]], neg = v => v.map(q => -q), up = [0, 1, 0], R = random(31)
   const {left, right, back, front} = HUT, sill = 1.05, head = 1.93, top = b => lerp(2.34, 2.52, (b - back) / (front - back))
   for (let b = back; b < front; b += .15) T.beam(at(left, -.03, b + .07), at(right, -.03, b + .07), .14, .045, up, .8, up)
@@ -45,6 +47,7 @@ export function birdHide(tex, scene, shadowScene) {
   T.beam(at(left, sill, front - .11), at(right, sill, front - .11), .42, .045, up, 1.35); T.beam(at(left, head, front), at(right, head, front), .1, .1, up, .6) // the ledge, and the top of the opening
   for (const b of [back - .02, front + .02]) T.beam(at(left - .5, top(b) + .1, b), at(right + .5, top(b) + .1, b), .09, .2, up, .6); for (let a = left - .3; a < right + .4; a += .88) T.beam(at(a, top(back) + .25 - .06, back - .5), at(a, top(front) + .25 + .06, front + .6), .06, .12, up, .55)
   const gate = walk && boardwalk(T, walk, side, (px, pz) => { const dx = px - x, dz = pz - z, a = dx * r[0] + dz * r[1], b = dx * f[0] + dz * f[1]; return b > back - .02 && a > left && a < right })
+  { const q = (a, b) => [x + r[0] * a + f[0] * b, z + r[1] * a + f[1] * b]; walls.run([q(-.6, back), q(left, back), q(left, front), q(right, front), q(right, back)], .08).line(q(left, front - .2), q(right, front - .2), .2) }
   const wood = new THREE.Mesh(T.geometry(), timberMaterial(tex, [.74, .66, .58])); scene.add(wood); shadowScene.add(new THREE.Mesh(wood.geometry, flatDepth()))
   if (gate) {
     const posts = new THREE.Mesh(gate.posts.geometry(), timberMaterial(tex, [.60, .58, .50])); scene.add(posts); shadowScene.add(new THREE.Mesh(posts.geometry, flatDepth()))
