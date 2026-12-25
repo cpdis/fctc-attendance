@@ -3,6 +3,7 @@
 // run: which things are near enough to look better is settled by distance, in the programs of the graphics chip.
 import * as THREE from 'three'
 import {COLS, ROWS, SHADOWS, T, X0, Z0, exists, noise, random, trail, trees} from './world.js'
+import {TONE} from './turf.js'
 import {FINISH, NEAR, OUT, PIXEL_ALONE, U, material} from './light.js'
 import {B, MIDDLE, NEARER, SECTORS, atlas, block, columns, drop, known, lie, tones, unfold} from './beyond.js'
 
@@ -62,15 +63,19 @@ function land() {
   const at = new THREE.Float32BufferAttribute(p, 3), no = new THREE.Float32BufferAttribute(nor, 3), be = new THREE.Float32BufferAttribute(reed, 1), mat = landMaterial()
   return cells.filter(c => c.length).map(flip).map(c => { const g = new THREE.BufferGeometry(); g.setAttribute('position', at); g.setAttribute('normal', no); g.setAttribute('bed', be); g.setIndex(c); return new THREE.Mesh(sphere(g, p, each => c.forEach(each)), mat) })
 }
+const SHEEN = '.88' // how light grass is from above, all in all: see `sheen` in src/ground.js
 const landMaterial = () => material({
-  lit: true, uniforms: {tNear: {value: tones.near}, tWide: {value: tones.far}},
+  lit: true, uniforms: {tNear: {value: tones.near}, tWide: {value: tones.far}, tLaid: {value: tones.laid}},
   // Where the near ground gives way speck by speck this land already lies whole behind it, a little lower, so that no speck looks through to nothing.
   vertex: `in float bed;out vec3 vP,vN;out float vR;void main(){vP=position;float in_=smoothstep(${NEAR[1] + 6}.,${NEAR[0] - 8}.,distance(vP.xz,cameraPosition.xz));vP.y=max(vP.y-in_*(.3+bed*.8),min(vP.y,.16));vN=normal;vR=bed;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-  fragment: `in vec3 vP,vN;in float vR;uniform sampler2D tNear,tWide;${PIXEL_ALONE}void main(){vec2 g=vP.xz;if(vP.y<clipY||distance(g,cameraPosition.xz)<${NEAR[0] - 10}.)discard;corner(vP);float l=length(vP-cameraPosition),near=smoothstep(420.,120.,l);vec4 M=texture(tNoise,g*.013),N=texture(tNoise,g*.21);
+  fragment: `in vec3 vP,vN;in float vR;uniform sampler2D tNear,tWide,tLaid;${TONE}${PIXEL_ALONE}void main(){vec2 g=vP.xz;if(vP.y<clipY||distance(g,cameraPosition.xz)<${NEAR[0] - 10}.)discard;corner(vP);float l=length(vP-cameraPosition),near=smoothstep(420.,120.,l);vec4 M=texture(tNoise,g*.013),N=texture(tNoise,g*.21);
     vec2 q=(g-vec2(${B.lake[0]}.,${B.lake[1]}.))/vec2(${B.lake[2] * 5}.,${B.lake[3] * 5}.),e=min(q,1.-q);vec3 t=texture(tWide,(g+${B.r}.)/${B.r * 2}.).rgb;t=mix(t,texture(tNear,q).rgb,smoothstep(0.,.05,min(e.x,e.y)));t*=t*.5;
     // Up close the beds match the reeds that stand there. From above they look mauve-brown where the bulrush is dry and green where the sedge grows. Farther off the picture says how pale.
     vec4 F=farMap(g);float r=smoothstep(.35,.65,max(F.r,vR*.5)),dry=smoothstep(-.03,.06,(t.r-t.g)/(t.r+t.g)),tuft=mix(.5,N.b*.6+N.r*.4,near),away=smoothstep(230.,700.,l);vec3 s=reedTone(M.a+(dry-.5)*.6*away)*mix(.62,.30+.95*tuft,near)*mix(1.,.6+7.*dot(t,vec3(.33)),away)*mix(.3,1.,smoothstep(.2,1.2,vP.y));
-    vec3 a=mix(t*1.3*mix(1.,(.8+.4*N.g)*(.86+.3*M.r),near),s,r);vec3 col=shadeFast(a,normalize(normalize(vN)+vec3(N.r-.5,0.,N.g-.5)*.8*near),vP,1.,vBase*mix(1.,standing(cameraPosition-vP,.85),r),.02);${FINISH}}`
+    
+    // The near ground has its own idea of the colours: this year's grass, litter under trees, what is mown and what is laid. The land begins with those and has the picture's own by half a kilometre.
+    vec4 L=texture(tLaid,(g-farBox.xy)/farBox.zw);vec3 u=turfTone(dryAt(g,12.,L.r),.5,mix(.5,N.g,.7))*${SHEEN};if(bare>0.){vec4 V=texture(tNoise,g*.0287+.37),W=texture(tNoise,g*.10625);float up=smoothstep(1.,3.,vP.y)*bare*(1.-L.r);u=mix(u,turfTone(1.,.5,N.g)*${SHEEN}*1.1,up*smoothstep(.30,.62,V.a*.5+W.r*.25+V.g*.25)*.9);u=mix(u,vec3(.34,.28,.20),up*smoothstep(.50,.62,V.r*.55+W.r*.3+W.g*.15)*.35);}u=mix(u,vec3(.085,.068,.048),smoothstep(.65,.25,F.g)*(1.-L.r));u=mix(mix(u,vec3(.36,.30,.21),L.g),vec3(.17,.165,.15),L.b);
+    t=mix(t*1.3*mix(1.,(.8+.4*N.g)*(.86+.3*M.r),near),u,smoothstep(650.,240.,l)*step(0.,min(g.x-farBox.x,min(g.y-farBox.y,min(farBox.x+farBox.z-g.x,farBox.y+farBox.w-g.y)))));vec3 a=mix(t,s,r);vec3 col=shadeFast(a,normalize(normalize(vN)+vec3(N.r-.5,0.,N.g-.5)*.8*near),vP,1.,vBase*mix(1.,standing(cameraPosition-vP,.85),r),.02);${FINISH}}`
 })
 
 // ---------------------------------------------------------------- trees past the edge of the lake's own

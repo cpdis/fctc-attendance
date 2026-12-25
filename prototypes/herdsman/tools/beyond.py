@@ -8,7 +8,7 @@ Usage: python3 tools/beyond.py <references dir>. The large downloads are kept in
 Sources: ground heights from Copernicus GLO-30, colours from Sentinel-2 on 12 October 2026, tree heights from Meta and WRI,
 building outlines, floors, masts and poles from Overture Maps (OpenStreetMap and Microsoft).
 """
-import base64, io, json, math, pickle, struct, sys, zlib
+import base64, io, json, math, pickle, struct, subprocess, sys, zlib
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import numpy as np
@@ -360,8 +360,9 @@ def main(refs):
         d.line([((x - x0) / 2.5, (z - z0) / 2.5) for x, z in e], fill=255, width=3)
     tar = np.array(im).reshape(nz, 2, nx, 2).mean((1, 3))[..., None] / 255
     near = near * (1 - tar) + np.array([.108, .106, .102]) * tar
+    laid = subprocess.run(['node', str(Path(__file__).with_name('laid.mjs'))], capture_output=True, text=True, check=True).stdout
     out = dict(r=R, lake=[x0, z0, nx, nz], high=.4, ground=png(np.rint(lowland / .4).astype('uint8')), far=webp(code(far), 70), near=webp(code(near), 72),
-               kind=png(kind * 100), trees=trees, homes=homes, poles=poles, city=city, masts=MASTS)
+               kind=png(kind * 100), laid=laid, trees=trees, homes=homes, poles=poles, city=city, masts=MASTS)
     f = DATA / 'beyond.json'
     f.write_text(json.dumps(out, separators=(',', ':')))
     print(f'{f.stat().st_size // 1024} KB,', {k: len(v) // 1024 if isinstance(v, str) else len(json.dumps(v)) // 1024 for k, v in out.items()}, count, 'houses', len(t), 'trees', len(up), 'poles', len(city), 'city parts, land up to', lowland.max().round())

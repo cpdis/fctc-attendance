@@ -13,13 +13,18 @@ async function red(base64) { // one number for each dot of a picture
   const im = await createImageBitmap(new Blob([bytes(base64)], {type: 'image/png'}), {colorSpaceConversion: 'none', premultiplyAlpha: 'none'}), c = new OffscreenCanvas(im.width, im.height), g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(im, 0, 0)
   const p = g.getImageData(0, 0, im.width, im.height).data, out = new Uint8Array(p.length / 4); for (let i = 0; i < out.length; i++) out[i] = p[i * 4]; return out
 }
+/** What people have mown or laid round the lake, every 4 m: R lawn, G the lake path, B paving, each from nothing to all of the square. */
+function laid() {
+  const w = COLS * 16, h = ROWS * 16, a = unzlibSync(bytes(B.laid)), px = new Uint8Array(w * h * 4), t = new THREE.DataTexture(px, w, h, THREE.RGBAFormat); for (let k = 0; k < w * h; k++) for (let n = 0; n < 3; n++) px[k * 4 + n] = a[n * w * h + k] * 17
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t
+}
 /** Unpacked once, before anything asks for a height out here. */
 export const unfold = () => unfold.done ??= (async () => {
   const picture = async b => {
     const im = await createImageBitmap(new Blob([bytes(b)], {type: 'image/webp'}), {colorSpaceConversion: 'none', premultiplyAlpha: 'none'}), t = new THREE.Texture(im)
     t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t
   }
-  const [g, k, far, near] = await Promise.all([red(B.ground), red(B.kind), picture(B.far), picture(B.near)]); kind = k; Object.assign(tones, {far, near}); ground = g
+  const [g, k, far, near] = await Promise.all([red(B.ground), red(B.kind), picture(B.far), picture(B.near)]); kind = k; Object.assign(tones, {far, near, laid: laid()}); ground = g
 })()
 const FLAT = 1950 // metres from the middle of the lake. Nothing nearer has dropped, so that what stands there meets the near ground, which knows nothing of the round earth
 /** How far the round earth has dropped away at a place, seen through air that bends light a little. The same for everybody, wherever you stand. */
