@@ -37,6 +37,8 @@ timber bridge (-31.914825, 115.811812), +x is east, +z is south, and y = 0 is th
 | `moon.mjs` | Runs the lap in moon gravity, frame by frame: how long the bounds are, that no head gets into the branches, and that the view never jumps. `roof.mjs` measures how much room there is overhead; run it again after moving a tree or a beam |
 | `load.mjs views\|paint\|run\|start\|split\|look` | Strokes, triangles, how often each dot is painted, bytes and milliseconds. Fails past its budgets. `run --cars=200` puts two hundred cars on the roads round the start |
 | `parked.mjs` | Whether every parked car stands clear |
+| `flicker.mjs` | Goes round the lap and paints each view three times with a hair's difference in depth: what changes by more than that hair is two surfaces in the same place. With `--sizzle` it looks for what does not come to rest from one picture to the next |
+| `heat.mjs` | On a Mac with Chrome: how hard the page works the graphics card, and what each thing in the picture costs it. This is the one that says why a fan comes on |
 
 | Tools that make something | |
 | --- | --- |
@@ -45,12 +47,14 @@ timber bridge (-31.914825, 115.811812), +x is east, +z is south, and y = 0 is th
 | `people.py`, `body.py`, `heads.py`, `hair.py`, then `thin.mjs` | The runners: `data/people.bin`, `textures/people.webp` and `data/fewer.bin` |
 | `cars.mjs`, `wrist.mjs`, `textures.py`, `surfaces.py` | The cars, your left arm with the watch, and the source textures |
 | `room.mjs`, `room.py` | The light inside the warehouse |
+| `mend.py` | Puts right by hand what is wrong in the finished ground, square by square: the way past the carpark, trees that are not there. The ground cannot be baked again exactly, so corrections go in here |
+| `title.mjs` | The still that stands behind the title until the lake is up. Run it again when the start has changed, then build again |
 
 The bakes need the map layers and the recorded Cup track, which are not in this folder. `python3 -I tools/people.py <ara3d-data>/assets <ara3d>/dist/index.js data/` rebuilds the runners
 from the packages named under Credits, with numpy, scipy, Pillow, opencv-python-headless and embreex. `HEADS="beard cap"` in front makes only those heads, to try things out.
 
 `room.py` follows light from the lamps, the door and the windows round the room and keeps what lands on each surface. **Run it again after any change to `src/sets/room.js`**; the page
-stops with a message if the two do not match. It needs numpy, Pillow, embreex and Intel's Open Image Denoise, and takes under a minute:
+stops with a message if the two do not match. It needs numpy, Pillow, embreex and Intel's Open Image Denoise (`pip install embreex oidn tbb`), and takes under a minute:
 
 ```bash
 node tools/room.mjs /tmp/room && RAYS=144 python3 tools/room.py /tmp/room .
@@ -76,6 +80,14 @@ Spaceman turns gravity down to 1.62 m/s² for everybody on the lap. `src/hop.js`
 other. How long somebody stays up depends on how fast the ground goes by, and on what hangs over the next few metres (`data/roof.json`). The last scene at the warehouse is in
 ordinary gravity.
 
+"120 frames a second" is off to begin with, whatever the screen can do: every picture costs the same, so sixty of them are half the heat.
+
+## In the lake
+
+Exploring, whoever keeps walking into open water goes in head first and swims where they look. `src/swim.js` has the bottom, the swimmer and where every animal is going, without a
+picture; `src/dive.js` paints it, as a scene of its own that is only made once somebody explores, so it costs the lap nothing; `src/beasts.js` has the shapes. The minnows, pygmy
+perch, nightfish, cobbler, oblong turtle and tiger snakes belong to the fresh waters round Perth. The crocodile and the great white do not, and nobody is hurt.
+
 ## Drawing it
 
 Nothing may appear, vanish or change shape while you run. So:
@@ -86,7 +98,10 @@ Nothing may appear, vanish or change shape while you run. So:
 - `src/pacer.js` times the screen's own rate (60, 90, 120 or 144) and holds it: when frames come late the picture gives up sharpness, then plants far off, then
   every other picture in the lake's mirror, in twenty steps too small to see, and takes them back slowly. A phone that saves power shows 30 a second whatever we do; that is noticed too.
 - `src/meter.js` is the readout in the settings (or `f`), and the speed test next to it: ten heavy places in half a minute, and a text to copy and send.
-- What is dear to paint and mostly covered, the ground above all, is painted last (`LAST` in `src/light.js`).
+- What is dear to paint and mostly covered, the ground above all, is painted last (`LAST` in `src/light.js`), and whatever is solid before anything that is cut out (`CUT_OUT`).
+- Large flat things are made of many squares that grow with the distance. As two triangles of six kilometres the lake was up to 26 cm too high or too low, depending on where you looked,
+  and jumped over its own shore.
+- The lake's mirror looks along the water with a slanted front plane, so no surface has to ask whether it is under water. While you stand still it is painted every second time.
 
 ## What is real and what is not
 

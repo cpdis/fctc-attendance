@@ -275,7 +275,7 @@ function goesOn(dt) { roam.when += dt / 60 / 6.182 * 1000; const L = trail.lengt
 /** Whoever keeps going into open water goes in head first. */
 function plunge(way) {
   run.wade = 0; const to = swim.reach(roam.x, roam.z, way); if (!to) return false
-  blendFrom(1.25); swim.dive(to[0], to[1]); run.yaw = to[2]; run.dir2 = 0; run.look = 0; run.tilt = Math.min(run.tilt, -.16); run.seek = null; run.breath = 3; run.stroke = 0; part('dive').begin(swim, run.yaw); throttle(ride.v); sound.plunge(.45); prompts()
+  blendFrom(1.25); swim.dive(to[0], to[1]); roam.x = swim.x; roam.z = swim.z; run.yaw = to[2]; run.dir2 = 0; run.look = 0; run.tilt = Math.min(run.tilt, -.16); run.seek = null; run.breath = 3; run.stroke = 0; part('dive').begin(swim, run.yaw); throttle(ride.v); sound.plunge(.45); prompts()
   if (!known.has('swim')) { hint('You swim where you look. Look up to come up.', 7000); learn('swim') } return true
 }
 /** Out again, at the nearest place to stand. */

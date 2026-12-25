@@ -32,10 +32,11 @@ vec3 lightUnder(vec3 a,vec3 n,vec3 p,float gloss){
 }`
 const BELOW = 'col=through(col,vP);' + FINISH
 
-/** The bottom: squares round you whose heights are remembered, so going on asks for one new row at a time. */
+/** Remembers `f` for the squares of a grid round you, so that going on asks for one new row at a time. */
+function remember(f, N = 128) { const known = new Float32Array(N * N), who = new Int32Array(N * N).fill(1 << 30); return (i, j) => { const k = (j & N - 1) * N + (i & N - 1), id = i * 8192 + j; if (who[k] !== id) { who[k] = id; known[k] = f(i, j) } return known[k] } }
+/** The bottom, in squares round you. */
 function bottom(tex) {
-  const n = SIDE + 1, g = new THREE.PlaneGeometry(1, 1, SIDE, SIDE), at = g.attributes.position, N = 128, known = new Float32Array(N * N), who = new Int32Array(N * N).fill(1 << 30); let I = 1e9, J = 1e9; at.setUsage(THREE.DynamicDrawUsage); g.attributes.normal.setUsage(THREE.DynamicDrawUsage)
-  const high = (i, j) => { const k = (j & N - 1) * N + (i & N - 1), id = i * 8192 + j; if (who[k] !== id) { who[k] = id; known[k] = bed(i * CELL, j * CELL) } return known[k] }
+  const n = SIDE + 1, g = new THREE.PlaneGeometry(1, 1, SIDE, SIDE), at = g.attributes.position, high = remember((i, j) => bed(i * CELL, j * CELL)); let I = 1e9, J = 1e9; at.setUsage(THREE.DynamicDrawUsage); g.attributes.normal.setUsage(THREE.DynamicDrawUsage)
   const mesh = new THREE.Mesh(g, material({
     side: THREE.DoubleSide, uniforms: {floor_: {value: tex.floor}, litter_n: {value: tex.litter_n}}, vertex: 'out vec3 vP,vN;void main(){vP=position;vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
     fragment: /* glsl */`in vec3 vP,vN;uniform sampler2D floor_,litter_n;${WATER}
@@ -141,12 +142,18 @@ export function dive(stage) {
   }
   const put = (k, x, y, z, size, r, p, roll, beat, gape, seed) => { if (k.count >= k.n) return; const i = k.count++; k.iA.array.set([x, y, z, size], i * 4); k.iB.array.set([r, p, roll, beat], i * 4); k.iC.array[i * 2] = gape; k.iC.array[i * 2 + 1] = seed }
   const send = k => { k.mesh.geometry.instanceCount = k.count; k.mesh.visible = k.count > 0; if (k.count) k.iA.needsUpdate = k.iB.needsUpdate = k.iC.needsUpdate = true }
-  /** What grows and lies about, the same at each place whenever you come by. */
+  const dice = (i, j, k) => { const v = sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return v - floor(v) }, S = 1.05
+  /** What grows in a square: 0 is nothing, -1 the stems of bulrushes, and more than 0 weed so many metres high. */
+  const grows = remember((i, j) => {
+    const X = (i + dice(i, j, 1)) * S, Z = (j + dice(i, j, 2)) * S, y = bed(X, Z); if (y > .05) return 0; if (y > -1.5 && dice(i, j, 3) < (reeds(X, Z) > -.5 ? .9 : .35)) return -1
+    const bush = .5 + .5 * sin(X * .31 + 2 * sin(Z * .19)) * cos(Z * .27); return dice(i, j, 4) > bush * bush * 1.15 - .05 ? 0 : min(-y - .12, .45 + dice(i, j, 5) * 1.5 * (.4 + bush))
+  }, 64), stands = remember((i, j) => bed((i + dice(i, j, 1)) * S, (j + dice(i, j, 2)) * S), 64)
+  /** Sets out what grows and lies about, the same at each place whenever you come by. */
   function plant(w, x, z) {
-    w.x = x; w.z = z; const {plants, kinds: {snag}} = w; let n = 0; const S = 1.05, a = floor((x - 17) / S), b = floor((x + 17) / S), c = floor((z - 17) / S), d = floor((z + 17) / S), dice = (i, j, k) => { const v = sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return v - floor(v) }
+    w.x = x; w.z = z; const {plants, kinds: {snag}} = w; let n = 0; const a = floor((x - 17) / S), b = floor((x + 17) / S), c = floor((z - 17) / S), d = floor((z + 17) / S)
     for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) {
-      const X = (i + dice(i, j, 1)) * S, Z = (j + dice(i, j, 2)) * S, l = hypot(X - x, Z - z); if (l > 17 || n >= plants.n) continue; const y = bed(X, Z); if (y > .05) continue; const reed = y > -1.5 && dice(i, j, 3) < (reeds(X, Z) > -.5 ? .9 : .35) ? 1 : 0, bush = .5 + .5 * sin(X * .31 + 2 * sin(Z * .19)) * cos(Z * .27)
-      if (!reed && dice(i, j, 4) > bush * bush * 1.15 - .05) continue; plants.iA.array.set([X, y - .02, Z, reed ? 2.6 : min(-y - .12, .45 + dice(i, j, 5) * 1.5 * (.4 + bush))], n * 4); plants.iB.array.set([dice(i, j, 6) * 6.283, reed, dice(i, j, 7), 0], n * 4); n++
+      const h = grows(i, j); if (!h || n >= plants.n) continue; const X = (i + dice(i, j, 1)) * S, Z = (j + dice(i, j, 2)) * S; if (hypot(X - x, Z - z) > 17) continue
+      plants.iA.array.set([X, stands(i, j) - .02, Z, h < 0 ? 2.6 : h], n * 4); plants.iB.array.set([dice(i, j, 6) * 6.283, h < 0 ? 1 : 0, dice(i, j, 7), 0], n * 4); n++
     }
     plants.mesh.geometry.instanceCount = n; plants.iA.needsUpdate = plants.iB.needsUpdate = true; snag.count = 0
     for (let j = floor((z - 18) / 7); j <= floor((z + 18) / 7); j++) for (let i = floor((x - 18) / 7); i <= floor((x + 18) / 7); i++) { const X = (i + dice(i, j, 11)) * 7, Z = (j + dice(i, j, 12)) * 7, y = bed(X, Z); if (dice(i, j, 13) < .5 && y < -1.6 && hypot(X - x, Z - z) < 18) put(snag, X, y, Z, .7 + dice(i, j, 14) * .9, dice(i, j, 15) * 6.283, 0, 0, 0, 0, dice(i, j, 16)) } send(snag)
@@ -160,7 +167,7 @@ export function dive(stage) {
     /** How far the eye opens down there, and more so before the sun is up. */
     get eye() { return 1.55 + .8 * smooth(1, -2.5, sunAt.alt) },
     /** Has it all made and its programs prepared, in good time and while nothing else is going on. */
-    ready() { if (made) return; made = make(); for (const k in made.kinds) made.kinds[k].mesh.geometry.instanceCount = 1; const {renderer, camera} = stage; renderer.compileAsync?.(made.scene, camera).catch(() => {}); for (const m of made.above) { m.visible = true; renderer.compile(m, camera, stage.scene); m.visible = false } },
+    ready() { if (made) return; made = make(); for (const k in made.kinds) made.kinds[k].mesh.geometry.instanceCount = 1; const {renderer, camera} = stage; for (const o of [made.scene, ...made.above]) renderer.compileAsync(o, camera, stage.scene).catch(() => {}) },
     begin(me, dir) { out.ready(); out.on = true; out.life ??= new Life(); out.life.begin(me, dir); made.x = 1e9; made.ground.userData.follow(me.x, me.z, true); made.air.list.length = 0 },
     /** Out of the water again. The shark makes off, for whoever looks back. */
     end() { if (!out.on) return; const {shark: s} = out.life; out.on = false; out.after = 6; Object.assign(s, {state: 'goes', until: 1e9, tx: s.x + sin(s.h) * 30, tz: s.z - cos(s.h) * 30}) },

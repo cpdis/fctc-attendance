@@ -2,7 +2,7 @@
 
 **Proven**: follows from the few lines of code named, by the argument given. **Tested**: no counterexample found, no more than that. **False**: here is the counterexample.
 The judge (`tools/bots.mjs`) finds walls, water and height in its own way and shares no code with `src/free.js`, but it reads the same shapes and the same ground. That node walks like the page is meant to be shown by `node tools/swarm.mjs page`; it has not been seen to finish yet.
-"Swarm" is `node tools/swarm.mjs`, "walk" and "lap" are `tests/walk.test.mjs` and `tests/lap.test.mjs`.
+"Swarm" is `node tools/swarm.mjs`, "walk", "lap" and "swim" are `tests/walk.test.mjs`, `tests/lap.test.mjs` and `tests/swim.test.mjs`.
 "Rats" is `node tools/rats.mjs`: a thousand laps in the real page by 27 kinds of player and every name on the list, on a phone, on a phone that asks for less motion and at a desk. The failures it found are in `tests/laps`, and `tests/rats.test.mjs` does them again with every `npm test`, press by press, if there is a build and Playwright.
 
 ## On foot (src/free.js)
@@ -25,6 +25,16 @@ The judge (`tools/bots.mjs`) finds walls, water and height in its own way and sh
 | A hanging phone carries nobody off | walk | Proven: at most .25 s of a frame counts |
 | As fast at 20 frames a second as at 144 | walk, 6% allowed | Tested. Was false: 11.3 m against 3.9 m in 4 s |
 | The time of morning changes nothing | | Proven: nothing in the file asks for it, so no bot does it |
+
+## In the lake (src/swim.js)
+| | how it is checked | |
+|---|---|---|
+| Only open water lets you in, never a drain or a pool | swim, from both sides of the trail every 60 m | Proven: `reach` asks for depth 9 and 13 m on |
+| Never where you could stand, never in the bottom, never in a wall | swim: 40 s of any swimming from every such place, every step | Proven for depth and walls: `step` takes no other place. Tested for the bottom |
+| Your eyes are under water or out of it, not halfway | swim | Tested |
+| Whoever makes for the shore gets out within two minutes | swim, from every such place; `tools/play.mjs` | Tested |
+| Every animal stays in the water and off the bottom | swim: 100 s at every third place | Tested. Was false: the shark ended up under the bank, and the crocodile was pushed there |
+| The shark comes past, now and then, and never through you | swim: .3 to 3 times a minute, and .75 m clear of the middle of its body | Tested. Was false: it swam through you when you crossed its way |
 
 ## The lap that is kept (src/lap.js, src/main.js)
 | | how it is checked | |
