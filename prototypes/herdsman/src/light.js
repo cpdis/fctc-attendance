@@ -3,6 +3,8 @@ import * as THREE from 'three'
 import {BRIDGE, HALF, SHADOWS, SIZE, lay, maps, nature, random} from './world.js'
 
 export const TORCHES = 4
+/** What lies behind everything that stands on it, and costs the most to paint, is painted last (renderOrder), so that only what still shows of it is worked out. */
+export const LAST = 1.5
 // The light that throws the shadows, looked at along its own beams: across it, up it, and toward the sun. It is the same all round the lake.
 const RAD = Math.PI / 180, AZ = SHADOWS.az * RAD, ALT = SHADOWS.alt * RAD, SUNWARD = [Math.sin(AZ), -Math.cos(AZ)]
 const TO_SUN = [SUNWARD[0] * Math.cos(ALT), Math.sin(ALT), SUNWARD[1] * Math.cos(ALT)], RIGHT = [SUNWARD[1], 0, -SUNWARD[0]], UP = [-Math.sin(ALT) * SUNWARD[0], Math.cos(ALT), -Math.sin(ALT) * SUNWARD[1]]

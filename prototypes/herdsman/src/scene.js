@@ -47,11 +47,13 @@ export async function createScene(canvas, {quality = 1, lap, get, at = 0, progre
     const {x, z} = camera.position, c = [[0, .2], [8, .3], [17, .3], [28, .2]].reduce((s, [d, w]) => s + w * W.canopy(x + Math.sin(yaw) * d, z - Math.cos(yaw) * d), 0), open = W.smooth(7, 2, c), e = W.lerp(2.2, .86, open) * opened
     U.exposure.value = W.lerp(U.exposure.value, e, 1 - Math.exp(-dt * 1.8))
   }
+  const frustum = new THREE.Frustum()
   /** What to send. The lists run a little wider than the view, so refreshing them never shows. */
   function lists() {
     const p = camera.position; if (!render.fresh && Math.hypot(p.x - seen.x, p.z - seen.y) < .9 && Math.abs(yaw - seen.z) < .06 && Math.abs(camera.projectionMatrix.elements[0] - seen.w) < .01) return
     render.fresh = false; seen.set(p.x, p.z, yaw, camera.projectionMatrix.elements[0])
-    const wide = lists.cam ??= new THREE.PerspectiveCamera(); wide.copy(camera); wide.fov = Math.min(110, camera.fov * 1.12); wide.aspect = camera.aspect * 1.08; wide.updateProjectionMatrix(); wide.updateMatrixWorld()
+    lists.m ??= new THREE.Matrix4(); const wide = lists.cam ??= new THREE.PerspectiveCamera(); wide.copy(camera); wide.fov = Math.min(110, camera.fov * 1.12); wide.aspect = camera.aspect * 1.08; wide.updateProjectionMatrix(); wide.updateMatrixWorld()
+    frustum.setFromProjectionMatrix(lists.m.multiplyMatrices(wide.projectionMatrix, wide.matrixWorldInverse)); rings.lists([frustum.planes[0], frustum.planes[1], frustum.planes[5]])
     for (const part of live) part.lists?.(wide)
   }
   const pixel = (fov, h) => { U.pix.value = 2 * Math.tan(fov * Math.PI / 360) / h }

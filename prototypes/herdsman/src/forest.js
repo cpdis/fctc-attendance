@@ -7,7 +7,8 @@ import {CORNER, FINISH, PIXEL, U, across, around, material, toward, upLight} fro
 import {meshes, skeleton} from './grow.js'
 
 // Metres from the eye. Near limbs have turned into far limbs by SIMPLE. Between FLAT[0] and FLAT[3] a tree hands over to a picture of itself.
-const SIMPLE = 14, SPARSE = 27, FLAT = [34, 40, 41, 47]
+// Nearer than CUT leaves are cut close to their outline, which is worth its corners only while they cover many dots.
+const SIMPLE = 11.5, CUT = 8.5, SPARSE = 27, FLAT = [34, 40, 41, 47]
 const HOLD = `const float SIMPLE=${SIMPLE.toFixed(1)};const vec4 FLAT=vec4(${FLAT.map(v => v.toFixed(1)).join()});`
 // A light wind off the land. The whole crown leans and comes back, limbs farther out move more and in their own time, and gusts wander over the wood.
 // Limbs, leaves and the pictures of far trees all move by this, so nothing comes apart. `p` is a place on the tree, `out_` how far it is from the trunk.
@@ -38,7 +39,7 @@ export const barkMaterial = (map, normal, tint, sat = 1, gloss = .05, distant = 
   vertex: `${PLACE}\n${CORNER}${distant ? 'out float vA;' : 'out float vA,vNear;'}void main(){float d=away();
     ${distant ? // Both sets of limbs look up the sun at every dot, so a trunk is lit the same before and after one takes over from the other.
       // Twigs thinner than a pixel fade instead of glittering, and the whole tree slims away behind its own picture.
-      'float r=rad*(1.-smoothstep(FLAT.z,FLAT.w,d)),w=max(r,d*pix*.55/iB.x);vA=clamp(r/w,0.,1.);place(position+normal*(w-rad),normal,1.);' : 'float t=smoothstep(9.5,SIMPLE,d),w=max(rad,d*pix*.55/iB.x)*t;vA=rad>0.&&w>rad?rad/w:1.;vNear=smoothstep(SIMPLE,10.,d);place(mix(position,far,t)+normal*(rad>0.?max(0.,w-rad):0.),normal,1.);'}
+      'float r=rad*(1.-smoothstep(FLAT.z,FLAT.w,d)),w=max(r,d*pix*.55/iB.x);vA=clamp(r/w,0.,1.);place(position+normal*(w-rad),normal,1.);' : 'float t=smoothstep(SIMPLE-4.,SIMPLE,d),w=max(rad,d*pix*.55/iB.x)*t;vA=rad>0.&&w>rad?rad/w:1.;vNear=smoothstep(SIMPLE,SIMPLE-3.5,d);place(mix(position,far,t)+normal*(rad>0.?max(0.,w-rad):0.),normal,1.);'}
     corner(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
   fragment: `in vec3 vP,vN;in vec2 vUv;in float vS,vT,vUp;${distant ? 'in float vA;' : 'in float vA,vNear;'}${PIXEL}uniform sampler2D map,nmap;uniform vec3 tint;uniform float sat,pale;${BARK}
   void main(){if(vP.y<clipY)discard;if(vA<.06)discard;
@@ -65,7 +66,7 @@ export const leafMaterial = map => material({
     vN=spin(normal);vP=q+breeze(position,length(position.xz))+vec3(sin(time*2.3+position.x*3.+iA.z),sin(time*2.9+position.z*4.),cos(time*2.1+position.y*3.))*(.008+.045*length(card));vUv=uv;vS=tone;vT=iB.y;vUp=0.;
     // Light and haze change slowly across a card, so its corners are enough.
     // Farther off a card is lit by the light at its middle: it is drawn with fewer corners there, and must not change as they go.
-    vec3 lit=mix(vP,c,smoothstep(8.,SIMPLE,d)),v=normalize(cameraPosition-vP),n=normalize(vN);float thru=uv.x<.5&&uv.y>.5?.15:.75;vL=lightOn(n,v,skyShare(vP,n,vS,thru),vS,mix(farSun(lit),sunlight1(lit),.78),thru)+lamps(vP,n,thru);vH=hazeAt(vP);
+    vec3 lit=mix(vP,c,smoothstep(5.,${CUT.toFixed(1)},d)),v=normalize(cameraPosition-vP),n=normalize(vN);float thru=uv.x<.5&&uv.y>.5?.15:.75;vL=lightOn(n,v,skyShare(vP,n,vS,thru),vS,mix(farSun(lit),sunlight1(lit),.78),thru)+lamps(vP,n,thru);vH=hazeAt(vP);
     // The dark inside of a billow goes before the leaves that hide it do, up close and again where the picture takes over.
     if(vIn>.5)vF=smoothstep(1.6,3.4,length(vP-cameraPosition))*(iC.z>0.?1.:mix(1.,smoothstep(1.9,3.4,path),smoothstep(4.6,3.2,vP.y)))*(iB.z>.5?1.:smoothstep(FLAT.y+2.,FLAT.y,d));
     gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
@@ -116,6 +117,17 @@ export class Batch {
   }
   /** For a batch that never changes again: it is only drawn when some of it is in view. */
   fix() { this.flush(); around(this.geo); this.mesh.frustumCulled = true; return this }
+}
+/** A few great trees of one shape, that never turn into pictures: near ones whole, and the others with fewer corners. `look(eye)` sorts them out as you move. */
+export class Stand {
+  constructor(m, bark, thin, leaves, list, home) {
+    const box = new THREE.Box3(); this.list = list; for (const t of list) box.expandByPoint(new THREE.Vector3(t.x, t.y + 4, t.z)); this.x = 1e6; this.z = 0
+    this.all = [[m.near, bark, 0, SIMPLE + 1.2], [m.far, thin, SIMPLE + 1.2, 1e9], [m.leaf, leaves, 0, CUT + 1.2], [m.thin, leaves, CUT + 1.2, 1e9]].map(([g, mat, from, to], i) => { const b = new Batch(geometry(g), mat, list.length); b.from = from; b.to = to; b.leafy = i > 1; b.geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); b.geo.boundingSphere.radius += 9; b.mesh.frustumCulled = true; home.add(b.mesh); return b })
+  }
+  look({x, z}) {
+    if (Math.hypot(x - this.x, z - this.z) < .5) return; this.x = x; this.z = z
+    for (const b of this.all) { let near = 1e9; b.reset(); for (const t of this.list) { const d = Math.hypot(t.x - x, t.z - z); if (d < b.from || d >= b.to) continue; near = Math.min(near, d); b.push(t.x, t.y, t.z, t.rot, t.s, t.tint, 2) } if (b.leafy) b.share(Math.min(1, 1.14 / Math.pow(1 + clamp(near - 12, 0, 20) * .06, 1.1) + .02)); b.flush() }
+  }
 }
 const fresh = (t, n) => { if (!t.updateRanges.length) t.addUpdateRange(0, 0); t.updateRanges[0].start = 0; t.updateRanges[0].count = n * t.itemSize; t.needsUpdate = true }
 
@@ -227,14 +239,14 @@ export class Forest {
     const bark = look.map(b => barkMaterial(b.map, tex.bark_n, b.tint, b.sat, .05, false, b.pale)), thin = look.map(b => barkMaterial(b.map, tex.bark_n, b.tint, b.sat, .05, true, b.pale)), leaves = leafMaterial(tex.atlas), dw = depthMaterial(), dl = depthMaterial(tex.atlas)
     const geos = this.geos = Array.from({length: PAPER + GUM + ROUND + CLEAR}, (_, k) => { const kind = k < PAPER ? 0 : k < PAPER + GUM ? 1 : k < PAPER + GUM + ROUND ? 2 : 3, sk = skeleton(kind, k + 1, k === PAPER + GUM - 1 ? {stems: 4, tilt: .26, r: .15} : {}), m = meshes(sk, tex.atlas.userData.cut, tex.atlas.userData.solid); return {kind, wood: sk.wood, near: geometry(m.near), far: geometry(m.far), leaf: geometry(m.leaf), thin: geometry(m.thin)} })
     this.kinds = geos.map(g => {
-      const k = g.kind > 1, near = new Batch(g.near, bark[g.kind], 80, 1, k), sw = new Batch(g.far, dw, 320, 1, k), o = {near, full: new Batch(g.leaf, leaves, 80, 1, k, near), far: new Batch(g.far, thin[g.kind], 160, 1, k), some: new Batch(g.thin, leaves, 90, 1, k), few: new Batch(g.thin, leaves, 120, 1, k), sw, sl: new Batch(g.thin, dl, 320, .35, k, sw)}
+      const k = g.kind > 1, near = new Batch(g.near, bark[g.kind], 80, 1, k), sw = new Batch(g.far, dw, 320, 1, k), o = {near, full: new Batch(g.leaf, leaves, 80, 1, k), far: new Batch(g.far, thin[g.kind], 160, 1, k), some: new Batch(g.thin, leaves, 130, 1, k), few: new Batch(g.thin, leaves, 120, 1, k), sw, sl: new Batch(g.thin, dl, 320, .35, k, sw)}
       scene.add(o.near.mesh, o.far.mesh, o.full.mesh, o.some.mesh, o.few.mesh); for (const b of [o.sw, o.sl]) { b.mesh.userData.roams = true; shadow.scene.add(b.mesh) } return o
     })
     // Every tree also has a picture, cut to its outline in bands, so light and haze can change with height. The lake mirrors nothing but pictures, near trees included.
     const card = (bands, first) => { const p = [], n = [], uv = [], idx = [], g = new THREE.InstancedBufferGeometry(); for (let j = 0; j <= bands; j++) for (const x of [0, 1]) { p.push(x, BOX.y0 + (BOX.y1 - BOX.y0) * j / bands, j); n.push(first, bands + 1, 0); uv.push(x, .003 + j / bands * .994) } for (let j = 0; j < bands; j++) idx.push(j * 2, j * 2 + 1, j * 2 + 3, j * 2, j * 2 + 3, j * 2 + 2); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g }
     const flat = flatMaterial(portraits(renderer, geos, tex, look), outlines(geos), geos.length); this.flat = new Batch(card(BANDS, 0), flat, MOST); this.mirror = mirror; this.scene = scene; this.card = card
     this.flat.mesh.layers.enable(mirror); this.flat.mesh.renderOrder = 1; scene.add(this.flat.mesh)
-    this.materials = {bark, leaves, dw, dl}; this.pale = barkMaterial(tex.sand, tex.sand_n, [.74, .72, .70], .8, .1)
+    this.materials = {bark, thin, leaves, dw, dl}; this.pale = barkMaterial(tex.sand, tex.sand_n, [.74, .72, .70], .8, .1)
   }
   get trees() { return this.all }
   set trees(list) { this.all = list; this.packed = false }
@@ -293,12 +305,12 @@ export class Forest {
     this.near(sorted, n); this.distant(m2)
   }
   near(sorted, n) {
-    const {A, B, C, P, V, idx, dist, kinds, flat} = this; flat.reset(); for (let k = 0; k < kinds.length; k++) { const o = kinds[k]; o.near.reset(); o.far.reset(); o.some.reset(); o.few.reset(); o.most = o.more = o.less = 0 }
+    const {A, B, C, P, V, idx, dist, kinds, flat} = this; flat.reset(); for (let k = 0; k < kinds.length; k++) { const o = kinds[k]; o.near.reset(); o.full.reset(); o.far.reset(); o.some.reset(); o.few.reset(); o.most = o.more = o.less = 0 }
     for (let j = 0; j < n; j++) {
       const i = idx[sorted[j]], d = dist[sorted[j]], a = i * 4, b = i * 3
       if (d < FLAT[3] + 1) {
-        const o = kinds[V[i]], crowd = B[b + 2]; let q = null
-        if (d < SIMPLE + 1.2) { q = o.near; o.most = Math.max(o.most, share(d - 2, crowd)) } else { o.far.push(A[a], A[a + 1], A[a + 2], A[a + 3], B[b], B[b + 1], crowd, C[b], C[b + 1], C[b + 2]); if (d < SPARSE + 1.2) { q = o.some; o.more = Math.max(o.more, share(d - 2, crowd)) } else { q = o.few; o.less = Math.max(o.less, share(d - 2, crowd)) } }
+        const o = kinds[V[i]], crowd = B[b + 2], wood = d < SIMPLE + 1.2 ? o.near : o.far; let q = null; wood.push(A[a], A[a + 1], A[a + 2], A[a + 3], B[b], B[b + 1], crowd, C[b], C[b + 1], C[b + 2])
+        if (d < CUT + 1.2) { q = o.full; o.most = Math.max(o.most, share(d - 2, crowd)) } else if (d < SPARSE + 1.2) { q = o.some; o.more = Math.max(o.more, share(d - 2, crowd)) } else { q = o.few; o.less = Math.max(o.less, share(d - 2, crowd)) }
         q.push(A[a], A[a + 1], A[a + 2], A[a + 3], B[b], B[b + 1], crowd, C[b], C[b + 1], C[b + 2])
       }
       flat.push(A[a], A[a + 1], A[a + 2], A[a + 3], P[b], P[b + 1], P[b + 2])

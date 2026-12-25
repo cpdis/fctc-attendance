@@ -76,13 +76,13 @@ const shrubMaterial = map => here(material({
   fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vD;uniform sampler2D map;void main(){if(vP.y<clipY)discard;vec4 t=texture(map,vUv);float a=clamp((t.a-.45)/max(fwidth(t.a),.14)+.5,0.,1.);if(a<.12)discard;
     float l=dot(t.rgb,vec3(.3,.6,.1));vec3 alb=l*mix(mix(vec3(.62,.86,.34),vec3(1.05,1.16,.52),vT),mix(vec3(1.35,1.48,1.22),vec3(1.95,2.0,1.72),vT),vD);outColor=vec4(film(mix(alb*vL,vH.rgb,vH.a)),a);}`
 }))
-/** `fine` cuts each spray close to its outline, which is worth its corners only near by. `part` keeps the first of the sprays, in the order they stay. `plain` has simpler lumps behind the sprays. */
-function shrubShape({cut, solid}, fine = true, part = 1, plain = false) {
+/** `part` keeps the first of the sprays, in the order they stay. `plain` has simpler lumps behind the sprays. */
+function shrubShape({cut, solid}, part = 1, plain = false) {
   const m = new Mesh(), R = random(8), rank = [], sprays = [], lumps = [[0, .34, 0, .40], [.34, .26, .12, .30], [-.30, .28, .20, .31], [.05, .24, -.36, .30], [-.26, .22, -.24, .27]], [u0, v0, w] = solid, unit = v => { const l = Math.hypot(...v) || 1; return v.map(a => a / l) }
-  const rows = fine ? cut[0] : [{v: cut[0][0].v, a: Math.min(...cut[0].map(q => q.a)), b: Math.max(...cut[0].map(q => q.b))}, {v: cut[0].at(-1).v, a: .15, b: Math.max(...cut[0].map(q => q.b))}]
+  const rows = [{v: cut[0][0].v, a: Math.min(...cut[0].map(q => q.a)), b: Math.max(...cut[0].map(q => q.b))}, {v: cut[0].at(-1).v, a: .15, b: Math.max(...cut[0].map(q => q.b))}]
   for (const [x, y, z, r] of lumps) {
     const at = [], n = plain ? 2 : 4, k = plain ? 4 : 6; for (let j = 0; j <= n; j++) for (let i = 0; i <= k; i++) { const e = Math.PI * (j / n - .5), a = i / k * 6.283, d = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)]; at.push(m.vertex([x + d[0] * r * .62, Math.max(-.05, y + d[1] * r * .62), z + d[2] * r * .62], unit([d[0], d[1] + .3, d[2]]), u0 + i / k * w, v0 + j / n * w, lerp(.12, .45, j / n))); rank.push(-1) }
-    for (let j = 0; j < n; j++) for (let i = 0; i < k; i++) m.quad(at[j * (k + 1) + i], at[j * (k + 1) + i + 1], at[(j + 1) * (k + 1) + i + 1], at[(j + 1) * (k + 1) + i])
+    for (let j = 0; j < n; j++) for (let i = 0; i < k; i++) { const [a, b, c, d] = [at[j * (k + 1) + i], at[j * (k + 1) + i + 1], at[(j + 1) * (k + 1) + i + 1], at[(j + 1) * (k + 1) + i]]; if (j === 0) m.i.push(a, c, d); else if (j === n - 1) m.i.push(a, b, c); else m.quad(a, b, c, d) }
     for (let i = 0; i < 27; i++) {
       const e = Math.asin(R() * 1.25 - .25), a = R() * 6.283, d = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)], g = unit([d[0] + R() - .5, d[1] + .5, d[2] + R() - .5]), s = unit([g[2], 0, -g[0]].map((v, i) => v + (R() - .5) * .5)), c = [x + d[0] * r * .74, Math.max(.05, y + d[1] * r * .74), z + d[2] * r * .74], h = .25 + R() * .11
       sprays.push([R(), () => { const v = rows.flatMap(q => [q.a, q.b].map(o => m.vertex(c.map((p, i) => p + g[i] * (1 - 2 * q.v) * h + s[i] * (2 * o - 1) * h), unit([d[0], d[1] + .4, d[2]]), o * .5, q.v * .5, lerp(.6, 1.08, clamp(d[1] * .5 + .5)), c))); for (let k = 0; k + 3 < v.length; k += 2) m.quad(v[k], v[k + 1], v[k + 3], v[k + 2]); return v.length }])
@@ -201,14 +201,14 @@ export async function plants({tex, scene, shade, mirror, step, W}) {
   swarm('cover', [{geo: leafy(true), mat: leafLook, to: 4.5, max: 1600}, {geo: leaves, mat: leafLook, to: thinned(.55, 9, 19, .026, .2), max: 3000}, {geo: cut(.55, leaves), mat: leafLook, to: 21, max: 3000}], {tall: .3})
   swarm('reed', [{geo: reeds, mat: reedLook, to: thinned(.7, 18, 29, .0070), max: 1600}, {geo: cut(.7, reeds), mat: reedLook, to: 32, max: 2400}], {tall: 2.8})
   await step()
-  const bed = bedMaterial(tex.atlas), cards = wall(), bush = shrubMaterial(tex.atlas), thin = shrubShape(S, false, .20, true)
+  const bed = bedMaterial(tex.atlas), cards = wall(), bush = shrubMaterial(tex.atlas)
   swarm('reed', [{geo: cards, mat: bed, to: END, max: 12000}], {tall: 3, slack: 3, keep: d => 1.12 * 45 / Math.max(45, d)})
-  swarm('shrub', [{geo: shrubShape(S), mat: bush, to: 11, max: 420}, {geo: shrubShape(S, false), mat: bush, to: 21, max: 700}, {geo: shrubShape(S, false, .62, true), mat: bush, to: 36, max: 900}, {geo: shrubShape(S, false, .36, true), mat: bush, to: 66, max: 1400}, {geo: thin, mat: bush, to: END, max: 5000}], {tall: 1.2, slack: 2})
+  swarm('shrub', [{geo: shrubShape(S), mat: bush, to: 14, max: 700}, {geo: shrubShape(S, .87, true), mat: bush, to: 21, max: 900}, {geo: shrubShape(S, .62, true), mat: bush, to: 36, max: 900}, {geo: shrubShape(S, .36, true), mat: bush, to: 66, max: 1400}, {geo: shrubShape(S, .20, true), mat: bush, to: 105, max: 2500}, {geo: shrubShape(S, .123, true), mat: bush, to: END, max: 4000}], {tall: 1.2, slack: 2})
   swarm('block', [{geo: blockShape(), mat: blockMaterial(), to: END + 2, max: 7000}], {tall: 4, slack: 3, mirror})
   // The lake mirrors only what stands along its edge, and its ripples hide that fewer of them do.
   swarm('reedMirror', [{geo: cards, mat: bed, to: END, max: 5000}], {tall: 3, slack: 3, mirror, only: true})
-  swarm('shrubMirror', [{geo: shrubShape(S, false, .3, true), mat: bush, to: 160, max: 1200}], {tall: 1.2, slack: 3, mirror, only: true})
-  const wood = limbMaterial(tex), dark = darkMaterial(), casters = [new Casters('reedShade', clump(5, 2.0, .42, .040, 9, .12, {steps: 2}), dark, 300, 2.8, shade), new Casters('shrubShade', shrubShape(S, false, .08, true), darkMaterial(tex.atlas), 120, 1.2, shade)]
+  swarm('shrubMirror', [{geo: shrubShape(S, .3, true), mat: bush, to: 160, max: 1200}], {tall: 1.2, slack: 3, mirror, only: true})
+  const wood = limbMaterial(tex), dark = darkMaterial(), casters = [new Casters('reedShade', clump(5, 2.0, .42, .040, 9, .12, {steps: 2}), dark, 300, 2.8, shade), new Casters('shrubShade', shrubShape(S, .08, true), darkMaterial(tex.atlas), 120, 1.2, shade)]
   for (let k = 0; k < 3; k++) { const g = deadLimb(k + 1); swarm('limb' + k, [{geo: g, mat: wood, to: 60, max: 320}], {tall: 1, slack: 2, mirror}); casters.push(new Casters(`limb${k}Shade`, g, dark, 16, 1, shade)) }
 
   const near = [], view = {x: 0, z: 0, yaw: 0, wide: 1, planes: new Float64Array(12), tiles: [], away: new Float32Array(256), n: 0}, frustum = new THREE.Frustum(), m = new THREE.Matrix4(); let fresh = true

@@ -1,7 +1,7 @@
 // The rest of Wednesday's bunch. Real body shapes, moving on a captured stride.
 import * as THREE from 'three'
 import {clamp, floor, lap, lapNear, lerp, noise, offDeck, smooth, trail} from './world.js'
-import {material, OUT, sunAt} from './light.js'
+import {material, OUT, U, sunAt} from './light.js'
 import {Face, NB, SHEET, voice, Rig, at as bone, geometry, marks, paint} from './people.js'
 import {Branches} from './branches.js'
 
@@ -53,10 +53,14 @@ export function recast(who, look) {
 }
 /** Puts another look on a figure of the same body. */
 export function wear(mesh, look) { const u = mesh.material.uniforms; u.tint.value = LOOK(look); for (const [k, v] of Object.entries(extras(look))) u[k].value = v; mesh.geometry = geometry(look.body, look.head); mesh.shaven = !look.beard }
+const FEWER = .0045 // once a pixel is as wide as this, in metres, nobody can tell the figure with fewer corners from the whole one
 /** The figure itself. From afar it goes without its whiskers and part of its hair, which nobody could see. */
 export function figure(bones, look, tex) {
   const mesh = new THREE.Mesh(geometry(look.body, look.head), runnerMaterial(bones, look, tex)), at = new THREE.Vector3(); mesh.frustumCulled = false; mesh.shaven = !look.beard
-  mesh.onBeforeRender = (r, s, camera) => { const g = mesh.geometry, {solid, hair, all, card} = g.userData, d = at.setFromMatrixPosition(mesh.material.uniforms.bones.value[bone.Head]).distanceTo(camera.position), k = clamp(1.25 - d / 34, .34, 1); g.setDrawRange(0, k < 1 ? solid + Math.floor((hair - solid) / card * k) * card : mesh.shaven ? hair : all) }
+  mesh.onBeforeRender = (r, s, camera) => {
+    const g = mesh.geometry, {solid, hair, all, card, few} = g.userData, d = at.setFromMatrixPosition(mesh.material.uniforms.bones.value[bone.Head]).distanceTo(camera.position), k = clamp(1.25 - d / 34, .34, 1)
+    if (d * U.pix.value > FEWER) g.setDrawRange(few.from, few.solid + Math.floor(few.locks * k * clamp(1.5 - d / 16, .5, 1)) * few.lock); else g.setDrawRange(0, k < 1 ? solid + Math.floor((hair - solid) / card * k) * card : mesh.shaven ? hair : all)
+  }
   return mesh
 }
 const runnerMaterial = (bones, look, tex) => material({uniforms: {bones: {value: bones}, tint: {value: LOOK(look)}, sheet: {value: tex.people}, mood: {value: new THREE.Vector3()}, gaze: {value: new THREE.Vector2()}, ...Object.fromEntries(Object.entries(extras(look)).map(([k, value]) => [k, {value}]))}, side: THREE.DoubleSide, alphaToCoverage: true,
