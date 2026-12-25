@@ -98,8 +98,8 @@ export function sow(tile) {
       const dry = clamp(gold(x, z) * (.35 + noise(x * .06 + 3, z * .06)) * smooth(0, 2.5, water()) + (e - .5) * .3 + .08), size = (.30 + .70 * l) * (.70 + .55 * noise(x * .3, z * .3)) * lerp(1.15, 1, close), y = height(x, z)
       B.long.put(x, y - .012 - size * .03, z, a, size, own, dry, slope(a)); if (h < .5) B.tuft.put(x, y - .03, z, h * 12.566, size, own, dry)
     }
-    if (most.sprout[k] > 63) for (let n = A * lerp(4.5, 9, close) + r3() | 0; n > 0; n--) {
-      const x = x0 + r3() * Q, z = z0 + r3() * Q, own = r3(), a = r3() * 6.283, g = r3(), size = .8 + r3() * .8; at(x, z); if (read(sprout) / 255 < .25 + g * .6 || path() < 1.35 || water() < .1 || onDeck(x, z)) continue
+    const full = smooth(7.5, 4, p0); if (most.sprout[k] > 63) for (let n = A * lerp(4.5, 9, full) + r3() | 0; n > 0; n--) {
+      const x = x0 + r3() * Q, z = z0 + r3() * Q, own = r3(), a = r3() * 6.283, g = r3(), size = (.8 + r3() * .8) * lerp(1.2, 1, full); at(x, z); if (read(sprout) / 255 < .25 + g * .6 || path() < 1.35 || water() < .1 || onDeck(x, z)) continue
       B.cover.put(x, height(x, z) - .01, z, a, size, noise(x * .2, z * .2) * .6 + own * .4)
     }
     // Gum leaves and strips of bark, thickest along the way, and under any tree.
