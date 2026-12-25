@@ -25,7 +25,7 @@ function shades() {
     let thick = leaf[k] * .5; for (let q = 1; q < 13; q++) { const a = Math.round(i + dx * q), b = Math.round(j + dz * q); if (a < 0 || b < 0 || a >= w || b >= h) break; const m = b * w + a, up = y[k] + rise * q - y[m]; if (up < crown[m] * .95) thick += leaf[m] * (up < crown[m] * .3 ? .55 : 1) }
     px[k * 4] = known(X0 + (i + .5) * S, Z0 + (j + .5) * S) === 2 ? 255 : 0; px[k * 4 + 1] = 255 * Math.exp(-leaf[k] * .9); px[k * 4 + 2] = 255 * Math.exp(-thick * .8); px[k * 4 + 3] = Math.max(0, Math.min(255, y[k] * 10))
   }
-  const t = new THREE.DataTexture(px, w, h, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; U.tFar.value = t
+  const t = new THREE.DataTexture(px, w, h, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; U.tFar.value = t; U.farBox.value.set(X0, Z0, COLS * T, ROWS * T)
 }
 const G = 16, K = 256, GX = MIDDLE[0] - K / 2 * G, GZ = MIDDLE[1] - K / 2 * G // squares of land, how many along each side, and the corner they begin at
 /** Bare ground out to 9 km from real heights, coloured by a satellite picture taken two days before this run, with the lake and its reed beds. */
