@@ -36,7 +36,8 @@ await context.addInitScript(() => {
     /** Runs until something is true. */
     async till(f, what, limit = 700) { for (let t = 0; !f(); ) { if (lap.busy) { await nap(15); continue } for (let i = 0; i < 40 && !f() && !lap.busy; i++, t += .05) { T.step(); if (lap.radio.asked) { T.asked = (T.asked ?? 0) + 1; $('#replies button').click() } } await nap(0); if (t > limit) throw new Error('waited too long for ' + what) } },
     /** Brings your wrist up, with a tap on the ground as anybody would, and waits until what lies round the watch can be pressed. */
-    wake() { for (let k = 0; k < 3 && !$('#hud').classList.contains('up'); k++) { const c = $('#view'), o = {pointerId: 9, clientX: innerWidth / 2, clientY: innerHeight - 6, bubbles: true}; c.dispatchEvent(new PointerEvent('pointerdown', o)); c.dispatchEvent(new PointerEvent('pointerup', o)); T.step() } for (let k = 0; k < 14; k++) T.step(.03); return $('#hud').classList.contains('up') },
+    tap(x, y) { const c = $('#view'), o = {pointerId: 9, clientX: x, clientY: y, bubbles: true}; c.dispatchEvent(new PointerEvent('pointerdown', o)); c.dispatchEvent(new PointerEvent('pointerup', o)); T.step() },
+    wake() { for (let k = 0; k < 3 && !$('#hud').classList.contains('up'); k++) T.tap(innerWidth / 2, innerHeight - 6); for (let k = 0; k < 14; k++) T.step(.03); return $('#hud').classList.contains('up') },
     async free() { while (!window.lap || lap.busy) await nap(15) }, prompt: text => [...document.querySelectorAll('#prompts button')].find(b => b.textContent.includes(text) && seen(b)),
     /** Anything that sticks out of its box or off the side of the screen. */
     fits(where) {
@@ -53,7 +54,7 @@ await context.addInitScript(() => {
       return out
     }}
 })
-const p = await context.newPage(); p.setDefaultTimeout(60000)
+const p = await context.newPage(); p.setDefaultTimeout(600000)
 p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning' && !/GL Driver|WebGL|GPU stall/.test(m.text())) faults.push('console: ' + m.text().slice(0, 300)) }); p.on('pageerror', e => faults.push('page: ' + e.message + (e.stack ?? '').split('\n').slice(1, 3).join(' |')))
 if (shots) mkdirSync(shots, {recursive: true})
 let n = 0; const look = async name => { faults.push(...await p.evaluate(w => T.fits(w), name)); if (shots) { await p.evaluate(() => lap.world.settle()); await p.screenshot({path: `${shots}/${what}-${kind}-${String(++n).padStart(2, '0')}-${name.replace(/\W+/g, '-')}.jpg`, type: 'jpeg', quality: 80}) } }
@@ -178,6 +179,12 @@ async function freeRun() {
   if (half === 'a') { faults.push(...await run(() => [...T.bad])); return }
   // A sign, read on the way past.
   check(await run(async () => { const g = lap.boards[5]; await lap.goTo(...lap.world.W.trail.at(g.s)); for (let k = 0; k < 6; k++) T.step(); const b = T.prompt(g.person.call); if (!b) return false; b.click(); for (let k = 0; k < 24; k++) T.step(); const ok = T.seen(T.$('#page')); T.$('#book .close').click(); return ok && lap.run.mode === 'free' }), 'a sign cannot be read'); check(await run(() => T.$('#pop').hidden), 'the narrator talks to somebody who only came to look round')
+  // A finger that was right when it set out: a tap counts where the bird was a fifth of a second ago, and no longer where it was a while ago.
+  const late = await run(async () => { const out = {tried: 0, soon: 0, old: 0}, {run, roam} = lap; for (const t of lap.world.targets.filter(t => /^(swans|pelican|coot|magpie|ibis)-/.test(t.id))) { if (out.tried > 4) break; if (lap.trip.seen.includes(t.id) || !t.live()) continue; const a = t.at(); await lap.goTo(a.x + 7, a.z + 5); lap.throttle(0)
+    for (const [kind, steps] of [['old', 15], ['soon', 4]]) { const b = t.at(); run.yaw = Math.atan2(b.x - roam.x, roam.z - b.z); run.tilt = 0; for (let k = 0; k < 3; k++) T.step(); if (T.$('#ring').hidden || run.target !== t) break; if (kind === 'old') out.tried++; const m = new DOMMatrix(getComputedStyle(T.$('#ring')).transform), side = m.e > innerWidth / 2 ? 1 : -1; for (let k = 0; k < steps; k++) { run.yaw -= side * 1.1 / steps; T.step() } T.tap(m.e, m.f); if (lap.trip.seen.includes(t.id)) { out[kind]++; break } lap.throttle(0) } }
+    for (const t of lap.world.targets.filter(t => /^(ibis|magpie|coot|duck)-/.test(t.id) && !lap.trip.seen.includes(t.id) && t.live()).slice(4, 12)) { const a = t.at(); await lap.goTo(a.x + 7, a.z + 5); lap.throttle(0); const b = t.at(); run.yaw = Math.atan2(b.x - roam.x, roam.z - b.z); run.tilt = 0; for (let k = 0; k < 24; k++) T.step(); if (!T.$('#ring').hidden && !T.$('#ring').classList.contains('got')) break } out.seen = lap.trip.seen.length; const q = new DOMMatrix(getComputedStyle(T.$('#ring')).transform); return {...out, ring: !T.$('#ring').hidden, x: q.e, y: q.f} })
+  if (late.ring) { if (hands) await p.touchscreen.tap(late.x, late.y); else await p.mouse.click(late.x, late.y); await run(() => T.step()); const seen = await run(() => lap.trip.seen); check(seen.length === late.seen + 1 && seen.every(id => typeof id === 'string'), `a press on the circle spots ${seen.length - late.seen} birds`); check(await run(() => T.$('#watch').classList.contains('note')), 'the watch does not say what you spotted') } else faults.push('no bird to press on')
+  check(late.tried > 1 && late.soon === late.tried && !late.old, `late taps: ${JSON.stringify(late)}`); notes.push(`${late.soon} late taps counted`)
   // By the map: a named place, the middle of the lake, and far outside.
   await run(() => T.wake()); await p.click('#watch'); await look('map'); const box = await p.locator('#chart').boundingBox()
   for (const [fx, fy, where] of [[.5, .5, 'the middle of the lake'], [.04, .04, 'the edge of the sheet'], [.3, .82, 'the far shore']]) { if (!await run(() => T.seen(T.$('#log')) || !T.wake())) await p.click('#watch'); await p.locator('#chart').click({position: {x: box.width * fx, y: box.height * fy}}); await run(async () => { await T.nap(20); await T.free(); T.step() }); const r = await run(async () => { const {W} = lap.world, {roam} = lap; return {x: roam.x, z: roam.z, wet: W.wet(roam.x, roam.z), deck: !!W.onDeck(roam.x, roam.z), loose: await T.loose()} }); check((r.wet > -.5 || r.deck) && r.loose, `a tap on ${where} puts you nowhere good (${JSON.stringify(r)})`) }

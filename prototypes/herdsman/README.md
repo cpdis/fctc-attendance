@@ -60,7 +60,8 @@ buttons; without all seven files everything is set in National Park.
 | `src/story.js` | Everything the narrator says, with club moments filled in through `src/asides.js` |
 | `src/main.js` | Running, looking, radio, signs, side paths, photo mode, the last scene, and going from stretch to stretch |
 | `src/lap.js` | The list of stretches, distance and time of morning, who has which sign, where you left off |
-| `src/map.js`, `tools/map.py` | The map card and the map under Places, drawn from `data/map.json` |
+| `src/map.js`, `tools/map.py` | The map you hold, and the small lake on the watch, drawn from `data/map.json` |
+| `src/watch.js`, `tools/wrist.mjs` | Your left wrist and the watch on it. Everything you can press while you run lies round it and comes and goes with it; the tool draws the sleeve and the watch to `data/wrist.webp` |
 | `src/page.js`, `dom.js` | The page for each runner, the logbook, and small helpers for the page |
 | `tools/play.mjs` | Plays the whole lap in fast time and checks it |
 
