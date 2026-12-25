@@ -6,7 +6,7 @@ import {mkdirSync, writeFileSync} from 'node:fs'
 import {dirname} from 'node:path'
 import {serve} from './serve.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright'), args = process.argv.slice(2), desk = args.includes('desk'), [width, height] = desk ? [1280, 800] : [390, 844], strips = args.map((a, i) => a.startsWith('--strip=') ? [a.slice(8), args[i + 1]] : null).filter(Boolean), t0 = Date.now(), faults = [], say = (name, text) => console.log(`${name.padEnd(12)} ${text}`), check = (ok, what) => ok || faults.push(what)
-const site = await serve(), browser = await chromium.launch({args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']}), context = await browser.newContext({viewport: {width, height}, hasTouch: !desk, isMobile: !desk, reducedMotion: args.includes('--calm') ? 'reduce' : 'no-preference'})
+const site = await serve(0, args.find(a => a.startsWith('--page='))?.slice(7)), browser = await chromium.launch({args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']}), context = await browser.newContext({viewport: {width, height}, hasTouch: !desk, isMobile: !desk, reducedMotion: args.includes('--calm') ? 'reduce' : 'no-preference'})
 await context.addInitScript(() => {
   window.paused = true; const nap = ms => new Promise(r => setTimeout(r, ms)), DT = 1 / 60
   window.F = {nap, async free() { while (lap.busy) await nap(10) },

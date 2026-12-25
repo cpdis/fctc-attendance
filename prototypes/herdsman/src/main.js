@@ -317,7 +317,7 @@ function update(dt) {
     const legs = run.mode === 'free' ? 1 - smooth(6.4, 8, run.v) : 1, fell = body.feet(dt, run.v) && run.v > .5 && legs > .5, step = body.eyes(run.v, calm ? 0 : legs)
     if (fell || run.v < .1) body.ground = underfoot(cam.p.x, cam.p.z)
     if (fell) {
-      run.foot ^= 1; sound.step?.(body.ground, run.foot, Math.min(run.v, 5) * (1 - .25 * body.good)); if (body.ground === 'puddle') { const h = run.free ? run.yaw : run.head, f = run.foot ? .13 : -.13; splash.hit(cam.p.x + Math.cos(h) * f + Math.sin(h) * .9, cam.p.z + Math.sin(h) * f - Math.cos(h) * .9, h, run.v); if (run.wet !== 'puddle') buzz(8) } run.wet = body.ground
+      run.foot ^= 1; sound.step?.(body.ground, run.foot, Math.min(run.v, 5) * (1 - .25 * body.good)); if (body.ground === 'puddle') { const h = run.free ? run.yaw : run.head, f = run.foot ? .13 : -.13; splash.hit(cam.p.x + Math.cos(h) * f + Math.sin(h) * 1.5, cam.p.z + Math.sin(h) * f - Math.cos(h) * 1.5, h, run.v); if (run.wet !== 'puddle') buzz(8) } run.wet = body.ground
       if (run.mode === 'run') { const h = run.head, c = Math.cos(h), q = Math.sin(h); for (const side of [-1, 1]) { const near = Math.max(...[.7, 1.3].map(d => smooth(-.6, .4, reeds(cam.p.x + c * d * side, cam.p.z + q * d * side)))); if (near > .1) sound.past?.(side, near * smooth(1, 6, run.v), run.v, true) } }
     }
     const air = body.air(fell, dt, run.v); if (air && run.mode !== 'finale') sound.air?.(air < 0, body.puff, run.v > 1.6 ? 1.2 : .9)
@@ -441,7 +441,7 @@ drive.addEventListener('pointerdown', e => { began = false; thumb = {id: e.point
 drive.addEventListener('pointermove', e => { if (thumb?.id !== e.pointerId || run.mode !== 'run') return; if (thumb.from === null) { const by = e.clientX - thumb.x; if (Math.abs(by) < 7) return; thumb.x += Math.sign(by) * 7; thumb.from = body.u; began = true; try { drive.setPointerCapture(e.pointerId) } catch { /* already released */ } } body.steer(thumb.from + (e.clientX - thumb.x) / WIDTH, run.time) })
 for (const t of ['pointerup', 'pointercancel']) drive.addEventListener(t, e => { if (thumb?.id === e.pointerId) thumb = null })
 /** What a button of that row does, unless the finger that lets go of it has only been sliding. A press while the picture is dark is kept and done after. */
-const tapped = (id, act, keeps = false) => on(id, e => { if (began && e.detail) { began = false; return } if (busy && keeps) run.waits = act; else act() })
+const toggle = () => { if (run.mode === 'run') go(!run.go) }, tapped = (id, act, keeps = false) => on(id, e => { if (began && e.detail) { began = false; return } if (busy && keeps) run.waits = act; else act() })
 /** The lever: put a thumb anywhere on it and slide. Where you leave it, it stays. A tap stops you, and another sets you going again. */
 const lever = $('lever'); let slide = null
 const pull = y => { const r = lever.getBoundingClientRect(), pad = $('knob').offsetHeight / 2 + 6, u = clamp((r.bottom - pad - y) / (r.height - pad * 2)); throttle(u < .05 ? 0 : speedAt((u - .1) / .9)) }
@@ -452,7 +452,7 @@ for (const t of ['pointercancel', 'lostpointercapture']) lever.addEventListener(
 lever.addEventListener('keydown', e => { const k = {ArrowUp: .1, ArrowDown: -.1}[e.key]; if (k) { const u = (ride.v ? leverAt(ride.v) : -.1) + k; throttle(u < -.01 ? 0 : speedAt(u)) } else if (e.key === 'Enter' || e.key === ' ') throttle(ride.v ? 0 : ride.last); else return; e.preventDefault(); e.stopPropagation() })
 
 const lasts = ['10 min', '9 min', '8½ min'], pace = () => { $('pace').firstChild.textContent = PACES[run.pace].name; $('pace').lastChild.textContent = lasts[run.pace] }, on = (id, f) => $(id).addEventListener('click', f), openMap = () => { if (busy) { run.waits = openMap; return } if (!$('log').hidden) { $('log').hidden = true; return } if (!$('book').hidden) closeBook(); $('hour').hidden = true; go(false); places(); $('log').scrollTop = 0; $('log').querySelector('.close').focus({preventScroll: true}) }
-tapped('run', () => { if (run.mode === 'run') go(!run.go) }, true); tapped('pace', () => { run.pace = (run.pace + 1) % 3; pace() }); tapped('skip', skip)
+tapped('run', toggle, true); tapped('pace', () => { run.pace = (run.pace + 1) % 3; pace() }); tapped('skip', skip)
 on('b-sound', () => { const v = $('b-sound').getAttribute('aria-pressed') !== 'true'; $('b-sound').setAttribute('aria-pressed', v); sound.mute(!v) })
 on('b-log', openMap); on('corner', openMap); on('b-photo', () => { if (!busy) photo(true) }); for (const [id, act] of [['ring', spot], ['aside', lookThere]]) { on(id, act); $(id).addEventListener('pointerdown', e => { e.preventDefault(); act() }) } // it moves as you run, so it has gone from under the finger by the time that lifts
 $('book').querySelector('.close').addEventListener('click', closeBook); $('log').querySelector('.close').addEventListener('click', () => { $('log').hidden = true })
@@ -464,6 +464,7 @@ on('c-close', () => photo(false)); on('shutter', shutter); $('zoom').querySelect
 on('again', () => begin(me)); on('end-lake', explore); on('end-photo', () => { $('end').dataset.back = '1'; photo(true) }); on('end-look', () => { $('end').hidden = true; $('end').dataset.back = ''; if (run.mode === 'end') run.mode = 'run'; shown = ''; prompts() })
 const RUN = new Set(['KeyW', 'ArrowUp']), KEYS = {KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', KeyD: 'right', ArrowLeft: 'tl', ArrowRight: 'tr', ShiftLeft: 'fast', ShiftRight: 'fast'}
 addEventListener('keydown', e => {
+  if (busy && e.code === 'Space' && !e.repeat && run.mode !== 'title') run.waits = toggle
   if (!ready || busy || e.metaKey || e.ctrlKey || e.altKey || run.mode === 'title') return
   if (e.code === 'Escape') { if (!$('print').hidden) $('print').hidden = true; else if (run.shooting) photo(false); else if (!$('book').hidden) closeBook(); else $('log').hidden = $('hour').hidden = true; return }
   if (run.shooting || e.target === $('when')) return
@@ -495,7 +496,7 @@ async function begin(p, was = null) {
   if (busy) return; meet(p); trip = fresh(); if (was) for (const k in trip) trip[k] = was[k] ?? trip[k]; run.pace = was?.pace ?? run.pace; pace(); const s = was?.s ?? START
   const set = moving => { seat(); animals(); dressed(); direct(); gather(s > FAR); put(s, moving); $('title').classList.add('gone') }
   if (ready && run.mode === 'title' && s === START) { set(); blendFrom(1.4) } else if (!await hop(was ? stopAt(s).name : 'The warehouse', `${km(s)}, ${clock(s)}`, ...trail.at(s), () => set())) return
-  go(false); hint('Press Run when you’re ready.', 0); canvas.focus({preventScroll: true})
+  if (!run.go) { go(false); hint('Press Run when you’re ready.', 0) } canvas.focus({preventScroll: true})
 }
 /** Goes to the lake without a lap to run. */
 async function setOut() {

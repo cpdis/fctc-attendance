@@ -12,7 +12,7 @@ export class Splash {
   }
   /** A foot comes down at a place, somebody going `yaw` at `v` metres a second. */
   hit(x, z, yaw, v) {
-    const y = floor(x, z) + .01; for (let i = 0; i < 14 && this.drops.length < MOST; i++) { const a = yaw + (Math.random() - .5) * 3.6, out = (.5 + Math.random() * 1.1) * Math.min(1.5, .5 + v * .18); this.drops.push({x: x + Math.sin(a) * .06, y, z: z - Math.cos(a) * .06, vx: Math.sin(a) * out, vy: .7 + Math.random() * 1.5, vz: -Math.cos(a) * out, y0: y, size: .010 + Math.random() * .022}) }
+    const y = floor(x, z) + .01; for (let i = 0; i < 14 && this.drops.length < MOST; i++) { const a = yaw + (Math.random() - .5) * 3.6, out = (.5 + Math.random() * 1.1) * Math.min(1.5, .5 + v * .18); this.drops.push({x: x + Math.sin(a) * .06, y, z: z - Math.cos(a) * .06, vx: Math.sin(a) * out + Math.sin(yaw) * v * .6, vy: .8 + Math.random() * 1.7, vz: -Math.cos(a) * out - Math.cos(yaw) * v * .6, y0: y, size: .010 + Math.random() * .022}) }
   }
   step(dt) {
     const {drops, at, mesh} = this; if (!drops.length && !mesh.geometry.instanceCount) return; let n = 0
