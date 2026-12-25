@@ -33,7 +33,8 @@ export const ground = {
     this.asked.delete(t.n); if (t.lost) { this.files.delete(`${t.n % COLS / SPAN | 0},${(t.n / COLS | 0) / SPAN | 0}`); return }
     put(t); this.here.add(t.n); for (const f of followers) f.come?.(t); for (const w of this.waiting) w()
   },
-  /** Call it every frame with where you are and which way you move, in metres a second. `most` is how many tiles may go to the chip now. */
+  /** Call it every frame with where you are and which way you move, in metres a second. `most` is how many tiles may go to the chip now.
+   *  A tile keeps its pictures as long as it is here, for it is laid again when you turn back. */
   roll(x, z, vx = 0, vz = 0, most = 1) {
     const u = (x - X0) / T, v = (z - Z0) / T; if (Math.abs(u - this.ci) * T > EDGE) this.ci = Math.round(u); if (Math.abs(v - this.cj) * T > EDGE) this.cj = Math.round(v)
     const half = AROUND / 2, l = Math.hypot(vx, vz), fx = l ? vx / l : 0, fz = l ? vz / l : 0, want = []; let missing = 0, laid = 0
@@ -44,7 +45,7 @@ export const ground = {
     want.sort((a, b) => a[2] - b[2])
     for (const [i, j, , inside] of want) {
       const n = j * COLS + i, real = exists(i, j), t = real ? tile(n) : null
-      if (inside && shown[slot(i, j)] !== n + 1e5 * !real) { if (real && !t) missing++; else if (laid < most) { lay(this.renderer, i, j, t?.pictures); shown[slot(i, j)] = n + 1e5 * !real; laid++; if (t) t.pictures = null } else missing++ }
+      if (inside && shown[slot(i, j)] !== n + 1e5 * !real) { if (real && !t) missing++; else if (laid < most) { lay(this.renderer, i, j, t?.pictures); shown[slot(i, j)] = n + 1e5 * !real; laid++ } else missing++ }
       if (!real || t || this.asked.has(n)) continue
       const ri = i / SPAN | 0, rj = j / SPAN | 0, key = `${ri},${rj}`, f = this.files.get(key)
       if (!f) { this.files.set(key, 'coming'); Promise.resolve(this.fetch(ri, rj)).then(text => { this.worker.postMessage({region: [ri, rj], text}); this.files.set(key, 'here') }).catch(e => { console.warn('no ground for', key, e.message); setTimeout(() => this.files.delete(key), 1500) }) }

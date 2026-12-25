@@ -365,4 +365,4 @@ export class Forest {
 }
 const BINS = 512
 /** The part itself: see src/parts.js. */
-export async function forest({renderer, tex, scene, shadow, mirror, step}) { await step(.42, 'Growing the paperbarks'); const t = performance.now(), f = new Forest(renderer, tex, scene, shadow, mirror); f.plant(W.trees()); f.made = performance.now() - t; return f }
+export async function forest({renderer, tex, scene, shadow, mirror, step}) { await step(.42, 'Growing the paperbarks'); const t = performance.now(), f = new Forest(renderer, tex, scene, shadow, mirror); await step(.44, null); f.plant(W.trees()); f.made = performance.now() - t; return f }
