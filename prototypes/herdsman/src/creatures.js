@@ -165,7 +165,7 @@ export class Creatures {
   seen(kind) { let best = null, d = 75; for (const p of this.places) if (p.on && p.fled < 0 && p.K.id === kind && p.d < d) { d = p.d; best = p } return best ? best.target.at() : this.over?.kind === kind ? this.over.lead.pos : null }
   come(tile) { if (this.turtle && Math.floor((BRIDGE.x0 - tile.x) / 64) === 0 && Math.floor((BRIDGE.z - tile.z) / 64) === 0) this.lay = true }
   /** Straight after a jump: everybody in their place, nobody on the wing. */
-  bring(x, z) { this.eye.set(x, 1.6, z); this.vx = this.vz = 0; for (const f of this.air.list) f.on = false; this.over = null; this.hand(99); this.jumped = true }
+  bring(x, z) { for (const p of this.places) if (p.back) { [p.x0, p.z0] = p.back; p.back = null; p.home.set(p.x0, .2, p.z0) } this.eye.set(x, 1.6, z); this.vx = this.vz = 0; for (const f of this.air.list) f.on = false; this.over = null; this.hand(99); this.jumped = true }
   /** Gives the figures of what lies behind you to what comes up. `most` is how many places may be filled now. */
   hand(most) {
     const {x, z} = this.eye; for (const p of this.places) { p.d = Math.hypot(p.x - x, p.z - z); if (p.on && p.d > p.K.reach * 1.06) this.leave(p); if (p.bad && p.d > p.K.reach * 1.3) p.bad = false }
@@ -173,6 +173,16 @@ export class Creatures {
       let best = null; for (const p of this.places) if (!p.on && !p.bad && p.d < p.K.reach && (!best || p.d < best.d) && (p.K.free.length || this.spare(p))) best = p; if (!best) return
       if (!best.K.free.length) this.leave(this.spare(best)); this.fill(best)
     }
+  }
+  /** For somebody who goes where they like. When there is nothing on the way that they have not met, birds from the far side of the lake move there: as far off as
+   *  birds are ever drawn, so nobody sees them come. `on(d)` is where you are in d metres, `known` whom you have met already,
+   *  and after a long wait (`due`) somebody comes whatever else there may be behind the reeds, or over your head where there is nowhere to stand. The slower you go, the nearer they are. */
+  meet(on, v, known, due) {
+    const K = this.kinds[v < 2.4 ? 'wagtail' : v < 7 ? 'magpie' : v < 12 ? 'corella' : 'ibis'], far = K.reach * .95; if (!due) for (let d = 4; d < far + 12; d += 9) { const [x, z] = on(d); if (this.places.some(p => !p.bad && p.fled < 0 && !known(p.target) && Math.hypot(p.x - x, p.z - z) < p.K.range * .8)) return false }
+    const [x0, z0] = on(far - 14), open = (x, z) => { if (!stand(x, z) || pathDistance(x, z) < 2.6) return false; for (let f = 0; f <= 1; f += .1) if (reeds(lerp(x0, x, f), lerp(z0, z, f)) > .2) return false; return true }
+    let spot = null; for (let k = 0; k < 24 && !spot; k++) { const [x, z] = on(far - (k >> 2) * 5), [a, b] = on(far - (k >> 2) * 5 + 2), l = Math.hypot(a - x, b - z) || 1, r = (k & 1 ? 1 : -1) * (k & 2 ? 8 : 4.5), X = x - (b - z) / l * r, Z = z + (a - x) / l * r; if (open(X, Z)) spot = [X, Z] }
+    if (!spot) { if (due) this.pass(); return due } let who = null; for (const p of this.places) if (p.K === K && !p.on && !known(p.target) && p.d > 200 && (!who || p.d > who.d)) who = p; if (!who) return false
+    who.back ??= [who.x0, who.z0]; [who.x0, who.z0] = [who.x, who.z] = spot; who.home.set(spot[0], .2, spot[1]); who.bad = false; return true
   }
   /** Somebody of the same kind much further off, who can be sent for without being missed. */
   spare(p) { let far = null; for (const q of this.places) if (q.on && q.K === p.K && q.d > p.d + 25 && (q.d > q.K.reach * .9 || !this.facing(q.x, q.z, 8)) && (!far || q.d > far.d)) far = q; return far }

@@ -237,7 +237,7 @@ function throttle(v) {
 function hud() { $('hud').hidden = run.mode === 'title'; $('hud').classList.toggle('free', run.free); $('ride').hidden = $('b-hour').hidden = !run.free; $('b-log').setAttribute('aria-label', run.free ? 'Map' : 'Map and places'); if (!run.free) $('hour').hidden = true; else underway() }
 /** Lets go of the lap, or starts without one. `when` is the hour, as metres round the lap at which it would be that time. */
 function wander(x, z, yaw, when) {
-  leave(); hush(); $('pop').hidden = true; radio.open = false; go(false); run.free = true; run.mode = 'free'; run.yaw = yaw; run.tilt = -.03; run.look = 0; run.blend = run.seek = run.glance = null; run.v = 0; roam.place(x, z); roam.when = when; roam.near = lapNear(roam.x, roam.z)
+  leave(); hush(); $('pop').hidden = true; radio.open = false; go(false); run.free = true; run.mode = 'free'; run.yaw = yaw; run.tilt = -.03; run.look = 0; run.blend = run.seek = run.glance = null; run.v = 0; run.met = run.sent = run.due = run.time; roam.place(x, z); roam.when = when; roam.near = lapNear(roam.x, roam.z)
   const b = bunch(); b?.show?.(true); b?.free?.(true); shown = ''; $('when').value = minutes(when); hud(); throttle(0); prompts(); tell(); hint(run.freeHint ? '' : touch ? 'Tap the ground to go.' : 'W or the lever to go, and drag to look.', 0); hint.about = 'go'; wrist.note()
 }
 /** From where the lap has got to, at the same hour. The lap waits. */
@@ -262,6 +262,8 @@ function wandering(dt) {
   if (roam.why === 'edge' && was !== 'edge') hint('That’s as far as the map goes.', 4000)
   // The hour goes on by itself. The mist and the haze belong to the nearest part of the lap and change little by little as you cross the lake.
   roam.when += dt / 60 / 6.182 * 1000; const L = trail.length; let d = lapNear(roam.x, roam.z) - roam.near; d -= Math.round(d / L) * L; roam.near = (roam.near + d * (1 - Math.exp(-dt * .7)) + L) % L
+  // Never long without anything to look at, wherever you go.
+  if (spotter.now) run.met = run.time; else if (run.v > .8 && run.time > run.met + 5 && run.time > run.sent + 1.5) { run.sent = run.time; const s = lapNear(roam.x, roam.z), on = Math.cos(trail.heading(s) - way), along = Math.abs(on) > .6 && pathDistance(roam.x, roam.z) < 5; if (world.stage.creatures.meet(d => along ? trail.at((s + Math.sign(on) * d + L) % L) : [roam.x + Math.sin(way) * d, roam.z - Math.cos(way) * d], run.v, t => view.known(t) || run.time - (t.told ?? -99) < 40, run.time > Math.max(run.met, run.due) + 14) && run.time > run.met + 14) run.due = run.time }
   if (run.seek && !run.drag) { const {t, until} = run.seek, a = t.at(), c = cam.p; if (run.time > until || spotter.now !== t || !t.live() || run.touched > until - SEEK) run.seek = null; else { const e = 1 - Math.exp(-dt * (calm ? 50 : 3)); run.yaw += turn(run.yaw, Math.atan2(a.x - c.x, c.z - a.z)) * e; run.tilt = lerp(run.tilt, clamp(Math.atan2(a.y - c.y, Math.hypot(a.x - c.x, a.z - c.z)), -.6, .8), e) } }
 }
 
@@ -407,7 +409,7 @@ const v3 = new THREE.Vector3()
 /** The mark over what he says points at him: from under his feet while he is in the picture, and from the side he is on when he is not. */
 function aside(p, yaw) {
   if ($('pop').hidden) return; const r = run.mode === 'finale' ? null : bunch()?.list?.find(r => r.talks && r.mesh.visible && r.x !== undefined), f = $('from'); f.hidden = !r; if (!r) return
-  if (!((aside.wait = (aside.wait ?? 0) - 1) > 0)) { const b = $('pop').getBoundingClientRect(); aside.wait = 30; aside.w = b.width; aside.x = b.left } const {w} = aside, a = turn(yaw, Math.atan2(r.x - p.x, p.z - r.z)), wide = Math.atan(Math.tan(world.camera.fov * Math.PI / 360) * world.camera.aspect), out = Math.abs(a) > wide, x = clamp((win.w - w) / 2 + w / 2 + Math.tan(clamp(a, -wide, wide)) / Math.tan(wide) * win.w / 2 - aside.x, 4, w - 4)
+  if (!((aside.wait = (aside.wait ?? 0) - 1) > 0)) { const b = $('pop').getBoundingClientRect(); aside.wait = 200; aside.w = b.width; aside.x = b.left } const {w} = aside, a = turn(yaw, Math.atan2(r.x - p.x, p.z - r.z)), wide = Math.atan(Math.tan(world.camera.fov * Math.PI / 360) * world.camera.aspect), out = Math.abs(a) > wide, x = clamp((win.w - w) / 2 + w / 2 + Math.tan(clamp(a, -wide, wide)) / Math.tan(wide) * win.w / 2 - aside.x, 4, w - 4)
   const key = out ? a < 0 ? 'left' : 'right' : Math.round(x); if (aside.key !== key) { aside.key = key; f.style.transform = out ? `translateX(${a < 0 ? 0 : w}px) rotate(${a < 0 ? -90 : 90}deg)` : `translateX(${x}px)` }
 }
 /** Where a thing in the world was on the screen over the last moments, so that a finger that was right when it set out is still right when it lands. */
@@ -418,7 +420,7 @@ const spotter = new Spotter(), view = {known: t => trip.seen.includes(t.id)}
 view.plain = t => { const p = cam.p, a = t.at(); if (bunch()?.blocks?.(p, a)) return false; const d = Math.hypot(a.x - p.x, a.z - p.z), stops = solids(); for (let k = 2; k < d - 1.2; k += 1.5) { const f = k / d, x = lerp(p.x, a.x, f), z = lerp(p.z, a.z, f), y = lerp(p.y, a.y, f); if (y < floor(x, z) + 2 && (reeds(x, z) > .25 || stops.some(q => q.solid(x, z, -.1)))) return false } return true }
 function ring(p) { // a circle round an animal you have not spotted yet, or an arrow at the edge if it is out of the picture
   const {camera} = world, free = run.mode === 'free', shut = busy || !$('book').hidden || !$('log').hidden || run.shooting || run.mode === 'finale' || run.mode === 'sign' || run.mode === 'end', r = $('ring'), o = $('aside')
-  view.x = p.x; view.y = p.y; view.z = p.z; view.v = run.v; view.way = free || run.mode === 'there' ? cam.yaw : run.head; view.quiet = quiet() && !shut; view.now = run.time
+  spotter.wide = free ? 1.6 : 1; view.x = p.x; view.y = p.y; view.z = p.z; view.v = run.v; view.way = free || run.mode === 'there' ? cam.yaw : run.head; view.quiet = quiet() && !shut; view.now = run.time
   for (const t of world.targets) { const a = t.at(); if (Math.abs(a.x - p.x) + Math.abs(a.z - p.z) < 160 && !view.known(t) && t.live() && a.distanceTo(p) < spotter.reach(t, run.v) * 1.15) follows(t, a) }
   for (const g of boards) if (Math.abs(g.x - p.x) < 30 && Math.abs(g.z - p.z) < 30) follows(g, v3.set(g.x, floor(g.x, g.z) + 1.24, g.z))
   const was = spotter.now, now = spotter.update(run.time - (ring.t ?? run.time), view, world.targets); ring.t = run.time; if (now && now !== was && !known.has('bird') && !run.drag) run.seek = {t: now, until: run.time + SEEK} // your eyes go to the first one by themselves, which shows what the rest is about
@@ -481,7 +483,7 @@ function tap(x, y, since = run.time) {
   const near = (list, reach) => { let best = null, least = 0; for (const t of list) { const d = missed(t, x, y, since) - reach(t); if (d < least) { least = d; best = t } } return best }
   // What was pointed out to you a moment ago is easy to hit. What nobody pointed out you have to see for yourself, and a finger that drums on the glass has to be on it.
   const drums = run.time - (tap.last ?? -9) < .6, told = t => run.time - (t.told ?? -99) < 20; tap.last = run.time
-  if (run.mode !== 'finale' && run.mode !== 'sign') { const t = near(world.targets.filter(t => t.id !== 'crates' && !trip.seen.includes(t.id) && t.live() && t.at().distanceTo(cam.p) < t.range * 1.15 && (told(t) || view.plain(t))), t => told(t) ? drums ? 60 : 96 : drums ? 26 : 64); if (t) { spot(t); return } }
+  if (run.mode !== 'finale' && run.mode !== 'sign') { const t = near(world.targets.filter(t => t.id !== 'crates' && !trip.seen.includes(t.id) && t.live() && t.at().distanceTo(cam.p) < (told(t) ? spotter.reach(t, run.v) : t.range) * 1.15 && (told(t) || view.plain(t))), t => told(t) ? drums ? 60 : 96 : drums ? 26 : 64); if (t) { spot(t); return } }
   const far = g => Math.hypot(g.x - cam.p.x, g.z - cam.p.z), g = near(boards.filter(g => far(g) < 26), g => Math.max(56, 1.1 / Math.max(1, far(g)) / Math.tan(world.camera.fov * Math.PI / 360) * win.h / 2)); if (g && (run.mode === 'run' || run.mode === 'free')) { openSign(g); return }
   if (!wrist.up) { learn('watch'); wrist.raise() } else if (run.free ? !ride.v : run.mode === 'run' && !run.go) go(true); else if (run.mode === 'run') go(false); else wrist.lower()
 }

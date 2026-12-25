@@ -4,10 +4,10 @@ export const LEAD = 1.7, REST = 2.5, LONGEST = 14 // seconds you have at least, 
 /** Metres that something is ahead of you, and to the side. */
 export const from = (a, {x, z, way}) => { const s = Math.sin(way), c = Math.cos(way), dx = a.x - x, dz = a.z - z; return [dx * s - dz * c, dx * c + dz * s] }
 export class Spotter {
-  constructor() { this.clear() }
+  constructor() { this.wide = 1; this.clear() }
   clear() { this.now = null; this.since = 0; this.rest = 0 }
-  /** From how far something is pointed out: the faster you go the sooner, up to twice what it takes to see it well. */
-  reach(t, v) { return Math.max(t.range, Math.min(v * 3.4, t.range * 2.2)) }
+  /** From how far something is pointed out: the faster you go the sooner, up to twice what it takes to see it well. `wide`: further for somebody who has all morning. */
+  reach(t, v) { return Math.max(t.range * this.wide, Math.min(v * 3.4, t.range * 2.2)) }
   /** Seconds until something is out of the corner of your eye. */
   left(t, env) { const [on, aside] = from(t.at(), env); return on < Math.abs(aside) * .4 && env.v > 1 ? 0 : env.v > 1 ? (on - Math.abs(aside) * .4) / env.v : 99 }
   /** `env`: {x, y, z, way (where you are going), v, quiet (nobody talks), known(t), plain(t) (nothing stands in between)}. Gives what is pointed out now, or null. */
