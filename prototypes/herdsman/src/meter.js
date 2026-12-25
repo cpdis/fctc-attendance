@@ -27,6 +27,8 @@ export class Meter {
     try {
       for (const [i, [s, turn]] of WORST.entries()) {
         const [x, z] = W.trail.at(s); if (!await game.hop(`Speed test, ${i + 1} of ${WORST.length}`, `${(s / 1000).toFixed(1)} km`, x, z, () => {})) break; game.hold(true)
+        // The page has put the eye back with the runner, so the ground is laid once more for here.
+        world.camera.position.set(x, W.floor(x, z) + 1.64, z); world.aim(W.trail.heading(s + 3) + turn / 57.2958, -.03); await world.bring(x, z); world.settle()
         const ms = [], own = []; let t = performance.now(), gone = 0, calls = 0, tri = 0; const b = stage.bunch, first = t; b?.show?.(true); b?.place?.(s, null, 4)
         for (let k = 0; performance.now() - first < EACH * 1000 || k < 12; k++) {
           const now = await frame(), dt = Math.min(.05, Math.max(0, (now - t) / 1000)); if (k > 3) ms.push(now - t); t = now; if (document.hidden) continue; const w0 = performance.now(); gone += dt * 5; world.U.time.value += dt

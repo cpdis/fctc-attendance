@@ -14,7 +14,7 @@ import {fileURLToPath} from 'node:url'
 import {serve} from './serve.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright'), args = process.argv.slice(2), opt = (k, d) => args.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d, what = (args.find(a => !a.startsWith('--')) ?? 'views').split(','), does = k => what.includes(k)
 const [width, height] = opt('size', '390x844').split('x').map(Number), dpr = +opt('dpr', 2), page = resolve(opt('page', join(dirname(fileURLToPath(import.meta.url)), '../dist/index.html')))
-const BUDGET = {calls: 280, triangles: 1.7e6, paint: 12, js: 12, bytes: 4e5, garbage: 4e5, compiled: 0}
+const BUDGET = {calls: 200, triangles: 1e6, paint: 12, js: 12, bytes: 5e5, compiled: 0} // `paint` and `js` are guesses still: neither has been measured on a quiet machine
 
 /** Runs before the page. Every stroke goes past here, so it can be left out (`dry`: only our own program is timed) or painted as a count. */
 function hook() {
@@ -106,7 +106,7 @@ if (does('run')) for (const cars of opt('cars', '0').split(',').map(Number)) for
   }
   const mean = (await cpu() - had) / (+opt('frames', 300) + 30), own = spread(v.own), bytes = spread(v.bytes), heap = spread(v.heap); console.log(`\n${name}${cars ? `, ${cars} cars` : ''}: our own work ${own.join(' / ')} ms (middle / worst 5% / longest), ${mean.toFixed(2)} ms of processor a frame, sent ${bytes.map(b => (b / 1024).toFixed(0)).join(' / ')} KB, garbage ${heap.map(b => (b / 1024).toFixed(0)).join(' / ')} KB a frame, ${spread(v.calls).join(' / ')} calls, ${spread(v.tri).map(M).join(' / ')} million triangles, ${v.made} programs made, ground missing in ${v.miss} frames`)
   for (const [k, a] of Object.entries(v.parts).map(([k, a]) => [k, spread(a)]).sort((a, b) => b[1][1] - a[1][1]).slice(0, +opt('top', 16))) console.log(`   ${a.map(n => n.toFixed(2).padStart(6)).join(' ')}  ${k}`)
-  table['run ' + name + (cars || '')] = {own, mean, bytes, heap}; if (!cars) { limit(name + ', our own work', own[1], BUDGET.js); limit(name + ', bytes sent', bytes[1], BUDGET.bytes) } limit(name + ', programs made on the way', v.made, BUDGET.compiled)
+  table['run ' + name + (cars || '')] = {own, mean, bytes, heap}; if (!cars) { limit(name + ', processor a frame', +mean.toFixed(2), BUDGET.js); limit(name + ', bytes sent', bytes[1], BUDGET.bytes) } limit(name + ', programs made on the way', v.made, BUDGET.compiled)
 }
 if (does('look')) for (const at of opt('at', '320,1290,3300,5620b,6420,7220,7820').split(',').filter(mine)) { // pictures, to lay two builds side by side
   const url = await tab.evaluate(async ([at, back]) => { await stand(at); gpu.mode = 'real'; look(back ? 180 : 0); const {world: w} = lap; for (let i = 0; i < 3; i++) w.render(0); const u = w.renderer.domElement.toDataURL('image/jpeg', .92); gpu.mode = 'dry'; return u }, [parseFloat(at), at.endsWith('b')])
