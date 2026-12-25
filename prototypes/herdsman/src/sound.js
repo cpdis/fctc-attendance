@@ -89,6 +89,8 @@ export class Sound {
     if (open) { this.burst(t, .16, 1900, 1.2, .11); this.burst(t + .10, .06, 2600, 2, .08); this.tone(t + .17, .045, 980, 960, .03, {type: 'square', send: 0}) } else { this.burst(t, .10, 2100, 1.4, .07); this.burst(t + .08, .16, 1300, 1, .045) }
   }
   click() { if (this.c && this.on) { const t = this.c.currentTime; this.burst(t, .02, 3200, 2, .16); this.burst(t + .06, .03, 2100, 2, .13) } }
+  /** The watch: `n` short beeps, small and thin, as from a wrist. */
+  beep(n = 1) { if (this.c && this.on) for (let i = 0; i < n; i++) this.tone(this.c.currentTime + .01 + i * .17, .085, 2730, 2725, .035, {type: 'square', pan: -.15, send: .12}) }
   page() { if (this.c && this.on) { const t = this.c.currentTime; this.burst(t, .22, 3400, .6, .05); this.burst(t + .09, .16, 5200, .7, .04) } }
   splash() { if (this.c && this.on) this.burst(this.c.currentTime, .3, 900, .6, .06) }
   keep(kind, a) { const b = this.c.createBuffer(1, a.length, HERTZ); b.copyToChannel(a, 0); (this.songs[kind] ??= []).push(b) }

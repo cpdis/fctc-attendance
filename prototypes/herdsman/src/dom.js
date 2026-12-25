@@ -10,3 +10,5 @@ export const figures = (node, text) => {
   if (node.now === text) return; node.now = text; const [, n, unit] = text.match(/^([\d.,:]*)\s*(.*)$/); node.textContent = ''
   for (const [i, c] of [...n].entries()) node.append(i && /\d/.test(c) ? el('i', c) : c); if (unit) node.append(' ', el('small', unit))
 }
+/** A short shake in the hand, where the phone can. */
+export const buzz = (...ms) => { try { navigator.vibrate?.(ms) } catch { /* not allowed here */ } }

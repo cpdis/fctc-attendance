@@ -1,4 +1,4 @@
-// The map: the whole lap with its places and signs, and the small round corner of it that goes along when you explore. The lake, the reeds, the
+// The map: the whole lap with its places and signs, and the little one on the watch. The lake, the reeds, the
 // roads and the roofs are the real ones, drawn here with a wobbly pen.
 import raw from '../data/map.json'
 import {clamp, noise, random, trail} from './place.js'
@@ -80,20 +80,8 @@ export class Chart {
 }
 const OUT = 21 // how far off the trail the numbers stand
 
-const WIDTH = .3, SPARE = 260 // dots to a metre in the corner, and metres of paper past the drawing
-/** The corner of the map that goes along with you: north is up, you are in the middle, and the arrow points where you look. The drawing is made once and then only slides. */
-export class Corner {
-  constructor(root) {
-    this.root = root; const [x0, x1, z0, z1] = map.box, u = Math.min(2, devicePixelRatio || 1); this.x = x0 - SPARE; this.z = z0 - SPARE; this.u = u; this.sheet = root.querySelector('canvas'); this.arrow = root.querySelector('.arrow')
-    const w = (x1 - x0 + SPARE * 2) * WIDTH, h = (z1 - z0 + SPARE * 2) * WIDTH; this.sheet.style.width = w + 'px'; this.sheet.style.height = h + 'px'; const c = this.plain = document.createElement('canvas'); this.sheet.width = c.width = w * u; this.sheet.height = c.height = h * u
-    country(c.getContext('2d'), w * u, h * u, (x, z) => this.on(x, z), WIDTH * u, u, [], []); this.signs([])
-  }
-  on(x, z) { return [(x - this.x) * WIDTH * this.u, (z - this.z) * WIDTH * this.u] }
-  /** Puts the places and everyone's sign on it. Yours is the big one. */
-  signs(list) {
-    const g = this.sheet.getContext('2d'), {u} = this; g.drawImage(this.plain, 0, 0)
-    for (const {x, z, mine} of list) { const [a, b] = this.on(x, z), r = (mine ? 5 : 3.2) * u; g.beginPath(); g.arc(a, b, r, 0, 7); g.fillStyle = PINK; g.fill(); g.lineWidth = 1.2 * u; g.strokeStyle = PAPER; g.stroke() }
-    for (const s of stops) { const m = (s.from + s.to) / 2, h = trail.heading(m), [x, z] = trail.at(m), [a, b] = this.on(x + Math.cos(h) * 34, z + Math.sin(h) * 34); g.beginPath(); g.arc(a, b, 8.5 * u, 0, 7); g.fillStyle = PAPER; g.fill(); g.lineWidth = 1.5 * u; g.strokeStyle = g.fillStyle = INK; g.stroke(); g.font = `700 ${11 * u}px "Parkly","National Park",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s.i + 1, a, b + .5 * u) }
-  }
-  at(x, z, yaw) { const a = Math.round((this.x - x) * WIDTH * 4) / 4, b = Math.round((this.z - z) * WIDTH * 4) / 4, c = Math.round(yaw * 60) / 60; if (a !== this.a || b !== this.b) { this.a = a; this.b = b; this.sheet.style.transform = `translate(${a}px,${b}px)` } if (c !== this.c) { this.c = c; this.arrow.style.transform = `rotate(${c}rad)` } }
+/** The lake on the screen of a watch: the water, and the lap as a line. Gives back where a place is on it, in hundredths of the screen across and down. */
+export function dial(canvas) {
+  const [x0, z0, x1, z1] = FRAME, x = (x0 + x1) / 2, z = (z0 + z1) / 2, k = 41 / Math.max(...LAP.map(p => Math.hypot(p[0] - x, p[1] - z))), n = canvas.width = canvas.height = 320, g = canvas.getContext('2d'), at = (a, b) => [50 + (a - x) * k, 50 + (b - z) * k], draw = line => { g.beginPath(); for (const p of line) g.lineTo(...at(...p).map(v => v * n / 100)); g.closePath() }
+  g.fillStyle = '#133a4c'; for (const r of water) { draw(r); g.fill() } draw(LAP); g.lineWidth = 3; g.strokeStyle = '#7f8b7c'; g.stroke(); return at
 }
