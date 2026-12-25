@@ -228,7 +228,7 @@ const roam = new Walker(solids), ride = {v: 0, last: 3.6, keys: {}, turn: 0}
 /** Sets the lever: a speed that stays until you change it. */
 function throttle(v) {
   ride.v = v; if (v) ride.last = v; const u = v ? .1 + .9 * leverAt(v) : 0, L = $('lever'); L.style.setProperty('--u', u.toFixed(3)); L.classList.toggle('on', v > 0); $('knob').setAttribute('aria-label', v ? 'Stop' : 'Go'); L.setAttribute('aria-valuenow', Math.round(u * 100)); L.setAttribute('aria-valuetext', v ? `${gait(v)}, ${paceOf(v)}` : 'Standing')
-  $('gait').firstChild.textContent = v ? gait(v) : 'Standing'; $('gait').lastChild.textContent = v ? paceOf(v) : ''; awake(v > 0); if (v) wrist.left = Math.min(wrist.left, .7); else wrist.raise(); if (v && hint.about === 'go') hint(''); if (v && !run.freeHint) { run.freeHint = true; hint(touch ? 'You go where you look.' : 'You go where you look. Shift goes faster.', 6000) }
+  $('gait').firstChild.textContent = v ? gait(v) : 'Standing'; $('gait').lastChild.textContent = v ? paceOf(v) : ''; awake(v > 0); if (v) wrist.lower(); else wrist.raise(); if (v && hint.about === 'go') hint(''); if (v && !run.freeHint) { run.freeHint = true; hint(touch ? 'You go where you look.' : 'You go where you look. Shift goes faster.', 6000) }
 }
 /** Which controls are up: those of the lap, or those of going anywhere. */
 function hud() { $('hud').hidden = run.mode === 'title'; $('hud').classList.toggle('free', run.free); $('ride').hidden = $('b-hour').hidden = !run.free; $('b-log').setAttribute('aria-label', run.free ? 'Map' : 'Map and places'); if (!run.free) $('hour').hidden = true; else underway() }
