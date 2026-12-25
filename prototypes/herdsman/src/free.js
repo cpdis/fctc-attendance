@@ -33,14 +33,14 @@ export class Walker {
   place(x, z) { [this.x, this.z] = this.spot(x, z); this.y = floor(this.x, this.z); this.v = this.a = 0; this.why = null; this.edge = room(this.x, this.z) }
   /** The nearest place, looking in wider and wider rings, where somebody can stand: on land, clear of everything, well inside the map, and not shut in between trunks. There always is
    *  one: far outside it is where the lap comes nearest, and no place at all, such as a tap on a map without a size, is where you are. */
-  spot(x, z) {
-    if (!Number.isFinite(x + z)) ({x, z} = this); const ok = (a, b) => !deep(a, b) && !this.push(a, b) && room(a, b) >= MARGIN && this.open(a, b); if (ok(x, z)) return [x, z]
+  spot(x, z) { // whether it is on the map at all comes first: walls cannot be asked about a place a googol metres off
+    if (!Number.isFinite(x + z)) ({x, z} = this); const ok = (a, b) => room(a, b) >= MARGIN && !deep(a, b) && !this.push(a, b) && this.open(a, b); if (ok(x, z)) return [x, z]
     for (let r = .5; r < 700; r *= 1.18) for (let k = 0, n = Math.min(40, 8 + r | 0); k < n; k++) { const a = k / n * 6.2832, p = x + Math.sin(a) * r, q = z + Math.cos(a) * r; if (ok(p, q)) return [p, q] }
     const [a, b] = trail.at(lapNear(x, z)); return Math.hypot(a - x, b - z) > 1 ? this.spot(a, b) : [a, b]
   }
   /** Whether there is a way from here to somewhere 24 m off, so out of any yard, found by feeling about in strides of 45 cm, outward first. */
   open(x, z) {
-    const seen = new Set([0]), free = (a, b) => !deep(a, b) && room(a, b) >= MARGIN && !this.push(a, b), next = [[0, 0]]
+    const seen = new Set([0]), free = (a, b) => room(a, b) >= MARGIN && !deep(a, b) && !this.push(a, b), next = [[0, 0]]
     while (next.length) {
       let k = next.length - 1; for (let i = Math.max(0, k - 12); i < k; i++) if (Math.hypot(...next[i]) > Math.hypot(...next[k])) k = i
       const [i, j] = next.splice(k, 1)[0], a = x + i * .45, b = z + j * .45, y = floor(a, b); if (Math.hypot(i, j) > 53) return true
