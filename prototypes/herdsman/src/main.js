@@ -1,7 +1,7 @@
 // The Wednesday Lap: moving about, signs, side routes, the one who talks to you, the last scene, and going from stretch to stretch.
 import * as THREE from 'three'
 import {createScene} from './scene.js'
-import {END, START, clamp, concrete, data, floor, lerp, onDeck, paving, side, smooth, trail, wet} from './world.js'
+import {END, START, clamp, concrete, data, floor, lerp, mulch, onDeck, paving, side, smooth, trail, wet} from './world.js'
 import {$, calm, el, figures, pause, press, touch} from './dom.js'
 import {clock, keep, km, lapAt, saved, seats, stop, stops, store} from './lap.js'
 import {Card, Chart} from './map.js'
@@ -60,7 +60,7 @@ function remark(was) {
 const cam = {p: new THREE.Vector3(), yaw: 0, pitch: 0}
 const blendFrom = T => { run.blend = {p: world.camera.position.clone(), yaw: cam.yaw, pitch: cam.pitch, t: 0, T: calm ? .01 : T} }
 const face2 = (from, to) => { const d = to.clone().sub(from); return [Math.atan2(d.x, -d.z), Math.atan2(d.y, Math.hypot(d.x, d.z))] }
-const underfoot = (x, z) => onDeck(x, z) ? 'deck' : paving(x, z) >= 0 ? 'sand' : concrete(x, z) ? 'concrete' : 'road'
+const underfoot = (x, z) => onDeck(x, z) ? 'deck' : paving(x, z) >= 0 || mulch(x, z) ? 'sand' : concrete(x, z) ? 'concrete' : 'road'
 let lock = null
 /** Keeps the phone awake while you run, where the browser lets a page ask for that. */
 async function awake(on) { try { if (on && !lock) lock = await navigator.wakeLock?.request('screen') ?? null; else if (!on) { await lock?.release(); lock = null } } catch { lock = null } }

@@ -6,7 +6,7 @@ What grows and stands where was checked against Street View, one stretch at a ti
 """
 from importlib import import_module
 from pathlib import Path
-from .common import APPROACH, ASPHALT, BARK, CONCRETE, GUM, JOIN, PAPERBARK, RED, ROUND, SAND, WALK, clock, lap_at
+from .common import APPROACH, ASPHALT, BARK, CONCRETE, GUM, JOIN, PAPERBARK, RED, ROUND, SAND, TURN, WALK, clock, lap_at
 
 NAMES = [n for n in ('door', 'drain', 'hill', 'centre', 'home') if (Path(__file__).parent / f'{n}.py').exists()]
 STRETCHES = {n: import_module(f'.{n}', __name__).PLACE for n in NAMES}

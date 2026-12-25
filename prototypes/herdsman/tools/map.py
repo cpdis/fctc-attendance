@@ -12,7 +12,7 @@ from rasterio.features import shapes
 from scipy import ndimage as nd
 from shapely.geometry import shape
 from lake import DATA, cup, features, heights, paint, satellite, whole
-from stretches import APPROACH, JOIN, WALK
+from stretches import APPROACH, JOIN, TURN
 
 BOX, STEP = (-1760, 620, -960, 1960), 5
 STRIDE = 10  # metres between points along the lap
@@ -79,16 +79,11 @@ def bake(refs, gpx):
 
     track, S = cup(gpx)
     at = lambda s: np.c_[np.interp(s, S, track[:, 0]), np.interp(s, S, track[:, 1])]
-    way = np.array(APPROACH)
+    # Out by the car park's road, round the lake, and up the same road again to the door.
+    way = np.vstack([APPROACH, at(np.arange(JOIN, S[-1] - 38, 7.)), TURN, APPROACH[:-2][::-1]])
     q = np.r_[0, np.hypot(*np.diff(way, axis=0).T).cumsum()]
-    walk = lambda s: np.c_[np.interp(s, q / q[-1] * WALK, way[:, 0]), np.interp(s, q / q[-1] * WALK, way[:, 1])]
-    join = S[-1] - JOIN + WALK  # the Cup line closes here, a little short of where the way back to the door begins
-    total = join + JOIN + WALK
-
-    def place(m):
-        return walk(np.minimum(m, WALK)) * (m <= WALK)[:, None] + at(np.clip(m + JOIN - WALK, 0, S[-1])) * ((m > WALK) & (m <= join))[:, None] \
-            + at(np.clip(m - join, 0, JOIN)) * ((m > join) & (m <= join + JOIN))[:, None] + walk(np.clip(total - m, 0, WALK)) * (m > join + JOIN)[:, None]
-    lap = place(np.arange(0, total, STRIDE))
+    total, m = q[-1], np.arange(0, q[-1], STRIDE)
+    lap = np.c_[np.interp(m, q, way[:, 0]), np.interp(m, q, way[:, 1])]
     line = nd.gaussian_filter1d(lap, 1.2, axis=0, mode='nearest')
     line[0], line[-1] = lap[0], lap[-1]
 

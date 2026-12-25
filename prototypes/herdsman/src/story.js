@@ -38,9 +38,9 @@ export function script(me) {
       {at: 3, say: ['Testing. Testing. This thing on? Hang on, that’s the kettle.']},
       {at: 30, say: guest ? ['Righto. Don’t know you. You’re not in the book. Run anyway, I won’t tell.'] : [`Righto. ${me.call}, is it? Thought so. I’ve got you written down.`]},
       {at: 62, look: [58, -58], say: ['Look right. Look left. They don’t expect you at this hour.']},
-      {at: 108, say: [`I’ve put you in the fourteenth of October. Lovely morning. Social, your sheet says. ${cap(word(d.count))} of you.`, 'I could hear how social from my kitchen.']},
-      {at: 176, look: -45, say: ['There’s the water. You always go round the same way. I used to set the clock by it.']},
-      {at: 262, say: ['January, I rang the council. Half past five in the morning, I said, there’s a mob coming through like cattle.', 'They said, sir, put it in writing.']}
+      {at: 112, say: [`I’ve put you in the fourteenth of October. Lovely morning. Social, your sheet says. ${cap(word(d.count))} of you.`, 'I could hear how social from my kitchen.']},
+      {at: 212, look: -45, say: ['There’s the water. You always go round the same way. I used to set the clock by it.']},
+      {at: 296, say: ['January, I rang the council. Half past five in the morning, I said, there’s a mob coming through like cattle.', 'They said, sir, put it in writing.']}
     ],
     drain: [
       {at: 12, say: [`So I did. Got a torch, got a thermos, got a book. ${day(first.date)}: ${word(first.count)} of ’em. Didn’t even say sorry to the ducks.`]},
@@ -66,9 +66,9 @@ export function script(me) {
     home: [
       {at: 8, say: ['Mind your head. Mind the mud. Best part of the lap, this.']},
       {at: 178, look: 48, say: ['Ponies on the right. Four legs each, and still in bed.']},
-      {at: 493, look: -25, say: ['See that one? That’s for whoever turns up next.']},
-      {at: 556, say: ['There they go. Every week. It’s not a race, and every week it’s a race.']},
-      {at: 632, say: ['Nearly there. I’ve put my good shoes on. You’ll see.']}
+      {at: 450, look: 25, say: ['See that one? That’s for whoever turns up next.']},
+      {at: 537, say: ['There they go. Every week. It’s not a race, and every week it’s a race.']},
+      {at: 613, say: ['Nearly there. I’ve put my good shoes on. You’ll see.']}
     ]
   }
 }

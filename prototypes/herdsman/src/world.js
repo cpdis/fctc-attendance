@@ -74,6 +74,8 @@ export const paving = (x, z) => kind ? sample(k => kind[k * 4 + 2] / 32 - 4, x, 
 
 /** Whether the paving here is concrete or pavers. Otherwise it is asphalt. */
 export const concrete = (x, z) => !!kind && kind[(clamp(Math.floor(z + HALF), 0, SIZE - 1) * SIZE + clamp(Math.floor(x + HALF), 0, SIZE - 1)) * 4 + 3] >= 96
+/** Whether this is a bed of bark mulch: paved on the map, soft underfoot. */
+export const mulch = (x, z) => !!kind && paving(x, z) < 0 && kind[(clamp(Math.floor(z + HALF), 0, SIZE - 1) * SIZE + clamp(Math.floor(x + HALF), 0, SIZE - 1)) * 4 + 3] >= 224
 
 /** What the baker asks for, from 0 to 1 at each metre: long grass, low shrubs and leafy cover. */
 const sow = (c, x, z) => sown ? sample(k => sown[k * 4 + c] / 255, x, z) : 0

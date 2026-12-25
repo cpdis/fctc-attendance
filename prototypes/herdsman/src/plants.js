@@ -1,6 +1,6 @@
 // Everything small that grows or lies on the ground: grass, reeds, low shrubs, leafy cover, litter and fallen limbs.
 import * as THREE from 'three'
-import {BRIDGE, HALF, canopy, clamp, data, floor, grass, grows, height, lawn, lerp, noise, onDeck, pathDistance, paving, random, reeds, side, smooth, trail, wet} from './world.js'
+import {BRIDGE, HALF, canopy, clamp, data, floor, grass, grows, height, lawn, lerp, mulch, noise, onDeck, pathDistance, paving, random, reeds, side, smooth, trail, wet} from './world.js'
 import {HUT, lakeSide} from './hide.js'
 import {CORNER, FINISH, OUT, PIXEL, U, material} from './light.js'
 import {barkMaterial, depthMaterial, geometry} from './forest.js'
@@ -99,6 +99,15 @@ function leafy(fine) {
   }
   const g = geometry(m); g.setAttribute('mid', g.attributes.far); g.deleteAttribute('far'); g.setAttribute('rank', new THREE.Float32BufferAttribute(rank, 1)); g.userData = {blades: N, wide: .026}; return g
 }
+/** A dropped stick about as long as a forearm, a little crooked, with one short fork. */
+function stick() {
+  const m = new Mesh(); m.r = []; const pts = [[-.20, .006, 0], [-.07, .011, .014], [.06, .009, -.006], [.21, .016, .012]].map((p, i, a) => { const q = a[Math.min(3, i + 1)], o = a[Math.max(0, i - 1)], l = Math.hypot(q[0] - o[0], q[2] - o[2]); return {p, d: [(q[0] - o[0]) / l, 0, (q[2] - o[2]) / l], r: [.0075, .0070, .0058, .0030][i], r0: .0075} })
+  tube(m, pts, 4, .1, 0); tube(m, [{p: pts[2].p, d: [.7, .1, .7], r: .0045, r0: .0045}, {p: [.13, .022, .075], d: [.7, .1, .7], r: .002, r0: .0045}], 3, .1, 1); return geometry(m)
+}
+const stickMaterial = () => material({
+  vertex: `${PLANT}void main(){float d=distance(iA.xz,cameraPosition.xz),k=clamp((30.-iB.y*20.-d)/4.,0.,1.);stand(position*vec3(1.,1.5,1.5)*iB.x*k);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+  fragment: `in vec3 vP,vN;in float vS,vT;void main(){if(vP.y<clipY)discard;vec3 alb=mix(vec3(.13,.095,.065),vec3(.36,.32,.27),vT*vT)*(.8+.4*sin(vP.x*90.+vP.z*70.)*.5);vec3 col=shade(alb,normalize(vN),vP,.8,.05,.1);${OUT}}`
+})
 /** A limb that came down some winters ago: bare, grey, a fork or two. */
 function deadLimb(seed) {
   const R = random(seed * 311 + 7), m = new Mesh(); m.r = []; const grow = (p, a, len, r0, level) => {
@@ -130,7 +139,7 @@ export class Beds {
 }
 export class Scatter {
   constructor(tex, scene, mirror, shade) {
-    const R = random(21), pts = this.pts = {lawn: [], rough: [], long: [], tuft: [], leaf: [], reed: [], shrub: [], cover: [], limb: []}, open = data.turf ?? 1, limbs = data.limbs ?? (open ? .2 : 0)
+    const R = random(21), pts = this.pts = {lawn: [], rough: [], long: [], tuft: [], leaf: [], reed: [], shrub: [], cover: [], limb: [], stick: []}, open = data.turf ?? 1, limbs = data.limbs ?? (open ? .2 : 0)
     // How far each square of ground is from anywhere a runner can be.
     const Q = 4, K = HALF * 2 / Q, off = new Float32Array(K * K).fill(999), along = new Float32Array(K * K); const ways = side ? [trail, side] : [trail]; for (const way of ways) for (let s = 0; s <= way.length; s += 3) { const [x, z] = way.at(s), h = way.heading(s), i0 = Math.floor((x + HALF) / Q), j0 = Math.floor((z + HALF) / Q); for (let j = Math.max(0, j0 - 24); j <= Math.min(K - 1, j0 + 24); j++) for (let i = Math.max(0, i0 - 24); i <= Math.min(K - 1, i0 + 24); i++) { const d = Math.hypot((i + .5) * Q - HALF - x, (j + .5) * Q - HALF - z), k = j * K + i; if (d < off[k]) { off[k] = d; along[k] = h } } }
     const away = (x, z) => off[clamp(Math.floor((z + HALF) / Q), 0, K - 1) * K + clamp(Math.floor((x + HALF) / Q), 0, K - 1)], near = (reach, each) => { for (let j = 0; j < K; j++) for (let i = 0; i < K; i++) if (off[j * K + i] < reach) each(i * Q - HALF, j * Q - HALF, off[j * K + i]) }
@@ -150,6 +159,11 @@ export class Scatter {
       const dry = clamp((data.gold ?? 0) * (.35 + noise(x * .06 + 3, z * .06)) * smooth(0, 2.5, wet(x, z)) + (R() - .5) * .3 + .08), size = (.30 + .70 * t) * (.70 + .55 * noise(x * .3, z * .3)) * (d < 10 ? 1 : 1.15); card(pts.long, x, z, size, dry); if (d < 17 && R() < .5) pts.tuft.push([x, height(x, z) - .03, z, R() * 6.283, size, R(), dry])
     }))
     for (let i = 0; i < 26000; i++) { const s = R() * trail.length, o = (R() + R() + R() - 1.5) * 9, h = trail.heading(s), [x0, z0] = trail.at(s), x = x0 + o * Math.cos(h), z = z0 + o * Math.sin(h); if (R() < noise(x * .7, z * .7) * (Math.abs(o) < 1 ? .5 : 1.2) * (open ? smooth(1, 4, canopy(x, z)) + .04 : 1) && wet(x, z) > .1) pts.leaf.push([x, floor(x, z) + (onDeck(x, z) ? .012 : .006), z, R() * 6.283, .7 + R() * .8, R()]) }
+    // A mulched bed is all bark, dead leaves and dropped sticks, thickest in drifts.
+    near(26, (x0, z0, d) => { if (!mulch(x0 + 2, z0 + 2) && !mulch(x0, z0) && !mulch(x0 + 4, z0 + 4) && !mulch(x0 + 4, z0) && !mulch(x0, z0 + 4)) return
+      some(x0, z0, Q * Q * (d < 9 ? 26 : 8), (x, z) => { if (mulch(x, z) && R() < .35 + noise(x * .7, z * .7)) pts.leaf.push([x, height(x, z) + .004 + R() * .012, z, R() * 6.283, .5 + R() * 1.1, R() * .8]) })
+      some(x0, z0, Q * Q * (d < 9 ? 5.5 : 3), (x, z) => { if (mulch(x, z) && R() < .25 + noise(x * .5 + 7, z * .5)) pts.stick.push([x, height(x, z) + .006, z, R() * 6.283, .35 + R() * R() * 1.5, R()]) })
+      some(x0, z0, Q * Q * .03, (x, z) => { if (mulch(x, z)) pts.limb.push([x, height(x, z) - .01, z, R() * 6.283, .28 + R() * .3, R(), Math.floor(R() * 3)]) }) })
     // Gum leaves gather along the edges of the deck.
     if (BRIDGE) for (let i = 0; i < 900; i++) { const x = lerp(BRIDGE.x1, BRIDGE.x0, R()), e = Math.pow(R(), 2.2), z = BRIDGE.z + (R() < .55 ? 1 : -1) * (BRIDGE.width / 2 - .06 - e * 1.2); pts.leaf.push([x, .752, z, R() * 6.283, .7 + R() * .7, R()]) }
     const tone = (x, z) => noise(x * .045 + 11, z * .045) * .7 + noise(x * .19, z * .19) * .3 // patches of green among the dead stems
@@ -159,6 +173,7 @@ export class Scatter {
     if (data.edge) for (let i = 0; i < 60000 * data.edge; i++) { const x = (R() - .5) * 2 * HALF * .99, z = (R() - .5) * 2 * HALF * .99, w = wet(x, z); if (w > 1.3 || w < -1.7 - 2.5 * noise(x * .08, z * .08)) continue; const p = pathDistance(x, z), c = canopy(x, z); if (p < 2.4 || c > 5 && R() < .86 || noise(x * .09 + 4, z * .09) < .33) continue; reed(x, z, .75 + R() * .6) }
     for (let j = 0; j < K; j++) for (let i = 0; i < K; i++) { const x0 = i * Q - HALF, z0 = j * Q - HALF, b = reeds(x0 + 2, z0 + 2), d = off[j * K + i]; if (b < -3) continue; some(x0, z0, Q * Q * (b < 6 ? d < 28 ? 2.6 : lerp(1.0, .22, smooth(28, 110, d)) : b < 26 ? lerp(.24, .05, smooth(20, 110, d)) : .022), (x, z) => { const e = reeds(x, z); if (e > .1 && pathDistance(x, z) > 2) reed(x, z, (.80 + R() * .36) * smooth(-1, 2.2, e) * lerp(1, 1.18, smooth(28, 110, d)) + .05) }) }
     near(60, (x0, z0) => some(x0, z0, Q * Q * .55, (x, z) => { const s = grows.shrub(x, z); if (R() > s || pathDistance(x, z) < 1.9 || wet(x, z) < 0 || onDeck(x, z, 1)) return; pts.shrub.push([x, height(x, z) - .04, z, R() * 6.283, .7 + R() * .75, R(), noise(x * .12 + 40, z * .12) > .52 ? .75 + R() * .25 : R() * .2]) }))
+    near(34, (x0, z0) => { if (grows.shrub(x0 + 2, z0 + 2) > .7) some(x0, z0, Q * Q * .55, (x, z) => { if (grows.shrub(x, z) < .6 || pathDistance(x, z) < 1.75 || wet(x, z) < 0 || onDeck(x, z, 1)) return; pts.shrub.push([x, height(x, z) - .04, z, R() * 6.283, .55 + R() * .6, R(), noise(x * .12 + 40, z * .12) > .52 ? .75 + R() * .25 : R() * .2]) }) }) // thick bush closes over the ground
     near(20, (x0, z0) => some(x0, z0, Q * Q * 9, (x, z) => { if (grows.cover(x, z) < .25 + R() * .6 || pathDistance(x, z) < 1.35 || wet(x, z) < .1 || this.covered(x, z) || onDeck(x, z)) return; pts.cover.push([x, height(x, z) - .01, z, R() * 6.283, .8 + R() * .8, noise(x * .2, z * .2) * .6 + R() * .4]) }))
     if (limbs) near(26, (x0, z0) => some(x0, z0, Q * Q * .035 * limbs, (x, z) => { if (canopy(x, z) < 3 || pathDistance(x, z) < 2.6 || wet(x, z) < -.2 || lawn(x, z) > .4 || onDeck(x, z, 2)) return; pts.limb.push([x, Math.max(0, height(x, z)) - .01, z, R() * 6.283, .6 + R() * .9, R(), Math.floor(R() * 3)]) }))
     const m = new Mesh(); { const L = .058, W = .0075, n = [0, 1, 0], a = m.vertex([-L, 0, 0], n, 0, 0), b = m.vertex([-L * .2, .006, W], n, 0, 0), c = m.vertex([-L * .1, .003, -W], n, 0, 0), d = m.vertex([L * .5, .012, W * 1.6], n, 0, 0), e = m.vertex([L * .5, .008, -W * .1], n, 0, 0), f = m.vertex([L, .004, W * 2.6], n, 0, 0); m.i.push(a, b, c, c, b, d, c, d, e, e, d, f) }
@@ -173,6 +188,7 @@ export class Scatter {
       stand(pts.long, T.long, STRIP.long, {from: 13, reach: 62, wind: .13, wide: 1.25, lawn: null, foot: .42, thru: .6, round: '(1.-e)*(1.05-.35*e)'}),
       new Swarm(pts.tuft, [{geo: tuft, mat: blades(LONG, .0030, 7, 15, FATTEST.fine), to: 18}], scene, {tall: 1}),
       new Swarm(pts.leaf, [{geo: geometry(m), mat: litterMaterial(), to: 13}], scene, {tall: .2}),
+      new Swarm(pts.stick, [{geo: stick(), mat: stickMaterial(), to: 30}], scene, {tall: .2}),
       new Swarm(pts.cover, [{geo: leafy(true), mat: leafLook, to: 6}, {geo: leaves, mat: leafLook, to: thinned(.55, 9, 19, .026, .2)}, {geo: cut(.55, leaves), mat: leafLook, to: 21}], scene, {tall: .3}),
       new Swarm(pts.reed, [{geo: reeds_, mat: reedLook, to: thinned(.7, 18, 29, .0070)}, {geo: cut(.7, reeds_), mat: reedLook, to: 32}], scene, {tall: 2.8})]
     const bed = bedMaterial(tex.atlas), wall = geometry(cards), bush = shrubMaterial(tex.atlas), S = tex.atlas.userData

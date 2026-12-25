@@ -12,12 +12,12 @@ from shapely.geometry import LineString, Point, Polygon, box
 from shapely.strtree import STRtree
 import looks
 from lake import DATA, features, heights, lifted, local, smooth, sun, whole
-from stretches.common import clock
+from stretches.common import clock, lap_at
 
 CACHE, REACH, WIDE = DATA / 'cache', 1450, 3200
 RELEASE = 'overturemaps-us-west-2/release/2026-12-16.0/'
 # Where the runner is on each stretch, as metres along the Cup track, which sets the clock, and the middle of its square.
-RUNS = dict(door=((66, 270), (-950, -575)), drain=((1000, 1236), (-1010, 240)), hill=((1592, 1935), (-1420, 490)),
+RUNS = dict(door=((28, 270), (-950, -575)), drain=((1000, 1236), (-1010, 240)), hill=((1592, 1935), (-1420, 490)),
             centre=((3470, 3706), (-600, 1600)), woods=((5970, 6470), (0, 0)), home=((7235, 7730), (-790, -530)))
 RUNS_MIDS = [c for _, c in RUNS.values()]
 UP = dict(hill=[(-1384, 389.5, 12.5)])  # places you look from that are higher than the path
@@ -241,7 +241,7 @@ def main(refs, gpx):
                 up[ok] = np.maximum(up[ok], (tops[ok] - y) / L[ok] - np.maximum(e, -.05))
         seen[n] = np.array([k for k in np.where(up > -.0012)[0] if not looks.near(looks.OWN.get(n, []), *every[k]['mid'])])
         (a, b), _ = RUNS[n]
-        az, alt = sun(clock((a + b) / 2 - 66 + 186)); alt = lifted(alt)
+        az, alt = sun(clock(lap_at((a + b) / 2))); alt = lifted(alt)
         if n == 'drain': az, alt = 97.6, .62
         V, t = (math.sin(math.radians(az)), -math.cos(math.radians(az))), np.arange(25, 2600, 5.)[None]
         M = mids[seen[n]]; q = [((M[:, 1:] + V[1] * t + WIDE) / 5).astype(int).clip(0, 1279), ((M[:, :1] + V[0] * t + WIDE) / 5).astype(int).clip(0, 1279)]

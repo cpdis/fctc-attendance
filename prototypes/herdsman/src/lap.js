@@ -11,7 +11,7 @@ const ABOUT = {
   home: {name: 'The way home', short: 'home', line: 'The paperbark tunnel, the ponies, your sign, then coffee.'}
 }
 /** One sign on the way home has nobody on it. It waits for whoever turns up next. */
-export const SPARE = {home: [{s: 574, side: -1}]}
+export const SPARE = {home: [{s: 532, side: 1}]}
 /** Every stretch there is, in the order you run them. `lap` is metres from the door at the first point of its path. */
 export const stops = ORDER.map((id, i) => ({id, i, ...ABOUT[id], ...glance(id)}))
 export const stop = id => stops.find(s => s.id === id)
@@ -25,7 +25,7 @@ export const km = metres => (metres / 1000).toFixed(2) + ' km'
  * Who has which sign. The friend you ran most with comes early, yours comes near the end once you are through the paperbark tunnel, and
  * the narrator has the last one before the door. Everyone else keeps the same place whoever is running, regulars spread evenly round.
  */
-const TUNNEL = 7330 - 66 + 186 // where the tunnel ends, in metres from the door
+const TUNNEL = 7330 - 28 + 240 // where the tunnel ends, in metres from the door
 export function seats(people, me, mate, teller) {
   const all = stops.flatMap(t => t.signs.map((g, i) => ({stop: t, i, lap: t.lap + g.s, person: null}))).sort((a, b) => a.lap - b.lap)
   if (!all.length) return all

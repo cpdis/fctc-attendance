@@ -46,13 +46,18 @@ The light:
   sun      (azimuth, height) in degrees, if not the real one.   light  colours of its own, by the names in src/light.js.   dim  how far the eye opens, 1 for the usual.
 Lamps are not here: a set hands them back as `lamps`: [{at: [x, y, z], col: [r, g, b], reach}], see src/lamps.js.
 """
+import math
 
-# From the warehouse door to the lake path, as it was drawn for this lap: down the lane, across Pearson Way, over Jon Sanders Drive.
+# From the warehouse door to the lake path, the way the club runs it: down the lane, over Pearson Way and both halves of Jon Sanders Drive, left
+# along the red path, right down the car park's own road, and out at the bottom of it onto the trail. Six recorded Wednesdays agree on it.
 APPROACH = [(-952.9, -759.7), (-949, -759.3), (-945.4, -758.2), (-943.1, -757.4), (-941.6, -756.6), (-940.8, -755.1), (-940.6, -752.8), (-940.8, -748), (-941, -740), (-940.4, -733), (-936.5, -725), (-930.4, -718.4), (-924.8, -711.2),
-            (-921.2, -703.6), (-916.9, -697), (-910.9, -689.2), (-904, -681), (-898.5, -672.5), (-895, -663), (-892, -650), (-890.3, -638), (-890.8, -625),
-            (-896, -613), (-902.6, -604)]
+            (-921.4, -703.6), (-917.6, -697), (-912.4, -689.4), (-907, -682), (-902.4, -676), (-897.2, -672.3), (-889.6, -670.6), (-880, -669.3), (-870, -667.7),
+            (-860, -665.5), (-851, -662.9), (-844.4, -659.2), (-840.6, -653.4), (-839.6, -646), (-840.6, -638), (-843.4, -630), (-846.8, -622.4), (-850, -615), (-854.4, -607.6), (-861.4, -603.2)]
+# Coming home you turn up that road straight off the trail, before the car park.
+TURN = [(-829.5, -598.6), (-838, -601.4), (-845, -607)]
 # Where the approach meets the Cup track, and how far that is from the door.
-JOIN, WALK = 66, 186
+JOIN, WALK = 28, 0
+WALK = round(sum(math.dist(p, q) for p, q in zip(APPROACH, APPROACH[1:] + [(-871, -601.7)])))
 
 
 def lap_at(cup_s):

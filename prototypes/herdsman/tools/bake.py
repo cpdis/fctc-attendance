@@ -12,7 +12,7 @@ import shapely
 from shapely.geometry import Polygon
 import looks
 from lake import (DATA, cup, features, heights, lifted, paint, png, satellite, smooth, sun, whole)
-from stretches import APPROACH, ASPHALT, CONCRETE, JOIN, RED, STRETCHES, WALK, clock
+from stretches import APPROACH, ASPHALT, CONCRETE, JOIN, RED, STRETCHES, TURN, WALK, clock
 
 HALF, N, LEAD, FAR = 260, 520, 70, 1400
 WIDTH = dict(primary=7.6, secondary=7.4, tertiary=7, residential=6.6, unclassified=6.8, service=5, cycleway=2.6)
@@ -61,8 +61,8 @@ def bake(name, refs, gpx):
     if a is None:  # out of the door
         line, a, lead[0] = np.vstack([APPROACH, at(np.arange(JOIN, b + LEAD, 7.))]), JOIN - WALK, 0
     elif b is None:  # home to the door
-        line = np.vstack([at(np.arange(a - LEAD, S[-1], 7.)), at(np.arange(8., JOIN - 6, 7.)), APPROACH[::-1]])
-        b, lead[1] = S[-1] + JOIN + WALK, 0
+        line = np.vstack([at(np.arange(a - LEAD, S[-1] - 38, 7.)), TURN, APPROACH[:-2][::-1]])
+        b, lead[1] = S[-1] + WALK, 0
     else:
         # Where the recorded track strays off the path it followed, the map's own line for that path is used instead.
         steps, bits = np.arange(a - LEAD, b + LEAD, 6.), []
