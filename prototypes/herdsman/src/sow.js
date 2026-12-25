@@ -8,7 +8,7 @@ import {indoors} from './nook.js'
 
 const {T, clamp, lerp, noise, smooth} = P, N = T + 1, Q = 4, K = T / Q, TURN = 256 / (Math.PI * 2)
 /** How many squares each kind is sorted into along one side of a tile, and how many of it a tile can hold. src/plants.js says what they look like. */
-export const KINDS = {lawn: [10, 26000], rough: [10, 30000], long: [10, 18000], tuft: [10, 8000], leaf: [10, 14000], stick: [8, 6000], cover: [10, 14000], reed: [8, 7000], shrub: [8, 3000], block: [4, 256], limb0: [2, 80], limb1: [2, 80], limb2: [2, 80], reedMirror: [4, 3000], shrubMirror: [4, 1500], reedShade: [1, 300], shrubShade: [1, 120], limb0Shade: [1, 16], limb1Shade: [1, 16], limb2Shade: [1, 16]}
+export const KINDS = {lawn: [10, 26000], rough: [10, 30000], long: [10, 18000], tuft: [10, 8000], leaf: [10, 14000], stick: [8, 6000], cover: [10, 32000], reed: [8, 7000], shrub: [8, 3000], block: [4, 256], limb0: [2, 80], limb1: [2, 80], limb2: [2, 80], reedMirror: [4, 3000], shrubMirror: [4, 1500], reedShade: [1, 300], shrubShade: [1, 120], limb0Shade: [1, 16], limb1Shade: [1, 16], limb2Shade: [1, 16]}
 
 class Bin {
   constructor([side, cap]) { this.side = side; this.cap = cap; this.a = new Uint16Array(cap * 6); this.key = new Uint16Array(cap); this.n = 0; this.box = new Float32Array(side * side * 6) }
@@ -98,7 +98,7 @@ export function sow(tile) {
       const dry = clamp(gold(x, z) * (.35 + noise(x * .06 + 3, z * .06)) * smooth(0, 2.5, water()) + (e - .5) * .3 + .08), size = (.30 + .70 * l) * (.70 + .55 * noise(x * .3, z * .3)) * lerp(1.15, 1, close), y = height(x, z)
       B.long.put(x, y - .012 - size * .03, z, a, size, own, dry, slope(a)); if (h < .5) B.tuft.put(x, y - .03, z, h * 12.566, size, own, dry)
     }
-    if (most.sprout[k] > 63) for (let n = A * lerp(6, 9, close) + r3() | 0; n > 0; n--) {
+    if (most.sprout[k] > 63) for (let n = A * lerp(4.5, 9, close) + r3() | 0; n > 0; n--) {
       const x = x0 + r3() * Q, z = z0 + r3() * Q, own = r3(), a = r3() * 6.283, g = r3(), size = .8 + r3() * .8; at(x, z); if (read(sprout) / 255 < .25 + g * .6 || path() < 1.35 || water() < .1 || onDeck(x, z)) continue
       B.cover.put(x, height(x, z) - .01, z, a, size, noise(x * .2, z * .2) * .6 + own * .4)
     }
