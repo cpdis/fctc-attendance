@@ -22,22 +22,6 @@ import tiles
 CACHE, REACH, WIDE, BLOCK = DATA / 'cache', 450, 3200, 160
 SUNS = .5, 1.5, 3., 6.5  # heights of the sun, in degrees, at which each building knows how far down its walls the light comes: see `rise` in src/town.js
 RELEASE = 'overturemaps-us-west-2/release/2026-12-16.0/'
-# Where the runner is on each stretch, as metres along the Cup track, which sets the clock, and the middle of its square.
-RUNS = dict(door=((28, 270), (-950, -575)), drain=((1000, 1236), (-1010, 240)), hill=((1592, 1935), (-1420, 490)),
-            centre=((3470, 3706), (-600, 1600)), woods=((5970, 6470), (0, 0)), home=((7235, 7730), (-790, -530)))
-RUNS_MIDS = [c for _, c in RUNS.values()]
-UP = dict(hill=[(-1384, 389.5, 12.5)])  # places you look from that are higher than the path
-
-
-def stands(name, step=20):
-    """Everywhere you can stand on a stretch: the whole path as it is drawn, any side path, and the high places."""
-    f = DATA / f'{name}.json'
-    d = json.loads(f.read_text())
-    (cx, cz), a, b = d.get('centre') or (0, 0), int(d['start']), int(d['end'])
-    path = d['path'][a:b + 1]
-    way = [path[i] for i in range(0, len(path), step)] + [path[-1]] + (d['side']['path'][::step] + d['side']['path'][-1:] if d.get('side') else [])
-    return [(p[0] + cx, p[1] + cz, 2.5) for p in way] + UP.get(name, [])
-
 
 def overture(kind, file):
     """Everything of one kind within 9 km, kept in a file because the source is remote."""

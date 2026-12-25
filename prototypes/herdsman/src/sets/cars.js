@@ -3,6 +3,7 @@
 // a window or a wheel arch has a clean edge however near you stand. Wheels, mirrors, seats and the rest are put together here.
 import * as THREE from 'three'
 import bin from '../../data/cars.bin'
+import {data} from '../world.js'
 import {OUT, material} from '../light.js'
 import {Kit, land} from './kit.js'
 
@@ -164,13 +165,13 @@ const windows = () => panes ??= material({
     vec3 col=around(r)*f*(.35+.65*skyVis(vP+vec3(0.,1.,0.)));float tint=side<0.?.25:vK<1.5&&abs(n.y)>.42?.45:.70;vec4 h=hazeAt(vP);col=mix(col,h.rgb,h.a*.6);
     outColor=vec4(film(col)*pane,min(1.,tint+f*.8)*pane);}`
 })
-/** Gives the cars their picture. Called once. */
+/** Gives the cars their picture. Called once for each stretch that has any. */
 export function dressCars(tex) { for (const m of [paintwork(), windows()]) m.uniforms.tSkin.value = tex.cars }
 
 let dark = null
 /** The dark patch under every car: little of the sky reaches the ground there. */
 function contact(feet) {
-  const p = [], q = [], b = [], ix = []; for (const f of feet) { const c = Math.cos(f.t), s = Math.sin(f.t), o = p.length / 3, L = (f.b - f.a) / 2, m = (f.a + f.b) / 2, A = L + .55, B = f.w + .5; for (let j = 0; j <= 4; j++) for (let i = 0; i <= 8; i++) { const u = (i / 4 - 1) * A, v = (j / 2 - 1) * B, x = f.x + (u + m) * c + v * s, z = f.z - (u + m) * s + v * c; p.push(f.loose ? (u + m) * 1 : x, (f.loose ? 0 : land(x, z) + f.up) + .022, f.loose ? v : z); q.push(u, v); b.push(L, f.w) } for (let j = 0; j < 4; j++) for (let i = 0; i < 8; i++) { const k = o + j * 9 + i; ix.push(k, k + 10, k + 1, k, k + 9, k + 10) } }
+  const p = [], q = [], b = [], ix = []; for (const f of feet) { const c = Math.cos(f.t), s = Math.sin(f.t), o = p.length / 3, L = (f.b - f.a) / 2, m = (f.a + f.b) / 2, A = L + .55, B = f.w + .5; for (let j = 0; j <= 4; j++) for (let i = 0; i <= 8; i++) { const u = (i / 4 - 1) * A, v = (j / 2 - 1) * B, x = f.x + (u + m) * c + v * s, z = f.z - (u + m) * s + v * c; p.push(f.loose ? (u + m) * 1 : x - data.centre[0], (f.loose ? 0 : land(x, z) + f.up) + .022, f.loose ? v : z - data.centre[1]); q.push(u, v); b.push(L, f.w) } for (let j = 0; j < 4; j++) for (let i = 0; i < 8; i++) { const k = o + j * 9 + i; ix.push(k, k + 10, k + 1, k, k + 9, k + 10) } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.map(() => 0), 3)); g.setAttribute('spot', new THREE.Float32BufferAttribute(q, 2)); g.setAttribute('half_', new THREE.Float32BufferAttribute(b, 2)); g.setIndex(ix)
   dark ??= material({transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8, vertex: 'in vec2 spot,half_;out vec2 vQ,vB;out vec3 vP;void main(){vQ=spot;vB=half_;vP=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}', fragment: 'in vec2 vQ,vB;in vec3 vP;void main(){if(reflecting>.5)discard;vec2 d=abs(vQ)-vB+vec2(.34,.30);float e=length(max(d,0.))+min(max(d.x,d.y),0.),k=1.-smoothstep(-.12,.62,e);k*=k*(3.-2.*k);outColor=vec4(vec3(1.-.74*k)*mix(vec3(1.),vec3(1.,1.02,1.06),k),1.);}'})
   const m = new THREE.Mesh(g, dark); m.renderOrder = 3; m.userData.soft = true; return m
