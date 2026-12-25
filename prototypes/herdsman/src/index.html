@@ -26,7 +26,7 @@ loaded.show = function (f, text) { var e = document.getElementById('load'); e.se
   </div>
   <div class="pick">
     <h2 id="who">Who’s running?</h2>
-    <p class="how">The whole lap takes about ten minutes. Stop, look around or skip ahead whenever you like.</p>
+    <p class="how">Six stretches of the lap, about ten minutes. A map hops you from one to the next. Stop, look around or skip ahead whenever you like.</p>
     <div id="names" role="radiogroup" aria-labelledby="who"><!-- names --></div>
     <div class="go"><button id="start" class="main" disabled>Pick a name</button><button id="over" class="plain" hidden>Start again</button><button id="guest" class="plain" disabled>I’m not on the list</button></div>
   </div>
@@ -66,7 +66,7 @@ loaded.show = function (f, text) { var e = document.getElementById('load'); e.se
 
 <section id="end" hidden aria-labelledby="end-name"><h2 id="end-name">That’s the lap</h2><dl id="end-facts"></dl><div class="row"><button id="again" class="main">Run it again</button><button id="end-photo" class="plain">Take a photo</button><button id="end-look" class="plain">Stay a while</button></div></section>
 
-<div id="card" hidden role="status"><div class="chart"></div><div class="head"><h2></h2><p class="line"></p></div><div class="foot"><p class="ahead"></p><b class="far"></b><span class="when"></span></div><div class="bar" aria-hidden="true"><i></i><span></span></div></div>
+<div id="card" hidden role="status"><div class="chart"></div><div class="head"><p class="hop"></p><h2></h2><p class="line"></p></div><div class="foot"><p class="ahead"></p><b class="far"></b><span class="when"></span></div><div class="bar" aria-hidden="true"><i></i><span></span></div></div>
 <p id="fail" hidden></p>
 <!-- script -->
 </body>

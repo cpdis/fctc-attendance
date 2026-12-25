@@ -85,11 +85,11 @@ export class Chart {
 const OUT = 21 // how far off the trail the numbers stand
 const ease = t => t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2, undo = v => v < .5 ? Math.sqrt(v / 2) : 1 - Math.sqrt((1 - v) / 2)
 export class Card {
-  constructor(root, calm) { this.root = root; this.calm = calm; this.chart = new Chart(root.querySelector('.chart')); this.parts = []; const $ = c => root.querySelector(c); this.name = $('h2'); this.line = $('.line'); this.km = $('.far'); this.time = $('.when'); this.ahead = $('.ahead'); this.bar = $('.bar i'); this.doing = $('.bar span'); this.dot = el('dot'); root.addEventListener('click', () => this.hurry()) }
+  constructor(root, calm) { this.root = root; this.calm = calm; this.chart = new Chart(root.querySelector('.chart')); this.parts = []; const $ = c => root.querySelector(c); this.name = $('h2'); this.hop = $('.hop'); this.line = $('.line'); this.km = $('.far'); this.time = $('.when'); this.ahead = $('.ahead'); this.bar = $('.bar i'); this.doing = $('.bar span'); this.dot = el('dot'); root.addEventListener('click', () => this.hurry()) }
   /** Lays the map out for this screen: a heading above it and the distance below, or both to its left when the screen is wide. */
   lay() { const wide = innerWidth > innerHeight * 1.05, tight = innerHeight < 700; this.root.classList.toggle('wide', wide); const pad = this.root.querySelector('.head').offsetHeight, foot = this.root.querySelector('.foot').offsetHeight; this.chart.fit(wide ? [Math.min(innerWidth * .46, 460), 30, 34, tight ? 26 : 44] : [30, pad + 14, 30, foot + (tight ? 32 : 24)]) }
   async open({name, line, ahead = '', from, to, run, skipped}) {
-    this.name.textContent = name; this.ahead.textContent = ahead; this.told(0, ''); this.root.classList.remove('late'); this.line.textContent = line; this.from = from; this.to = to; this.root.hidden = false; this.root.classList.remove('off'); this.count(0); this.lay(); this.chart.mark(run, skipped); this.chart.top.textContent = ''
+    this.name.textContent = name; this.hop.textContent = Math.abs(to - from) < 30 ? '' : to > from ? `Hopping ${km(to - from)} on, to` : `Hopping back ${km(from - to)}, to`; this.ahead.textContent = ahead; this.told(0, ''); this.root.classList.remove('late'); this.line.textContent = line; this.from = from; this.to = to; this.root.hidden = false; this.root.classList.remove('off'); this.count(0); this.lay(); this.chart.mark(run, skipped); this.chart.top.textContent = ''
     for (const s of stops) { const p = el('post'); p.textContent = s.i + 1; if (s.name === name) p.classList.add('on'); this.chart.pin(s.lap + s.start + (s.end - s.start) * .5, p, OUT) }
     this.chart.pin(from, this.dot); await new Promise(r => setTimeout(r, this.calm ? 30 : 300))
   }
