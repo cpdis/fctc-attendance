@@ -27,21 +27,22 @@ export async function createScene(canvas, {quality = 1, lap, get, at = 0, progre
   const context = canvas.getContext('webgl2', {alpha: false, antialias: false, depth: true, stencil: false, powerPreference: 'high-performance'}); if (!context) throw new Error('WebGL 2 is not available')
   const renderer = new THREE.WebGLRenderer({canvas, context, antialias: false, stencil: false})
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.autoClear = true; renderer.info.autoReset = false
+  const ms = {}, clock = {t: performance.now()}, lap_ = name => { const n = performance.now(); ms[name] = (ms[name] ?? 0) + n - clock.t; clock.t = n } // what the start goes to, for tools/load.mjs
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, .06, 9600), step = async (f, text) => { progress(f, text); await new Promise(r => setTimeout(r, 0)) }
 
-  W.setLap(lap); U.tNoise.value = noiseTexture(); bindMaps(); mood(at); W.ground.start(renderer, lap, get); await step(.1, 'Unpacking the bark')
-  const tex = await loadTextures(); tex.atlas = atlas(quality > .6 ? 1024 : 512); tex.floor = floorTexture(tex.litter.image); tex.track = trackTexture(tex.sand.image); await step(.2, 'Sowing the grass'); tex.above = turfAbove(quality > .6 ? 1024 : 512); tex.strips = strips()
+  W.setLap(lap); lap_('map'); U.tNoise.value = noiseTexture(); bindMaps(); mood(at); W.ground.start(renderer, lap, get); lap_('noise'); await step(.1, 'Unpacking the bark')
+  const tex = await loadTextures(); lap_('pictures'); tex.atlas = atlas(quality > .6 ? 1024 : 512); lap_('leaves'); tex.floor = floorTexture(tex.litter.image); lap_('litter'); tex.track = trackTexture(tex.sand.image); lap_('trail'); await step(.2, 'Sowing the grass'); tex.above = turfAbove(quality > .6 ? 1024 : 512); lap_('turf'); tex.strips = strips(); lap_('grass')
   const shadow = new Shadow(renderer, quality > .6 ? 4096 : 2048), rings = groundRings(tex, scene, MIRROR), lake = water(scene); sky(scene, MIRROR)
-  await step(.3, 'Reading the map'); const start = W.trail.at(at); await W.ground.settle(...start, f => progress(.3 + f * .1, 'Reading the map')); rings.follow(...start)
+  await step(.3, 'Reading the map'); const start = W.trail.at(at); await W.ground.settle(...start, f => progress(.3 + f * .1, 'Reading the map')); rings.follow(...start); lap_('ground')
 
   /** What every part gets, and where parts find each other: a part called forest is `stage.forest` for those built after it. */
   const stage = {renderer, scene, camera, tex, shadow, shade: shadow.scene, mirror: MIRROR, quality, step, W, U, targets: [], lamps: [], signs: []}, live = []
-  for (const [i, [name, build]] of PARTS.entries()) { await step(.4 + i / PARTS.length * .55, null); const part = stage[name] = await build(stage) ?? {}; live.push(part); if (part.targets) stage.targets.push(...part.targets); if (part.come || part.go) { W.followers.push(part); for (const n of W.ground.here) part.come?.(W.tile(n)) } }
-  W.ground.free()
+  for (const [i, [name, build]] of PARTS.entries()) { await step(.4 + i / PARTS.length * .55, null); const part = stage[name] = await build(stage) ?? {}; lap_(name); live.push(part); if (part.targets) stage.targets.push(...part.targets); if (part.come || part.go) { W.followers.push(part); for (const n of W.ground.here) part.come?.(W.tile(n)) } }
+  W.ground.free(); lap_('rest')
 
   const mirrorCam = new THREE.PerspectiveCamera(); mirrorCam.layers.set(MIRROR)
   const target = new THREE.WebGLRenderTarget(quality > .6 ? 512 : 384, quality > .6 ? 384 : 288, {type: THREE.HalfFloatType, generateMipmaps: false})
-  let yaw = 0, pitch = 0, seen = new THREE.Vector4(1e6, 0, 0, 0), wetAhead = 0
+  let eased = {sharp: 1, sparse: 1, mirror: 1}, turns = 0, yaw = 0, pitch = 0, seen = new THREE.Vector4(1e6, 0, 0, 0), wetAhead = 0
   const aim = (y, p, roll = 0) => { yaw = y; pitch = p; camera.rotation.set(p, -y, roll, 'YXZ'); camera.updateMatrixWorld() }
   function exposure(dt) { // the eye, or a phone, opens up under the trees
     const {x, z} = camera.position, c = [[0, .2], [8, .3], [17, .3], [28, .2]].reduce((s, [d, w]) => s + w * W.canopy(x + Math.sin(yaw) * d, z - Math.cos(yaw) * d), 0), open = W.smooth(7, 2, c), e = W.lerp(2.2, .86, open) * opened
@@ -58,7 +59,7 @@ export async function createScene(canvas, {quality = 1, lap, get, at = 0, progre
   }
   const pixel = (fov, h) => { U.pix.value = 2 * Math.tan(fov * Math.PI / 360) / h }
   function reflect(dt) {
-    wetAhead = W.clamp(wetAhead + (nearWater() ? dt : -dt) * 1.6, 0, 1); lake.uniforms.mirrorOn.value = wetAhead; if (!wetAhead) return
+    wetAhead = W.clamp(wetAhead + (nearWater() ? dt : -dt) * 1.6, 0, 1); lake.uniforms.mirrorOn.value = wetAhead; if (!wetAhead || !steady.fresh && turns++ % eased.mirror) return
     pixel(camera.fov, target.height)
     mirrorCam.fov = camera.fov; mirrorCam.aspect = camera.aspect; mirrorCam.near = .1; mirrorCam.far = 9600; mirrorCam.updateProjectionMatrix()
     mirrorCam.position.copy(camera.position); mirrorCam.position.y *= -1; mirrorCam.rotation.set(-pitch, -yaw, 0, 'YXZ'); mirrorCam.scale.set(1, 1, 1); mirrorCam.updateMatrixWorld()
@@ -79,18 +80,20 @@ export async function createScene(canvas, {quality = 1, lap, get, at = 0, progre
   function render(dt = 0) {
     const p = camera.position, vx = dt ? (p.x - last.x) / dt : 0, vz = dt ? (p.z - last.z) / dt : 0, far = last.distanceTo(p) > 3; last.copy(p); renderer.info.reset()
     if (far) steady.fresh = true; stats.missing = W.ground.roll(p.x, p.z, far ? 0 : vx, far ? 0 : vz); rings.follow(p.x, p.z); for (const part of live) part.update?.(camera, dt)
-    exposure(dt); renderer.getDrawingBufferSize(size); pixel(camera.fov, size.y); lists(); lake.uniforms.screen.value.copy(size); reflect(dt); pixel(camera.fov, size.y); steady.render(scene, camera)
+    exposure(dt); scene.updateMatrixWorld(); renderer.getDrawingBufferSize(size); if (steady.on) size.copy(steady.size); pixel(camera.fov, size.y); lists(); lake.uniforms.screen.value.copy(size); reflect(dt); pixel(camera.fov, size.y); steady.render(scene, camera)
   }
   /** Draws everything there is once, in view or not, so that no texture or program is first prepared halfway round. */
-  function warm() {
+  function warm() { // from here on the places of things are worked out once a picture, and not once for each pass
     const was = []; scene.traverse(o => { if (!o.isMesh) { if (!o.visible) { was.push([o, false]); o.visible = true } return } was.push([o, o.visible, o.frustumCulled, o.geometry.instanceCount]); o.visible = true; o.frustumCulled = false; if (o.geometry.instanceCount === 0) o.geometry.instanceCount = 1 })
-    wetAhead = 1; reflect(0); steady.render(scene, camera); for (const [o, v, f, n] of was) { o.visible = v; if (!o.isMesh) continue; o.frustumCulled = f; if (n === 0) o.geometry.instanceCount = 0 }
+    scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld(); wetAhead = 1; reflect(0); steady.render(scene, camera); for (const [o, v, f, n] of was) { o.visible = v; if (!o.isMesh) continue; o.frustumCulled = f; if (n === 0) o.geometry.instanceCount = 0 }
   }
   const stats = () => ({calls: renderer.info.render.calls, triangles: Math.round(renderer.info.render.triangles), missing: stats.missing})
-  return {...stage, stage, target, lake, aim, render, get yaw() { return yaw }, stats, warm, steady,
+  return {...stage, stage, ms, target, lake, aim, render, get yaw() { return yaw }, stats, warm, steady,
+    /** Gives up some of the picture, or takes it back: see src/pacer.js. */
+    ease(e) { eased = e; steady.ease(e.sharp); U.sparse.value = e.sparse; render.fresh = true },
     resize(w, h, dpr) { renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); render.fresh = true; renderer.getDrawingBufferSize(size); steady.resize(size.x, size.y) },
     /** Has everything round a place ready before it is shown. Use it before you put somebody down far from where they were. */
     async bring(x, z, tell) { await W.ground.settle(x, z, tell); for (const part of live) await part.bring?.(x, z); shadow.bring(x, z); last.set(1e6, 0, 0); render.fresh = true },
     /** A picture that owes nothing to the one before. More `takes` make it finer, for a photograph. */
-    settle(takes = 1) { camera.updateProjectionMatrix(); render.fresh = steady.fresh = true; render(99); steady.fresh = true; for (let i = 1; i < takes; i++) render() }}
+    settle(takes = 1) { const e = eased; if (takes > 1) this.ease({sharp: 1, sparse: 1, mirror: 1}); camera.updateProjectionMatrix(); render.fresh = steady.fresh = true; render(99); steady.fresh = true; for (let i = 1; i < takes; i++) render(); if (takes > 1) this.ease(e) }}
 }

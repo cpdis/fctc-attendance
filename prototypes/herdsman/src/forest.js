@@ -192,7 +192,7 @@ const flatMaterial = ([A, B], edge, K) => material({
   fragment: /* glsl */`in vec3 vP;in vec4 vUv,vH;flat in vec3 vSun,vE;in vec3 vW,vLm;in float vSv,vSl;flat in float vT,vSee;uniform sampler2D A,B;
   void main(){if(vP.y<clipY)discard;
     // Most of the time one picture is enough. Two are mixed only while the angle passes from one to the next.
-    vec4 a=vUv.w<=0.?texture(A,vUv.xz):vUv.w>=1.?texture(A,vUv.yz):mix(texture(A,vUv.xz),texture(A,vUv.yz),vUv.w);float cut=mix(1.05,.42,vSee),al=clamp((a.a-cut)/max(fwidth(a.a),.16)+.5,0.,1.);if(al<.12)discard;
+    vec4 a=vUv.w<=0.?texture(A,vUv.xz):vUv.w>=1.?texture(A,vUv.yz):mix(texture(A,vUv.xz),texture(A,vUv.yz),vUv.w);float cut=mix(1.05,.42,vSee),al=clamp((a.a-cut)/max(fwidth(a.a),.16)+.5,0.,1.);if(al<.12||a.a<.02)discard; // where the picture changes fast, in the mirror, even an empty dot can pass, and has no colour to give
     vec3 b=(vUv.w<=0.?texture(B,vUv.xz):vUv.w>=1.?texture(B,vUv.yz):mix(texture(B,vUv.xz),texture(B,vUv.yz),vUv.w)).rgb/a.a,c=a.rgb/a.a;c*=c*2.;b.xy=b.xy*2.-1.;
     vec3 n=normalize(vec3(b.x,sqrt(max(0.,1.-dot(b.xy,b.xy)))*b.z,b.y));float thru=b.z*.75;
     c*=mix(vec3(.74+.52*vT),mix(vec3(.52,.62,.42),vec3(.86,.90,.56),vT),smoothstep(.1,.5,b.z));

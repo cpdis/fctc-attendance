@@ -5,12 +5,12 @@ import * as THREE from 'three'
 
 const SPOTS = Array.from({length: 8}, (_, i) => [2, 3].map(b => { let f = 1, r = 0, n = i + 1; while (n) { f /= b; r += f * (n % b); n = Math.floor(n / b) } return r - .5 }))
 const VERTEX = 'precision highp float;in vec3 position;void main(){gl_Position=vec4(position.xy,0.,1.);}'
-const GATHER = /* glsl */`precision highp float;uniform sampler2D now,deep,past;uniform mat4 back;uniform vec2 size,off;uniform float fresh;out vec4 o;
+const GATHER = /* glsl */`precision highp float;uniform sampler2D now,deep,past;uniform mat4 back;uniform vec2 size,old,full,off;uniform float fresh;out vec4 o;
 vec3 yc(vec3 c){return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0.,-.5)),dot(c,vec3(-.25,.5,-.25)));}
 vec3 rgb(vec3 c){float t=c.x-c.z;return vec3(t+c.y,c.x+c.z,t-c.y);}
 // Five looks that stand in for a sixteen-point filter, so that what is remembered stays sharp.
 vec3 recall(vec2 uv){
-  vec2 p=uv*size,c=floor(p-.5)+.5,f=p-c,f2=f*f,f3=f2*f,w0=f2-.5*(f3+f),w1=1.5*f3-2.5*f2+1.,w3=.5*(f3-f2),w2=1.-w0-w1-w3,w=w1+w2,m=(c+w2/w)/size,a=(c-1.)/size,b=(c+2.)/size;
+  vec2 p=uv*old,c=floor(p-.5)+.5,f=p-c,f2=f*f,f3=f2*f,w0=f2-.5*(f3+f),w1=1.5*f3-2.5*f2+1.,w3=.5*(f3-f2),w2=1.-w0-w1-w3,w=w1+w2,most=(old-.5)/full,m=min((c+w2/w)/full,most),a=(c-1.)/full,b=min((c+2.)/full,most);
   vec4 s=vec4(texture(past,vec2(m.x,a.y)).rgb,1.)*w.x*w0.y+vec4(texture(past,vec2(a.x,m.y)).rgb,1.)*w0.x*w.y+vec4(texture(past,m).rgb,1.)*w.x*w.y+vec4(texture(past,vec2(b.x,m.y)).rgb,1.)*w3.x*w.y+vec4(texture(past,vec2(m.x,b.y)).rgb,1.)*w.x*w3.y;
   return max(s.rgb/s.a,0.);
 }
@@ -23,10 +23,11 @@ void main(){
   vec3 mean=sum/9.,dev=sqrt(max(sq/9.-mean*mean,0.))*1.25+.004,h=yc(recall(was)),r=h-mean;vec3 u=abs(r)/dev;float far=max(u.x,max(u.y,u.z));if(far>1.)h=mean+r/far;
   o=vec4(rgb(mix(h,mid,mix(.09,.2,clamp(far-1.,0.,1.)))),1.);
 }`
-const SHOW = /* glsl */`precision highp float;uniform sampler2D past;uniform vec2 size;out vec4 o;
+// The picture may be smaller than the screen: it lies in one corner of what was set aside for it, and is laid over the whole screen here.
+const SHOW = /* glsl */`precision highp float;uniform sampler2D past;uniform vec2 size,full,screen;out vec4 o;
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
-void main(){ivec2 q=ivec2(gl_FragCoord.xy),t=ivec2(size)-1;
-  #define T(x,y) texelFetch(past,clamp(q+ivec2(x,y),ivec2(0),t),0).rgb
+void main(){vec2 q=gl_FragCoord.xy*size/screen;
+  #define T(x,y) texture(past,clamp(q+vec2(x,y),vec2(.5),size-.5)/full).rgb
   vec3 c=T(0,0),n=T(0,1),s=T(0,-1),e=T(1,0),w=T(-1,0),lo=min(c,min(min(n,s),min(e,w))),hi=max(c,max(max(n,s),max(e,w)));
   o=vec4(clamp(c+(c*4.-n-s-e-w)*.14,lo,hi)+(hash(gl_FragCoord.xy)-.5)*.004,1.);}`
 
@@ -35,23 +36,28 @@ export class Steady {
     this.r = renderer; this.i = 0; this.fresh = true; this.on = true; this.was = new THREE.Matrix4(); this.vp = new THREE.Matrix4(); this.scene = new THREE.Scene(); this.cam = new THREE.Camera()
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); this.tri = new THREE.Mesh(g); this.tri.frustumCulled = false; this.scene.add(this.tri)
     const make = (fragmentShader, u) => new THREE.RawShaderMaterial({glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader, uniforms: Object.fromEntries(Object.entries(u).map(([k, value]) => [k, {value}])), depthTest: false, depthWrite: false})
-    const size = this.size = new THREE.Vector2(1, 1); this.gather = make(GATHER, {now: null, deep: null, past: null, back: new THREE.Matrix4(), size, off: new THREE.Vector2(), fresh: 1}); this.show = make(SHOW, {past: null, size})
+    const size = this.size = new THREE.Vector2(1, 1), old = this.old = new THREE.Vector2(1, 1), full = this.full = new THREE.Vector2(1, 1); this.sharp = 1; this.gather = make(GATHER, {now: null, deep: null, past: null, back: new THREE.Matrix4(), size, old, full, off: new THREE.Vector2(), fresh: 1}); this.show = make(SHOW, {past: null, size, full, screen: full})
   }
   resize(w, h) {
-    if (this.shot && this.size.x === w && this.size.y === h) return
-    for (const t of [this.shot, ...this.kept ?? []]) t?.dispose(); this.shot?.depthTexture.dispose(); this.size.set(w, h); this.fresh = true
+    if (this.shot && this.full.x === w && this.full.y === h) return
+    for (const t of [this.shot, ...this.kept ?? []]) t?.dispose(); this.shot?.depthTexture.dispose(); this.full.set(w, h); this.fresh = true
     this.shot = new THREE.WebGLRenderTarget(w, h, {samples: 4, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType)})
-    this.kept = [0, 1].map(() => new THREE.WebGLRenderTarget(w, h, {type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter}))
+    this.kept = [0, 1].map(() => new THREE.WebGLRenderTarget(w, h, {type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter})); for (const t of [this.shot, ...this.kept]) this.r.initRenderTarget(t); this.ease(this.sharp); this.old.copy(this.size)
+  }
+  /** Paints fewer dots, or more again, without making anything anew: the frames before are still used, for they are looked up by place. */
+  ease(sharp) {
+    this.sharp = sharp; const w = Math.max(2, Math.round(this.full.x * sharp)), h = Math.max(2, Math.round(this.full.y * sharp)); this.size.set(w, h); if (!this.shot) return
+    for (const t of [this.shot, ...this.kept]) { t.width = w; t.height = h; t.viewport.set(0, 0, w, h); t.scissor.set(0, 0, w, h); t.scissorTest = true } // `width` is also how much of the four samples is put together
   }
   pass(material, target) { this.tri.material = material; this.r.setRenderTarget(target); this.r.render(this.scene, this.cam) }
   /** Some old graphics drivers cannot hand over depth. If nothing arrived on screen, draw plainly from now on. */
-  check() { const gl = this.r.getContext(), px = new Uint8Array(4), {x, y} = this.size; let lit = gl.getError() ? 0 : false; if (lit === false) for (let i = 1; i < 6; i++) for (let j = 1; j < 6; j++) { gl.readPixels(x * i / 6 | 0, y * j / 6 | 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); lit ||= px[0] + px[1] + px[2] > 6 } this.on = !!lit; return this.on }
+  check() { const gl = this.r.getContext(), px = new Uint8Array(4), {x, y} = this.full; let lit = gl.getError() ? 0 : false; if (lit === false) for (let i = 1; i < 6; i++) for (let j = 1; j < 6; j++) { gl.readPixels(x * i / 6 | 0, y * j / 6 | 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); lit ||= px[0] + px[1] + px[2] > 6 } this.on = !!lit; return this.on }
   render(scene, camera) {
     if (!this.on) { this.r.setRenderTarget(null); this.r.render(scene, camera); return }
     const {r, size, gather, show} = this, [x, y] = SPOTS[this.i = (this.i + 1) % SPOTS.length], P = camera.projectionMatrix.elements, a = P[8], b = P[9], u = gather.uniforms
     this.vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); u.back.value.copy(this.vp).invert().premultiply(this.was); this.was.copy(this.vp)
     P[8] -= x * 2 / size.x; P[9] -= y * 2 / size.y; r.setRenderTarget(this.shot); r.clear(); r.render(scene, camera); P[8] = a; P[9] = b
     const [to, from] = this.kept; u.now.value = this.shot.texture; u.deep.value = this.shot.depthTexture; u.past.value = from.texture; u.off.value.set(x, y); u.fresh.value = this.fresh ? 1 : 0; this.fresh = false
-    this.pass(gather, to); show.uniforms.past.value = to.texture; this.pass(show, null); this.kept.reverse()
+    this.pass(gather, to); this.old.copy(size); show.uniforms.past.value = to.texture; this.pass(show, null); this.kept.reverse()
   }
 }

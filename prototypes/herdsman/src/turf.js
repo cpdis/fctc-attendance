@@ -67,7 +67,7 @@ ${TONE}`
 /** Grass standing on edge. Each card has its turn (its rank) to sink into the ground as it gets farther off, so nothing is there one moment and gone the next. */
 const cardMaterial = (map, [long, high], {from, reach, wind, wide, lawn, foot = .5, thru = null, round = 'sqrt(1.-e)'}) => here(material({
   lit: true, side: THREE.DoubleSide, alphaToCoverage: true, uniforms: {map: {value: map}},
-  vertex: `${CARD}void main(){float c=cos(iA.w),s=sin(iA.w),d=distance(iA.xz,cameraPosition.xz),rank=fract(iB.y*7.77),keep=from_/max(from_,d)*1.12*smoothstep(reach_,reach_*.55,d);
+  vertex: `${CARD}void main(){float c=cos(iA.w),s=sin(iA.w),d=distance(iA.xz,cameraPosition.xz),rank=fract(iB.y*7.77),keep=from_/max(from_,d*sparse)*1.12*smoothstep(reach_,reach_*.55,d);
     float k=smoothstep(rank,rank+.12,keep),w=iB.x*${wide.toFixed(2)},x=position.x*w;if(k<=.002){gl_Position=vec4(2.,2.,2.,1.);return;}
     float h=${high.toFixed(3)}*iB.x*(.75+.5*fract(iB.y*3.1))*k;vP=iA.xyz+vec3(x*c,x*iB.w+position.y*h,-x*s);
     vP.xz+=vec2(sin(time*1.7+iA.x*.8+iA.z*.3),cos(time*1.3+iA.z*.7))*position.y*h*${wind.toFixed(3)};
