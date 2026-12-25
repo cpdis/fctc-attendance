@@ -208,7 +208,7 @@ function explore() {
   if (run.mode === 'finale' || run.mode === 'end') { hop('Herdsman Lake', clock(run.s), x, z, () => { gather(false); wander(x, z, yaw, run.s) }); return }
   wander(x, z, yaw, run.s); blendFrom(.8)
 }
-const FIRST = 232, DAYBREAK = 5 * 60 + 48 // where somebody starts who came for the lake and not for the lap, and when: the first water, with the sun just up
+const FIRST = 1290, DAYBREAK = 5 * 60 + 48 // where somebody starts who came for the lake and not for the lap, and when: water on both sides, with the sun just up
 /** To anywhere on the map. */
 function goTo(x, z, name = 'Herdsman Lake', yaw = null) { const at = roam.spot(x, z) ?? [x, z]; return hop(name, clock(roam.when), ...at, () => { gather(false); const {when, gone} = roam; wander(...(roam.spot(x, z) ?? at), yaw ?? run.yaw, when); roam.gone = gone }) }
 /** Back to the lap that was left, where it was left. */
@@ -447,7 +447,7 @@ async function begin(p, was = null) {
 /** Goes to the lake without a lap to run. */
 async function setOut() {
   if (busy) return; const p = me; meet(p); trip = fresh(); pace(); const [x, z] = trail.at(FIRST)
-  await hop('Herdsman Lake', clock(metresAt(DAYBREAK)), x, z, () => { seat(); animals(); dressed(); direct(); gather(false); wander(x, z, trail.heading(FIRST) - .8, metresAt(DAYBREAK)); roam.gone = 0; $('title').classList.add('gone') }); canvas.focus({preventScroll: true})
+  await hop('Herdsman Lake', clock(metresAt(DAYBREAK)), x, z, () => { seat(); animals(); dressed(); direct(); gather(false); wander(x, z, trail.heading(FIRST) - .12, metresAt(DAYBREAK)); roam.gone = 0; $('title').classList.add('gone') }); canvas.focus({preventScroll: true})
 }
 on('start', () => begin(me, me && saved(me.name))); on('over', () => begin(me)); on('guest', () => choose(null, true)); on('roam', setOut); hands()
 
