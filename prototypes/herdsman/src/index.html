@@ -33,24 +33,25 @@ loaded.show = function (f, text) { var e = document.getElementById('load'); e.se
 </section>
 
 <div id="hud" hidden>
-  <header>
-    <button id="where" aria-label="Distance and time. When you explore, press to change the time of morning." disabled><b id="km"></b><span id="time"></span></button>
+  <button id="ring" hidden><i></i><span></span></button>
+  <button id="aside" hidden><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  <div id="wrist"><canvas id="arm"></canvas><button id="watch"><canvas id="dial"></canvas><i class="me"></i><i class="full"></i><span id="time"></span><b id="km"></b><span id="rate"></span><span id="note" role="status"><b></b><small></small></span><i class="glass"></i></button></div>
+  <div id="low">
+    <p id="hint" role="status"></p>
+    <div id="pop" hidden><i id="from" aria-hidden="true"></i><b id="teller"></b><span id="tag"></span><p id="line" aria-live="polite"></p><div id="replies"></div></div>
+    <div id="prompts"></div>
+  </div>
+  <div id="deck">
+    <button id="run" class="main"><span>Run</span></button><button id="pace" aria-label="Change pace"><b></b><span></span></button>
     <nav>
       <button id="b-log" class="tool" aria-label="Map and places"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.900-6.500 11-6.500 11z"/><circle cx="12" cy="10" r="2.300"/></svg></button>
       <button id="b-photo" class="tool" aria-label="Take a photo"><svg viewBox="0 0 24 24"><path d="M4 8h3.500l1.600-2.500h5.800L16.500 8H20v11H4z"/><circle cx="12" cy="13.200" r="3.400"/></svg></button>
       <button id="b-sound" class="tool" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 10v4h3.500L12 18V6L7.500 10z"/><path class="wave" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/><path class="cross" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
+      <button id="b-hour" class="tool" aria-label="Time of morning" hidden><svg viewBox="0 0 24 24"><path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 5v4M5 9.500l2 2M19 9.500l-2 2"/></svg></button>
+      <button id="skip"><b>Skip</b><span></span></button>
     </nav>
-  </header>
-  <button id="corner" aria-label="Map" hidden><span><canvas></canvas></span><i class="arrow"><svg viewBox="0 0 24 24"><path d="M12 2.500l6.500 17L12 15.500l-6.500 4z"/></svg></i><b aria-hidden="true">N</b></button>
-  <div id="hour" hidden><label for="when">Time of morning</label><input id="when" type="range" min="320" max="385" step="0.500"><p aria-hidden="true"><span>5:20</span><span>Sunrise 5:38</span><span>6:25</span></p></div>
-  <button id="ring" hidden><i></i><span></span></button>
-  <button id="aside" hidden><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
-  <div id="low">
-    <div id="pop" hidden><b id="teller"></b><span id="tag"></span><p id="line" aria-live="polite"></p><div id="replies"></div></div>
-    <div id="prompts"></div>
-    <div id="drive"><button id="pace" aria-label="Change pace"><b></b><span></span></button><button id="run" class="main"><span>Run</span></button><button id="skip"><b>Skip</b><span></span></button></div>
-    <p id="hint"></p>
   </div>
+  <div id="hour" hidden><label for="when">Time of morning</label><input id="when" type="range" min="320" max="385" step="0.500"><p aria-hidden="true"><span>5:20</span><span>Sunrise 5:38</span><span>6:25</span></p></div>
   <div id="ride" hidden><p id="gait"><b></b><span></span></p><div id="lever" role="slider" tabindex="0" aria-label="Pace" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><u>Ride</u><u>Sprint</u><u>Run</u><u>Walk</u><i></i><b id="knob"><svg viewBox="0 0 24 24"><path class="up" d="M6 12.500l6-6 6 6M6 18.500l6-6 6 6"/><path class="stop" d="M9 7v10M15 7v10"/></svg></b></div></div>
 </div>
 

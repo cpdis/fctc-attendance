@@ -34,7 +34,7 @@ const embed = {name: 'embed', setup(b) {
   b.onLoad({filter: /src\/club\.js$/}, () => ({contents: 'export default ' + JSON.stringify(club)}))
   b.onLoad({filter: /src\/asides\.js$/}, () => ({contents: 'export default ' + asides}))
 }}
-const js = (await build({entryPoints: [at('src', entry + '.js')], bundle: true, write: false, minify: !dev, format: dev ? 'iife' : 'esm', target: 'es2022', loader: {'.json': 'text', '.bin': 'binary', '.css': 'text', '.woff2': 'base64', '.svg': 'text'}, plugins: [embed], logLevel: 'warning'})).outputFiles[0].text.replaceAll('</script', '<\\/script')
+const js = (await build({entryPoints: [at('src', entry + '.js')], bundle: true, write: false, minify: !dev, format: dev ? 'iife' : 'esm', target: 'es2022', loader: {'.json': 'text', '.bin': 'binary', '.css': 'text', '.woff2': 'base64', '.svg': 'text', '.webp': 'dataurl'}, plugins: [embed], logLevel: 'warning'})).outputFiles[0].text.replaceAll('</script', '<\\/script')
 if (dev) writeFileSync(at('dist/dev.html'), `<!DOCTYPE html><meta charset="utf-8"><style>body{margin:0}canvas{display:block}</style><canvas></canvas>\n<script>${js}</script>\n`)
 else {
   const quote = t => "'" + t.replace(/[\\'\n\r]/g, c => ({'\n': '\\n', '\r': '\\r'}[c] ?? '\\' + c)).replaceAll('</script', '<\\/script').replaceAll('<!--', '<\\!--') + "'"
