@@ -10,7 +10,7 @@ import {B, MIDDLE, SECTORS, atlas, block, columns, drop, known, lie, tones, unfo
 export async function far(stage) {
   await unfold(); const {scene, mirror} = stage, own = {}; shades()
   const add = (name, list) => { own[name] = list; for (const m of list) { m.matrixAutoUpdate = false; m.layers.enable(mirror); m.name = name; scene.add(m) } }
-  add('land', land()); await stage.step(null, null); add('crowns', crowns()); add('walls', walls()); add('poles', [poles()])
+  add('land', land()); await stage.step(null, null); add('crowns', crowns(stage.forest)); add('walls', walls()); add('poles', [poles()])
   return {own, ground: (x, z) => lie(x, z) - drop(x, z)}
 }
 const sphere = (g, p, pick, more = 0) => { const b = new THREE.Box3(), v = new THREE.Vector3(); pick(i => b.expandByPoint(v.set(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]))); g.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); g.boundingSphere.radius += more; return g }
@@ -73,11 +73,17 @@ const landMaterial = () => material({
 })
 
 // ---------------------------------------------------------------- trees past the edge of the lake's own
-const CLOSE = [440, 500] // up to here a tree has its own portrait, and past it a crown
+const CLOSE = 4 // tiles past the last of the lake's own. As far as that the forest draws the trees with its own pictures, and past it each is a crown
 /** One crown for every real tree, always turned to face you. They are a few pixels tall and solid to the ground, so none hangs in the air. */
-function crowns() {
-  const [X, Z, H, W, L] = columns('trees'), R = random(77), cells = Array.from({length: SECTORS}, () => [])
-  for (let i = 0; i < X.length; i++) { const x = X[i] / 2, z = Z[i] / 2, s = R(); if (exists(Math.floor((x - X0) / T), Math.floor((z - Z0) / T))) continue; const h = H[i] / 8; cells[block(x, z) >> 1].push([x, lie(x, z) - drop(x, z) - .5, z, h + .5, W[i] / 8, L[i] / 31, s]) }
+function crowns(forest) {
+  const [X, Z, H, W, L] = columns('trees'), R = random(77), cells = Array.from({length: SECTORS}, () => []), close = [], near = new Uint8Array(COLS * ROWS)
+  for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) if (exists(i, j)) for (let b = Math.max(0, j - CLOSE); b <= Math.min(ROWS - 1, j + CLOSE); b++) for (let a = Math.max(0, i - CLOSE); a <= Math.min(COLS - 1, i + CLOSE); a++) near[b * COLS + a] = 1
+  for (let k = 0; k < X.length; k++) {
+    const x = X[k] / 2, z = Z[k] / 2, s = R(), i = Math.floor((x - X0) / T), j = Math.floor((z - Z0) / T), h = H[k] / 8; if (exists(i, j)) continue // the forest has it already
+    if (forest?.add && i >= 0 && j >= 0 && i < COLS && j < ROWS && near[j * COLS + i]) { close.push({x, z, y: lie(x, z) - drop(x, z), h: Math.min(h, 17), kind: h > 10.5 ? s < .6 ? 1 : 0 : s < (h > 6 ? .55 : .3) ? 0 : s < (h > 6 ? .85 : .5) ? 1 : 2}); continue } // only the small ones are round
+    cells[block(x, z) >> 1].push([x, lie(x, z) - drop(x, z) - .5, z, h + .5, W[k] / 8, L[k] / 31, s])
+  }
+  if (close.length) forest.add(close)
   const quad = new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3), mat = material({
     lit: true, side: THREE.DoubleSide, alphaToCoverage: true, uniforms: {map: {value: atlas()}},
     vertex: `in vec4 iA;in vec3 iB;out vec3 vP;out vec2 vUv;out vec4 vH;flat out vec3 vTo,vC;void main(){vec2 to=normalize(cameraPosition.xz-iA.xz);float k=floor(iB.z*7.999),r=iB.z*31.;
