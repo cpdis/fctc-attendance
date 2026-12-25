@@ -3,8 +3,8 @@
 // run: which things are near enough to look better is settled by distance, in the programs of the graphics chip.
 import * as THREE from 'three'
 import {COLS, ROWS, SHADOWS, T, X0, Z0, exists, noise, random, trail, trees} from './world.js'
-import {CORNER, FINISH, NEAR, OUT, PIXEL, U, material} from './light.js'
-import {B, MIDDLE, SECTORS, atlas, block, columns, drop, known, lie, tones, unfold} from './beyond.js'
+import {FINISH, NEAR, OUT, PIXEL_ALONE, U, material} from './light.js'
+import {B, MIDDLE, NEARER, SECTORS, atlas, block, columns, drop, known, lie, tones, unfold} from './beyond.js'
 
 /** The part. It gives back `ground(x, z)`, the height of land anywhere with the earth's curve taken off, and what each piece of it is, for counting. */
 export async function far(stage) {
@@ -40,8 +40,8 @@ function land() {
     X[k] = x; Z[k] = z; Y[k] = shore[k] === 2 ? -.05 : shore[k] ? Math.max(lie(x, z), .3) : kind === 1 ? -.8 : kind === 2 ? top(x, z) : Math.max(lie(x, z), .3) // clear of the water, or the two would flicker
   }
   // Fewer, larger pieces where the land is flat and no shore runs, and more where it bends, joined without gaps (the method is known as RTIN). `need` is how badly each corner is wanted.
-  const need = new Float32Array(n * n), way = Array.from({length: Math.ceil(trail.length / 60)}, (_, i) => trail.at(i * 60)), want = k => { const i = k % n, j = k / n | 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const m = k + b * n + a; if (i + a >= 0 && i + a < n && j + b >= 0 && j + b < n && q[m] !== q[k]) return true } return shore[k] > 0 }
-  const slack = (x, z) => { let d = 1e9; for (const p of way) d = Math.min(d, Math.hypot(p[0] - x, p[1] - z)); return .10 + Math.max(0, d - 150) * .0005 }
+  const need = new Float32Array(n * n), way = Array.from({length: Math.ceil(trail.length / 60)}, (_, i) => trail.at(i * 60)), want = k => { const i = k % n, j = k / n | 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const m = k + b * n + a; if ((!a || !b) && i + a >= 0 && i + a < n && j + b >= 0 && j + b < n && q[m] !== q[k]) return true } return shore[k] > 0 }
+  const slack = (x, z) => { let d = 1e9; for (const p of way) d = Math.min(d, Math.hypot(p[0] - x, p[1] - z)); return .15 + Math.max(0, d - 150) * .0008 }
   const loose = new Float32Array(33 * 33); for (let j = 0; j < 33; j++) for (let i = 0; i < 33; i++) loose[j * 33 + i] = slack(GX + i * 8 * G, GZ + j * 8 * G)
   const HALVES = K * K * 2 - 2
   for (let t = HALVES - 1; t >= 0; t--) { // every triangle of every size, the smallest first, so that a corner is wanted as badly as any that hangs on it
@@ -50,13 +50,13 @@ function land() {
     const mx = ax + bx >> 1, my = ay + by >> 1, m = my * n + mx; let e = need[m]; if (e < 9) e = !(mx & 7) && !(my & 7) || want(m) ? 9 : Math.max(e, Math.abs((Y[ay * n + ax] + Y[by * n + bx]) / 2 - Y[m]) / loose[(my >> 3) * 33 + (mx >> 3)])
     if (t < HALVES - K * K) e = Math.max(e, need[(ay + cy >> 1) * n + (ax + cx >> 1)], need[(by + cy >> 1) * n + (bx + cx >> 1)]); need[m] = e
   }
-  const p = [], nor = [], reed = [], ids = new Int32Array(n * n).fill(-1), S = 4, cells = Array.from({length: S * S + SECTORS / 2}, () => [])
+  const p = [], nor = [], reed = [], ids = new Int32Array(n * n).fill(-1), S = 3, cells = Array.from({length: S * S + SECTORS / 2}, () => [])
   const put = (x, y, z, wild, bed) => { const e = 30, nx = wild ? (noise(x * .1, z * .1) - .5) * .3 : (lie(x - e, z) - lie(x + e, z)) / (2 * e), nz = wild ? (noise(x * .1 + 9, z * .1) - .5) * .3 : (lie(x, z - e) - lie(x, z + e)) / (2 * e), l = Math.hypot(nx, 1, nz); p.push(x, y - drop(x, z), z); nor.push(nx / l, 1 / l, nz / l); reed.push(bed); return p.length / 3 - 1 }
   const id = (i, j) => { const k = j * n + i; if (ids[k] < 0) ids[k] = put(X[k], Y[k], Z[k], q[k] > 0 || shore[k] > 0, q[k] === 2 || shore[k] === 1 ? 1 : 0); return ids[k] }
   const lay = (ax, ay, bx, by, cx, cy) => { const mx = ax + bx >> 1, my = ay + by >> 1; if (Math.abs(ax - cx) + Math.abs(ay - cy) > 1 && need[my * n + mx] > 1) { lay(cx, cy, ax, ay, mx, my); lay(bx, by, cx, cy, mx, my) } else cells[Math.min(S - 1, (ay + by + cy) / 3 / K * S | 0) * S + Math.min(S - 1, (ax + bx + cx) / 3 / K * S | 0)].push(id(ax, ay), id(bx, by), id(cx, cy)) }
   lay(0, 0, K, K, K, 0); lay(K, K, 0, 0, 0, K); const flip = c => { for (let i = 0; i < c.length; i += 3) { const [a, b, d] = [c[i] * 3, c[i + 1] * 3, c[i + 2] * 3]; if ((p[b + 2] - p[a + 2]) * (p[d] - p[a]) < (p[b] - p[a]) * (p[d + 2] - p[a + 2])) { c[i + 1] = d / 3; c[i + 2] = b / 3 } } return c } // all face up
   // Farther out the land is laid in rings, wider and wider apart, so a hill 2 km off has as much shape as it needs. They begin a little inside the square and below it.
-  const RINGS = 26, TURNS = 264, first = p.length / 3, half = K / 2 * G - 20
+  const RINGS = 24, TURNS = 192, first = p.length / 3, half = K / 2 * G - 20
   for (let k = 0; k <= RINGS; k++) for (let t = 0; t < TURNS; t++) { const a = (t + .5) / TURNS * Math.PI * 2, s = Math.sin(a), c = -Math.cos(a), sq = half / Math.max(Math.abs(s), Math.abs(c)), f = k / RINGS, r = sq * (1 - f) ** 3 + (1 - (1 - f) ** 3) * half * (9100 / half) ** f, x = MIDDLE[0] + s * r, z = MIDDLE[1] + c * r, w = known(x, z) === 1; put(x, w ? Math.min(-.8, lie(x, z)) : lie(x, z) - (k ? 0 : .5), z, false, 0) }
   for (let k = 0; k < RINGS; k++) for (let t = 0; t < TURNS; t++) { const u = (t + 1) % TURNS, a = first + k * TURNS + t, b = first + k * TURNS + u; cells[S * S + (t * SECTORS / 2 / TURNS | 0)].push(a, b, a + TURNS, b, b + TURNS, a + TURNS) }
   const at = new THREE.Float32BufferAttribute(p, 3), no = new THREE.Float32BufferAttribute(nor, 3), be = new THREE.Float32BufferAttribute(reed, 1), mat = landMaterial()
@@ -65,8 +65,8 @@ function land() {
 const landMaterial = () => material({
   lit: true, uniforms: {tNear: {value: tones.near}, tWide: {value: tones.far}},
   // Where the near ground gives way speck by speck this land already lies whole behind it, a little lower, so that no speck looks through to nothing.
-  vertex: `in float bed;out vec3 vP,vN;out float vR;${CORNER}void main(){vP=position;float in_=smoothstep(${NEAR[1] + 6}.,${NEAR[0] - 8}.,distance(vP.xz,cameraPosition.xz));vP.y=max(vP.y-in_*(.3+bed*.8),min(vP.y,.16));vN=normal;vR=bed;corner(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-  fragment: `in vec3 vP,vN;in float vR;uniform sampler2D tNear,tWide;${PIXEL}void main(){vec2 g=vP.xz;if(vP.y<clipY||distance(g,cameraPosition.xz)<${NEAR[0] - 10}.)discard;float l=length(vP-cameraPosition),near=smoothstep(420.,120.,l);vec4 M=texture(tNoise,g*.013),N=texture(tNoise,g*.21);
+  vertex: `in float bed;out vec3 vP,vN;out float vR;void main(){vP=position;float in_=smoothstep(${NEAR[1] + 6}.,${NEAR[0] - 8}.,distance(vP.xz,cameraPosition.xz));vP.y=max(vP.y-in_*(.3+bed*.8),min(vP.y,.16));vN=normal;vR=bed;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+  fragment: `in vec3 vP,vN;in float vR;uniform sampler2D tNear,tWide;${PIXEL_ALONE}void main(){vec2 g=vP.xz;if(vP.y<clipY||distance(g,cameraPosition.xz)<${NEAR[0] - 10}.)discard;corner(vP);float l=length(vP-cameraPosition),near=smoothstep(420.,120.,l);vec4 M=texture(tNoise,g*.013),N=texture(tNoise,g*.21);
     vec2 q=(g-vec2(${B.lake[0]}.,${B.lake[1]}.))/vec2(${B.lake[2] * 5}.,${B.lake[3] * 5}.),e=min(q,1.-q);vec3 t=texture(tWide,(g+${B.r}.)/${B.r * 2}.).rgb;t=mix(t,texture(tNear,q).rgb,smoothstep(0.,.05,min(e.x,e.y)));t*=t*.5;
     // Up close the beds match the reeds that stand there. From above they look mauve-brown where the bulrush is dry and green where the sedge grows. Farther off the picture says how pale.
     vec4 F=farMap(g);float r=smoothstep(.35,.65,max(F.r,vR*.5)),dry=smoothstep(-.03,.06,(t.r-t.g)/(t.r+t.g)),tuft=mix(.5,N.b*.6+N.r*.4,near),away=smoothstep(230.,700.,l);vec3 s=reedTone(M.a+(dry-.5)*.6*away)*mix(.62,.30+.95*tuft,near)*mix(1.,.6+7.*dot(t,vec3(.33)),away)*mix(.3,1.,smoothstep(.2,1.2,vP.y));
@@ -109,11 +109,13 @@ class Walls {
     this.reach = Float32Array.from({length: A}, (_, k) => { const a = k / A * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); return way.reduce((m, p) => Math.max(m, p[0] * c + p[1] * s), -1e9) + 470 })
   }
   at(x, z) { this.x = x; this.z = z; return this.part = this.parts[block(x, z)] }
+  /** A face that is always wanted. */
+  both(q, col, kind, foot) { this.all = true; this.face(q, col, kind, foot); this.all = false }
   face(q, col, kind, foot) { // u runs along a wall, and y is counted from its foot
     const a = q[0], b = q[1], d = q[q.length - 1], ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2]; let mx = uy * vz - uz * vy, my = uz * vx - ux * vz, mz = ux * vy - uy * vx; const l = Math.hypot(mx, my, mz) || 1; mx /= l; my /= l; mz /= l
     // Outward is away from the middle of the house, or up. You are at most some 15 m above the lake, and never see a flat roof higher than that.
     const flat = Math.hypot(mx, mz), s = Math.abs(my) > .5 ? Math.sign(my) : Math.sign(mx * ((a[0] + b[0]) / 2 - this.x) + mz * ((a[2] + b[2]) / 2 - this.z)) || 1; mx *= s; my *= s; mz *= s
-    if (flat < .05 ? a[1] > 16 : flat * this.reach[Math.round((Math.atan2(mz, mx) / 6.283185 + 1) * this.A) % this.A] + my * 16 < mx * a[0] + my * a[1] + mz * a[2]) return
+    if (this.all) { if (Math.abs(my) < .5 && mx * (this.x - MIDDLE[0]) + mz * (this.z - MIDDLE[1]) > 0) { mx *= -1; mz *= -1 } } else if (flat < .05 ? a[1] > 16 : flat * this.reach[Math.round((Math.atan2(mz, mx) / 6.283185 + 1) * this.A) % this.A] + my * 16 < mx * a[0] + my * a[1] + mz * a[2]) return
     const {p, n, c, w, i} = this.part, o = p.length / 3, ul = Math.hypot(ux, uz) || 1
     for (const v of q) { p.push(v[0], v[1], v[2]); n.push(mx * 127, my * 127, mz * 127, kind); c.push(Math.sqrt(col[0]) * 255, Math.sqrt(col[1]) * 255, Math.sqrt(col[2]) * 255, 0); w.push(((v[0] - a[0]) * ux + (v[2] - a[2]) * uz) / ul, v[1] - foot) } for (let k = 2; k < q.length; k++) i.push(o, o + k - 1, o + k)
   }
@@ -145,6 +147,10 @@ function homes(W) {
     const x = X[i] / 2, z = Z[i] / 2, w = WI[i] / 10, d = DE[i] / 10, a = A[i] / 255 * Math.PI, h = H[i] / 8, kind = K[i] & 3, white = K[i] >> 2 & 1, roof = [RGB[i] >> 10, RGB[i] >> 5 & 31, RGB[i] & 31].map(v => (v / 31) ** 2 * .62), R = random(X[i] * 7 + Z[i] * 13 + 90000)
     const warm = roof[0] / Math.max(.01, roof[2]), dark = roof[0] + roof[1] + roof[2] < .42, t = .86 + R() * .28, wall = (white ? [.66, .65, .62] : kind ? [.47, .46, .43] : warm > 1.65 ? [.40, .31, .215] : dark ? [.52, .49, .43] : [.46, .42, .36]).map(v => v * t)
     const C = Math.cos(a), S = Math.sin(a), y = lie(x, z) - drop(x, z), foot = y - 1.5, top = y + h, at = (u, v, h) => [x + u * C - v * S, h, z + u * S + v * C], P = w / 2, Q = d / 2, q = [[-P, -Q], [P, -Q], [P, Q], [-P, Q]]; W.at(x, z)
+    if (!kind && Math.hypot(x - MIDDLE[0], z - MIDDLE[1]) > NEARER) { // a house well over a kilometre off is one wall from its leftmost corner to its rightmost, and the slope of roof above it
+      const l = Math.hypot(x - MIDDLE[0], z - MIDDLE[1]), ox = (z - MIDDLE[1]) / l, oz = (MIDDLE[0] - x) / l, side = p => p[0] * ox + p[2] * oz, up = top + Q * .46, r = Math.max(.2, P - Q), pick = (k, y) => q.map(([u, v]) => at(u * k, v * k, y)).sort((a, b) => side(a) - side(b)), c = pick(1, 0), ridge = [at(-r, 0, up), at(r, 0, up)].sort((a, b) => side(a) - side(b)), A = c[0], E = c[3], e = 1 + .5 / P, g = pick(e, top - .1)
+      W.both([[A[0], foot, A[2]], [E[0], foot, E[2]], [E[0], top, E[2]], [A[0], top, A[2]]], wall, 1, foot + 1.5); W.both([g[0], g[3], ridge[1], ridge[0]], roof, 0, foot + 1.5); continue
+    }
     q.forEach(([u, v], i) => { const [s, t] = q[(i + 1) % 4]; W.face([at(u, v, foot), at(s, t, foot), at(s, t, top), at(u, v, top)], wall, kind === 2 ? 2 : 1, foot + 1.5) })
     if (kind) W.face(q.map(([u, v]) => at(u, v, top)), roof, 0, foot + 1.5)
     else { const up = top + Q * .46, r = Math.max(.2, P - Q), e = .5, I = at(-r, 0, up), J = at(r, 0, up), [A, B, E, F] = q.map(([u, v]) => at(u + Math.sign(u) * e, v + Math.sign(v) * e, top - .1)); W.face([A, I, J, B], roof, 0, foot + 1.5); W.face([E, J, I, F], roof, 0, foot + 1.5); W.face([B, J, E], roof, 0, foot + 1.5); W.face([F, I, A], roof, 0, foot + 1.5) }

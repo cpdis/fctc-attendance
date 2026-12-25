@@ -126,7 +126,7 @@ vec3 throughGrass(vec3 v,float s){return vec3(.92,1.12,.62)*sunCol*s*.24*(.065+.
 vec4 hazeAt(vec3 p){
   vec3 d=p-cameraPosition;float l=length(d);d/=max(l,.001);
   // A thin layer of morning mist sits on the water and the reed beds, and clears within the trees.
-  float open=max(beyond(p),1.-.75*smoothstep(3.,9.,texture(tPlace,mapUV(p)).g*25.5));
+  float b=beyond(p),open=b<1.?1.-.75*smoothstep(3.,9.,texture(tPlace,mapUV(p)).g*25.5):1.;if(b>0.)open=mix(open,mix(1.-.75*smoothstep(.75,.3,farMap(p.xz).g),1.,smoothstep(230.,650.,l)),b); // from far off you look mostly through the air between, not through that under the trees
   float low=exp(-max(p.y,0.)*.28)*mist*open;
   // The damp air of the morning lies over the lake. Past that the air is as clear as it is in spring, when you see some 35 km: the city, 7 km off, keeps half its contrast.
   float damp=170.*(1.-exp(-l/170.))*(l/(l+22.));float f=1.-exp(-damp*(haze+low*haze*3.2)-l*.00007);
@@ -172,12 +172,15 @@ vec3 film(vec3 c){
 `
 /** For large or crowded surfaces. Sky, haze and the wide view of the sun change slowly, so the corners carry them and each pixel does less. */
 export const CORNER = /* glsl */`out float vSky,vBase;out vec2 vOpen;out vec4 vHaze;void corner(vec3 p){vSky=pow(skyVis(p),.72);vBase=farSun(p);vOpen=opening(p);vHaze=hazeAt(p);}`
-export const PIXEL = /* glsl */`in float vSky,vBase;in vec2 vOpen;in vec4 vHaze;
+const FAST = /* glsl */`
 vec3 shadeFast(vec3 alb,vec3 n,vec3 p,float ao,float s,float gloss){
   vec3 v=normalize(cameraPosition-p);float sv=vSky*ao*clamp(1.+dot(n.xz,vOpen)*5.,.45,1.7);
   vec3 c=alb*(lightOn(n,v,sv,ao,s,0.)+lamps(p,n,0.)),hv=normalize(v+sun);c+=sunCol*s*max(dot(n,sun),0.)*gloss*pow(max(dot(n,hv),0.),mix(8.,60.,gloss))*.22;
   return mix(c,vHaze.rgb,vHaze.a);
 }`
+export const PIXEL = 'in float vSky,vBase;in vec2 vOpen;in vec4 vHaze;' + FAST
+/** The same for a surface whose corners lie too far apart to carry anything: its pixels call `corner` themselves. */
+export const PIXEL_ALONE = CORNER.replaceAll('out ', '') + FAST
 /** For the near ground and the far land, where one gives way to the other. */
 export const HAND_OVER = /* glsl */`// The near ground gives way to the far land speck by speck. The near ground leaves out the specks where this is above .5, and there the far land shows, which lies whole behind them.
 float handOver(vec3 p){float b=beyond(p);return b<=0.?0.:b>=1.?1.:step(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),b);}`

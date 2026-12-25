@@ -5,8 +5,8 @@ import text from '../data/beyond.json'
 import {COLS, ROWS, T, X0, Z0, bytes, clamp, known as inside, lay, lerp, random, smooth} from './world.js'
 
 export const B = JSON.parse(text), tones = {}
-/** The middle of the lake. The blocks far things are drawn in lie round it: twelve slices from north, clockwise, each in two lengths. tools/beyond.py sorts by them. */
-export const MIDDLE = [-600, 450], SECTORS = 12, NEARER = 2300
+/** The middle of the lake. The blocks far things are drawn in lie round it: eight slices from north, clockwise, each in two lengths. tools/beyond.py sorts by them. */
+export const MIDDLE = [-600, 450], SECTORS = 8, NEARER = 2300
 export const block = (x, z) => { const dx = x - MIDDLE[0], dz = z - MIDDLE[1]; return Math.floor((Math.atan2(dx, -dz) / 6.283185307 + 1) % 1 * SECTORS) % SECTORS * 2 + (Math.hypot(dx, dz) > NEARER ? 1 : 0) }
 let ground, kind
 async function red(base64) { // one number for each dot of a picture

@@ -22,7 +22,7 @@ from town import roads
 
 CACHE, R = DATA / 'cache', 9000
 CENTRE = dict(door=(-950, -575), drain=(-1010, 240), hill=(-1420, 490), centre=(-600, 1600), woods=(0, 0), home=(-790, -530))
-MIDDLE, SECTORS, NEARER = (-600, 450), 12, 2300  # the middle of the lake, and the blocks round it that are drawn or left out as a whole
+MIDDLE, SECTORS, NEARER = (-600, 450), 8, 2300  # the middle of the lake, and the blocks round it that are drawn or left out as a whole
 LAKE = (-2900, -2000, 880, 1010)  # the finer map round the lake: corner, and how many 5 m squares
 SEA = 6.2  # what the surface model reads at the water's edge, where the paths are
 
@@ -171,7 +171,7 @@ def look(eye, world):
 
 
 def blocks(x, z):
-    """Which block each thing belongs to: twelve slices round the middle of the lake, each in two lengths. src/beyond.js counts them the same way."""
+    """Which block each thing belongs to: eight slices round the middle of the lake, each in two lengths. src/beyond.js counts them the same way."""
     dx, dz = x - MIDDLE[0], z - MIDDLE[1]
     return (np.arctan2(dx, -dz) / (2 * math.pi) % 1 * SECTORS).astype(int) % SECTORS * 2 + (np.hypot(dx, dz) > NEARER)
 
