@@ -193,14 +193,14 @@ let corner = null
 /** Sets the lever: a speed that stays until you change it. */
 function throttle(v) {
   ride.v = v; if (v) ride.last = v; const u = v ? .1 + .9 * leverAt(v) : 0, L = $('lever'); L.style.setProperty('--u', u.toFixed(3)); L.classList.toggle('on', v > 0); $('knob').setAttribute('aria-label', v ? 'Stop' : 'Go'); L.setAttribute('aria-valuenow', Math.round(u * 100)); L.setAttribute('aria-valuetext', v ? `${gait(v)}, ${paceOf(v)}` : 'Standing')
-  $('gait').firstChild.textContent = v ? gait(v) : 'Standing'; $('gait').lastChild.textContent = v ? paceOf(v) : ''; awake(v > 0); if (v && !run.freeHint) { run.freeHint = true; hint(touch ? 'One thumb for the pace, the other to look. You go where you look.' : 'Drag to look. You go where you look. Shift goes faster.', 7000) }
+  $('gait').firstChild.textContent = v ? gait(v) : 'Standing'; $('gait').lastChild.textContent = v ? paceOf(v) : ''; awake(v > 0); if (v && run.freeHint && /^(Slide|W or)/.test(hint.now ?? '')) hint(''); if (v && !run.freeHint) { run.freeHint = true; hint(touch ? 'One thumb for the pace, the other to look. You go where you look.' : 'Drag to look. You go where you look. Shift goes faster.', 7000) }
 }
 /** Which controls are up: those of the lap, or those of going anywhere. */
 function hud() { $('hud').hidden = run.mode === 'title'; $('hud').classList.toggle('free', run.free); $('ride').hidden = $('corner').hidden = !run.free; $('where').disabled = !run.free; $('b-log').setAttribute('aria-label', run.free ? 'Map' : 'Map and places'); if (!run.free) $('hour').hidden = true }
 /** Lets go of the lap, or starts without one. `when` is the hour, as metres round the lap at which it would be that time. */
 function wander(x, z, yaw, when) {
   leave(); hush(); $('pop').hidden = true; radio.open = false; go(false); run.free = true; run.mode = 'free'; run.yaw = yaw; run.tilt = -.03; run.look = 0; run.blend = run.seek = run.glance = null; run.v = 0; roam.place(x, z); roam.when = when; roam.near = lapNear(roam.x, roam.z)
-  const b = bunch(); b?.show?.(true); b?.free?.(true); shown = ''; $('when').value = minutes(when); hud(); throttle(0); prompts(); tell(); hint(touch ? 'Slide the lever up to go.' : 'W or the lever to go, and drag to look.', 0)
+  const b = bunch(); b?.show?.(true); b?.free?.(true); shown = ''; $('when').value = minutes(when); hud(); throttle(0); prompts(); tell(); hint(run.freeHint ? '' : touch ? 'Slide the lever up to go.' : 'W or the lever to go, and drag to look.', 0)
 }
 /** From where the lap has got to, at the same hour. The lap waits. */
 function explore() {

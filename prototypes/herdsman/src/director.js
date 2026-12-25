@@ -13,9 +13,9 @@ export const opening = ({say = [], ask}) => ask ? reading(ask) + ASK : words(say
 export const talk = ({say = [], ask, replies = []}) => ask ? reading(ask) + ASK + Math.max(0, ...replies.map(r => r.say.reduce((s, t) => s + reading(t), 0))) : say.reduce((s, t) => s + words(t), 0)
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t
-/** The speeds in metres a second for one level between 0 (dawdling) and 1 (in a hurry): where it is quiet, past a sight, near a sign or while somebody talks, and how fast the view may turn in a bend. */
-const speeds = k => ({quiet: mix(16, 25, k), sight: mix(7.5, 15.5, k), near: mix(4.6, 9.8, k), turn: mix(.44, .85, k)}), SLOWEST = 4.4
-const EASE = 3.4, ROUND = 8, GAP = .4 // metres a second gained or lost each second on a ramp, metres over which its corners are rounded, seconds between two beats
+/** The speeds in metres a second for one level between 0 (dawdling) and 1 (in a hurry): where it is quiet, past a sight, near your own sign or your friend's and while somebody talks, past everyone else's sign, and how fast the view may turn in a bend. */
+const speeds = k => ({quiet: mix(16, 25, k), sight: mix(7.5, 17, k), near: mix(4.6, 10.5, k), pass: mix(5.4, 18, k), turn: mix(.44, .85, k)}), SLOWEST = 4.4
+const EASE = 3.7, ROUND = 8, GAP = .4 // metres a second gained or lost each second on a ramp, metres over which its corners are rounded, seconds between two beats
 
 /**
  * Gives every beat its place. Each wants to begin at `at`, and none may begin before the one before it has been heard, at `v` metres a second. They
@@ -30,7 +30,7 @@ export function arrange(beats, v, first = 0) {
       const w = b.hold ?? 1; blocks.push({u: Math.max(first, b.at - need), w, n: 1}); need += (b.secs + GAP) * b.v
       while (blocks.length > 1 && blocks.at(-2).u > blocks.at(-1).u) { const q = blocks.pop(), p = blocks.at(-1); p.u = (p.u * p.w + q.u * q.w) / (p.w + q.w); p.w += q.w; p.n += q.n }
     }
-    need = 0; for (const q of blocks) { const mine = list.slice(i, i += q.n); for (const b of mine) { b.place = q.u + need; need += (b.secs + GAP) * b.v } if (round < 14 && mine.some(b => Math.abs(b.place - b.at) > (b.look ? 7 : 26))) for (const b of mine) if (b.v > SLOWEST) { b.v = Math.max(SLOWEST, b.v * .93); again = true } }
+    need = 0; for (const q of blocks) { const mine = list.slice(i, i += q.n); for (const b of mine) { b.place = q.u + need; need += (b.secs + GAP) * b.v } if (round < 14 && mine.some(b => Math.abs(b.place - b.at) > (b.look ? 13 : 45))) for (const b of mine) if (b.v > SLOWEST) { b.v = Math.max(SLOWEST, b.v * .93); again = true } }
     if (!again) return list
   }
 }
@@ -42,7 +42,7 @@ function lay({start, end, beats = [], maybe = [], signs = [], sights = [], slow 
   placed.forEach((b, i) => { const next = placed[i + 1]?.place ?? end, rest = b.secs - b.first, tail = clamp((next - b.place - b.first * b.v) / (rest + GAP), b.v, v.sight); hold(b.place - 2, b.place + b.first * b.v, b.v); b.stop = b.place + b.first * b.v + rest * tail; hold(b.place, b.stop, tail); if (b.rest) { b.stop += b.rest * v.sight; hold(b.place, b.stop, v.sight) } })
   // The small talk about other people's signs goes where nobody is saying anything else.
   const busy = placed.map(b => [b.place, b.stop]), extra = []; for (const b of maybe) { const long = b.secs * v.near, at = [b.at, b.at - 8, b.at + 6].find(a => !busy.some(([p, q]) => a < q + 3 && a + long > p - 3)); if (at !== undefined && at > start) { extra.push({...b, place: at, stop: at + long, small: true}); busy.push([at, at + long]); hold(at + 8, at + long, v.sight) } }
-  for (const s of signs) hold(s - 15, s + 2, v.near); for (const s of sights) hold(s - 14, s + 8, v.sight); for (const [a, b, soft] of slow) hold(a, b, soft ? v.sight : v.near)
+  for (const {s, own} of signs) hold(s - 15, s + 2, own ? v.near : v.pass); for (const s of sights) hold(s - 14, s + 8, v.sight); for (const [a, b, soft] of slow) hold(a, b, soft ? v.sight : v.near)
   if (bend) for (let i = 0; i < n; i++) cap[i] = Math.min(cap[i], Math.max(5, v.turn / Math.max(1e-4, bend(i)))) // so that the world never whips round
   // Ramps: v² may climb or fall by twice the ease for each metre.
   for (let i = 1; i < n; i++) cap[i] = Math.min(cap[i], Math.sqrt(cap[i - 1] ** 2 + EASE * 2)); for (let i = n - 2; i >= 0; i--) cap[i] = Math.min(cap[i], Math.sqrt(cap[i + 1] ** 2 + EASE * 2))
@@ -60,7 +60,7 @@ export function plan(lap, {minutes, brief}) {
 /** How fast to go here and now. `owed` is how many seconds of talk are still to come, and `next` where the next beat has its place: if somebody took their time over an answer, the ground waits a little. */
 export function speed(plan, s, owed = 0, next = 1e9) {
   const at = clamp(s, 0, plan.speed.length - 1.001), i = at | 0, v = mix(plan.speed[i], plan.speed[i + 1], at - i); if (owed <= .3) return v
-  return Math.min(v, plan.near * 1.15, Math.max(plan.near * .72, (next - s) / owed))
+  return Math.min(v, Math.max(plan.near * .72, (next - s) / owed))
 }
 /** One step towards a wanted speed. Gaining and losing are eased, so that nothing about them feels like a jerk. `state` is {v, a}. */
 export function follow(state, want, dt, {up = 4, down = 4, brisk = 2.2} = {}) {
