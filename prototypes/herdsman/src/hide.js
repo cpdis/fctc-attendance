@@ -27,7 +27,7 @@ function boardwalk(T, d, line, inside) {
   return {posts: S, plate: {x: x0 + a[0] * 1.3 - Math.sin(h) * .072, z: z0 + a[1] * 1.3 + Math.cos(h) * .072, h}}
 }
 /** Baumea Bird Hide: a dark box of upright palings on the reed edge, with a doorway at the right, one long opening at eye height and a flat iron roof on heavy beams. */
-export async function hide(stage) { const live = places(stage); return Object.assign(await live.build('hide', [-160, -220, -40, -100], 300, dress), live) }
+export async function hide(stage) { const live = places(stage); return Object.assign(await live.build('hide', 300, dress), live) }
 function dress({tex, here: scene, shade: shadowScene, walls}) {
   const side = sides.find(s => s.kind === 'hide'), {x, z, dir} = lakeSide(), f = [Math.sin(dir), -Math.cos(dir)], r = [Math.cos(dir), Math.sin(dir)], walk = decks.find(d => d.kind === 'hide'), y = walk?.y ?? Math.max(.62, height(x, z) + .08)
   const at = (a, h, b) => [x + r[0] * a + f[0] * b, y + h, z + r[1] * a + f[1] * b], T = new Timber(), F = [r[0], 0, r[1]], G = [f[0], 0, f[1]], neg = v => v.map(q => -q), up = [0, 1, 0], R = random(31)

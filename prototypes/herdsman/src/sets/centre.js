@@ -193,11 +193,11 @@ function shallows(from, to) {
   return best
 }
 
-export default async function dress({here, shade, tex, forest, mirror, step}) {
+export default async function dress({here, shade, tex, forest, mirror, walls, step}) {
   side = sides.find(s => s.kind === 'boardwalk'); if (forest) makeWay(forest); const w = (x, z) => [x, z], B = new Built(), D = new Built()
   /** A frame that sits on the map: metres along, height above the ground there, metres across. At 0 degrees `a` is east and `b` is south. */
   const frame = (x, z, turn = 0, y = null) => { const [X, Z] = w(x, z), c = Math.cos(turn * rad), s = Math.sin(turn * rad), g = y ?? height(X, Z); return (a, h, b) => [X + a * c - b * s, g + h, Z + a * s + b * c] }
-  const add = (g, m, cast = true, seen = true) => { const o = new THREE.Mesh(g, m); if (seen) o.layers.enable(mirror); here.add(o); if (cast) shade.add(new THREE.Mesh(g, flatDepth())); return o }
+  const add = (g, m, cast = true, seen = true) => { const o = new THREE.Mesh(g, m); if (seen) o.layers.enable(mirror); here.add(o); if (cast) { shade.add(new THREE.Mesh(g, flatDepth())); walls.fill(g) } return o }
   // Timber that stands in water is cut off at the surface when the water is what is looking.
   const wood = tint => { const m = timberMaterial(tex, tint); m.uniforms.clipY = {value: 0}; m.fragmentShader = m.fragmentShader.replace('void main(){', 'void main(){if(vP.y<clipY)discard;').replace('a*=mix(.35,1.,smoothstep(.07,.15,ed)*smoothstep(.93,.85,ed));', 'a*=mix(mix(.35,1.,smoothstep(.07,.15,ed)*smoothstep(.93,.85,ed)),.84,smoothstep(.10,.42,fwidth(vUv.x)*9.));'); return m } // far off, the dark edge of each board melts into its colour
 
@@ -288,7 +288,7 @@ export default async function dress({here, shade, tex, forest, mirror, step}) {
 
   const beds = rushes(P.slice(3, 16), here)
   const gate = lap.stops.find(s => s.id === 'centre').lap; if (forest) hedge(forest, tex, here, shade, gate + 142, gate + 190, -3.05); await step()
-  add(B.geometry(), builtMaterial()); add(D.geometry(), barsMaterial(), false)
+  add(B.geometry(), builtMaterial()); walls.fill(add(D.geometry(), barsMaterial(), false).geometry)
   const weed = new THREE.PlaneGeometry(150, 125, 1, 1); weed.rotateX(-Math.PI / 2); const W = add(weed, weedMaterial(), false, false); W.position.set(-515, .012, 1502)
 
   await step()

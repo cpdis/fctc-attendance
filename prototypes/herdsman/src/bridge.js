@@ -40,7 +40,7 @@ function smoothLine(points, r0, r1, step = .32) {
   return Array.from({length: n + 1}, (_, i) => { const t = i / n, p = c.getPointAt(t), d = c.getTangentAt(t); return {p: p.toArray(), d: d.toArray(), r: lerp(r0, r1, Math.pow(t, .8)), r0} })
 }
 /** A part: the bridge, and the few trees round it that were placed by hand. */
-export async function bridge(stage) { const live = places(stage); await live.build('bridge', [-30, -30, 40, 40], 420, dress); return live }
+export async function bridge(stage) { const live = places(stage); await live.build('bridge', 420, dress); return live }
 async function dress({tex, here: scene, shade: shadowScene, forest, walls, step}) {
   const T = new Timber(), {x0, x1, z, width: w} = BRIDGE, L = x0 - x1, R = random(3)
   for (let x = x0 - .1, k = 0; x > x1 + .02; x -= .192, k++) { const y = DECK - .022 + (R() - .5) * .007, o = (R() - .5) * .02; T.beam([x, y, z - w / 2 - .16 + o], [x, y + (R() - .5) * .006, z + w / 2 + .16 + o], .182, .044) }

@@ -165,12 +165,12 @@ class Crossing {
 }
 
 export default async function dress(stage) {
-  const {here, shade, step} = stage, P = lap.props, K = new Kit(), Q = new Kit(), F = new Kit(), lamps = [], lane = await filament(stage); await step()
+  const {here, shade, step, walls} = stage, P = lap.props, K = new Kit(), Q = new Kit(), F = new Kit(), lamps = [], lane = await filament(stage); await step()
   roads(K, F, P); furniture(K, F, P, lamps); yard(K, F); await step(); park(Q, F, P); await step()
   palm(K, -958.2, -735.8, 7.4); for (let k = 0; k < 7; k++) agave(K, -920.4 + k * 1.6, -737.6 + k * .55 + (k % 2) * .5, .55 + (k * 7 % 4) * .1, k + 3); for (let k = 0; k < 5; k++) agave(K, -960.6 + k * 1.15, -734.2 + (k % 2) * .8, .5, k + 20)
-  dressCars(stage.tex); for (const lot of Object.values(PARKED)) { const C = new Cars(); for (const c of lot) parkCar(C, ...c); const cars = C.meshes(); here.add(...cars); shade.add(new THREE.Mesh(cars[0].geometry, flatDepth())) }
+  dressCars(stage.tex); for (const lot of Object.values(PARKED)) { const C = new Cars(); for (const c of lot) parkCar(C, ...c); const cars = C.meshes(); here.add(...cars); walls.fill(cars[0].geometry); shade.add(new THREE.Mesh(cars[0].geometry, flatDepth())) }
   bike(K, -942.62, -748.4, Math.PI / 2); await step()
-  const solid = [K, Q].map(k => new THREE.Mesh(k.geometry(), kitMaterial())), paint = new THREE.Mesh(F.geometry(), paintMaterial()); here.add(...solid, paint); for (const m of solid) shade.add(new THREE.Mesh(m.geometry, flatDepth()))
+  const solid = [K, Q].map(k => new THREE.Mesh(k.geometry(), kitMaterial())), paint = new THREE.Mesh(F.geometry(), paintMaterial()); here.add(...solid, paint); for (const m of solid) { shade.add(new THREE.Mesh(m.geometry, flatDepth())); walls.fill(m.geometry) } await step()
   // The flood lights at the corner of the shed, what spills out of the open door, and the light in the room for whoever stands there.
   lamps.push({at: [-942.7, lane.floor + 3.38, -744.85], col: [.94, .84, .71], reach: 10, size: .14}, {at: [-942.3, lane.floor + 2.0, -756.7], col: [1.2, .74, .38], reach: 7, size: 0}, {at: [-946.2, lane.floor + 3.4, -758.2], col: [1.5, 1.08, .68], reach: 6.5, size: 0})
 

@@ -4,7 +4,7 @@ import {height, random} from '../world.js'
 import {OUT, material} from '../light.js'
 
 // What a surface is made of. The shader draws the pattern in real metres and lets it fade before it gets finer than the pixels.
-export const PLAIN = 0, RIBS = 1, BRICK = 2, SLATS = 3, PAINTED = 4, GLASS = 5, LIT = 6, LITRIBS = 7, LEAF = 8, PAINT = 9, STONE = 10, SHINY = 11, SPRAY = 12, RENDER = 13, TRIM = 14, BULB = 15
+export const PLAIN = 0, RIBS = 1, BRICK = 2, SLATS = 3, PAINTED = 4, GLASS = 5, LIT = 6, LITRIBS = 7, LEAF = 8, PAINT = 9, STONE = 10, SHINY = 11, SPRAY = 12, RENDER = 13, TRIM = 14, BULB = 15, WOOD = 16, POLE = 17
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 const unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
@@ -135,6 +135,8 @@ export const kitMaterial = (more = {}) => material({
     else if(k>12.5&&k<13.5){ // render, put on with a round sweep of the trowel
       vec2 c=floor(vU*vec2(2.1,2.6)),f=fract(vU*vec2(2.1,2.6))-.5+(vec2(hash1(c),hash1(c+7.))-.5)*.5;float r=length(f*vec2(1.,.8)),way=hash1(c+3.)*6.283,h=sin(r*84.+way)*smoothstep(.10,.24,r)*smoothstep(.55,.36,r)*smoothstep(.15,.75,dot(f,vec2(cos(way),sin(way)))/max(r,.05))*smoothstep(.42,.62,texture(tNoise,vU*.37).r)*fine(vU.y,.045)*near;n=normalize(n+(T*f.x+B*f.y)/max(r,.05)*h*.26);n=normalize(n+(T*(small-.5)+B*(texture(tNoise,vU*1.3+.4).b-.5))*.10*near);
       a*=(.86+.24*big+.10*(small-.5))*(1.+.05*h);a=mix(a,a*vec3(.62,.60,.60),smoothstep(.42,.0,vU.y+small*.2)*.7);a=mix(a,vec3(.42,.33,.28),smoothstep(.70,.80,texture(tNoise,vec2(vU.x*1.3,vU.y*.22)).r)*.09);}
+    else if(k>15.5){ // weathered timber: the grain runs along sawn pieces, and up the round ones
+      vec2 q=k<16.5?vU:vU.yx;float g=texture(tNoise,vec2(q.x*.19,q.y*5.7)+vP.xz*.017).b,split=texture(tNoise,vec2(q.x*.13+.3,q.y*2.9)).r;a*=(.80+.40*big)*mix(1.,.62+.74*g,.25+.75*near);a*=1.-.55*smoothstep(.62,.72,split)*near;gloss=.04;}
     else if(k>14.5){if(bulbs>.5){k=6.;a*=bulbs;}else{a=mix(vec3(.30,.30,.28),a/max(a.r,.001),.15);gloss=.8;}}
     else if(k>13.5){ // sheets with flat pans and a narrow rib between them, dusty, and rusting from the foot
       float p=.19,f=fine(vU.x,p*.6),q=fract(vU.x/p),e=smoothstep(.02,.09,q)*smoothstep(.34,.27,q),side=(smoothstep(.0,.05,q)*smoothstep(.11,.06,q)-smoothstep(.25,.30,q)*smoothstep(.36,.31,q));n=normalize(n-T*side*1.1*f);

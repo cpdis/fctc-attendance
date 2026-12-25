@@ -153,11 +153,11 @@ function kookaburra() {
   head.loft([[0, .038, .045, .026, .012], [0, .034, .085, .018, .010], [0, .031, .128, .004, .003]], 10, [.045, .04, .038]); head.loft([[0, .022, .044, .024, .010], [0, .021, .085, .016, .007], [0, .026, .124, .003, .002]], 10, [.42, .33, .22]); return [body.geometry(), head.geometry()]
 }
 
-export default async function dress({here, shade, tex, forest, mirror, step}) {
+export default async function dress({here, shade, tex, forest, mirror, walls, step}) {
   const rails = new Rails(), shadow = new Rails(), solid = solidMaterial(.14); if (forest) veterans(tex, here, shade, forest); await step(); mire(here); fences(rails, shadow); bollards(rails, shadow); bench(rails, shadow, -751, -309, Math.PI); await step()
   const ponies = [new Pony(here, shade, mirror, solid, [-716.4, -412], -Math.PI / 2 - .25, 'chestnut', {blaze: true, seed: .3}), new Pony(here, shade, mirror, solid, [-706.5, -424], .7, 'grey', {down: true, seed: .6, size: 1.06}), new Pony(here, shade, mirror, solid, [-684, -389], 2.4, 'bay', {down: true, seed: .9, size: .97})]
   const [kb, kh] = kookaburra(), bird = new THREE.Group(), head = new THREE.Mesh(kh, solid), [bx, bz] = [-717.95, -479.5]; head.position.set(0, .262, .02); bird.add(new THREE.Mesh(kb, solid), head); bird.position.set(bx, W.height(bx, bz) + 1.25, bz); bird.rotation.y = -Math.PI / 2 - .5; bird.scale.setScalar(1.12); here.add(bird); rails.piece([bx, W.height(bx, bz), bz], [bx, W.height(bx, bz) + 1.25, bz], .13, .13, GREY, {sides: 7})
-  here.add(new THREE.Mesh(rails.geometry(), railMaterial())); const flat = shadow.geometry(), pos = flat.attributes.position.array, off = flat.attributes.off.array; for (let i = 0; i < pos.length; i++) pos[i] += off[i]; shade.add(new THREE.Mesh(flat, flatDepth()))
+  here.add(new THREE.Mesh(rails.geometry(), railMaterial())); const flat = shadow.geometry(), pos = flat.attributes.position.array, off = flat.attributes.off.array; for (let i = 0; i < pos.length; i++) pos[i] += off[i]; shade.add(new THREE.Mesh(flat, flatDepth())); walls.fill(flat); for (const p of ponies) walls.round(p.at.x, p.at.z, .6)
   return {
     targets: [
       {id: 'pony', name: 'A pony at the fence', at: () => ponies[0].at, range: 22, live: () => true},

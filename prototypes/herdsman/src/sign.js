@@ -3,19 +3,26 @@ import * as THREE from 'three'
 import {height, lap, onDeck, paving, random, reeds, trail, wet} from './world.js'
 import {Timber, timberMaterial, flatDepth} from './bridge.js'
 import {pictureMaterial} from './solid.js'
+import {signGround} from './sets/places.js'
 import {Solids} from './sets/solids.js'
 
 export const PINK = '#f0809a' // the club's pink, a shade lighter so it reads on dark timber
-const W = 1.16, H = .66, PX = 1200, PY = Math.round(PX * H / W)
+// The board is laid out on 1200 dots across and kept at 840, which is as many as a phone shows of it when you stand right in front.
+const W = 1.16, H = .66, PX = 1200, PY = Math.round(PX * H / W), KEEP = .7, sheet = () => { const c = document.createElement('canvas'); c.width = Math.round(PX * KEEP); c.height = Math.round(PY * KEEP); const g = c.getContext('2d'); g.scale(c.width / PX, c.height / PY); return [c, g] }
 
-/** Routes a name into the board. With nobody to name, it waits for whoever joins next. */
-function board(g, person) {
-  const R = random(person ? person.name.length * 97 + person.runs : 7), grain = (n, lo, hi, a) => { for (let i = 0; i < n; i++) { const y = R() * PY, h = 1 + R() * R() * 5; g.strokeStyle = `rgba(${lo.map((v, k) => Math.round(v + (hi[k] - v) * R())).join()},${a * (.4 + R())})`; g.lineWidth = h; g.beginPath(); g.moveTo(-10, y); const b = (R() - .5) * 26; for (let x = 0; x <= PX; x += PX / 6) g.lineTo(x, y + Math.sin(x * .004 + i) * 5 + b * x / PX); g.stroke() } }
+const planks = []
+/** Three boards of jarrah, edge to edge. The grain takes hundreds of strokes, so it is drawn for three boards and each name is cut in one of them. */
+function plank(k) {
+  if (planks[k]) return planks[k]; const [c, g] = sheet(), R = random(7 + k * 97), grain = (n, lo, hi, a) => { for (let i = 0; i < n; i++) { const y = R() * PY, h = 1 + R() * R() * 5; g.strokeStyle = `rgba(${lo.map((v, k) => Math.round(v + (hi[k] - v) * R())).join()},${a * (.4 + R())})`; g.lineWidth = h; g.beginPath(); g.moveTo(-10, y); const b = (R() - .5) * 26; for (let x = 0; x <= PX; x += PX / 6) g.lineTo(x, y + Math.sin(x * .004 + i) * 5 + b * x / PX); g.stroke() } }
   g.fillStyle = '#573629'; g.fillRect(0, 0, PX, PY)
-  // Three boards, edge to edge.
   for (let k = 0; k < 3; k++) { g.fillStyle = `rgba(${[[122, 80, 62], [78, 46, 35], [104, 66, 50]][k].join()},.5)`; g.fillRect(0, k * PY / 3, PX, PY / 3) }
   grain(220, [32, 17, 12], [88, 52, 39], .26); grain(90, [132, 90, 70], [168, 122, 98], .18)
   for (const k of [1, 2]) { g.fillStyle = 'rgba(16,6,3,.85)'; g.fillRect(0, k * PY / 3 - 2.5, PX, 5); g.fillStyle = 'rgba(210,140,100,.20)'; g.fillRect(0, k * PY / 3 + 3, PX, 2.5) }
+  return planks[k] = c
+}
+/** Routes a name into the board. With nobody to name, it waits for whoever joins next. */
+function board(g, person) {
+  g.drawImage(plank(person ? (person.name.length + person.runs) % 3 : 0), 0, 0, PX, PY)
   const cut = (text, x, y, font, fill, align = 'left', max) => { // a routed groove: dark on the upper lip, lit on the lower one
     g.font = font; g.textAlign = align; g.textBaseline = 'alphabetic'
     g.lineJoin = 'round'; g.strokeStyle = 'rgba(20,6,3,.9)'; g.lineWidth = 9; g.strokeText(text, x - 1.5, y - 4, max); g.strokeStyle = 'rgba(214,140,102,.5)'; g.lineWidth = 6; g.strokeText(text, x + 1.5, y + 4, max)
@@ -39,25 +46,29 @@ export function signSpot({s, side, out = 2.35}) {
   return at(s, out)
 }
 let shared = null
+const picture = ([c, g]) => { const t = new THREE.CanvasTexture(c); t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return {t, g} }
+/** Boards with nobody on them yet all show the same picture. */
+function roomForOneMore() { if (!shared.room) { shared.room = picture(sheet()); board(shared.room.g, null) } return shared.room.t }
 /** The posts and the board are the same for all of them. */
 function timber(tex) {
   if (shared) return shared; const T = new Timber(); for (const k of [-1, 1]) T.beam([k * (W / 2 - .17), -.5, -.075], [k * (W / 2 - .17), 1.66, -.075], .095, .095, [1, 0, 0], .9)
-  T.beam([-W / 2, 1.24, -.012], [W / 2, 1.24, -.012], .034, H, [0, 1, 0], .5); return shared = {wood: T.geometry(), face: new THREE.PlaneGeometry(W, H), look: timberMaterial(tex, [.80, .46, .35]), dark: flatDepth(), canvas: Object.assign(document.createElement('canvas'), {width: PX, height: PY})}
+  T.beam([-W / 2, 1.24, -.012], [W / 2, 1.24, -.012], .034, H, [0, 1, 0], .5); return shared = {wood: T.geometry(), face: new THREE.PlaneGeometry(W, H), look: timberMaterial(tex, [.80, .46, .35]), dark: flatDepth(), room: null}
 }
 export class Sign {
   constructor(spot, {tex, scene, shade: shadowScene, renderer}) {
     const {x, z, h} = signSpot(spot), y = height(x, z), face = h + Math.PI + spot.side * .42 // turned back towards the runners
     this.spot = spot; this.s = spot.s; this.centre = new THREE.Vector3(x, y + 1.24, z); this.normal = new THREE.Vector3(Math.sin(face), 0, -Math.cos(face)); this.renderer = renderer
-    const group = this.group = new THREE.Group(), {wood, face: flat, look, dark, canvas} = timber(tex); group.position.set(x, y, z); group.rotation.y = Math.PI - face
-    group.add(new THREE.Mesh(wood, look)); this.face = new THREE.Mesh(flat, pictureMaterial(canvas, .3)); this.face.position.set(0, 1.24, .0065); group.add(this.face)
-    // Thirty boards stay on the chip all the way round, so each picture takes two bytes a dot instead of four. The grain hides the difference.
-    const t = this.face.material.userData.picture; t.type = THREE.UnsignedShort5551Type
+    const group = this.group = new THREE.Group(), {wood, face: flat, look, dark} = timber(tex); group.position.set(x, y, z); group.rotation.y = Math.PI - face
+    group.add(new THREE.Mesh(wood, look)); this.face = new THREE.Mesh(flat, pictureMaterial(roomForOneMore().image, .3)); this.face.position.set(0, 1.24, .0065); group.add(this.face)
     // Your head torch: it comes up on the board you stop to read, and your own name catches the eye from further off.
     const m = this.face.material; m.uniforms.lamp = {value: 0}; m.fragmentShader = m.fragmentShader.replace('uniform sampler2D map;', 'uniform sampler2D map;uniform float lamp;').replace('+a*.05', '+a*(.05+lamp*(1.15-1.1*dot(vUv-.5,vUv-.5)))')
     scene.add(group); group.updateMatrixWorld(true); const s = new THREE.Mesh(wood, dark); s.matrixAutoUpdate = false; s.matrix.copy(group.matrixWorld); shadowScene.add(s)
   }
   /** Paints a name on the board, or room for one more. It goes to the graphics chip at once, so do it before the lap begins and not on the way. */
-  set(person) { this.person = person; const m = this.face.material; board(shared.canvas.getContext('2d'), person); m.refresh(); this.renderer.initTexture(m.userData.picture) }
+  set(person) {
+    this.person = person; const u = this.face.material.uniforms.map, own = person ? this.own ??= picture(sheet()) : null; if (own) { board(own.g, person); own.t.needsUpdate = true; this.renderer.initTexture(own.t) }
+    u.value = own ? own.t : shared.room.t
+  }
   shine(dt, read, mine) { const l = this.face.material.uniforms.lamp; l.value += (Math.max(read * .5, mine ? .24 : 0) - l.value) * (1 - Math.exp(-dt * 4)) }
   /** Where to stand to read it. The free part of the screen is given as fractions: its centre and its width. */
   view(aspect, fov, {cx, cy, w}) {
@@ -68,8 +79,8 @@ export class Sign {
 const SEEN = 130 // metres from which a board is still more than a few dots wide
 /** A part: every sign round the lake, in the order you come to them. `stage.signs` and `signs.list` hold them. */
 export async function signs(stage) {
-  const {ground} = stage.W, walls = new Solids(), list = stage.signs, t0 = performance.now()
-  await Promise.all(lap.signs.map(({s}) => { const [x, z] = trail.at(s); return ground.need(x - 16, z - 16, x + 16, z + 16) })); const t1 = performance.now(); let work = 0
+  const walls = new Solids(), list = stage.signs, t0 = performance.now()
+  await signGround(stage.W); const t1 = performance.now(); let work = 0
   for (const spot of lap.signs) { const t = performance.now(), g = new Sign(spot, stage), c = Math.cos(g.group.rotation.y), q = Math.sin(g.group.rotation.y), {x, z} = g.centre; g.set(null); list.push(g); walls.line([x - c * W / 2, z + q * W / 2], [x + c * W / 2, z - q * W / 2], .08); work += performance.now() - t; await stage.step() }
   return {list, ms: {signs: [Math.round(work), Math.round(t1 - t0)]}, solid: (x, z, r) => walls.hit(x, z, r), lists(camera) { for (const g of list) g.group.visible = g.centre.distanceTo(camera.position) < SEEN }}
 }

@@ -9,16 +9,16 @@ import hill from './hill.js'
 import centre from './centre.js'
 import home from './home.js'
 
-/** The ground each place needs to stand on, and how many metres outside it nothing of it can be told apart any more. */
+/** How many metres outside each place nothing of it can be told apart any more. */
 export const SETS = {
-  door: {dress: door, box: [-1090, -860, -760, -560], far: 420},
-  home: {dress: home, box: [-1010, -600, -505, -300], far: 330},
-  hill: {dress: hill, box: [-1670, 300, -1290, 670], far: 380},
-  centre: {dress: centre, box: [-740, 1450, -430, 1680], far: 420}
+  door: {dress: door, far: 420},
+  home: {dress: home, far: 330},
+  hill: {dress: hill, far: 380},
+  centre: {dress: centre, far: 420}
 }
 export async function sets(stage) {
   const live = places(stage), out = {door: null, home: null, hill: null, centre: null, targets: [], lamps: [], ms: live.ms}; let day = null, time = 0
-  for (const [name, {dress, box, far}] of Object.entries(SETS)) { const set = out[name] = await live.build(name, box, far, dress); if (set?.targets) out.targets.push(...set.targets); if (set?.lamps) stage.lamps.push(...set.lamps) }
+  for (const [name, {dress, far}] of Object.entries(SETS)) { const set = out[name] = await live.build(name, far, dress); if (set?.targets) out.targets.push(...set.targets); if (set?.lamps) stage.lamps.push(...set.lamps) }
   const {lane, finale} = out.door
   return Object.assign(out, {
     lane, finale, lit: lane.lit, cars: out.door.cars, crossing: out.door.crossing, lists: live.lists, solid: live.solid,
