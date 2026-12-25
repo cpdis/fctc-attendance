@@ -186,7 +186,7 @@ class Casters {
 
 /** The part that draws all of it: see src/parts.js. Tiles bring what grows on them ready made, so only what is in view has to be copied to the graphics chip. */
 export async function plants({tex, scene, shade, mirror, step, W}) {
-  eye.value.set(X0 + W.ground.ci * TILE, 2, Z0 + W.ground.cj * TILE)
+  const began = performance.now(); eye.value.set(X0 + W.ground.ci * TILE, 2, Z0 + W.ground.cj * TILE)
   const T = tex.strips, S = tex.atlas.userData, one = cardShape(), all = [], swarm = (kind, levels, o) => { const s = new Swarm(kind, levels, scene, o); all.push(s); return s }
   const stand = (kind, map, strip, max, o) => swarm(kind, [{geo: one, mat: cardMaterial(map, strip, o), to: o.reach, max}], {keep: d => 1.12 * Math.min(1, o.from / Math.max(o.from, d)) * smooth(o.reach, o.reach * .55, d), tall: 1})
   const cut = (blades, from) => { const g = new THREE.BufferGeometry(); for (const k in from.attributes) g.setAttribute(k, from.attributes[k]); g.setIndex(Array.from(from.index.array.slice(0, Math.ceil(from.index.count * blades)))); return g }
@@ -203,7 +203,7 @@ export async function plants({tex, scene, shade, mirror, step, W}) {
   await step()
   const bed = bedMaterial(tex.atlas), cards = wall(), bush = shrubMaterial(tex.atlas), thin = shrubShape(S, false, .22, true)
   swarm('reed', [{geo: cards, mat: bed, to: END, max: 12000}], {tall: 3, slack: 3, keep: d => 1.12 * 45 / Math.max(45, d)})
-  swarm('shrub', [{geo: shrubShape(S), mat: bush, to: 11, max: 420}, {geo: shrubShape(S, false), mat: bush, to: 21, max: 500}, {geo: shrubShape(S, false, .62), mat: bush, to: 36, max: 900}, {geo: shrubShape(S, false, .36), mat: bush, to: 66, max: 1400}, {geo: thin, mat: bush, to: END, max: 5000}], {tall: 1.2, slack: 2})
+  swarm('shrub', [{geo: shrubShape(S), mat: bush, to: 11, max: 420}, {geo: shrubShape(S, false), mat: bush, to: 21, max: 700}, {geo: shrubShape(S, false, .62, true), mat: bush, to: 36, max: 900}, {geo: shrubShape(S, false, .36, true), mat: bush, to: 66, max: 1400}, {geo: thin, mat: bush, to: END, max: 5000}], {tall: 1.2, slack: 2})
   swarm('block', [{geo: blockShape(), mat: blockMaterial(), to: END + 2, max: 7000}], {tall: 4, slack: 3, mirror})
   // The lake mirrors only what stands along its edge, and its ripples hide that fewer of them do.
   swarm('reedMirror', [{geo: cards, mat: bed, to: END, max: 5000}], {tall: 3, slack: 3, mirror, only: true})
@@ -213,7 +213,7 @@ export async function plants({tex, scene, shade, mirror, step, W}) {
 
   const near = [], view = {x: 0, z: 0, yaw: 0, wide: 1, planes: new Float64Array(12), tiles: [], away: new Float32Array(256), n: 0}, frustum = new THREE.Frustum(), m = new THREE.Matrix4(); let fresh = true
   return {
-    swarms: all, casters,
+    swarms: all, casters, made: performance.now() - began,
     come(t) { if (!t.sown) return; for (const k in t.sown) { const o = t.sown[k]; o.words = new Uint32Array(o.a.buffer, o.a.byteOffset, o.a.length / 2) } near.push(t); for (const c of casters) c.come(t); fresh = true },
     go(t) { const i = near.indexOf(t); if (i < 0) return; near[i] = near.at(-1); near.pop(); for (const c of casters) c.go(t) },
     bring(x, z) { eye.value.set(x, floor(x, z) + 1.6, z); fresh = true }, // the shadows are drawn before the next update
