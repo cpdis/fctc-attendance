@@ -40,7 +40,7 @@ await context.addInitScript(() => {
     async till(f, what, limit = 700) { for (let t = 0; !f(); ) { if (lap.busy) { await nap(15); continue } for (let i = 0; i < 40 && !f() && !lap.busy; i++, t += .05) { T.step(); if (lap.radio.asked) { T.asked = (T.asked ?? 0) + 1; $('#replies button').click() } } await nap(0); if (t > limit) throw new Error('waited too long for ' + what) } },
     /** Brings your wrist up, with a tap on the ground as anybody would, and waits until what lies round the watch can be pressed. */
     tap(x, y) { const c = $('#view'), o = {pointerId: 9, clientX: x, clientY: y, bubbles: true}; c.dispatchEvent(new PointerEvent('pointerdown', o)); c.dispatchEvent(new PointerEvent('pointerup', o)); T.step() },
-    wake() { for (let k = 0; k < 3 && !$('#hud').classList.contains('up'); k++) T.tap(innerWidth / 2, innerHeight - 6); for (let k = 0; k < 14; k++) T.step(.03); return $('#hud').classList.contains('up') },
+    wake() { lap.run.turned = 0; /* no waiting here for the third of a second in which a tap belongs to the one that set you off */ for (let k = 0; k < 3 && !$('#hud').classList.contains('up'); k++) T.tap(innerWidth / 2, innerHeight - 6); for (let k = 0; k < 14; k++) T.step(.03); return $('#hud').classList.contains('up') },
     async free() { while (!window.lap || lap.busy) await nap(15) }, prompt: text => [...document.querySelectorAll('#prompts button')].find(b => b.textContent.includes(text) && seen(b)),
     /** Anything that sticks out of its box or off the side of the screen. */
     fits(where) {
