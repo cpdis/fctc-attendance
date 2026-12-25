@@ -6,7 +6,7 @@ import {dirname, join} from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 const at = (...p) => join(dirname(fileURLToPath(import.meta.url)), '..', ...p), out = process.argv[2]
 // Outside a page nothing has loaded a stretch, so the map starts at the room's own corner.
-const here = {name: 'here', setup(b) { b.onLoad({filter: /src\/world\.js$/}, async () => ({contents: (await import('node:fs')).readFileSync(at('src/world.js'), 'utf8').replace('export let data,', 'export let data = {centre: [0, 0], sun: [0, 1]},'), loader: 'js', resolveDir: at('src')})) }}
+const here = {name: 'here', setup(b) { b.onResolve({filter: /\.text\.js$/}, () => ({path: 'none', namespace: 'none'})); b.onLoad({filter: /.*/, namespace: 'none'}, () => ({contents: 'export default ""'})); b.onLoad({filter: /src\/world\.js$/}, async () => ({contents: (await import('node:fs')).readFileSync(at('src/world.js'), 'utf8').replace('export let data,', 'export let data = {centre: [0, 0], sun: [0, 1]},'), loader: 'js', resolveDir: at('src')})) }}
 await build({stdin: {contents: "export * from './src/sets/room.js'", resolveDir: at()}, bundle: true, platform: 'node', format: 'esm', outfile: at('dist/room.mjs'), loader: {'.json': 'text', '.bin': 'binary'}, plugins: [here], logLevel: 'error'})
 const R = await import(pathToFileURL(at('dist/room.mjs'))), {K} = R.room(0), {p, n, c, s, i, f} = K, move = [-R.W, 0, -R.N]
 mkdirSync(out, {recursive: true}); const put = (name, a) => writeFileSync(join(out, name), Buffer.from(a.buffer))

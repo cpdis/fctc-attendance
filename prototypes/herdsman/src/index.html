@@ -16,12 +16,13 @@ loaded.show = function (f, text) { var e = document.getElementById('load'); e.se
 </head>
 <body>
 <canvas id="view" tabindex="0" aria-label="The trail beside Herdsman Lake. Drag to look around."></canvas>
-<div id="fade" role="status"><p><b></b><span></span></p><div><i><i></i></i><small></small></div></div>
+<div id="still" aria-hidden="true"></div>
+<div id="fade" class="off" role="status"><p><b></b><span></span></p><div><i><i></i></i><small></small></div></div>
 
 <section id="title" aria-labelledby="name">
   <div class="mast">
     <h1 id="name">The Wednesday Lap</h1>
-    <p>Herdsman Lake, half past five in the morning. Eight kilometres, then coffee.</p>
+    <p>Herdsman Lake at half past five in the morning. Eight kilometres then a cold brew.</p>
     <div id="load" role="progressbar" aria-label="Getting the lake ready" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i><i></i></i><span>Loading</span></div>
   </div>
   <div class="pick">
@@ -47,10 +48,10 @@ loaded.show = function (f, text) { var e = document.getElementById('load'); e.se
     <button id="run" class="main"><span>Run</span></button><button id="pace" aria-label="Change pace"><b></b><span></span></button>
     <nav>
       <button id="b-log" class="tool" aria-label="Map and places"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.900-6.500 11-6.500 11z"/><circle cx="12" cy="10" r="2.300"/></svg></button>
-      <button id="b-set" class="tool" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M10.2 5.5L10.4 2.9L13.6 2.9L13.8 5.5L15.3 6.2L17.3 4.5L19.5 6.7L17.8 8.7L18.5 10.2L21.1 10.4L21.1 13.6L18.5 13.8L17.8 15.3L19.5 17.3L17.3 19.5L15.3 17.8L13.8 18.5L13.6 21.1L10.4 21.1L10.2 18.5L8.7 17.8L6.7 19.5L4.5 17.3L6.2 15.3L5.5 13.8L2.9 13.6L2.9 10.4L5.5 10.2L6.2 8.7L4.5 6.7L6.7 4.5L8.7 6.2z"/><circle cx="12" cy="12" r="2.700"/></svg></button>
       <button id="b-photo" class="tool" aria-label="Take a photo"><svg viewBox="0 0 24 24"><path d="M4 8h3.500l1.600-2.500h5.800L16.500 8H20v11H4z"/><circle cx="12" cy="13.200" r="3.400"/></svg></button>
       <button id="b-hour" class="tool" aria-label="Time of morning" hidden><svg viewBox="0 0 24 24"><path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 5v4M5 9.500l2 2M19 9.500l-2 2"/></svg></button>
       <button id="skip"><b>Skip</b><span></span></button>
+      <button id="b-set" class="tool" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M10.2 5.5L10.4 2.9L13.6 2.9L13.8 5.5L15.3 6.2L17.3 4.5L19.5 6.7L17.8 8.7L18.5 10.2L21.1 10.4L21.1 13.6L18.5 13.8L17.8 15.3L19.5 17.3L17.3 19.5L15.3 17.8L13.8 18.5L13.6 21.1L10.4 21.1L10.2 18.5L8.7 17.8L6.7 19.5L4.5 17.3L6.2 15.3L5.5 13.8L2.9 13.6L2.9 10.4L5.5 10.2L6.2 8.7L4.5 6.7L6.7 4.5L8.7 6.2z"/><circle cx="12" cy="12" r="2.700"/></svg></button>
     </nav>
   </div>
   <div id="hour" hidden><label for="when">Time of morning</label><input id="when" type="range" min="320" max="385" step="0.500"><p aria-hidden="true"><span>5:20</span><span>Sunrise 5:38</span><span>6:25</span></p></div>
