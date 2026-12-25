@@ -138,7 +138,8 @@ SPLITS = {
 # The Discovery Centre and its office: low, dark timber, wide pale green-grey roofs. Middle: roof, walls, floors.
 LOW = {(-646, 1544): ('P', 'timber'), (-623, 1588): ('P', 'timber')}
 # Stretches that model a building themselves, close up. It is left out there, and drawn as below from everywhere else.
-OWN = dict(door=[(-942, -788), (-912, -781)], home=[(-942, -788), (-912, -781)], centre=list(LOW))
+OWN = dict(door=[(-942, -788), (-912, -781)], home=[(-942, -788), (-912, -781)], centre=list(LOW),
+           along=[(-1394, 797.5)])  # the map's "building" by the west lawn is the canopy over the playground: src/sets/along.js
 
 # Things seen from the path that the map does not have: outline or (middle, radius), parts, roof.
 MADE = [

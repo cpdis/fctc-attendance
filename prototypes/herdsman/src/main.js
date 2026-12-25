@@ -232,7 +232,7 @@ function prompts() {
   }
   if (run.mode === 'free') {
     let near = null, far = 7; for (const g of boards) { const d = Math.hypot(g.x - roam.x, g.z - roam.z); if (d < far) far = d, near = g } if (near) sign(near)
-    const e = part('hide')?.eye; if (e && Math.hypot(e.x - roam.x, e.z - roam.z) < 2.6 && $('book').hidden) read()
+    const e = part('hide')?.eye; if (e && Math.hypot(e.x - roam.x, e.z - roam.z) < 3.2 && $('book').hidden) read()
   }
   if (run.mode === 'run' && run.route === 'side' && run.dir > 0 && longWay() && run.h > 12) p.push([run.side.back ?? 'Back to the trail', backToTrail])
   if (run.mode === 'there') { if (run.side.kind === 'hide' && $('book').hidden) read(); p.push([run.side.back ?? 'Back to the trail', () => { if (!$('book').hidden) closeBook(); backToTrail() }]) }
