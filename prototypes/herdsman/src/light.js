@@ -3,6 +3,8 @@ import * as THREE from 'three'
 import {BRIDGE, HALF, SHADOWS, SIZE, lay, maps, nature, random} from './world.js'
 
 export const TORCHES = 4
+/** What lies behind everything that stands on it, and costs the most to paint, is painted last (renderOrder), so that only what still shows of it is worked out. */
+export const LAST = 1.5
 // The light that throws the shadows, looked at along its own beams: across it, up it, and toward the sun. It is the same all round the lake.
 const RAD = Math.PI / 180, AZ = SHADOWS.az * RAD, ALT = SHADOWS.alt * RAD, SUNWARD = [Math.sin(AZ), -Math.cos(AZ)]
 const TO_SUN = [SUNWARD[0] * Math.cos(ALT), Math.sin(ALT), SUNWARD[1] * Math.cos(ALT)], RIGHT = [SUNWARD[1], 0, -SUNWARD[0]], UP = [-Math.sin(ALT) * SUNWARD[0], Math.cos(ALT), -Math.sin(ALT) * SUNWARD[1]]
@@ -25,7 +27,8 @@ export const U = {
   // Shadows near you: a sheet of columns, and for each slot which column stands in it, how high up the light it begins, and where it lies on the sheet. See Shadow.
   tShadow: {value: null}, shadowOn: {value: 0}, shCell: {value: Array.from({length: SLOTS}, () => new THREE.Vector4(1e6, 0, 0, 0))}, shSize: {value: new THREE.Vector4()},
   lampBox: {value: new THREE.Vector4(0, 0, 1, 1)}, // the square the lamp maps cover: its first corner and its width
-  tNoise: {value: null}, pix: {value: .001} // width of one pixel, seen from one metre
+  tNoise: {value: null}, pix: {value: .001}, // width of one pixel, seen from one metre
+  sparse: {value: 1} // more than 1 where a phone needs help: plants far off stand as far apart as if they were that much farther away
 }
 /** The colours of the morning by how high the sun is, in degrees: sun, overhead, horizon, glow, the band opposite, light off the ground, cloud, and how far the eye opens. */
 const MORNING = [
@@ -59,7 +62,7 @@ const glsl = v => `vec3(${v.map(x => x.toFixed(9)).join()})`
 export const COMMON = /* glsl */`
 precision highp float; precision highp sampler2DShadow;
 uniform vec3 sun,sunCol,zenith,horizon,glow,belt,bounce,cloud; uniform float straw,bare,turf,dry,wetness,haze,mist,exposure,time,clipY,sunMap,reflecting;
-uniform vec4 lampBox; uniform sampler2D tPlace,tLand,tSun,tCover,tNoise,tKind,tLamp,tLampTo; uniform vec3 deck,torch[${TORCHES}],torchWay[${TORCHES}]; uniform float lampOn,torchOn,torchPower; uniform sampler2DShadow tShadow; uniform float shadowOn,pix; uniform vec4 shCell[${SLOTS}],shSize;
+uniform vec4 lampBox; uniform sampler2D tPlace,tLand,tSun,tCover,tNoise,tKind,tLamp,tLampTo; uniform vec3 deck,torch[${TORCHES}],torchWay[${TORCHES}]; uniform float lampOn,torchOn,torchPower; uniform sampler2DShadow tShadow; uniform float shadowOn,pix,sparse; uniform vec4 shCell[${SLOTS}],shSize;
 const vec3 shSun=${glsl(TO_SUN)},shRight=${glsl(RIGHT)},shUp=${glsl(UP)};
 #define HALF ${HALF.toFixed(1)}
 #define CELLS ${SIZE}

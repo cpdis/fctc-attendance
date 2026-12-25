@@ -1,7 +1,7 @@
 // The way home: a tunnel of old paperbarks, and the pony club's paddock.
 import * as THREE from 'three'
 import * as W from '../world.js'
-import {barkMaterial, Batch, geometry} from '../forest.js'
+import {barkMaterial, Batch, Stand, geometry} from '../forest.js'
 import {meshes, skeleton} from '../grow.js'
 import {material, OUT} from '../light.js'
 import {flatDepth} from '../bridge.js'
@@ -46,16 +46,19 @@ function veterans(tex, here, shade, forest) {
   let k = 0; for (let s = TUNNEL[0], side = -1; s < TUNNEL[1]; s += 3.6 + R() * 1.5, side = -side) put(s, side * (2.9 + R() * .9), k++ % SHAPES.length, 1.0 + R() * .24, .3 + R() * .6)
   // Past the car park three more stand between the trail and the lake.
   for (const [s, off] of [[463, -4.6], [476, -3.9], [489, -4.8]]) put(s, off, k++ % SHAPES.length, 1.1 + R() * .2, R())
-  SHAPES.forEach((stems, i) => {
-    const sk = old(31 + i, stems), m = meshes(sk, tex.atlas.userData.cut), wood = geometry(m.near), leaf = geometry(m.leaf)
+  const stands = []; SHAPES.forEach((stems, i) => {
+    const sk = old(31 + i, stems), m = meshes(sk, tex.atlas.userData.cut), leaf = geometry(m.leaf)
     // The tunnel and the three by the lake are drawn apart, so each is left out when you look the other way.
+    for (const part of [0, 1]) { const list = spots[i].filter(t => t.late === part); if (list.length) stands.push(new Stand(m, mats.bark[0], mats.thin[0], mats.leaves, list, here)) }
     const make = (g, mat, home, share) => { for (const part of [0, 1]) { const list = spots[i].filter(t => t.late === part); if (list.length) batch(g, mat, home, list, share) } }
-    make(wood, mats.bark[0], here); make(leaf, mats.leaves, here); make(geometry(m.far), mats.dw, shade); make(leaf, mats.dl, shade, .5)
+    make(geometry(m.far), mats.dw, shade); make(leaf, mats.dl, shade, .5)
     for (const t of spots[i]) { const c = Math.cos(t.rot), z = Math.sin(t.rot); forest.extra.push(...sk.wood.map(w => w.pts.map(({p, r}) => [(p[0] * c + p[2] * z) * t.s + t.x, p[1] * t.s + t.y, (-p[0] * z + p[2] * c) * t.s + t.z, r * t.s]))) }
   })
   // One stands by itself on the grass, its trunk peeled nearly white.
-  const [x, z] = beside(332, -4.6), sk = old(77, [{line: [[0, -.35, 0], [.1, 1.3, .1], [-.1, 3.0, .2], [.3, 5.0, .1], [.2, 7.2, -.2]], r: [.25, .08], kids: 5, from: .45}, {line: [[0, 1.0, 0], [.6, 2.2, -.3], [1.0, 3.9, -.5], [1.1, 5.6, -.4]], r: [.15, .06], kids: 3, from: .5}, {line: [[0, 1.9, .1], [-.7, 3.0, .4], [-1.3, 4.4, .6]], r: [.11, .05], kids: 3, from: .5}], .52), m = meshes(sk, tex.atlas.userData.cut), leaf = geometry(m.leaf), pale = barkMaterial(tex.paperbark, tex.bark_n, [1.75, 1.7, 1.6], .16)
-  for (const [g, mat, home] of [[geometry(m.near), pale, here], [leaf, mats.leaves, here], [geometry(m.far), mats.dw, shade], [leaf, mats.dl, shade]]) batch(g, mat, home, [{x, y: height(x, z) - .1, z, rot: 1.2, s: 1, tint: .8}])
+  const [x, z] = beside(332, -4.6), sk = old(77, [{line: [[0, -.35, 0], [.1, 1.3, .1], [-.1, 3.0, .2], [.3, 5.0, .1], [.2, 7.2, -.2]], r: [.25, .08], kids: 5, from: .45}, {line: [[0, 1.0, 0], [.6, 2.2, -.3], [1.0, 3.9, -.5], [1.1, 5.6, -.4]], r: [.15, .06], kids: 3, from: .5}, {line: [[0, 1.9, .1], [-.7, 3.0, .4], [-1.3, 4.4, .6]], r: [.11, .05], kids: 3, from: .5}], .52), m = meshes(sk, tex.atlas.userData.cut), leaf = geometry(m.leaf), white = [1.75, 1.7, 1.6]
+  const one = [{x, y: height(x, z) - .1, z, rot: 1.2, s: 1, tint: .8}]; stands.push(new Stand(m, barkMaterial(tex.paperbark, tex.bark_n, white, .16), barkMaterial(tex.paperbark, tex.bark_n, white, .16, .05, true), mats.leaves, one, here))
+  for (const [g, mat] of [[geometry(m.far), mats.dw], [leaf, mats.dl]]) batch(g, mat, shade, one)
+  return stands
 }
 /** A point beside the trail: metres along it, and metres to the right. */
 const beside = (s, off) => { s += from(); const h = W.trail.heading(s), [x, z] = W.trail.at(s); return [x + Math.cos(h) * off, z + Math.sin(h) * off] }
@@ -154,7 +157,7 @@ function kookaburra() {
 }
 
 export default async function dress({here, shade, tex, forest, mirror, walls, step}) {
-  const rails = new Rails(), shadow = new Rails(), solid = solidMaterial(.14); if (forest) veterans(tex, here, shade, forest); await step(); mire(here); fences(rails, shadow); bollards(rails, shadow); bench(rails, shadow, -751, -309, Math.PI); await step()
+  const rails = new Rails(), shadow = new Rails(), solid = solidMaterial(.14); const stands = forest ? veterans(tex, here, shade, forest) : []; await step(); mire(here); fences(rails, shadow); bollards(rails, shadow); bench(rails, shadow, -751, -309, Math.PI); await step()
   const ponies = [new Pony(here, shade, mirror, solid, [-716.4, -412], -Math.PI / 2 - .25, 'chestnut', {blaze: true, seed: .3}), new Pony(here, shade, mirror, solid, [-706.5, -424], .7, 'grey', {down: true, seed: .6, size: 1.06}), new Pony(here, shade, mirror, solid, [-684, -389], 2.4, 'bay', {down: true, seed: .9, size: .97})]
   const [kb, kh] = kookaburra(), bird = new THREE.Group(), head = new THREE.Mesh(kh, solid), [bx, bz] = [-717.95, -479.5]; head.position.set(0, .262, .02); bird.add(new THREE.Mesh(kb, solid), head); bird.position.set(bx, W.height(bx, bz) + 1.25, bz); bird.rotation.y = -Math.PI / 2 - .5; bird.scale.setScalar(1.12); here.add(bird); rails.piece([bx, W.height(bx, bz), bz], [bx, W.height(bx, bz) + 1.25, bz], .13, .13, GREY, {sides: 7})
   here.add(new THREE.Mesh(rails.geometry(), railMaterial())); const flat = shadow.geometry(), pos = flat.attributes.position.array, off = flat.attributes.off.array; for (let i = 0; i < pos.length; i++) pos[i] += off[i]; shade.add(new THREE.Mesh(flat, flatDepth())); walls.fill(flat); for (const p of ponies) walls.round(p.at.x, p.at.z, .6)
@@ -164,7 +167,7 @@ export default async function dress({here, shade, tex, forest, mirror, walls, st
       {id: 'kookaburra', name: 'Kookaburra', at: () => bird.position, range: 16, live: () => true}
     ],
     update(t, dt, eye) {
-      for (const p of ponies) p.update(t, dt, eye); const q = Math.round(W.noise(t * .45, 11) * 5) / 5 - .5; head.rotation.y = W.lerp(head.rotation.y, q * 2.2, 1 - Math.exp(-dt * 14)); head.rotation.z = W.lerp(head.rotation.z, (W.noise(t * .3, 4) - .5) * .5, 1 - Math.exp(-dt * 6))
+      for (const s of stands) s.look(eye); for (const p of ponies) p.update(t, dt, eye); const q = Math.round(W.noise(t * .45, 11) * 5) / 5 - .5; head.rotation.y = W.lerp(head.rotation.y, q * 2.2, 1 - Math.exp(-dt * 14)); head.rotation.z = W.lerp(head.rotation.z, (W.noise(t * .3, 4) - .5) * .5, 1 - Math.exp(-dt * 6))
     }
   }
 }

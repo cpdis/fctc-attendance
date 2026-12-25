@@ -212,7 +212,7 @@ export async function along(stage) {
     if (performance.now() - t0 > 24) { work += performance.now() - t0; await stage.step(); t0 = performance.now() }
   }
   out.blocks = []; const box = new THREE.Box3(); for (const {K, far} of blocks.values()) if (!K.empty) {
-    const g = K.geometry(), m = new THREE.Mesh(g, look), s = new THREE.Mesh(g, dark); m.layers.enable(stage.mirror); stage.scene.add(m); stage.shade.add(s); walls.fill(g); g.computeBoundingBox(); g.computeBoundingSphere(); box.copy(g.boundingBox); out.blocks.push({m, far, x0: box.min.x, x1: box.max.x, z0: box.min.z, z1: box.max.z})
+    const g = K.geometry(), m = new THREE.Mesh(g, look), s = new THREE.Mesh(g, dark); m.name = 'along'; m.layers.enable(stage.mirror); stage.scene.add(m); stage.shade.add(s); walls.fill(g); g.computeBoundingBox(); g.computeBoundingSphere(); box.copy(g.boundingBox); out.blocks.push({m, far, x0: box.min.x, x1: box.max.x, z0: box.min.z, z1: box.max.z})
     if (performance.now() - t0 > 24) { work += performance.now() - t0; await stage.step(); t0 = performance.now() }
   }
   walls.clear(trail); for (const side of sides) walls.clear(side)

@@ -1,7 +1,7 @@
 // The rest of Wednesday's bunch. Real body shapes, moving on a captured stride.
 import * as THREE from 'three'
 import {clamp, floor, lap, lapNear, lerp, noise, offDeck, smooth, trail} from './world.js'
-import {material, OUT, sunAt} from './light.js'
+import {material, OUT, U, sunAt} from './light.js'
 import {Face, NB, SHEET, voice, Rig, at as bone, geometry, marks, paint} from './people.js'
 import {Branches} from './branches.js'
 
@@ -53,10 +53,14 @@ export function recast(who, look) {
 }
 /** Puts another look on a figure of the same body. */
 export function wear(mesh, look) { const u = mesh.material.uniforms; u.tint.value = LOOK(look); for (const [k, v] of Object.entries(extras(look))) u[k].value = v; mesh.geometry = geometry(look.body, look.head); mesh.shaven = !look.beard }
+const FEWER = .0045 // once a pixel is as wide as this, in metres, nobody can tell the figure with fewer corners from the whole one
 /** The figure itself. From afar it goes without its whiskers and part of its hair, which nobody could see. */
 export function figure(bones, look, tex) {
-  const mesh = new THREE.Mesh(geometry(look.body, look.head), runnerMaterial(bones, look, tex)), at = new THREE.Vector3(); mesh.frustumCulled = false; mesh.shaven = !look.beard
-  mesh.onBeforeRender = (r, s, camera) => { const g = mesh.geometry, {solid, hair, all, card} = g.userData, d = at.setFromMatrixPosition(mesh.material.uniforms.bones.value[bone.Head]).distanceTo(camera.position), k = clamp(1.25 - d / 34, .34, 1); g.setDrawRange(0, k < 1 ? solid + Math.floor((hair - solid) / card * k) * card : mesh.shaven ? hair : all) }
+  const mesh = new THREE.Mesh(geometry(look.body, look.head), runnerMaterial(bones, look, tex)), at = new THREE.Vector3(); mesh.name = 'runner'; mesh.frustumCulled = false; mesh.shaven = !look.beard
+  mesh.onBeforeRender = (r, s, camera) => {
+    const g = mesh.geometry, {solid, hair, all, card, few} = g.userData, d = at.setFromMatrixPosition(mesh.material.uniforms.bones.value[bone.Head]).distanceTo(camera.position), k = clamp(1.25 - d / 34, .34, 1)
+    if (d * U.pix.value > FEWER) g.setDrawRange(few.from, few.solid + Math.floor(few.locks * k * clamp(1.5 - d / 16, .5, 1)) * few.lock); else g.setDrawRange(0, k < 1 ? solid + Math.floor((hair - solid) / card * k) * card : mesh.shaven ? hair : all)
+  }
   return mesh
 }
 const runnerMaterial = (bones, look, tex) => material({uniforms: {bones: {value: bones}, tint: {value: LOOK(look)}, sheet: {value: tex.people}, mood: {value: new THREE.Vector3()}, gaze: {value: new THREE.Vector2()}, ...Object.fromEntries(Object.entries(extras(look)).map(([k, value]) => [k, {value}]))}, side: THREE.DoubleSide, alphaToCoverage: true,
@@ -151,7 +155,7 @@ class Runner {
   constructor(look, tex, scene, phase, lane, gap) {
     this.body = look.body; this.head = look.head; this.face = new Face(phase * 97 + gap); this.phase = this.phase0 = phase; this.lane = lane; this.gap = gap; this.v = 0; this.yaw = null; this.look = this.out = this.clap = 0; this.time = phase * 7; this.legs = 0; this.at = this.duck = null; this.yield = 0; this.root = new THREE.Matrix4(); this.up = null
     this.rig = new Rig(look.body, look.style, look.head); this.pace = look.pace; this.drift = 0; this.mesh = figure(this.rig.mats, look, tex); scene.add(this.mesh)
-    this.blot = new THREE.Mesh(BLOT.geo ??= new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), BLOT.mat ??= blot()); this.blot.renderOrder = 2; scene.add(this.blot)
+    this.blot = new THREE.Mesh(BLOT.geo ??= new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), BLOT.mat ??= blot()); this.blot.name = 'runner blot'; this.blot.renderOrder = 2; scene.add(this.blot)
   }
   pose(dt, s, eye) {
     const {x, z, h} = onWay(s), {way: line} = this, fast = smooth(4, 9, this.v), v = this.legs, on = s + this.v * .1 * fast; let to_ = line.side(on) + this.out, low = line.drop(s)

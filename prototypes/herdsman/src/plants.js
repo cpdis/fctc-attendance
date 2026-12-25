@@ -60,7 +60,7 @@ const litterMaterial = () => here(material({
 // Reed beds far off are pictures on crossed cards. They are in place before the real blades in front of them shrink away.
 const bedMaterial = map => here(material({
   lit: true, uniforms: {map: {value: map}}, side: THREE.DoubleSide, alphaToCoverage: true,
-  vertex: `${PLANT}out vec2 vUv;out vec3 vL;out vec4 vH;out float vD;void main(){float d=distance(iA.xz,cameraPosition.xz),k=reflecting>.5?1.:smoothstep(12.,18.,d),keep=45./max(45.,d),rank=fract(iB.y*7.77);
+  vertex: `${PLANT}out vec2 vUv;out vec3 vL;out vec4 vH;out float vD;void main(){float d=distance(iA.xz,cameraPosition.xz),k=reflecting>.5?1.:smoothstep(12.,18.,d),keep=45./max(45.,d*sparse),rank=fract(iB.y*7.77);
     // Farther off fewer stand, each of them wider.
     k*=reflecting>.5?1.:smoothstep(rank,rank+.12,keep*1.12);k*=smoothstep(${SINK[1]}.,${SINK[0]}.,d);float w=reflecting>.5?1.5:min(1.9,inversesqrt(keep));if(k<=.002){gl_Position=vec4(2.,2.,2.,1.);return;}
     stand(position*iB.x*vec3(w,k*(.82+.36*fract(iB.y*3.3)),w));vUv=uv;vD=iB.z;vec3 n=normalize(vN);vec3 v=normalize(cameraPosition-vP);vL=lightOn(n,v,skyShare(vP,n,vS,.75),vS,sunlight1(vP)*standing(v,vS*.9),.75)+lamps(vP,n,.4)*vS;vH=hazeAt(vP);gl_Position=k<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vP,1.);}`,
@@ -71,18 +71,18 @@ const bedMaterial = map => here(material({
 /** Low shrubs of the shore: saltbush, silver or green (iB.z). */
 const shrubMaterial = map => here(material({
   lit: true, uniforms: {map: {value: map}}, side: THREE.DoubleSide, alphaToCoverage: true,
-  vertex: `${PLANT}out vec2 vUv;out vec3 vL;out vec4 vH;out float vD;in vec3 mid;in float rank;void main(){float d=distance(iA.xz,cameraPosition.xz),keep=1./(1.+max(0.,d-12.)*.086),k=smoothstep(rank,rank+.1,keep*1.1)*smoothstep(${SINK[1]}.,${SINK[0]}.,d);stand(mid*iB.x*vec3(1.,.8+.4*fract(iB.y*5.1),1.));vec3 lit=vP;
+  vertex: `${PLANT}out vec2 vUv;out vec3 vL;out vec4 vH;out float vD;in vec3 mid;in float rank;void main(){float d=distance(iA.xz,cameraPosition.xz),keep=1./(1.+max(0.,d*sparse-12.)*.086),k=smoothstep(rank,rank+.1,keep*1.1)*smoothstep(${SINK[1]}.,${SINK[0]}.,d);stand(mid*iB.x*vec3(1.,.8+.4*fract(iB.y*5.1),1.));vec3 lit=vP;
     stand((mid+(position-mid)*k*min(1.8,inversesqrt(keep)))*iB.x*vec3(1.,.8+.4*fract(iB.y*5.1),1.));vUv=uv;vD=iB.z;lit=mix(vP,lit,smoothstep(7.,12.,d));vec3 n=normalize(vN);vL=lightOn(n,normalize(cameraPosition-vP),skyShare(vP,n,vS,.3),vS,sunlight1(lit)*smoothstep(.1,.8,vS),.3)+lamps(vP,n,.3)*vS;vH=hazeAt(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
   fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vD;uniform sampler2D map;void main(){if(vP.y<clipY)discard;vec4 t=texture(map,vUv);float a=clamp((t.a-.45)/max(fwidth(t.a),.14)+.5,0.,1.);if(a<.12)discard;
     float l=dot(t.rgb,vec3(.3,.6,.1));vec3 alb=l*mix(mix(vec3(.62,.86,.34),vec3(1.05,1.16,.52),vT),mix(vec3(1.35,1.48,1.22),vec3(1.95,2.0,1.72),vT),vD);outColor=vec4(film(mix(alb*vL,vH.rgb,vH.a)),a);}`
 }))
-/** `fine` cuts each spray close to its outline, which is worth its corners only near by. `part` keeps the first of the sprays, in the order they stay. `plain` has simpler lumps behind the sprays. */
-function shrubShape({cut, solid}, fine = true, part = 1, plain = false) {
+/** `part` keeps the first of the sprays, in the order they stay. `plain` has simpler lumps behind the sprays. */
+function shrubShape({cut, solid}, part = 1, plain = false) {
   const m = new Mesh(), R = random(8), rank = [], sprays = [], lumps = [[0, .34, 0, .40], [.34, .26, .12, .30], [-.30, .28, .20, .31], [.05, .24, -.36, .30], [-.26, .22, -.24, .27]], [u0, v0, w] = solid, unit = v => { const l = Math.hypot(...v) || 1; return v.map(a => a / l) }
-  const rows = fine ? cut[0] : [{v: cut[0][0].v, a: Math.min(...cut[0].map(q => q.a)), b: Math.max(...cut[0].map(q => q.b))}, {v: cut[0].at(-1).v, a: .15, b: Math.max(...cut[0].map(q => q.b))}]
+  const rows = [{v: cut[0][0].v, a: Math.min(...cut[0].map(q => q.a)), b: Math.max(...cut[0].map(q => q.b))}, {v: cut[0].at(-1).v, a: .15, b: Math.max(...cut[0].map(q => q.b))}]
   for (const [x, y, z, r] of lumps) {
     const at = [], n = plain ? 2 : 4, k = plain ? 4 : 6; for (let j = 0; j <= n; j++) for (let i = 0; i <= k; i++) { const e = Math.PI * (j / n - .5), a = i / k * 6.283, d = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)]; at.push(m.vertex([x + d[0] * r * .62, Math.max(-.05, y + d[1] * r * .62), z + d[2] * r * .62], unit([d[0], d[1] + .3, d[2]]), u0 + i / k * w, v0 + j / n * w, lerp(.12, .45, j / n))); rank.push(-1) }
-    for (let j = 0; j < n; j++) for (let i = 0; i < k; i++) m.quad(at[j * (k + 1) + i], at[j * (k + 1) + i + 1], at[(j + 1) * (k + 1) + i + 1], at[(j + 1) * (k + 1) + i])
+    for (let j = 0; j < n; j++) for (let i = 0; i < k; i++) { const [a, b, c, d] = [at[j * (k + 1) + i], at[j * (k + 1) + i + 1], at[(j + 1) * (k + 1) + i + 1], at[(j + 1) * (k + 1) + i]]; if (j === 0) m.i.push(a, c, d); else if (j === n - 1) m.i.push(a, b, c); else m.quad(a, b, c, d) }
     for (let i = 0; i < 27; i++) {
       const e = Math.asin(R() * 1.25 - .25), a = R() * 6.283, d = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)], g = unit([d[0] + R() - .5, d[1] + .5, d[2] + R() - .5]), s = unit([g[2], 0, -g[0]].map((v, i) => v + (R() - .5) * .5)), c = [x + d[0] * r * .74, Math.max(.05, y + d[1] * r * .74), z + d[2] * r * .74], h = .25 + R() * .11
       sprays.push([R(), () => { const v = rows.flatMap(q => [q.a, q.b].map(o => m.vertex(c.map((p, i) => p + g[i] * (1 - 2 * q.v) * h + s[i] * (2 * o - 1) * h), unit([d[0], d[1] + .4, d[2]]), o * .5, q.v * .5, lerp(.6, 1.08, clamp(d[1] * .5 + .5)), c))); for (let k = 0; k + 3 < v.length; k += 2) m.quad(v[k], v[k + 1], v[k + 3], v[k + 2]); return v.length }])
@@ -91,14 +91,14 @@ function shrubShape({cut, solid}, fine = true, part = 1, plain = false) {
   sprays.sort((a, b) => a[0] - b[0]).slice(0, Math.ceil(sprays.length * part)).forEach(([, put], i) => { for (let k = put(); k > 0; k--) rank.push(i / sprays.length) })
   const g = geometry(m); g.setAttribute('mid', g.attributes.far); g.deleteAttribute('far'); g.setAttribute('rank', new THREE.Float32BufferAttribute(rank, 1)); return g
 }
-/** Round leaves on short stalks, as pennywort and young nasturtium grow over damp litter. */
-function leafy(fine) {
+/** Round leaves on short stalks, as pennywort and young nasturtium grow over damp litter. From `corners` 6 with a dent in the middle down to 4, as large, for a leaf of a few dots. */
+function leafy(corners = 6, fine = false) {
   const R = random(71), m = new Mesh(), rank = [], N = 22
   for (let i = 0; i < N; i++) {
     const a = R() * 6.283, r = Math.sqrt(R()) * .30, h = .04 + R() * .10, w = .020 + R() * .022, x = Math.cos(a) * r, z = Math.sin(a) * r, tx = (R() - .5) * .7, tz = (R() - .5) * .7, n = [tx, 1, tz], o = [x, h, z], c = m.vertex(o, n, 0, 0, .7, o), ring = []
-    for (let k = 0; k < 6; k++) { const b = k / 6 * 6.283 + a, e = w * (k ? 1 : .55), dx = Math.cos(b) * e, dz = Math.sin(b) * e; ring.push(m.vertex([x + dx, h - tx * dx - tz * dz, z + dz], n, 0, 0, 1.0, o)) }
-    if (fine) for (let k = 0; k < 6; k++) m.i.push(c, ring[k], ring[(k + 1) % 6]); else for (let k = 1; k < 5; k++) m.i.push(ring[0], ring[k], ring[k + 1])
-    for (let k = 0; k < 7; k++) rank.push(i / N)
+    for (let k = 0; k < corners; k++) { const b = k / corners * 6.283 + a, e = w * (k ? 1 : .55) * (corners < 6 ? 1.16 : 1), dx = Math.cos(b) * e, dz = Math.sin(b) * e; ring.push(m.vertex([x + dx, h - tx * dx - tz * dz, z + dz], n, 0, 0, 1.0, o)) }
+    if (fine) for (let k = 0; k < 6; k++) m.i.push(c, ring[k], ring[(k + 1) % 6]); else for (let k = 1; k < corners - 1; k++) m.i.push(ring[0], ring[k], ring[k + 1])
+    for (let k = 0; k <= corners; k++) rank.push(i / N)
   }
   const g = geometry(m); g.setAttribute('mid', g.attributes.far); g.deleteAttribute('far'); g.setAttribute('rank', new THREE.Float32BufferAttribute(rank, 1)); g.userData = {blades: N, wide: .026}; return g
 }
@@ -188,27 +188,27 @@ class Casters {
 export async function plants({tex, scene, shade, mirror, step, W}) {
   const began = performance.now(); eye.value.set(X0 + W.ground.ci * TILE, 2, Z0 + W.ground.cj * TILE)
   const T = tex.strips, S = tex.atlas.userData, one = cardShape(), all = [], swarm = (kind, levels, o) => { const s = new Swarm(kind, levels, scene, o); all.push(s); return s }
-  const stand = (kind, map, strip, max, o) => swarm(kind, [{geo: one, mat: cardMaterial(map, strip, o), to: o.reach, max}], {keep: d => 1.12 * Math.min(1, o.from / Math.max(o.from, d)) * smooth(o.reach, o.reach * .55, d), tall: 1})
+  const stand = (kind, map, strip, max, o) => swarm(kind, [{geo: one, mat: cardMaterial(map, strip, o), to: o.reach, max}], {keep: d => 1.12 * Math.min(1, o.from / Math.max(o.from, d * U.sparse.value)) * smooth(o.reach, o.reach * .55, d), tall: 1})
   const cut = (blades, from) => { const g = new THREE.BufferGeometry(); for (const k in from.attributes) g.setAttribute(k, from.attributes[k]); g.setIndex(Array.from(from.index.array.slice(0, Math.ceil(from.index.count * blades)))); return g }
   stand('lawn', T.lawn, STRIP.lawn, 6000, {from: 5, reach: 25, wind: .10, wide: .42, lawn: 1, foot: .9})
   stand('rough', T.rough, STRIP.rough, 9000, {from: 7, reach: 30, wind: .16, wide: .52, lawn: 0, foot: .8})
   stand('long', T.long, STRIP.long, 9000, {from: 13, reach: 62, wind: .13, wide: 1.25, lawn: null, foot: .42, thru: .6, round: '(1.-e)*(1.05-.35*e)'})
   await step()
-  const tuft = clump(16, .80, .27, .0030, 50, .62, {steps: 3, droop: .26}), reeds = clump(26, 2.05, .42, .0070, 9, .12, {heads: 2}), reedLook = here(blades(REED, .0070, 18, 29, FATTEST.broad, true)), leaves = leafy(), leafLook = here(blades(LEAFY, .026, 9, 19, FATTEST.broad, false, .2))
+  const tuft = clump(16, .80, .27, .0030, 50, .62, {steps: 3, droop: .26}), reeds = clump(26, 2.05, .42, .0070, 9, .12, {heads: 2}), reedLook = here(blades(REED, .0070, 18, 29, FATTEST.broad, true)), leaves = leafy(4), leafLook = here(blades(LEAFY, .026, 9, 19, FATTEST.broad, false, .2))
   swarm('tuft', [{geo: tuft, mat: here(blades(LONG, .0030, 7, 15, FATTEST.fine)), to: 18, max: 2400}])
   swarm('leaf', [{geo: litter(), mat: litterMaterial(), to: 13, max: 8000}], {tall: .2})
   swarm('stick', [{geo: stick(), mat: stickMaterial(), to: 30, max: 3000}], {tall: .2})
-  swarm('cover', [{geo: leafy(true), mat: leafLook, to: 4.5, max: 1600}, {geo: leaves, mat: leafLook, to: thinned(.55, 9, 19, .026, .2), max: 3000}, {geo: cut(.55, leaves), mat: leafLook, to: 21, max: 3000}], {tall: .3})
+  swarm('cover', [{geo: leafy(6, true), mat: leafLook, to: 2.8, max: 900}, {geo: leafy(), mat: leafLook, to: 7.5, max: 2400}, {geo: leaves, mat: leafLook, to: thinned(.55, 9, 19, .026, .2), max: 3000}, {geo: cut(.55, leaves), mat: leafLook, to: 21, max: 3000}], {tall: .3})
   swarm('reed', [{geo: reeds, mat: reedLook, to: thinned(.7, 18, 29, .0070), max: 1600}, {geo: cut(.7, reeds), mat: reedLook, to: 32, max: 2400}], {tall: 2.8})
   await step()
-  const bed = bedMaterial(tex.atlas), cards = wall(), bush = shrubMaterial(tex.atlas), thin = shrubShape(S, false, .20, true)
-  swarm('reed', [{geo: cards, mat: bed, to: END, max: 12000}], {tall: 3, slack: 3, keep: d => 1.12 * 45 / Math.max(45, d)})
-  swarm('shrub', [{geo: shrubShape(S), mat: bush, to: 11, max: 420}, {geo: shrubShape(S, false), mat: bush, to: 21, max: 700}, {geo: shrubShape(S, false, .62, true), mat: bush, to: 36, max: 900}, {geo: shrubShape(S, false, .36, true), mat: bush, to: 66, max: 1400}, {geo: thin, mat: bush, to: END, max: 5000}], {tall: 1.2, slack: 2})
+  const bed = bedMaterial(tex.atlas), cards = wall(), bush = shrubMaterial(tex.atlas)
+  swarm('reed', [{geo: cards, mat: bed, to: END, max: 12000}], {tall: 3, slack: 3, keep: d => 1.12 * 45 / Math.max(45, d * U.sparse.value)})
+  swarm('shrub', [{geo: shrubShape(S), mat: bush, to: 6, max: 500}, {geo: shrubShape(S, 1, true), mat: bush, to: 21, max: 900}, {geo: shrubShape(S, .62, true), mat: bush, to: 36, max: 900}, {geo: shrubShape(S, .36, true), mat: bush, to: 66, max: 1400}, {geo: shrubShape(S, .20, true), mat: bush, to: 105, max: 2500}, {geo: shrubShape(S, .123, true), mat: bush, to: END, max: 4000}], {tall: 1.2, slack: 2})
   swarm('block', [{geo: blockShape(), mat: blockMaterial(), to: END + 2, max: 7000}], {tall: 4, slack: 3, mirror})
   // The lake mirrors only what stands along its edge, and its ripples hide that fewer of them do.
   swarm('reedMirror', [{geo: cards, mat: bed, to: END, max: 5000}], {tall: 3, slack: 3, mirror, only: true})
-  swarm('shrubMirror', [{geo: shrubShape(S, false, .3, true), mat: bush, to: 160, max: 1200}], {tall: 1.2, slack: 3, mirror, only: true})
-  const wood = limbMaterial(tex), dark = darkMaterial(), casters = [new Casters('reedShade', clump(5, 2.0, .42, .040, 9, .12, {steps: 2}), dark, 300, 2.8, shade), new Casters('shrubShade', shrubShape(S, false, .08, true), darkMaterial(tex.atlas), 120, 1.2, shade)]
+  swarm('shrubMirror', [{geo: shrubShape(S, .3, true), mat: bush, to: 160, max: 1200}], {tall: 1.2, slack: 3, mirror, only: true})
+  const wood = limbMaterial(tex), dark = darkMaterial(), casters = [new Casters('reedShade', clump(5, 2.0, .42, .040, 9, .12, {steps: 2}), dark, 300, 2.8, shade), new Casters('shrubShade', shrubShape(S, .08, true), darkMaterial(tex.atlas), 120, 1.2, shade)]
   for (let k = 0; k < 3; k++) { const g = deadLimb(k + 1); swarm('limb' + k, [{geo: g, mat: wood, to: 60, max: 320}], {tall: 1, slack: 2, mirror}); casters.push(new Casters(`limb${k}Shade`, g, dark, 16, 1, shade)) }
 
   const near = [], view = {x: 0, z: 0, yaw: 0, wide: 1, planes: new Float64Array(12), tiles: [], away: new Float32Array(256), n: 0}, frustum = new THREE.Frustum(), m = new THREE.Matrix4(); let fresh = true

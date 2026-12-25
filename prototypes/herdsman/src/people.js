@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import {unzlibSync} from 'fflate'
 import bin from '../data/people.bin'
+import few from '../data/fewer.bin'
 import {clamp, lerp, smooth} from './world.js'
 
 const headLength = new DataView(bin.buffer, bin.byteOffset).getUint32(0, true), meta = JSON.parse(new TextDecoder().decode(bin.subarray(4, 4 + headLength)))
@@ -17,6 +18,8 @@ const buf = (() => {
   }
   return out
 })()
+/** For each body and head the corners that are enough from a few metres off, from tools/thin.mjs. */
+const fewer = (() => { const n = new DataView(few.buffer, few.byteOffset).getUint32(0, true), sizes = JSON.parse(new TextDecoder().decode(few.subarray(4, 4 + n))), z = unzlibSync(few.subarray(4 + n)), all = new Uint16Array(z.length / 2), out = {}; for (let i = 0, v = 0; i < all.length; i++) all[i] = v = v + (z[i] | z[i + all.length] << 8) & 65535; let o = 0; for (const k in sizes) out[k] = all.subarray(o, o += sizes[k]); return out })()
 export const BONES = meta.bones, NB = BONES.length + 1 // the last one is a ponytail
 const at = Object.fromEntries(BONES.map((b, i) => [b, i])), Q = () => new THREE.Quaternion(), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const PARENT = {LeftUpLeg: 'Hips', LeftLeg: 'LeftUpLeg', LeftFoot: 'LeftLeg', LeftToe: 'LeftFoot', RightUpLeg: 'Hips', RightLeg: 'RightUpLeg', RightFoot: 'RightLeg', RightToe: 'RightFoot', Spine: 'Hips', Spine1: 'Spine', Spine2: 'Spine1', Neck: 'Spine2', Head: 'Neck', LeftShoulder: 'Spine2', LeftArm: 'LeftShoulder', LeftForeArm: 'LeftArm', LeftHand: 'LeftForeArm', RightShoulder: 'Spine2', RightArm: 'RightShoulder', RightForeArm: 'RightArm', RightHand: 'RightForeArm'}
@@ -54,8 +57,11 @@ export function geometry(body, head) {
   const set = [read(B), read(H), ...H.strips.map(s => ribbons(s, H.tie))], shift = (meta.people[H.body].joints[at.Head][1] - B.joints[at.Head][1]) * 1e4, n = set.reduce((s, q) => s + q.verts, 0), g = new THREE.BufferGeometry()
   for (const [f, [T, size, norm]] of Object.entries(FIELDS)) { const a = new T(n * size); let o = 0; for (const q of set) { a.set(q[f], o); o += q[f].length } g.setAttribute(f, new THREE.BufferAttribute(a, size, norm)) }
   if (shift) { const P = g.attributes.position.array; for (let i = B.verts; i < n; i++) P[i * 3 + 1] -= shift }
-  const I = new (n > 65535 ? Uint32Array : Uint16Array)(set.reduce((s, q) => s + q.index.length, 0)), ends = []; let o = 0, first = 0; for (const q of set) { for (let i = 0; i < q.index.length; i++) I[o + i] = q.index[i] + first; o += q.index.length; first += q.verts; ends.push(o) }
-  g.setIndex(new THREE.BufferAttribute(I, 1)); g.userData = {solid: ends[1], hair: ends[2], all: ends.at(-1), card: (H.strips[0].rows - 1) * 6}; made.set(key, g); return g
+  // The list of corners holds the figure twice: whole, with its hair and then its whiskers, and as it is from a few metres off, where every lock has half the bends.
+  const curls = H.strips[0], K = curls.rows, bends = Array.from({length: K}, (_, r) => r).filter(r => r % 2 === 0 || r === K - 1), lock = (bends.length - 1) * 6, thin = new Uint32Array(curls.count * lock); for (let c = 0, o = 0; c < curls.count; c++) for (let k = 1; k < bends.length; k++) { const a = (c * K + bends[k - 1]) * 2, b = (c * K + bends[k]) * 2; for (const v of [a, a + 1, b, b, a + 1, b + 1]) thin[o++] = v }
+  const lists = [...set.map(q => q.index), fewer[body], fewer[head], thin], from = set.map((_, i) => set.slice(0, i).reduce((s, q) => s + q.verts, 0)); from.push(0, set[0].verts, from[2])
+  const I = new (n > 65535 ? Uint32Array : Uint16Array)(lists.reduce((s, q) => s + q.length, 0)), ends = []; let o = 0; lists.forEach((q, k) => { for (let i = 0; i < q.length; i++) I[o + i] = q[i] + from[k]; o += q.length; ends.push(o) }); const last = set.length - 1
+  g.setIndex(new THREE.BufferAttribute(I, 1)); g.userData = {solid: ends[1], hair: ends[2], all: ends[last], card: (K - 1) * 6, few: {from: ends[last], solid: ends[last + 2] - ends[last], locks: curls.count, lock}}; made.set(key, g); return g
 }
 export const SHEET = meta.sheet
 const LOOK0 = {blink: 1, grin: 1, jaw: 1, way: 1}

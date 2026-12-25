@@ -10,7 +10,10 @@ import {END, START, clock, detours, keep, km, metresAt, minutes, outline, saved,
 import {PACES, follow, plan as course, reading, speed} from './director.js'
 import {GAITS, TOP, Walker, gait, leverAt, paceOf, speedAt} from './free.js'
 import {Chart, Corner} from './map.js'
+import {Pacer} from './pacer.js'
+import {Meter} from './meter.js'
 import {drawBook, logbook, page} from './page.js'
+import {pictures} from './pictures.js'
 import {voice} from './people.js'
 import {Sound} from './sound.js'
 import {afterBook, along, arrived, atSign, callOf, club, detour, finale as lastWords, inPerson, leftBook, list, looks, nearSign, script, spotLine, spotted, who} from './story.js'
@@ -418,7 +421,7 @@ addEventListener('keydown', e => {
   if (run.mode === 'free' && KEYS[e.code]) { ride.keys[KEYS[e.code]] = true; if (KEYS[e.code] !== 'fast') e.preventDefault(); return }
   if (run.free && e.code === 'Space' && !typing) { if (!e.repeat && run.mode === 'free') throttle(ride.v ? 0 : ride.last); e.preventDefault(); return }
   if (run.free && /^Digit[1-5]$/.test(e.code)) { if (run.mode === 'free') { const v = GAITS[+e.code[5] - 1][1]; if (ride.v) throttle(v); else { ride.last = v; hint(`${gait(v)}, ${paceOf(v)}`, 2500) } } return }
-  if (RUN.has(e.code)) { run.held = true; e.preventDefault() } else if (e.code === 'Space' && !typing) { if (!e.repeat && run.mode === 'run') go(!run.go); e.preventDefault() } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') { run.look -= .09; run.touched = run.time } else if (e.code === 'ArrowRight' || e.code === 'KeyD') { run.look += .09; run.touched = run.time } else if (/^Digit[123]$/.test(e.code)) { run.pace = +e.code[5] - 1; pace() } else if ((e.code === 'KeyE' || e.code === 'Enter' && !typing) && run.prompt) run.prompt(); else if (e.code === 'KeyM') openMap(); else if (e.code === 'KeyQ') lookThere(); else if (e.code === 'KeyF') spot(); else if (e.code === 'KeyN' && !radio.asked) radio.until = 0
+  if (RUN.has(e.code)) { run.held = true; e.preventDefault() } else if (e.code === 'Space' && !typing) { if (!e.repeat && run.mode === 'run') go(!run.go); e.preventDefault() } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') { run.look -= .09; run.touched = run.time } else if (e.code === 'ArrowRight' || e.code === 'KeyD') { run.look += .09; run.touched = run.time } else if (/^Digit[123]$/.test(e.code)) { run.pace = +e.code[5] - 1; pace() } else if ((e.code === 'KeyE' || e.code === 'Enter' && !typing) && run.prompt) run.prompt(); else if (e.code === 'KeyM') openMap(); else if (e.code === 'KeyQ') lookThere(); else if (e.code === 'KeyF') run.target ? spot() : meter.show(!meter.live); else if (e.code === 'KeyN' && !radio.asked) radio.until = 0
 })
 addEventListener('keyup', e => { if (RUN.has(e.code)) run.held = false; if (KEYS[e.code]) ride.keys[KEYS[e.code]] = false }); addEventListener('blur', () => { run.held = false; ride.keys = {} })
 addEventListener('visibilitychange', () => { if (document.hidden) save(); else if (run.go || ride.v) { lock = null; awake(true) } }); addEventListener('pagehide', save)
@@ -455,41 +458,23 @@ on('start', () => begin(me, me && saved(me.name))); on('over', () => begin(me));
 /** Says how far along the building is: under the title while that shows, and on the dark in between if you are quicker than it is. It counts what is really done. */
 const told = (f, text) => { told.f = f; if (!ready) loaded.show(.5 + f / 2, text); const F = $('fade'); F.querySelector('i i').style.transform = `scaleX(${clamp(f)})`; if (text != null) F.querySelector('small').textContent = text }
 const dpr = () => Math.min(devicePixelRatio || 1, touch ? 2 : 1.75); let last = 0
-function fit() { if (!$('log').hidden) places(); if (!world) return; world.resize(innerWidth, innerHeight, dpr() * pacer.scale); zoom(run.zoom ?? 0) }
+function fit() { if (!$('log').hidden) places(); if (!world) return; world.resize(innerWidth, innerHeight, dpr()); zoom(run.zoom ?? 0) }
 addEventListener('resize', fit)
-// Keeps up with the screen, whether it refreshes 60 or 120 times a second. If the phone falls behind, a softer picture is tried, and
-// then a softer one still. If neither helps, the sharp one comes back for good, so the sharpness never wanders up and down.
-const RATES = [144, 120, 90, 60].map(r => 1000 / r), nearest = ms => RATES.reduce((a, b) => Math.abs(b - ms) < Math.abs(a - ms) ? b : a)
-const pacer = {scale: 1, tick: 1000 / 60, goal: 1000 / 60, times: [], hold: 1, tries: 0, from: 1, start: 0, done: false}
-function watch(ms) {
-  const q = pacer; if (ms > 200) { q.times.length = 0; return } q.times.push(ms); if (q.times.length < 50) return
-  const t = q.times.sort((a, b) => a - b), mean = t.slice(3, -3).reduce((s, v) => s + v, 0) / (t.length - 6); q.times = []; q.mean = mean; if (t[25] < q.tick * .9) q.tick = q.goal = nearest(t[25])
-  if (q.done || q.hold-- > 0) return
-  const slow = mean > q.goal * 1.16, softer = () => { q.tries++; q.scale = Math.max(.5, q.scale * .84); q.hold = 1; fit() }
-  if (!slow) q.tries = 0
-  else if (!q.tries) { q.from = q.scale; q.start = mean; if (q.scale > .5) softer(); else q.done = true }
-  else if (q.tries < 2) softer()
-  else if (mean < q.start * .9) { q.tries = 0; q.hold = 0 } // better, though not there yet: go on from here
-  else { q.scale = q.from; q.tries = 0; q.hold = 1; if (q.goal < 12) q.goal = 1000 / 60; else q.done = true; fit() }
-}
-/** How often this screen refreshes, timed before there is anything to draw. */
-const probe = () => new Promise(done => { const t = []; const f = now => { t.push(now); if (t.length < 16) return requestAnimationFrame(f); const d = t.slice(1).map((v, i) => v - t[i]).sort((a, b) => a - b); pacer.tick = pacer.goal = nearest(d[7]); done() }; requestAnimationFrame(f); setTimeout(done, 600) })
-let owed = 0
-/** Frames are shown at even beats even when the clock that reports them jitters, so everything moves by whole beats. */
-function even(ms) { const {tick} = pacer; owed += Math.min(ms, 60); const n = Math.max(1, Math.round(owed / tick)), step = Math.abs(owed - n * tick) < tick * .35 ? n * tick : owed; owed = clamp(owed - step, -5, 5); return Math.min(.06, step / 1000) }
+const pacer = new Pacer(e => world.ease(e)), meter = new Meter({pacer, get world() { return world }, busy: () => busy || !ready, hop, back: () => { $('log').hidden = true; if (run.free) goTo(cam.p.x, cam.p.z); else travel(run.s) }, hold: on => { loading = on } })
 function frame(t) {
-  requestAnimationFrame(frame); if (loading || document.hidden || window.paused) { last = t; return } const ms = t - last || 16.7; last = t; watch(ms)
-  const dt = even(ms); update(dt); world.render(dt)
+  requestAnimationFrame(frame); if (loading || document.hidden || window.paused) { last = t; pacer.rest(); return } const ms = t - last || 16.7, t0 = meter.live && performance.now(); last = t; pacer.watch(ms)
+  const dt = pacer.even(ms); update(dt); world.render(dt); if (meter.live) meter.frame(ms, performance.now() - t0)
 }
 function broken(e) { console.error(e); $('fade').classList.add('off'); $('title').hidden = $('hud').hidden = true; $('fail').hidden = false; $('fail').textContent = 'This phone or browser couldn’t start the 3D view. Try the latest Chrome or Safari.' }
 names()
 /** The whole lake goes up while you pick a name. */
 const opening = (async () => {
-  await Promise.all(['500 20px "National Park"', '700 20px "National Park"', '400 20px "Reenie Beanie"', ...['Parkly C', 'Parkly', 'Parkly W', 'Parkly XW', 'Flyrail C', 'Flyrail', 'Flyrail W'].map(f => `20px "${f}"`)].map(f => document.fonts.load(f)).concat(probe()))
-  world = await createScene(canvas, {lap: text, get, at: START, quality: (navigator.deviceMemory ?? 8) < 4 ? .6 : 1, progress: (f, t) => told(f, t ?? undefined)}); plan = seats(club.people, me, null, byName(who(me))); seat()
+  const quality = (navigator.deviceMemory ?? 8) < 4 ? .6 : 1; pictures(quality > .6 ? 1024 : 512)
+  await Promise.all(['500 20px "National Park"', '700 20px "National Park"', '400 20px "Reenie Beanie"', ...['Parkly C', 'Parkly', 'Parkly W', 'Parkly XW', 'Flyrail C', 'Flyrail', 'Flyrail W'].map(f => `20px "${f}"`)].map(f => document.fonts.load(f)).concat(pacer.probe()))
+  world = await createScene(canvas, {lap: text, get, at: START, quality, progress: (f, t) => told(f, t ?? undefined)}); plan = seats(club.people, me, null, byName(who(me))); seat()
   corner = new Corner($('corner')); corner.signs(boards); { const h = part('hide'); if (h?.canvas) drawBook(h) } dressed(); gather(false); run.head = trail.heading(START); fit()
   update(.016); world.warm(); world.settle(); if (!world.steady.check()) world.settle(); ready = true; loaded.show(1, 'Ready'); $('load').classList.add('off'); if (!busy) loading = false
-  window.lap = {run, who, script, nearSign, finale: lastWords, detour, arrived, atSign, world, sound, update, begin, club, travel, radio, pacer, openSign, turnOff, arrive, photo, shutter, spot, page, skip, stops, seats, lastScene, places, hop, goTo, explore, rejoin, roam, ride, throttle, setOut, detours, START, END, PACES, goal, clock, tick: dt => { update(dt); world.render(dt) }, get courses() { return courses }, get boards() { return boards }, get plan() { return plan }, get trip() { return trip }, get at() { return stopAt(run.s) }, get busy() { return busy }, get me() { return me }, get mate() { return mate }}
+  window.lap = {run, who, script, nearSign, finale: lastWords, detour, arrived, atSign, world, sound, update, begin, club, travel, radio, pacer, meter, openSign, turnOff, arrive, photo, shutter, spot, page, skip, stops, seats, lastScene, places, hop, goTo, explore, rejoin, roam, ride, throttle, setOut, detours, START, END, PACES, goal, clock, tick: dt => { update(dt); world.render(dt) }, get courses() { return courses }, get boards() { return boards }, get plan() { return plan }, get trip() { return trip }, get at() { return stopAt(run.s) }, get busy() { return busy }, get me() { return me }, get mate() { return mate }}
   $('fade').classList.add('off'); requestAnimationFrame(frame)
 })()
 opening.catch(broken)

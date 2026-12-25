@@ -1,9 +1,9 @@
-// The sky.
+// The sky. It ends a little below the horizon, for there is always land or water under that, and nobody should pay for a sky behind it.
 import * as THREE from 'three'
 import {material, OUT} from './light.js'
 
 export function sky(scene, mirror) {
-  const g = new THREE.SphereGeometry(900, 40, 24), m = new THREE.Mesh(g, material({
+  const g = new THREE.SphereGeometry(900, 40, 13, 0, Math.PI * 2, 0, Math.PI / 2 + .05), m = new THREE.Mesh(g, material({
     side: THREE.DoubleSide, depthWrite: false, vertex: 'out vec3 vP;void main(){vP=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
     fragment: /* glsl */`in vec3 vP;void main(){vec3 d=normalize(vP);if(d.y<-.02&&clipY>-50.)discard;vec3 col=skyBase(d);
       // High, thin cloud catches the light first.

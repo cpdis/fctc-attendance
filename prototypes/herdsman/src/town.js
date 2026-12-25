@@ -352,8 +352,8 @@ export async function town(stage) {
   for (const f of T.fences) { fence(pile, cast, out, f, T); await rest() }
   for (const p of T.plants) plant(pile(p[1], p[2]), p); for (const k of T.kerbs) kerb(more(k[1], k[2]), k)
   const parked = new Parked(stage, T.cars, cast, out, {Pile, surface, lines}), all = [], near = [], solid = surface(), fine = surface(); fine.uniforms.reach = {value: new THREE.Vector2(-99, NEAR)}; await rest()
-  for (const p of base.values()) { const m = p.mesh(solid); m.layers.enable(mirror); scene.add(m); all.push(m); await rest() }
-  for (const p of small.values()) { const m = p.mesh(fine), b = m.geometry.boundingBox; m.userData.box = [b.min.x * .01 + p.x, b.min.z * .01 + p.z, b.max.x * .01 + p.x, b.max.z * .01 + p.z]; m.visible = false; scene.add(m); near.push(m); await rest() }
+  for (const p of base.values()) { const m = p.mesh(solid); m.name = 'houses'; m.layers.enable(mirror); scene.add(m); all.push(m); await rest() }
+  for (const p of small.values()) { const m = p.mesh(fine); m.name = 'house trim'; const b = m.geometry.boundingBox; m.userData.box = [b.min.x * .01 + p.x, b.min.z * .01 + p.z, b.max.x * .01 + p.x, b.max.z * .01 + p.z]; m.visible = false; scene.add(m); near.push(m); await rest() }
   for (const c of casts.values()) if (c.i.length) { shade.add(c.mesh(dark)); await rest() } out.done()
   const sticks = [], steel = [.36, .37, .38]
   for (const [x, z, y, az] of T.lights) { const a = az * Math.PI / 180, dx = Math.sin(a), dz = -Math.cos(a); sticks.push([[x, y - .2, z], [x, y + 7.8, z], .085, .05, steel], [[x, y + 7.75, z], [x + dx * 1.9, y + 8.15, z + dz * 1.9], .04, .035, steel], [[x + dx * 1.8, y + 8.12, z + dz * 1.8], [x + dx * 2.4, y + 8.16, z + dz * 2.4], .09, .07, steel]) }

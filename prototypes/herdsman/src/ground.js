@@ -1,48 +1,20 @@
 // The trail, the ground, the inside of the reed beds, and water.
 import * as THREE from 'three'
-import {lerp, random} from './world.js'
-import {CORNER, FINISH, HAND_OVER, OUT, PIXEL, material} from './light.js'
+import {lay} from './world.js'
+import {CORNER, FINISH, HAND_OVER, LAST, OUT, PIXEL, material} from './light.js'
 import {TILE, TONE} from './turf.js'
 
-/** One square of bark litter, 2.6 m wide, painted once: strips of paperbark and gum leaves lying over the litter photograph. */
-const FLOOR = 2.6
-export function floorTexture(photo, size = 1024) {
-  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d', {willReadFrequently: true}), R = random(61), m = size / FLOOR, times = 2
-  for (let j = 0; j < times; j++) for (let i = 0; i < times; i++) g.drawImage(photo, i * size / times, j * size / times, size / times, size / times)
-  const im = g.getImageData(0, 0, size, size), d = im.data; for (let k = 0; k < d.length; k += 4) { let q = [0, 1, 2].map(i => (d[k + i] / 255) ** 2); const l = (q[0] + q[1] + q[2]) / 3; q = q.map((v, i) => (l + (v - l) * .8) * [2.45, 2.7, 3][i] * .82); for (let i = 0; i < 3; i++) d[k + i] = Math.min(255, Math.sqrt(q[i]) * 255) } g.putImageData(im, 0, 0)
-  const css = (q, k = 1, a = 1) => `rgba(${q.map(v => Math.round(Math.min(1, Math.sqrt(Math.max(0, v * k))) * 255)).join()},${a})`, mix3 = (a, b, t) => a.map((v, i) => lerp(v, b[i], t))
-  const strip = (x, y, a, L, W, bend, col, papery) => { // tapered and curled, darker beneath
-    const wrap = Math.max(L, W) + 6; for (const ox of [0, size]) for (const oy of [0, size]) {
-      const X = x - ox * Math.sign(x - size / 2) * 1, Y = y - oy * Math.sign(y - size / 2) * 1; if (X < -wrap || Y < -wrap || X > size + wrap || Y > size + wrap) continue
-      g.save(); g.translate(X, Y); g.rotate(a); const path = o => { g.beginPath(); g.moveTo(-L / 2, o); g.quadraticCurveTo(0, bend - W + o, L / 2, o); g.quadraticCurveTo(0, bend + W + o, -L / 2, o); g.closePath() }
-      g.fillStyle = 'rgba(12,9,6,.42)'; path(W * .35 + 1.4); g.fill(); g.fillStyle = css(col); path(0); g.fill()
-      g.strokeStyle = css(col, papery ? 1.35 : 1.7, .55); g.lineWidth = Math.max(.7, W * .22); g.beginPath(); g.moveTo(-L * .42, -W * .1); g.quadraticCurveTo(0, bend - W * .45, L * .42, -W * .1); g.stroke()
-      g.restore()
-    }
-  }
-  for (let i = 0; i < 1500; i++) { const old = R() < .55, t = R(); if (old) strip(R() * size, R() * size, R() * 6.283, m * (.05 + R() * R() * .22), m * (.006 + R() * .012), (R() - .5) * m * .04, mix3([.26, .22, .17], [.50, .45, .38], t), true); else strip(R() * size, R() * size, R() * 6.283, m * (.05 + R() * .08), m * (.004 + R() * .005), (R() - .5) * m * .03, mix3([.13, .085, .055], [.32, .23, .15], t), false) }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; return t
-}
-/** The crushed limestone of the trail: a coarse and a fine copy of the same photograph laid together, with the clouds taken out of it, so that only the grain is left. */
-export function trackTexture(photo, size = 1024) {
-  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d', {willReadFrequently: true}), N = 4; g.drawImage(photo, 0, 0, size, size); g.globalAlpha = .45; g.translate(size * .3, size * .3)
-  for (let j = -2; j < N; j++) for (let i = -2; i < N; i++) { g.save(); g.translate(i * size / N, j * size / N); g.transform(0, 1, 1, 0, 0, 0); g.drawImage(photo, 0, 0, size / N, size / N); g.restore() }
-  const im = g.getImageData(0, 0, size, size), d = im.data, B = 32, W = size / B, low = new Float32Array(W * W); for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) low[(y / B | 0) * W + (x / B | 0)] += d[(y * size + x) * 4 + 1] / (B * B); const mean = low.reduce((s, v) => s + v) / low.length
-  const soft = (x, y) => { const u = x / B - .5, v = y / B - .5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, at = (i, j) => low[(j + W) % W * W + (i + W) % W]; return lerp(lerp(at(i, j), at(i + 1, j), a), lerp(at(i, j + 1), at(i + 1, j + 1), a), b) }
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const k = (y * size + x) * 4, f = lerp(1, mean / soft(x, y), .85), q = [0, 1, 2].map(i => (d[k + i] * f / 255) ** 2), l = (q[0] + q[1] + q[2]) * .33; for (let i = 0; i < 3; i++) d[k + i] = Math.min(255, Math.sqrt(lerp(l, q[i], .4)) * 255) } g.putImageData(im, 0, 0)
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 6; return t
-}
 const RINGS = 5, N = 48, FINE = .002, DEEP = -4 // rings of ground, the squares from the middle of a ring to its edge, and how heights are written: see src/place.js
 function groundMaterial(tex) {
   const u = {rings: {value: Array.from({length: RINGS}, () => new THREE.Vector4())}, sand: {value: tex.track}, sand_n: {value: tex.sand_n}, floor_: {value: tex.floor}, litter_n: {value: tex.litter_n}, above: {value: tex.above}}
   return material({
     uniforms: u,
-    // The corners of the ground lie in rings round you, each twice as coarse as the one inside it, and take their height from the map. position is
-    // the ring, then the corner's number in it. Toward its outer edge a ring settles onto the coarser one, so nothing jumps as you move.
-    lit: true, vertex: `uniform vec4 rings[${RINGS}];out vec3 vP,vN;${CORNER}
+    // The corners of the ground lie in rings round you, each twice as coarse as the one inside it, and take their height from the map. iG says
+    // which square of which ring this is. Toward its outer edge a ring settles onto the coarser one, so nothing jumps as you move.
+    lit: true, vertex: `uniform vec4 rings[${RINGS}];in vec3 iG;out vec3 vP,vN;${CORNER}
       float landOf(ivec2 c){vec4 t=texelFetch(tLand,c&(CELLS-1),0);return (t.r*65280.+t.g*255.)*${FINE}+${DEEP.toFixed(1)};}
       float landAt(vec2 p){vec2 q=p-.5,f=fract(q);ivec2 c=ivec2(floor(q));return mix(mix(landOf(c),landOf(c+ivec2(1,0)),f.x),mix(landOf(c+ivec2(0,1)),landOf(c+1),f.x),f.y);}
-      void main(){vec4 r=rings[int(position.y)];float w=r.z;vec2 g=position.xz,p=r.xy+g*w,odd=mod(g,2.);vP=vec3(p.x,landAt(p),p.y);
+      void main(){vec4 r=rings[int(iG.z)];float w=r.z;vec2 g=position.xz+iG.xy,p=r.xy+g*w,odd=mod(g,2.);vP=vec3(p.x,landAt(p),p.y);
         vec2 a=abs(p-cameraPosition.xz)/w;float ease=smoothstep(${(N * .78).toFixed(1)},${(N * .94).toFixed(1)},max(a.x,a.y));
         if(ease>0.&&odd.x+odd.y>0.){vec2 e=vec2(odd.x,-odd.y)*w;if(odd.x*odd.y<.5)e=odd*w;vP.y=mix(vP.y,(landAt(p-e)+landAt(p+e))*.5,ease);}
         float e=max(.7,w);vN=normalize(vec3(landAt(p-vec2(e,0.))-landAt(p+vec2(e,0.)),2.*e,landAt(p-vec2(0.,e))-landAt(p+vec2(0.,e))));vP.y-=uv.y;
@@ -108,18 +80,27 @@ function groundMaterial(tex) {
       ${FINISH}}`
   })
 }
-/** The bare ground, always round you. Give it to the scene once and call `follow` every frame. */
+/** The bare ground, always round you, in two strokes: the same small square of it many times over, and the seams between one ring and the next. Give it to
+ *  the scene once, call `follow` every frame, and `lists` when the view has turned: it leaves out the squares that are out of sight. */
 export function groundRings(tex, scene, mirror) {
-  const mat = groundMaterial(tex), U = mat.uniforms.rings.value, parts = [], C = 16 // squares along one side of a piece that is drawn or left out as a whole
-  const piece = (ring, i0, j0, n, hole, rise, down) => {
-    const p = [], uv = [], idx = [], w = .5 * 2 ** ring; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { p.push(i0 + i, ring, j0 + j); uv.push(rise, down) }
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = i0 + i, z = j0 + j; if (hole && x >= -N / 2 + 1 && x < N / 2 && z >= -N / 2 + 1 && z < N / 2) continue; const a = j * (n + 1) + i; idx.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2) }
-    if (!idx.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(p.length), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx)
-    g.boundingSphere = new THREE.Sphere(new THREE.Vector3((i0 + n / 2) * w, 3, (j0 + n / 2) * w), Math.hypot(n * w * .71, 9)); const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; scene.add(m); parts.push([m, ring]); return m
+  const mat = groundMaterial(tex), U = mat.uniforms.rings.value, C = 8, H = N / 2
+  const shape = (cells, most, rise = 1, down = 0) => {
+    const p = [], uv = [], idx = [], at = new Map(), corner = (x, z) => { const k = x * 512 + z; if (!at.has(k)) { at.set(k, p.length / 3); p.push(x, 0, z); uv.push(rise, down) } return at.get(k) }
+    for (const [x, z] of cells) { const a = corner(x, z), b = corner(x, z + 1), c = corner(x + 1, z), d = corner(x + 1, z + 1); idx.push(a, b, c, c, b, d) }
+    const g = new THREE.InstancedBufferGeometry(), where = new THREE.InstancedBufferAttribute(new Float32Array(most * 3), 3); where.setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(p.length), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('iG', where); g.setIndex(idx); g.instanceCount = 0
+    const m = new THREE.Mesh(g, mat); m.name = 'ground'; m.matrixAutoUpdate = m.frustumCulled = false; m.renderOrder = LAST; scene.add(m); return {m, g, where, put(...q) { where.array.set(q, g.instanceCount++ * 3) }}
   }
-  for (let r = 0; r < RINGS; r++) for (let j = -N; j < N; j += C) for (let i = -N; i < N; i += C) piece(r, i, j, C, r > 0, 1, 0)
-  const still = piece(RINGS - 1, -30, -30, 60, false, .7, .16); still.layers.set(mirror) // the lake mirrors a plain copy
-  return {material: mat, follow(x, z) { for (let r = 0; r < RINGS; r++) { const w = .5 * 2 ** r, two = w * 2; U[r].set(Math.floor(x / two) * two, Math.floor(z / two) * two, w, 0) } for (const [m, r] of parts) { m.matrixWorld.makeTranslation(U[r].x, 0, U[r].y); m.matrix.copy(m.matrixWorld) } }}
+  const box = (x0, z0, x1, z1) => { const out = []; for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) out.push([x, z]); return out }
+  // Where a ring begins it has one row more than the finer one inside it may leave open: that one stands up to a square off its middle.
+  const all = [], squares = shape(box(0, 0, C, C), RINGS * (2 * N / C) ** 2), seams = shape([...box(-H, -H, H, 1 - H), ...box(-H, 1 - H, 1 - H, H)], RINGS); for (let r = 1; r < RINGS; r++) seams.put(0, 0, r)
+  for (let r = 0; r < RINGS; r++) { const from = all.length; for (let j = -N; j < N; j += C) for (let i = -N; i < N; i += C) if (!r || i < -H || i >= H || j < -H || j >= H) all.push([i, j, r]); const mid = q => Math.hypot(q[0] + C / 2, q[1] + C / 2); all.push(...all.splice(from).sort((a, b) => mid(a) - mid(b))) }
+  const still = shape(box(-30, -30, 30, 30), 1, .7, .16); still.put(0, 0, RINGS - 1); still.m.layers.set(mirror) // the lake mirrors a plain copy
+  return {material: mat, follow(x, z) { for (let r = 0; r < RINGS; r++) { const w = .5 * 2 ** r, two = w * 2; U[r].set(Math.floor(x / two) * two, Math.floor(z / two) * two, w, 0) } },
+    /** `planes` are the left, the right and the near side of the view. */
+    lists(planes) {
+      squares.g.instanceCount = 0; for (const q of all) { const w = .5 * 2 ** q[2], x = U[q[2]].x + (q[0] + C / 2) * w, z = U[q[2]].y + (q[1] + C / 2) * w, r = -Math.hypot(C * w * .71 + 2 * w, 2.5), y = lay(x, z); let out = false; for (const p of planes) if (p.normal.x * x + p.normal.y * y + p.normal.z * z + p.constant < r) { out = true; break } if (!out) squares.put(q[0], q[1], q[2]) }
+      squares.where.clearUpdateRanges(); squares.where.addUpdateRange(0, squares.g.instanceCount * 3); squares.where.needsUpdate = true
+    }}
 }
 
 // ---------------------------------------------------------------- water
