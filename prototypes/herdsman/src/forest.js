@@ -236,6 +236,8 @@ export class Forest {
     this.flat.mesh.layers.enable(mirror); this.flat.mesh.renderOrder = 1; scene.add(this.flat.mesh)
     this.materials = {bark, leaves, dw, dl}; this.pale = barkMaterial(tex.sand, tex.sand_n, [.74, .72, .70], .8, .1)
   }
+  get trees() { return this.all }
+  set trees(list) { this.all = list; this.packed = false }
   /** Makes up its mind about every tree: which one it is, how it is turned, and whether it leans over the way. */
   plant(list) {
     this.way = ways(); this.trees = []; this.add(list)
@@ -253,7 +255,7 @@ export class Forest {
   }
   /** Takes away the trees whose trunks stand within r metres of a place, or those for which a function `gone(tree)` says so. */
   clear(x, z, r) { const gone = typeof x === 'function' ? x : t => (t.x - x) ** 2 + (t.z - z) ** 2 < r * r; this.trees = this.trees.filter(t => !gone(t)); this.changed() }
-  /** Call this after you have changed a tree in `trees`, or the list itself. */
+  /** Call this after you have changed a tree in `trees`. The list itself may simply be replaced. */
   changed() { this.packed = false }
   /** Puts all trees into plain lists of numbers, tile by tile. */
   pack() {
@@ -278,7 +280,7 @@ export class Forest {
     const f = this.frustum ??= new THREE.Frustum(), m = this.m ??= new THREE.Matrix4(); f.setFromProjectionMatrix(m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
     // Left, right and behind only: the lake needs the tops of trees that the view does not.
     this.peer(cam.position)
-    const [{normal: a, constant: ad}, {normal: b, constant: bd}, , , , {normal: c, constant: cd}] = f.planes, {x, z} = cam.position, {tiles, A, H, dist, idx, sorted, count, farTiles, farKey} = this; let n = 0, m2 = 0; count.fill(0)
+    const F = f.planes, a = F[0].normal, b = F[1].normal, c = F[5].normal, ad = F[0].constant, bd = F[1].constant, cd = F[5].constant, {x, z} = cam.position, {tiles, A, H, dist, idx, sorted, count, farTiles, farKey} = this; let n = 0, m2 = 0; count.fill(0)
     for (let k = 0; k < tiles.length; k++) {
       const t = tiles[k], r = -t.r; if (a.x * t.x + a.y * t.y + a.z * t.z + ad < r || b.x * t.x + b.y * t.y + b.z * t.z + bd < r || c.x * t.x + c.y * t.y + c.z * t.z + cd < r) continue
       const d = Math.sqrt((t.x - x) * (t.x - x) + (t.z - z) * (t.z - z)); if (d - HALF_TILE > NEAR) { if (!this.hidden(t, d)) { farTiles[m2] = k; farKey[m2++] = d / 24 | 0 } continue }
