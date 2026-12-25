@@ -20,6 +20,18 @@ def local(a):
     return np.c_[(a[:, 0] - LON) * KX, -(a[:, 1] - LAT) * KZ]
 
 
+BORDER = 450
+
+
+def beside(rings):
+    """Which outlines have their middle within BORDER metres of the trail. Those are drawn by town.py, which asks the same question, and the others by beyond.py."""
+    import zlib
+    from shapely import distance, points
+    from shapely.geometry import LineString, Polygon
+    path = np.frombuffer(zlib.decompress(base64.b64decode(json.loads((DATA / 'lap.json').read_text())['path'])), '<i2').reshape(2, -1).T / 16
+    return distance(LineString(path[::3]), points([Polygon(e).centroid.coords[0] for e in rings])) <= BORDER
+
+
 def features(maps, name):
     for f in json.loads((maps / name).read_text())['features']:
         g = f['geometry']

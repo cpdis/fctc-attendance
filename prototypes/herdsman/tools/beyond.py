@@ -1,24 +1,28 @@
 """Bake what stands far from the trail, out to 9 km: the lie of the land, trees, houses, tall blocks, the city, masts and power poles.
 
-All of it is real and at its real place, in metres east (x) and south (z) of the timber bridge, and one file serves all six stretches.
-Usage: python3 tools/beyond.py <references dir> <cup gpx>. The large downloads are kept in data/cache: run fetch.py first.
+All of it is real and at its real place, in metres east (x) and south (z) of the timber bridge. What is written down is what shows from
+somewhere on the lap, on the mound or in the parks round the lake: `posts` says where from. Buildings within lake.py's BORDER of the trail
+belong to town.py and trees on the world's own tiles to world.py, so neither is in here. Run it again after either of those changes.
+Usage: python3 tools/beyond.py <references dir>. The large downloads are kept in data/cache: run fetch.py first.
 
 Sources: ground heights from Copernicus GLO-30, colours from Sentinel-2 on 12 October 2026, tree heights from Meta and WRI,
 building outlines, floors, masts and poles from Overture Maps (OpenStreetMap and Microsoft).
 """
-import base64, io, json, math, pickle, struct, sys
+import base64, io, json, math, pickle, struct, subprocess, sys, zlib
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
+from scipy.spatial import cKDTree
 from shapely.geometry import Polygon
-from lake import DATA, KX, KZ, LAT, LON, features, heights, png, satellite, smooth, whole
-from town import roads, stands
+from lake import DATA, KX, KZ, LAT, LON, beside, features, heights, png, satellite, smooth
+from tiles import COLS, ROWS, T as TILE, X0, Z0
+from town import roads
 
 CACHE, R = DATA / 'cache', 9000
-ORDER = ['door', 'drain', 'hill', 'centre', 'woods', 'home']  # one bit each
 CENTRE = dict(door=(-950, -575), drain=(-1010, 240), hill=(-1420, 490), centre=(-600, 1600), woods=(0, 0), home=(-790, -530))
-NEAR = 1400  # nearer than this to a stretch, houses and ground belong to that stretch
+MIDDLE, SECTORS, NEARER = (-600, 450), 8, 2300  # the middle of the lake, and the blocks round it that are drawn or left out as a whole
 LAKE = (-2900, -2000, 880, 1010)  # the finer map round the lake: corner, and how many 5 m squares
 SEA = 6.2  # what the surface model reads at the water's edge, where the paths are
 
@@ -124,7 +128,66 @@ def tower(kind, h, ring):
     return out
 
 
-def main(refs, gpx):
+def posts(lap):
+    """Everywhere to look from: all round the trail, the detours, the top of the mound, and the parks and streets on the world's tiles. Each is x, z and height."""
+    raw = lambda k, kind: np.frombuffer(zlib.decompress(base64.b64decode(lap[k])), kind)
+    path = raw('path', '<i2').reshape(2, -1).T / 16
+    tiles = raw('have', 'u1').reshape(ROWS, COLS) > 0
+    w, h = lap['coarseSize']
+    y, kind = raw('coarse', '<i2').reshape(h, w) / 100, raw('kinds', 'u1').reshape(h, w)
+    cell = lambda g, p: g[np.clip(((p[:, 1] - Z0) // 8).astype(int), 0, h - 1), np.clip(((p[:, 0] - X0) // 8).astype(int), 0, w - 1)]
+    way = np.r_[path[::120], *[np.array(s['path'])[::40] for s in lap['sides']]]
+    a, b = np.meshgrid(np.arange(X0 + 32, X0 + COLS * TILE, 256), np.arange(Z0 + 32, Z0 + ROWS * TILE, 256))
+    park = np.c_[a.ravel(), b.ravel()]
+    park = park[(cell(kind, park) == 0) & cell(np.kron(tiles, np.ones((8, 8), bool)), park)]
+    park = park[cKDTree(path).query(park)[0] > 90]
+    all_ = np.r_[way, park]
+    return cKDTree(path), tiles, np.r_[np.c_[all_, np.maximum(.7, cell(y, all_)) + 1.9], [(-1384, 389.5, 12.5)]]
+
+
+def look(eye, world):
+    """Whether the top of each thing clears the land, trees and roofs before it, seen from one post. What stands within 260 m hides nothing, because you walk past it."""
+    ground, cover, things = world
+    ex, ez, ey = eye
+    fine = lambda x, z: nd.map_coordinates(ground, [(z + R) / 30 - .5, (x + R) / 30 - .5], order=1, mode='nearest')
+    A, D = 2880, np.arange(260, R * 1.4, 10.)
+    az = np.arange(A) * 2 * math.pi / A
+    px, pz = ex + np.sin(az)[:, None] * D, ez - np.cos(az)[:, None] * D
+    out = (abs(px) > R - 10) | (abs(pz) > R - 10)
+    top = cover[np.clip(((pz + R) / 5).astype(int), 0, len(cover) - 1), np.clip(((px + R) / 5).astype(int), 0, len(cover) - 1)]
+    line = np.maximum.accumulate((np.where(out, -99, fine(px, pz) - D ** 2 / 1.48e7 + top) - ey) / D, 1)
+    line = np.c_[np.full((A, 4), -1.), line[:, :-4]]  # a thing does not hide itself
+    found = []
+    for X, Z, H, half, margin in things:
+        dx, dz = X - ex, Z - ez
+        L = np.maximum(np.hypot(dx, dz), 1)
+        tip = (fine(X, Z) + H - L ** 2 / 1.48e7 - ey) / L
+        see, k = np.zeros(len(X), bool), np.clip(((L - D[0]) / 10).astype(int), 0, len(D) - 1)
+        for o in (-.7, 0, .7):
+            a = (np.arctan2(dx, -dz) + o * half / L) % (2 * math.pi)
+            see |= tip > line[(a / (2 * math.pi) * A).astype(int) % A, k] + margin
+        found.append(see)
+    return found
+
+
+def blocks(x, z):
+    """Which block each thing belongs to: eight slices round the middle of the lake, each in two lengths. src/beyond.js counts them the same way."""
+    dx, dz = x - MIDDLE[0], z - MIDDLE[1]
+    return (np.arctan2(dx, -dz) / (2 * math.pi) % 1 * SECTORS).astype(int) % SECTORS * 2 + (np.hypot(dx, dz) > NEARER)
+
+
+def pack(columns, kinds):
+    """Things sorted by block and place, one number at a time, each less the one before, which packs far better."""
+    order = np.lexsort((np.asarray(columns[0]) // 200, blocks(np.asarray(columns[0]) * .5, np.asarray(columns[1]) * .5)))
+    out = []
+    for c, kind in zip(columns, kinds):
+        c = np.rint(np.asarray(c, float))[order].astype('int64')
+        assert np.abs(c).max() < (32768 if kind == '<i2' else 65536 if kind == '<u2' else 256) and (kind == '<i2' or c.min() >= 0), (kind, c.min(), c.max())
+        out.append(np.diff(c, prepend=0).astype(kind.replace('i', 'u')) if kind != 'u1' else np.diff(c, prepend=0).astype('u1'))
+    return [len(order), *(base64.b64encode(zlib.compress(c.tobytes(), 9)).decode() for c in out)]
+
+
+def main(refs):
     surface = np.load(CACHE / 'ground30.npy').astype(float)
     ground = lie(surface)
     s2 = np.load(CACHE / 's2.npz')
@@ -134,9 +197,6 @@ def main(refs, gpx):
     canopy = heights(-R, R, -R, R, 'canopy-9km5.npy', step=5., how='max').astype('float32') / 10 * 1.15  # this survey reads crowns about a seventh too low
     cell = lambda g, x, z, s: g[np.clip(((np.asarray(z) + R) / s).astype(int), 0, len(g) - 1), np.clip(((np.asarray(x) + R) / s).astype(int), 0, len(g) - 1)]
     fine = lambda g, x, z: nd.map_coordinates(g, [(np.asarray(z) + R) / 30 - .5, (np.asarray(x) + R) / 30 - .5], order=1, mode='nearest')
-
-    # ------------------------------------------------------------ where you look from
-    eyes = {n: stands(n, 75) for n in ORDER}
 
     # ------------------------------------------------------------ every building
     raw = pickle.load(open(CACHE / 'buildings.pkl', 'rb'))
@@ -183,28 +243,6 @@ def main(refs, gpx):
     T = np.r_[T, np.c_[i * 10 - R + 5 + rng.uniform(-4, 4, len(i)), j * 10 - R + 5 + rng.uniform(-4, 4, len(i)), 4.5 + (.09 - colour[j, i, 1]) * 70 + rng.uniform(-1, 1.5, len(i)), np.full(len(i), .12)]]
     print(len(T), 'crowns, of which', len(i), 'from the picture')
 
-    def shows(eye, X, Z, H, half, start, margin):
-        """Whether the top of each thing clears the land, trees and roofs before it."""
-        ex, ez, ey = eye
-        A = 2880
-        az = np.arange(A) * 2 * math.pi / A
-        D = np.arange(start - 300, R * 1.4, 10.)
-        px, pz = ex + np.sin(az)[:, None] * D, ez - np.cos(az)[:, None] * D
-        out = (abs(px) > R - 10) | (abs(pz) > R - 10)
-        g = fine(ground, px, pz) - D ** 2 / 1.48e7
-        e = (np.where(out, -99, g + cell(cover, px, pz, 5)) - ey) / D
-        line = np.maximum.accumulate(e, 1)
-        line = np.c_[np.full((A, 4), -1.), line[:, :-4]]  # a thing does not hide itself
-        dx, dz = X - ex, Z - ez
-        L = np.hypot(dx, dz)
-        tip = (fine(ground, X, Z) + H - L ** 2 / 1.48e7 - ey) / L
-        see = np.zeros(len(X), bool)
-        for o in (-.7, 0, .7):
-            a = (np.arctan2(dx, -dz) + o * half / L) % (2 * math.pi)
-            k = np.clip(((L - D[0]) / 10).astype(int), 0, len(D) - 1)
-            see |= tip > line[(a / (2 * math.pi) * A).astype(int) % A, k] + margin
-        return see
-
     # ------------------------------------------------------------ the tall ones
     city, taken = [], set()
     for h, la, lo, kind in TOWERS:
@@ -224,28 +262,28 @@ def main(refs, gpx):
         elif r['class'] in ('communication_tower', 'mobile_phone_tower', 'water_tower') and not (r['height'] or 0) > 200:
             poles.append([*q, TANK if r['class'] == 'water_tower' else MAST])
     O = np.array(poles)
-    for V, near, half, H, margin in ((T, 500, 4., T[:, 2], .0003), (P, NEAR, P[:, 2] / 2, P[:, 5] + 1.5, .0002), (O, 0, 1., O[:, 2], .0015)):
-        mask = np.zeros(len(V), int)
-        for n, name in enumerate(ORDER):
-            dx, dz = V[:, 0] - CENTRE[name][0], V[:, 1] - CENTRE[name][1]
-            away, see = np.hypot(dx, dz), np.zeros(len(V), bool)
-            for eye in eyes[name]:
-                see |= shows(eye, V[:, 0], V[:, 1], H, half, 560 if near < NEAR else 1000, margin)
-            if near < NEAR:  # close to the map every tree is kept, since you see between the trunks
-                see = (see | (away < near)) & (np.maximum(abs(dx), abs(dz)) > 262)
-            else:
-                see &= away > near
-            mask |= see.astype(int) << n
-        masks.append(mask)
-        print([(ORDER[n], int((mask >> n & 1).sum())) for n in range(6)], (mask > 0).sum(), 'of', len(V))
+    # ------------------------------------------------------------ what shows from where you can be
+    lap = json.loads((DATA / 'lap.json').read_text())
+    trail, tiles, eyes = posts(lap)
+    inner = nd.binary_erosion(tiles)  # trees well inside the world's tiles. The page leaves out the rest of those on tiles by itself
+    on = lambda g, x, z: (x >= X0) & (z >= Z0) & (x < X0 + COLS * TILE) & (z < Z0 + ROWS * TILE) & g[np.clip((z - Z0) // TILE, 0, ROWS - 1).astype(int), np.clip((x - X0) // TILE, 0, COLS - 1).astype(int)]
+    T = T[~on(inner, T[:, 0], T[:, 1])]
+    ours = ~beside([b[9] for b in built])
+    things = [(T, 4., T[:, 2], .0004), (P, P[:, 2] / 2, P[:, 5] + 1.5, .0003), (O, 1., O[:, 2], .0015)]
+    with ProcessPoolExecutor(2) as pool:
+        seen = list(pool.map(look, eyes, [(ground, cover, [(V[:, 0], V[:, 1], H, half, m) for V, half, H, m in things])] * len(eyes), chunksize=8))
+    masks = [np.array([s[k] for s in seen]) for k in range(3)]  # one row for each post
+    masks[0] |= trail.query(T[:, :2])[0] < 650  # this near, you see between the trunks
+    masks[1] &= ours
+    np.savez_compressed(CACHE / 'shows.npz', eyes=eyes, **{f'm{k}': np.packbits(m, axis=0) for k, m in enumerate(masks)}, T=T, P=P, O=O)
+    print(len(eyes), 'posts;', [(int(m.any(0).sum()), 'of', m.shape[1], 'a post sees', int(m.sum(1).mean()), 'at most', int(m.sum(1).max())) for m in masks])
+    masks = [m.any(0) for m in masks]
 
     # ------------------------------------------------------------ colours, and what to write down
     pick = lambda x, z: cell(colour, x, z, 10)
-    k = np.where(masks[0])[0]
-    t = T[k]
+    t = T[masks[0]]
     lush = cell(green, t[:, 0], t[:, 1], 10)
-    trees = np.c_[t[:, :2] / .3, np.clip(t[:, 2] * 8, 0, 255).astype(int) + (np.clip((6.5 + 9 * t[:, 3] + t[:, 2] * .28) * 8, 0, 127).astype(int) << 8),
-                  masks[0][k] + (np.clip(lush * 127, 0, 127).astype(int) << 8)]
+    trees = pack([t[:, 0] * 2, t[:, 1] * 2, np.clip(t[:, 2] * 8, 0, 255), np.clip((6.5 + 9 * t[:, 3] + t[:, 2] * .28) * 8, 0, 127), np.clip(lush * 31, 0, 31)], ['<i2', '<i2', 'u1', 'u1', 'u1'])
     k = [q for q in np.where(masks[1])[0] if q not in taken]
     homes = []
     for q in k:
@@ -264,10 +302,11 @@ def main(refs, gpx):
         white = any(math.hypot(x - i, z - j) < 12 for i, j in WHITE)
         if white:
             h, kind = 11, 2
-        homes.append([x / .3, z / .3, min(w, 600) * 50, min(d, 600) * 50, a * 1000, h * 10, (rgb[0] << 11 | rgb[1] << 5 | rgb[2]) - 32768, masks[1][q] | kind << 6 | white << 8])
-    homes = np.array(homes)
-    k = np.where(masks[2])[0]
-    poles = np.c_[O[k, :2] / .3, O[k, 2] * 10, masks[2][k]]
+        homes.append([x * 2, z * 2, min(w, 600) * 10, min(d, 600) * 10, a % math.pi / math.pi * 255, min(h, 30) * 8, rgb[0] << 10 | rgb[1] >> 1 << 5 | rgb[2], kind | white << 2])
+    count = len(homes)
+    homes = pack(np.array(homes).T, ['<i2', '<i2', '<u2', '<u2', 'u1', 'u1', '<u2', 'u1'])
+    up = O[masks[2]]
+    poles = pack([up[:, 0] * 2, up[:, 1] * 2, up[:, 2]], ['<i2', '<i2', 'u1'])
 
     # ------------------------------------------------------------ the land: heights and colours
     webp = lambda a, q: (lambda b: (Image.fromarray(a).save(b, 'WEBP', quality=q, method=6), base64.b64encode(b.getvalue()).decode())[1])(io.BytesIO())
@@ -321,14 +360,13 @@ def main(refs, gpx):
         d.line([((x - x0) / 2.5, (z - z0) / 2.5) for x, z in e], fill=255, width=3)
     tar = np.array(im).reshape(nz, 2, nx, 2).mean((1, 3))[..., None] / 255
     near = near * (1 - tar) + np.array([.108, .106, .102]) * tar
-    for name, v in (('trees', trees), ('homes', homes), ('poles', poles)):
-        assert np.abs(v).max() < 32768, name
-    out = dict(order=ORDER, r=R, lake=[x0, z0, nx, nz], high=.4, ground=png(np.rint(lowland / .4).astype('uint8')), far=webp(code(far), 70), near=webp(code(near), 72),
-               kind=png(kind * 100), trees=whole(trees), homes=whole(homes), poles=whole(poles), city=city, masts=MASTS)
+    laid = subprocess.run(['node', str(Path(__file__).with_name('laid.mjs'))], capture_output=True, text=True, check=True).stdout
+    out = dict(r=R, lake=[x0, z0, nx, nz], high=.4, ground=png(np.rint(lowland / .4).astype('uint8')), far=webp(code(far), 70), near=webp(code(near), 72),
+               kind=png(kind * 100), laid=laid, trees=trees, homes=homes, poles=poles, city=city, masts=MASTS)
     f = DATA / 'beyond.json'
     f.write_text(json.dumps(out, separators=(',', ':')))
-    print(f'{f.stat().st_size // 1024} KB,', {k: len(v) // 1024 if isinstance(v, str) else len(json.dumps(v)) // 1024 for k, v in out.items()}, len(homes), 'houses', len(trees), 'trees', len(poles), 'poles', len(city), 'city parts, land up to', lowland.max().round())
+    print(f'{f.stat().st_size // 1024} KB,', {k: len(v) // 1024 if isinstance(v, str) else len(json.dumps(v)) // 1024 for k, v in out.items()}, count, 'houses', len(t), 'trees', len(up), 'poles', len(city), 'city parts, land up to', lowland.max().round())
 
 
 if __name__ == '__main__':
-    main(Path(sys.argv[1]), Path(sys.argv[2]))
+    main(Path(sys.argv[1]))

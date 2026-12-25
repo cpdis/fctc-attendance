@@ -17,6 +17,7 @@ export const U = {
   belt: {value: v(.20, .09, .11)}, bounce: {value: v(.105, .088, .058)}, cloud: {value: v(1.02, .93, .90)}, straw: {value: .35}, bare: {value: 0}, turf: {value: 0}, dry: {value: .3}, wetness: {value: 0},
   haze: {value: .0011}, mist: {value: .6}, sunMap: {value: 1}, reflecting: {value: 0}, exposure: {value: 1}, time: {value: 0}, clipY: {value: -99},
   tPlace: {value: null}, tLand: {value: null}, tSun: {value: null}, tCover: {value: null}, tKind: {value: null},
+  tFar: {value: Object.assign(new THREE.DataTexture(new Uint8Array([0, 255, 255, 0]), 1, 1), {needsUpdate: true})}, farBox: {value: new THREE.Vector4(0, 0, 1, 1)}, // the whole lake, coarsely, and the box it covers: src/far.js makes it
   deck: {value: new THREE.Vector3(9e3, 8e3, 9e3)}, // both ends and the middle line of the timber bridge
   // Street lamps: a map of their light on the ground, a map of which way it comes from, and how bright the brightest spot is. See lamps.js.
   tLamp: {value: null}, tLampTo: {value: null}, lampOn: {value: 0},
@@ -77,6 +78,11 @@ float warm(){return mix(.17,.5,smoothstep(.0,.10,sun.y));}
 vec2 mapUV(vec3 p){return p.xz/(2.*HALF);}
 ivec2 cellOf(vec2 p){return ivec2(floor(p))&(CELLS-1);} // for texelFetch
 float beyond(vec3 p){return smoothstep(${NEAR[0]}.,${NEAR[1]}.,distance(p.xz,cameraPosition.xz));}
+// Past those maps there is a coarse picture of the whole lake: R reeds, G how much sky shows from the ground and B how much sun reaches it between the trees, A how high the ground is.
+uniform sampler2D tFar;uniform vec4 farBox;
+vec4 farMap(vec2 p){vec2 u=(p-farBox.xy)/farBox.zw;return u.x<0.||u.y<0.||u.x>1.||u.y>1.?vec4(0.,1.,1.,0.):textureLod(tFar,u,0.);}
+float farOpen(vec3 p){vec4 f=farMap(p.xz);return mix(mix(.34,1.,f.g),1.,smoothstep(2.,9.,p.y-f.a*25.5));}
+float farLit(vec3 p){vec4 f=farMap(p.xz);return mix(mix(.12,1.,f.b),1.,smoothstep(2.,9.,p.y-f.a*25.5));}
 vec3 skyBase(vec3 d){
   float h=max(d.y,0.),mu=dot(d,sun);float az=dot(normalize(d.xz+1e-5),normalize(sun.xz));
   vec3 c=mix(horizon,zenith,1.-exp(-h*3.1));
@@ -87,11 +93,12 @@ vec3 skyBase(vec3 d){
   c+=sunCol*(.05*pow(max(mu,0.),22.)+.012*pow(max(mu,0.),4.));
   return c;
 }
-float skyVis(vec3 p){float g=texture(tLand,mapUV(p)).b,top=texture(tPlace,mapUV(p)).g*25.5,up=texture(tSun,mapUV(p)).a*16.;return max(beyond(p),mix(g,1.,smoothstep(.3,1.05,(p.y-up-.4)/max(top,2.5))));}
+float skyVis(vec3 p){float b=beyond(p),far=b>0.?farOpen(p):1.;if(b>=1.)return far;float g=texture(tLand,mapUV(p)).b,top=texture(tPlace,mapUV(p)).g*25.5,up=texture(tSun,mapUV(p)).a*16.;return mix(mix(g,1.,smoothstep(.3,1.05,(p.y-up-.4)/max(top,2.5))),far,b);}
 float farSun(vec3 p){
+  float b=beyond(p),far=b>0.?farLit(p):1.;if(b>=1.)return far;
   vec4 s=texture(tSun,mapUV(p));float top=texture(tPlace,mapUV(p)).g*25.5,y=p.y-s.a*16.; // alpha is the height of the ground, where it is not flat
   float a=y<4.?mix(s.r,s.g,smoothstep(.8,4.,y)):mix(s.g,s.b,smoothstep(4.,8.,y));
-  return max(beyond(p),mix(mix(.3,a,sunMap),1.,smoothstep(.72,1.02,y/max(top,3.))));
+  return mix(mix(mix(.3,a,sunMap),1.,smoothstep(.72,1.02,y/max(top,3.))),far,b);
 }
 // Finds a place on the shadow sheet, if it is on it. Along a sunbeam only the height changes, so the sheet keeps heights and not distances: that way
 // a column is right for everything in its light, wherever you stand.
@@ -126,7 +133,7 @@ vec3 throughGrass(vec3 v,float s){return vec3(.92,1.12,.62)*sunCol*s*.24*(.065+.
 vec4 hazeAt(vec3 p){
   vec3 d=p-cameraPosition;float l=length(d);d/=max(l,.001);
   // A thin layer of morning mist sits on the water and the reed beds, and clears within the trees.
-  float open=max(beyond(p),1.-.75*smoothstep(3.,9.,texture(tPlace,mapUV(p)).g*25.5));
+  float b=beyond(p),open=b<1.?1.-.75*smoothstep(3.,9.,texture(tPlace,mapUV(p)).g*25.5):1.;if(b>0.)open=mix(open,mix(1.-.75*smoothstep(.75,.3,farMap(p.xz).g),1.,smoothstep(230.,650.,l)),b); // from far off you look mostly through the air between, not through that under the trees
   float low=exp(-max(p.y,0.)*.28)*mist*open;
   // The damp air of the morning lies over the lake. Past that the air is as clear as it is in spring, when you see some 35 km: the city, 7 km off, keeps half its contrast.
   float damp=170.*(1.-exp(-l/170.))*(l/(l+22.));float f=1.-exp(-damp*(haze+low*haze*3.2)-l*.00007);
@@ -141,8 +148,8 @@ vec3 lightOn(vec3 n,vec3 v,float sv,float ao,float s,float thru){
   vec3 back=bounce*(1.-n.y*.6)*(.35+.65*sv);
   return (sky*sv+back*ao)*1.05+sunCol*s*nl*.34+vec3(.88,1.14,.56)*sunCol*s*thru*(.065+.26*pow(max(dot(-v,sun),0.),5.));
 }
-vec2 opening(vec3 p){vec2 uv=mapUV(p);float g0=texture(tLand,uv).b;return vec2(texture(tLand,uv+vec2(7./(2.*HALF),0.)).b-g0,texture(tLand,uv+vec2(0.,7./(2.*HALF))).b-g0);}
-float openSide(vec3 p,vec3 n){vec2 uv=mapUV(p);return clamp(1.+(texture(tLand,uv+n.xz*(7./(2.*HALF))).b-texture(tLand,uv).b)*5.,.45,1.7);} // light under trees comes in from the side that is more open
+vec2 opening(vec3 p){float b=beyond(p);if(b>=1.)return vec2(0.);vec2 uv=mapUV(p);float g0=texture(tLand,uv).b;return vec2(texture(tLand,uv+vec2(7./(2.*HALF),0.)).b-g0,texture(tLand,uv+vec2(0.,7./(2.*HALF))).b-g0)*(1.-b);}
+float openSide(vec3 p,vec3 n){float b=beyond(p);if(b>=1.)return 1.;vec2 uv=mapUV(p);return clamp(1.+(texture(tLand,uv+n.xz*(7./(2.*HALF))).b-texture(tLand,uv).b)*5.*(1.-b),.45,1.7);} // light under trees comes in from the side that is more open
 float skyShare(vec3 p,vec3 n,float ao,float thru){return pow(mix(skyVis(p),1.,thru*.3),.72)*ao*openSide(p,n);}
 // Lamps and head torches. thru is how much of the light goes round or through, for leaves.
 vec3 lamps(vec3 p,vec3 n,float thru){
@@ -172,14 +179,17 @@ vec3 film(vec3 c){
 `
 /** For large or crowded surfaces. Sky, haze and the wide view of the sun change slowly, so the corners carry them and each pixel does less. */
 export const CORNER = /* glsl */`out float vSky,vBase;out vec2 vOpen;out vec4 vHaze;void corner(vec3 p){vSky=pow(skyVis(p),.72);vBase=farSun(p);vOpen=opening(p);vHaze=hazeAt(p);}`
-export const PIXEL = /* glsl */`in float vSky,vBase;in vec2 vOpen;in vec4 vHaze;
+const FAST = /* glsl */`
 vec3 shadeFast(vec3 alb,vec3 n,vec3 p,float ao,float s,float gloss){
   vec3 v=normalize(cameraPosition-p);float sv=vSky*ao*clamp(1.+dot(n.xz,vOpen)*5.,.45,1.7);
   vec3 c=alb*(lightOn(n,v,sv,ao,s,0.)+lamps(p,n,0.)),hv=normalize(v+sun);c+=sunCol*s*max(dot(n,sun),0.)*gloss*pow(max(dot(n,hv),0.),mix(8.,60.,gloss))*.22;
   return mix(c,vHaze.rgb,vHaze.a);
 }`
+export const PIXEL = 'in float vSky,vBase;in vec2 vOpen;in vec4 vHaze;' + FAST
+/** The same for a surface whose corners lie too far apart to carry anything: its pixels call `corner` themselves. */
+export const PIXEL_ALONE = CORNER.replaceAll('out ', '') + FAST
 /** For the near ground and the far land, where one gives way to the other. */
-export const HAND_OVER = /* glsl */`// The near ground gives way to the far land speck by speck. One of the two draws where this is above .5, the other where it is not.
+export const HAND_OVER = /* glsl */`// The near ground gives way to the far land speck by speck. The near ground leaves out the specks where this is above .5, and there the far land shows, which lies whole behind them.
 float handOver(vec3 p){float b=beyond(p);return b<=0.?0.:b>=1.?1.:step(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),b);}`
 export const FINISH = 'outColor=vec4(film(col)+(hash1(gl_FragCoord.xy)-.5)*.004,1.);'
 export const OUT = /* glsl */`
