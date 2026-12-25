@@ -1,57 +1,111 @@
 // Where branches hang over the trail and where posts, rails and logs stand beside it, and how somebody running gets past each one: a step
-// to the side if there is room, a duck if not.
+// to the side if there is room, a duck if not. The lap is long, so this is worked out piece by piece, a good way ahead of whoever comes along.
 import * as THREE from 'three'
-import {clamp, floor, lerp, offDeck, trail} from './world.js'
+import {T, X0, Z0, COLS as WIDTH, ROWS as DEPTH, clamp, floor, lerp, offDeck, smooth, tile, tileOf, trail, wet} from './world.js'
 
 const STEP = .5, SIDE = .05, WIDE = 1.15, COLS = Math.round(WIDE * 2 / SIDE) + 1
 const HEAD = .15, BODY = .27, SHOULDER = .34, ROOM = .07, DEEPEST = .34 // half widths, the gap left over, and the lowest anybody goes
-const across = j => j * SIDE - WIDE
+const CHUNK = 16, PIECE = 128, AHEAD = 48, MOST = 220, KEEP = 3 // rows taken at a time, rows settled at once, rows looked at beyond them, metres of way kept ready ahead, and rows before and after something in which they are clear of it already
+const across = j => j * SIDE - WIDE, REACH = 5, CELL = 4, CW = WIDTH * T / CELL, CH = DEPTH * T / CELL
+const now = () => performance.now()
 
 export class Branches {
-  /** limbs: lists of [x, y, z, radius] along each limb, in world metres. `built` holds the meshes of whatever people put up. */
-  constructor(limbs, built) {
-    // Everything solid within reach of a runner, sorted into the rows of a grid laid along the trail.
-    this.count = Math.ceil(trail.length / STEP) + 1; this.rows = Array.from({length: this.count}, () => []); const cells = this.cells = new Map(), key = (x, z) => Math.floor(x / 4) * 4096 + Math.floor(z / 4)
-    for (let s = 0; s <= trail.length; s += 1) { const [x, z] = trail.at(s); for (const a of [-4, 0, 4]) for (const b of [-4, 0, 4]) { const k = key(x + a, z + b); if (!cells.has(k)) cells.set(k, []); if (!cells.get(k).includes(s)) cells.get(k).push(s) } }
-    const add = (x, y, z, r, low) => {
-      const near = cells.get(key(x, z)); if (!near) return
-      let s = near[0], d = 1e9; for (const c of near) { const [p, q] = trail.at(c), e = (p - x) ** 2 + (q - z) ** 2; if (e < d) d = e, s = c } if (d > 4) return
-      const [px, pz] = trail.at(s), h = trail.heading(s), along = (x - px) * Math.sin(h) - (z - pz) * Math.cos(h), u = (x - px) * Math.cos(h) + (z - pz) * Math.sin(h); y -= floor(x, z)
-      if (Math.abs(along) > .8 || Math.abs(u) > WIDE + .6 || y - r > 2.05 || y < low) return
-      const row = Math.round((s + along) / STEP); if (this.rows[row]) this.rows[row].push([u, y - r, r])
+  /** `limbs(s0, s1)` gives lists of [x, y, z, radius] along each limb that is near a part of the trail, in world metres. */
+  constructor(limbs) {
+    this.limbs = limbs; const n = this.count = Math.ceil(trail.length / STEP); this.lines = []; this.talls = []; this.done = new Uint8Array(n); this.posts = new Map(); this.job = null; this.solids = []
+    // Every row of the grid: where it is and which way is right.
+    const g = this.grid = new Float32Array(n * 4); for (let i = 0; i < n; i++) { const [x, z] = trail.at(i * STEP), h = trail.heading(i * STEP); g[i * 4] = x; g[i * 4 + 1] = z; g[i * 4 + 2] = Math.cos(h); g[i * 4 + 3] = Math.sin(h) }
+    // Which row is nearest to each square of four metres beside the trail. Zero is nowhere near.
+    const c = this.near = new Int32Array(CW * CH), d = new Float32Array(CW * CH).fill(1e9); for (let i = 0; i < n; i += 2) { const a = (g[i * 4] - X0) / CELL, b = (g[i * 4 + 1] - Z0) / CELL; for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const u = (a | 0) + p, v = (b | 0) + q, k = v * CW + u, e = (u + .5 - a) ** 2 + (v + .5 - b) ** 2; if (e < d[k]) { d[k] = e; c[k] = i + 1 } } }
+  }
+  wrap(i) { return (i % this.count + this.count) % this.count }
+  /** The row a place belongs to and how far right of the trail it is, or nothing if nobody can touch it. */
+  spot(x, z) {
+    const k = this.near[((z - Z0) / CELL | 0) * CW + ((x - X0) / CELL | 0)]; if (!k) return -1; const g = this.grid; let i = k - 1
+    for (let t = 0; t < 4; t++) { const o = i * 4, along = (x - g[o]) * g[o + 3] - (z - g[o + 1]) * g[o + 2]; if (Math.abs(along) <= STEP * .55) break; i = this.wrap(i + Math.round(along / STEP)) }
+    const o = i * 4, u = (x - g[o]) * g[o + 2] + (z - g[o + 1]) * g[o + 3]; this.u = u; return Math.abs(u) < WIDE + .6 && Math.abs((x - g[o]) * g[o + 3] - (z - g[o + 1]) * g[o + 2]) < .8 ? i : -1
+  }
+  /** Takes in what people put up: posts, rails, walls, parked cars. The edges of their triangles are kept, as points along the trail. What moves has a
+   *  place of its own and is left out, and so is anything instanced, which is what grows. */
+  learn(built) {
+    const still = new THREE.Matrix4(), done = new Set(), key = p => Math.round(p[0] * 8) * 73856093 ^ Math.round(p[1] * 8) * 19349663 ^ Math.round(p[2] * 8) * 83492791, {near, posts} = this; let took = 0
+    built.updateMatrixWorld(true); built.traverse(o => {
+      const P = o.geometry?.attributes.position, I = o.geometry?.index?.array; if (!o.isMesh || !P || !I || o.isInstancedMesh || o.geometry.isInstancedBufferGeometry || o.geometry.attributes.bone || o.userData.soft || !o.matrixWorld.equals(still)) return
+      const A = P.array, w = P.itemSize, n = P.count, close = new Uint8Array(n); let some = false; for (let i = 0, k = 0; i < n; i++, k += w) { const a = (A[k] - X0) / CELL, b = (A[k + 2] - Z0) / CELL; if (a > 0 && b > 0 && a < CW && b < CH && near[(b | 0) * CW + (a | 0)]) close[i] = some = 1 } if (!some) return
+      const at = i => [A[i * w], A[i * w + 1], A[i * w + 2]]
+      for (let i = 0; i < I.length; i += 3) for (let k = 0; k < 3; k++) {
+        const m = I[i + k], q = I[i + (k + 1) % 3]; if (!close[m] && !close[q]) continue; const a = at(m), b = at(q), e = key(a) + key(b); if (done.has(e)) continue; done.add(e)
+        const l = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / .15)); if (l > 400) continue; for (let t = 0; t < l; t++) { const f = t / l, i = this.spot(lerp(a[0], b[0], f), lerp(a[2], b[2], f)); if (i >= 0) { let r = posts.get(i); if (!r) posts.set(i, r = []); r.push(this.u, lerp(a[1], b[1], f), .02, .16); took++ } }
+      }
+    }); return took
+  }
+  /** One line past everything, for somebody who likes to run `lane` metres right of the middle and stands `tall`. It fills up as the pieces are done. */
+  line(lane, tall) {
+    let t = this.talls.findIndex(t => Math.abs(t - tall) < .012); if (t < 0) { t = this.talls.length; this.talls.push(tall) } const has = this.lines.find(l => l.lane === lane && l.t === t); if (has) return has
+    const n = this.count, rows = PIECE + AHEAD + CHUNK, l = {lane, t, raw: new Float32Array(n).fill(lane), low: new Float32Array(n), U: new Float32Array(n).fill(lane), D: new Float32Array(n), from: new Int8Array(rows * COLS), cost: new Float64Array(COLS), next: new Float64Array(COLS)}
+    const read = a => s => { let t = s / STEP % n; if (t < 0) t += n; const i = Math.min(t | 0, n - 1); return lerp(a[i], a[i + 1 < n ? i + 1 : 0], t - i) }; l.side = read(l.U); l.drop = read(l.D); this.lines.push(l); this.done.fill(0); this.job = null; return l
+  }
+  /** Whether the way round here is worked out. */
+  ready(s) { return !!this.done[this.wrap(Math.round(s / STEP))] }
+  /** Whether the ground is here, so that heights can be trusted. */
+  known(i) { const o = i * 4; return !!tile(tileOf(this.grid[o], this.grid[o + 1])) }
+  /** Goes on with the work for at most `most` milliseconds, from a little behind `s` to well ahead of it. */
+  work(s, most = 1.2, ahead = MOST) {
+    if (!this.lines.length) return false; const end = now() + most; let any = false
+    do {
+      if (!this.job) { // the first row ahead that is not done yet
+        const first = Math.floor((s - 45) / STEP), last = Math.floor((s + ahead) / STEP); let i = first; while (i < last && this.done[this.wrap(i)]) i++; if (i >= last) return any; for (let k = 0; k <= PIECE + AHEAD; k += 44) if (!this.known(this.wrap(i + k))) return any // the ground there is still on its way
+        const joins = this.done[this.wrap(i - 1)]; this.job = {from: i, row: 0, on: 0, rows: PIECE + AHEAD, bad: this.bads ??= [], joins, need: this.need ??= this.talls.map(() => []), walk: null}; if (this.need.length < this.talls.length) this.need = this.talls.map(() => []), this.job.need = this.need
+        for (const l of this.lines) { if (joins) { l.cost.fill(1e12); l.cost[clamp(Math.round((l.raw[this.wrap(i - 1)] + WIDE) / SIDE), 0, COLS - 1)] = 0 } else l.cost.fill(0) }
+      }
+      this.chunk(this.job); any = true; if (this.job.on >= this.job.rows) { this.settle(this.job); this.job = null }
+    } while (now() < end); return any
+  }
+  /** Has everything round `s` worked out at once: for behind a black screen. */
+  finish(s, ahead = 130) { this.job = null; const t = now(); while (this.work(s, 20, ahead) && now() - t < 900); }
+  /** The next few rows: what is in the way there, and how each line gets that far. */
+  chunk(J) {
+    const {grid, talls} = this, first = J.from + J.row, rows = this.rows ??= Array.from({length: CHUNK}, () => []); for (const r of rows) r.length = 0
+    const put = (i, u, y, r, low) => { const k = this.wrap(i - first); if (k >= CHUNK) return; if (y - r < 2.05 && y > low) rows[k].push(u, y - r, r) }
+    const s0 = this.wrap(first) * STEP; for (const l of this.limbs?.(s0 - .5, s0 + CHUNK * STEP + .5) ?? []) for (let i = 1; i < l.length; i++) {
+      const a = l[i - 1], b = l[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / .07)); if (n > 300) continue; const mx = (a[0] + b[0]) / 2, mz = (a[2] + b[2]) / 2, o = this.wrap(first + CHUNK / 2) * 4; if (Math.hypot(mx - grid[o], mz - grid[o + 1]) > 7 + n * .04) continue
+      for (let k = 0; k < n; k++) { const f = k / n, x = lerp(a[0], b[0], f), z = lerp(a[2], b[2], f), i = this.spot(x, z); if (i >= 0) put(i, this.u, lerp(a[1], b[1], f) - floor(x, z), lerp(a[3], b[3], f), -.1) }
     }
-    const line = (a, b, r, s, low, step) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / step)); for (let k = 0; k < n; k++) { const t = k / n; add(lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t), lerp(r, s, t), low) } }
-    for (const l of limbs) for (let i = 1; i < l.length; i++) { const a = l[i - 1], b = l[i]; if (cells.has(key(a[0], a[2])) || cells.has(key(b[0], b[2]))) line(a, b, a[3], b[3], -.1, .07) }
-    // Posts, rails, walls and parked cars: the edges of their triangles. What moves has a place of its own and is left out, and so is
-    // anything instanced, which is what grows.
-    const still = new THREE.Matrix4(), done = new Set(), spot = p => Math.round(p[0] * 8) * 73856093 ^ Math.round(p[1] * 8) * 19349663 ^ Math.round(p[2] * 8) * 83492791
-    built?.updateMatrixWorld(true); built?.traverse(o => {
-      const P = o.geometry?.attributes.position, I = o.geometry?.index?.array; if (!o.isMesh || !P || !I || o.isInstancedMesh || o.geometry.isInstancedBufferGeometry || o.userData.soft || !o.matrixWorld.equals(still)) return
-      const A = P.array, w = P.itemSize, at = i => [A[i * w], A[i * w + 1], A[i * w + 2]], close = new Uint8Array(P.count); for (let i = 0; i < P.count; i++) if (cells.has(key(A[i * w], A[i * w + 2]))) close[i] = 1
-      for (let i = 0; i < I.length; i += 3) for (let k = 0; k < 3; k++) { const m = I[i + k], n = I[i + (k + 1) % 3]; if (!close[m] && !close[n]) continue; const a = at(m), b = at(n), e = spot(a) + spot(b); if (done.has(e)) continue; done.add(e); line(a, b, .02, .02, .16, .15) }
-    })
+    for (let k = 0; k < CHUNK; k++, J.row++) {
+      const i = this.wrap(J.from + J.row), o = i * 4, x = grid[o], z = grid[o + 1], c = grid[o + 2], s = grid[o + 3], here = rows[k], fixed = this.posts.get(i); if (fixed) { const y = floor(x, z); for (let q = 0; q < fixed.length; q += 4) { const h = fixed[q + 1] - y; if (h > fixed[q + 3] && h < 2.05) here.push(fixed[q], h, fixed[q + 2]) } }
+      const bad = J.bad[J.row] ??= new Float32Array(COLS); for (let j = 0; j < COLS; j++) { const u = across(j), X = x + c * u, Z = z + s * u, off = offDeck(X, Z, .42); let b = off ? 300 + off * 200 : 0; if (j % 3 === 1) { const w = wet(X, Z); this.damp = w < .25 && !off && floor(X, Z) < .35 ? 200 + (.25 - w) * 90 : 0; for (const f of this.solids) if (f(X, Z, .24)) this.damp += 350 } bad[j] = b + (this.damp ?? 0) }
+      for (let t = 0; t < talls.length; t++) { const row = J.need[t][J.row] ??= new Float32Array(COLS), tall = talls[t]; for (let j = 0; j < COLS; j++) row[j] = here.length ? this.drop(here, across(j), tall) : 0 }
+    }
+    for (; J.on < J.row - KEEP && J.on < J.rows; J.on++) {
+      const bad = J.bad[J.on], wide = this.wide ??= talls.map(() => new Float32Array(COLS)); while (wide.length < talls.length) wide.push(new Float32Array(COLS))
+      for (let t = 0; t < talls.length; t++) { const w = wide[t], N = J.need[t]; w.set(N[J.on]); for (let k = -KEEP; k <= KEEP; k++) if (k && J.on + k >= 0) { const n = N[J.on + k]; for (let j = 0; j < COLS; j++) if (n[j] > w[j]) w[j] = n[j] } }
+      for (const l of this.lines) {
+        // Long, easy bends rather than side steps, for the trail may go by fast: they move over once a metre, five centimetres or more.
+        const need = wide[l.t], {cost, next, from, lane} = l, reach = J.on & 1 ? 0 : REACH
+        for (let j = 0; j < COLS; j++) { const u = across(j), n = need[j], here = (u - lane) ** 2 * .35 + (n === Infinity ? 400 : n * 9 + (n > 0 ? .5 : 0)) + bad[j]; let best = 1e13, q = 0; for (let k = -reach; k <= reach; k++) { const p = cost[j + k]; if (p === undefined) continue; const v = p + k * k * .11; if (v < best) { best = v; q = k } } next[j] = best + here; from[J.on * COLS + j] = q }
+        l.cost = next; l.next = cost
+      }
+    }
   }
   /** How far somebody of this height must come down to pass at `u`. Infinity means there is no way under. */
   drop(row, u, tall) {
-    let most = 0; for (const [v, y, r] of this.rows[row] ?? []) { const d = Math.abs(v - u) - r - ROOM; const need = d < (y < 1.45 ? BODY : HEAD) ? tall + ROOM - y : d < SHOULDER ? tall * .835 + ROOM - y : 0; if (need > most) most = need }
+    let most = 0; for (let i = 0; i < row.length; i += 3) { const y = row[i + 1], d = Math.abs(row[i] - u) - row[i + 2] - ROOM, need = d < (y < 1.45 ? BODY : HEAD) ? tall + ROOM - y : d < SHOULDER ? tall * .835 + ROOM - y : 0; if (need > most) most = need }
     return most > DEEPEST ? Infinity : most
   }
-  /** The easiest line past everything for somebody who likes to run `lane` metres right of the middle. */
-  line(lane, tall) {
-    const ROWS = this.count, cost = Array.from({length: ROWS}, () => new Float64Array(COLS).fill(1e12)), from = Array.from({length: ROWS}, () => new Int16Array(COLS)), need = []
-    for (let i = 0; i < ROWS; i++) {
-      const [x, z] = trail.at(i * STEP), h = trail.heading(i * STEP), off = Float32Array.from({length: COLS}, (_, j) => offDeck(x + Math.cos(h) * across(j), z + Math.sin(h) * across(j), .42)); need.push(Float32Array.from({length: COLS}, (_, j) => this.drop(i, across(j), tall)))
-      for (let j = 0; j < COLS; j++) {
-        const u = across(j), here = (u - lane) ** 2 * .6 + (need[i][j] === Infinity ? 400 : need[i][j] * 9 + (need[i][j] > 0 ? .5 : 0)) + (off[j] ? 300 + off[j] * 200 : 0)
-        if (!i) { cost[i][j] = here; continue }
-        for (let k = -3; k <= 3; k++) { const p = cost[i - 1][j + k]; if (p === undefined) continue; const c = p + here + k * k * .09; if (c < cost[i][j]) cost[i][j] = c, from[i][j] = j + k }
+  /** Walks back from the end of a piece along the cheapest way, and keeps all of it but the last bit, which the next piece does again knowing more. */
+  settle(J) {
+    const keep = PIECE, a = J.from, n = this.count
+    for (const l of this.lines) {
+      const {cost, from, raw, low, U, D} = l, need = J.need[l.t]; let j = 0; for (let k = 1; k < COLS; k++) if (cost[k] < cost[j]) j = k
+      for (let r = J.rows - 1; r >= 0; r--) { raw[this.wrap(a + r)] = across(j); j += from[r * COLS + j] }
+      const start = J.joins ? -8 : 0, reach = J.rows - 1, row = r => this.wrap(a + clamp(r, start * 2, reach)), col = u => clamp(Math.round((u + WIDE) / SIDE), 0, COLS - 1)
+      for (let r = start; r < keep + 6; r++) { // eased, unless that would lead into something the way itself goes clear of
+        let u = 0, t = 0; for (let k = -4; k <= 4; k++) { const g = 1 + Math.cos(k / 5 * Math.PI); u += raw[row(r + k)] * g; t += g } u /= t; const i = row(r); if (r >= 0) { if (need[r][col(u)] > need[r][col(raw[i])] + .05) u = raw[i]; const q = need[r][col(u)]; low[i] = q === Infinity ? DEEPEST : q } if (r < keep) U[i] = u
       }
+      // A duck starts early and ends late, and both are eased, so nothing about it is sudden.
+      const hold = r => { let m = 0; for (let k = -2; k <= 2; k++) m = Math.max(m, low[row(r + k)]); return m }; for (let r = start; r < keep; r++) { let d = 0, t = 0; for (let k = -2; k <= 2; k++) { const g = 1 + Math.cos(k / 3 * Math.PI); d += hold(r + k) * g; t += g } D[row(r)] = d / t }
+      if (!J.joins) for (let r = 1; r < 30; r++) { const i = this.wrap(a - r); if (this.done[i]) break; U[i] = lerp(U[this.wrap(a)], l.lane, smooth(0, 30, r)) } // from where nobody has looked yet
     }
-    const u = new Float32Array(ROWS), d = new Float32Array(ROWS); let j = 0; for (let k = 1; k < COLS; k++) if (cost[ROWS - 1][k] < cost[ROWS - 1][j]) j = k
-    for (let i = ROWS - 1; i >= 0; i--) { u[i] = across(j); const n = need[i][j]; d[i] = n === Infinity ? DEEPEST : n; j = from[i][j] }
-    // A duck starts early and ends late, and both are eased, so nothing about it is sudden.
-    const ease = (a, w) => a.map((_, i) => { let s = 0, t = 0; for (let k = -w; k <= w; k++) { const v = a[clamp(i + k, 0, ROWS - 1)], g = 1 + Math.cos(k / (w + 1) * Math.PI); s += v * g; t += g } return s / t })
-    const hold = d.map((_, i) => Math.max(...[-2, -1, 0, 1, 2].map(k => d[clamp(i + k, 0, ROWS - 1)]))), U = ease(u, 2), D = ease(hold, 2), read = a => s => { const t = clamp(s / STEP, 0, ROWS - 1.001), i = t | 0; return lerp(a[i], a[i + 1], t - i) }
-    return {side: read(U), drop: read(D)}
+    for (let r = 0; r < keep; r++) this.done[this.wrap(a + r)] = 1; this.pieces = (this.pieces ?? 0) + 1
   }
 }
