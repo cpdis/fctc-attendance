@@ -2,7 +2,8 @@
 // on a phone and on a desk. The free run: off the path, into a fence, to the water, over the boardwalk, up the mound. Build first (node build.mjs), then:
 //   node tools/play.mjs                    everything, two at a time
 //   node tools/play.mjs phone member       one lap; add --shots=some/folder to keep a picture of each step
-//   node tools/play.mjs free               going where you like; add `desk` for a mouse and keys
+//   node tools/play.mjs free               going where you like; add `desk` for a mouse and keys, --half=a or --half=b for one half of it
+//                                          (a lap has three: a without a stop, b and c stopping for everything)
 //   node tools/play.mjs narrow             does every line and every panel fit a phone 320 dots wide?
 // The page is served with the ground beside it. The test turns the clock itself and hardly draws, because here pictures are slow to make: a lap of
 // nine minutes goes by in under one. Needs Playwright with Chromium. It is not in package.json because nothing else here uses it.
@@ -11,7 +12,7 @@ import {spawn} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 import {mkdirSync} from 'node:fs'
 import {serve} from './serve.mjs'
-const SIZES = {phone: [390, 844], desk: [1280, 800], narrow: [320, 568], free: [390, 844]}, KINDS = ['member', 'narrator', 'guest'], words = process.argv.slice(2).filter(a => !a.startsWith('--')), shots = process.argv.find(a => a.startsWith('--shots='))?.slice(8), me = fileURLToPath(import.meta.url), file = process.argv.find(a => a.startsWith('--page='))?.slice(7) ?? null
+const SIZES = {phone: [390, 844], desk: [1280, 800], narrow: [320, 568], free: [390, 844]}, KINDS = ['member', 'narrator', 'guest'], words = process.argv.slice(2).filter(a => !a.startsWith('--')), half = process.argv.find(a => a.startsWith('--half='))?.slice(7), shots = process.argv.find(a => a.startsWith('--shots='))?.slice(8), me = fileURLToPath(import.meta.url), file = process.argv.find(a => a.startsWith('--page='))?.slice(7) ?? null
 
 if (!words.length) { // everything
   const jobs = [...['phone', 'desk'].flatMap(s => KINDS.map(k => [s, k])), ['free'], ['free', 'desk'], ['narrow']]; let bad = 0
@@ -68,15 +69,20 @@ async function wholeLap() {
   const plan = await run(() => lap.plan.length), people = await run(() => lap.club.people.length), end = await run(() => lap.goal()); let read = 0
   check(plan === people, `${people - plan} people have no sign`); faults.push(...await run(() => lap.plan.filter(g => g.s < lap.START + 8 || g.s > lap.goal() - 4).map(g => `the sign at ${g.s} is off the part you run`)))
   if (name) check(await run(() => lap.plan.some(q => q.person === lap.me)), 'you have no sign of your own')
+  if (!half || half === 'a') {
   // First without a stop, to see how long it takes and that everything that has a place is said there.
   await run(() => { document.querySelector('#run').click(); T.clock = 0; T.told = []; const {said} = lap.trip; said.push = function (k) { T.told.push([k, lap.run.s]); return Array.prototype.push.call(this, k) } }); await run(() => T.till(() => lap.run.mode === 'finale' || lap.run.ended, 'the end of the lap'))
   const whole = await run(() => { const c = lap.courses[lap.run.pace], heard = new Map(T.told); return {seconds: T.clock, minutes: lap.PACES[lap.run.pace].minutes, unsaid: c.beats.filter(b => !b.small && !heard.has(b.key)).map(b => b.key), far: Math.max(...c.beats.filter(b => heard.has(b.key) && !b.small).map(b => Math.abs(heard.get(b.key) - b.at))), passed: lap.trip.passed.length} })
   check(Math.abs(whole.seconds - whole.minutes * 60) < 35, `the lap takes ${Math.round(whole.seconds)} s instead of ${whole.minutes * 60}`); check(!whole.unsaid.length, `never said: ${whole.unsaid.join(', ')}`); check(whole.far < 60, `a line is said ${Math.round(whole.far)} m from its place`); check(whole.passed === plan, `${whole.passed} of ${plan} signs were passed`)
   notes.push(`a lap in ${Math.floor(whole.seconds / 60)}:${String(Math.round(whole.seconds % 60)).padStart(2, '0')}`); await ending()
+  if (half === 'a') return
+  }
   // Then again, stopping for everything.
   await run(() => { if (!lap.run.go) document.querySelector('#run').click() })
   const things = await run(() => [...lap.boards.map(g => ({s: g.s, call: g.person === lap.me ? 'your sign' : g.person.call})), ...lap.detours.map(d => ({s: d.junction, side: d.kind, ask: d.ask ?? 'bird hide', back: d.back ?? 'Back to the trail'}))].sort((a, b) => a.s - b.s))
+  if (half === 'c') await run(async s => { await lap.travel(s); if (!lap.run.go) T.$('#run').click() }, things[17].s - 60)
   for (const [i, t] of things.entries()) {
+    if (half === 'b' && i > 16 || half === 'c' && i < 17) continue
     if (t.side) {
       await run(async t => { await T.till(() => T.prompt(t.ask), 'the turn-off'); T.prompt(t.ask).click(); await T.till(() => lap.run.mode === 'there', 'the end of the side path') }, t); await look(t.side)
       if (t.side === 'hide') { await run(() => T.prompt('logbook').click()); check(await run(() => T.seen(T.$('#page')) && T.$('#page').textContent.length > 80), 'the logbook is empty'); await look('logbook'); await run(() => T.$('#book .close').click()) }
@@ -86,9 +92,9 @@ async function wholeLap() {
       check(await run(t => T.seen(T.$('#page')) && T.$('#page h2').textContent.length > 0 && T.$('#page').textContent.length > 60, t), `the page of ${t.call} is empty`); await run(() => T.$('#book .close').click()); check(await run(() => lap.run.go && lap.run.mode === 'run'), `the run does not go on after reading ${t.call}`)
     }
     if (i === 4) await mapAndPhoto(); if (i === 9) await resume(); if (i === 14) await away()
-    if (i === 16) { const to = await run(() => lap.stops.find(t => t.from > lap.run.s + 14).from); if (things[i + 1]?.s > to + 10) { await p.click('#skip'); await run(async () => { await T.nap(20); await T.free() }); check(await run(to => Math.abs(lap.run.s - to) < 60 && lap.run.go, to), 'skipping does not take you to the next place at a run'); notes.push('skipped') } }
+    if (i > 16 && !notes.includes('skipped')) { const to = await run(() => lap.stops.find(t => t.from > lap.run.s + 14)?.from); if (things[i + 1]?.s > to + 10) { await p.click('#skip'); await run(async () => { await T.nap(20); await T.free() }); check(await run(to => Math.abs(lap.run.s - to) < 60 && lap.run.go, to), 'skipping does not take you to the next place at a run'); notes.push('skipped') } }
   }
-  check(read === plan, `${read} of ${plan} signs were read`); notes.push(`${read} signs`)
+  if (half) await ending(); else check(read === plan, `${read} of ${plan} signs were read`); notes.push(`${read} signs`)
 }
 
 async function mapAndPhoto() {
@@ -144,6 +150,7 @@ async function freeRun() {
     /** Whether there is any way out of here at all. */
     T.loose = async () => { const {x, z} = roam; let best = 0; for (let k = 0; k < 8 && best < 2; k++) { await T.go(34, k * .785, 3); best = Math.max(best, Math.hypot(roam.x - x, roam.z - z)) } return best > 2 }
   })
+  if (half !== 'b') {
   // Off the path, and into a fence: along it, never through it, and away again.
   const off = await run(async () => { const {W} = lap.world, h = W.trail.heading(300), [x, z] = W.trail.at(300); await lap.goTo(x, z); const r = await T.go(200, h + 1.2, 3.6, () => W.pathDistance(lap.roam.x, lap.roam.z) > 5); return {...r, off: W.pathDistance(r.x, r.z)} }); check(off.off > 3, `could not leave the path (${JSON.stringify(off)})`)
   const wall = await run(async () => {
@@ -158,6 +165,8 @@ async function freeRun() {
     if (!r) { faults.push('there is no ' + kind); continue } check(r.end < 2, `did not get to the end of the ${kind} (${JSON.stringify(r)})`); if (kind === 'mound') check(r.y > r.low + 2.5, `the mound is no hill (${JSON.stringify(r)})`); if (kind === 'boardwalk') check(r.deck, 'not on the boards at the end of the boardwalk'); await look(kind); notes.push(kind)
   }
   if (await run(() => !!lap.world.stage.hide?.eye)) check(await run(() => !!T.prompt('logbook')), 'no logbook to read in the hide')
+  }
+  if (half === 'a') { faults.push(...await run(() => [...T.bad])); return }
   // A sign, read on the way past.
   check(await run(async () => { const g = lap.boards[5]; await lap.goTo(...lap.world.W.trail.at(g.s)); for (let k = 0; k < 6; k++) T.step(); const b = T.prompt(g.person.call); if (!b) return false; b.click(); for (let k = 0; k < 24; k++) T.step(); const ok = T.seen(T.$('#page')); T.$('#book .close').click(); return ok && lap.run.mode === 'free' }), 'a sign cannot be read'); check(await run(() => T.$('#pop').hidden), 'the narrator talks to somebody who only came to look round')
   // By the map: a named place, the middle of the lake, and far outside.
