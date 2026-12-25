@@ -346,7 +346,7 @@ export class Forest {
   }
   /** Whether a trunk is in the way of somebody with this radius: null, or the step [x, z] that takes them out of the one they are deepest in. */
   solid(x, z, r = .3) {
-    if (!this.packed) this.pack(); let deep = 0, u = 0, v = 0; const {A, S, from} = this, i0 = clamp(Math.floor((x - 2.5 - X0) / T), 0, COLS - 1), i1 = clamp(Math.floor((x + 2.5 - X0) / T), 0, COLS - 1), j0 = clamp(Math.floor((z - 2.5 - Z0) / T), 0, ROWS - 1), j1 = clamp(Math.floor((z + 2.5 - Z0) / T), 0, ROWS - 1)
+    if (!this.packed) this.pack(); let deep = 0, u = 0, v = 0; const {A, S, from} = this, w = r + (this.stout ??= S.reduce((a, b) => Math.max(a, b), 0)), i0 = clamp(Math.floor((x - w - X0) / T), 0, COLS - 1), i1 = clamp(Math.floor((x + w - X0) / T), 0, COLS - 1), j0 = clamp(Math.floor((z - w - Z0) / T), 0, ROWS - 1), j1 = clamp(Math.floor((z + w - Z0) / T), 0, ROWS - 1) // the stoutest clump there is may stand on the tile next door
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (let k = from[j * COLS + i]; k < from[j * COLS + i + 1]; k++) { const dx = x - A[k * 4], dz = z - A[k * 4 + 2], q = S[k] + r, d = dx * dx + dz * dz; if (d >= q * q) continue; const l = Math.sqrt(d), o = q - l; if (o > deep) { deep = o; u = l > 1e-6 ? dx / l * o : o; v = l > 1e-6 ? dz / l * o : 0 } }
     return deep ? [u, v] : null
   }

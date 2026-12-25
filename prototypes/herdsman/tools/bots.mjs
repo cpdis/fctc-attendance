@@ -66,8 +66,9 @@ export class Watch {
     if (y < (on ? u.board.y : lo) - .22) bad.push(['under', `${((on ? u.board.y : lo) - y).toFixed(2)} m under the ${on ? 'boards' : 'ground'}`]); if (y > hi + .32) bad.push(['above', `${(y - hi).toFixed(2)} m above the ${u.board ? 'boards' : 'ground'}`])
     return true
   }
-  place(x, z) { const bad = [], {w} = this; w.place(x, z); if (this.stand(bad)) { let least = 1e9; for (let a = 0; a < 24; a++) for (let r = 0; r <= 190; r += 10) { const p = w.x + sin(a * PI / 12) * r, q = w.z - cos(a * PI / 12) * r, {W} = this.j; if (!W.tile(down((q - W.Z0) / 64) * W.COLS + down((p - W.X0) / 64))) least = min(least, r) } if (least < 180 && this.j.plane('wet', w.x, w.z) > 0 && !this.nearLake(w.x, w.z)) bad.push(['edge', `the ground ends ${least} m off`]) } return bad }
-  nearLake() { return true }
+  place(x, z) { const bad = [], {w} = this; w.place(x, z); if (this.stand(bad)) this.edge(bad); return bad }
+  /** The picture reaches some 190 m, so there must be ground that far, whichever way you look. */
+  edge(bad) { const {w} = this, {W} = this.j; let least = 1e9; for (let a = 0; a < 24; a++) for (let r = 10; r <= 190; r += 10) if (r < least && !W.tile(down((w.z - cos(a * PI / 12) * r - W.Z0) / 64) * W.COLS + down((w.x + sin(a * PI / 12) * r - W.X0) / 64))) least = r; if (least < 1e9) bad.push(['edge', `the ground ends ${least} m off`]) }
   step(dt, want, dir) {
     const {w, j, path} = this, {x, z, y, v} = w, bad = []; path.length = 0; w.step(dt, want, dir); if (!this.stand(bad)) return bad
     let a = x, b = z, len = 0, f = this.high(x, z); for (let i = 0; i < path.length; i += 2) { const p = path[i], q = path[i + 1], l = hypot(p - a, q - b); if (l) { len += l; const s = j.through(a, b, p, q); if (s) bad.push(['crossed', `a ${s.kind} of ${s.from}`]); if (l > .3 * 1.5 + .01) bad.push(['leap', `${l.toFixed(2)} m in one stride`]); const g = this.high(p, q); const up = max(g[0] - f[1], f[0] - g[1]); if (up > .45) bad.push(['cliff', `${up.toFixed(2)} m in ${l.toFixed(2)} m`]); f = g } a = p; b = q }
@@ -151,16 +152,18 @@ export function play(S, H, judge, seed, {seconds = 60, kind = NAMES[seed % NAMES
     const dt = tick(), d = drive(w, t); t += dt; steps++; if (d.jump) { put(d.jump); continue }
     if (keep) log.push({was: watch.state(), step: [dt, ...d]}); note(watch.step(dt, ...d), ++done); sum = (sum * 31 + w.x * 1e4 + w.z * 1e3 + w.y * 1e2) % 1e9; if (!Number.isFinite(w.x)) break
   }
+  if (Number.isFinite(w.x)) { const bad = []; watch.edge(bad); note(bad, done) }
   if (Number.isFinite(w.x) && !wayOut(S, watch.state())) note([['stuck', 'no way out in 20 s']], done)
   return {seed, kind, steps, gone: watch.far, sum, low: watch.low, top: watch.top, fails: [...fails.values()], log}
 }
 /** Does again what a replay holds, and gives back what was wrong. */
-export function again(S, judge, {start, put, steps = [], what}) {
+export function again(S, judge, {start, put, steps = [], what, far = 10}) {
   const w = new S.M.F.Walker(S.solids), watch = new Watch(judge, w), bad = []; if (put) bad.push(...watch.place(...put.map(Number))); else watch.set(start); for (const s of steps) bad.push(...watch.step(...s))
-  if (what === 'stuck' && !wayOut(S, watch.state())) bad.push(['stuck', 'no way out in 20 s']); return bad
+  if (what === 'edge') watch.edge(bad); if (what === 'stuck' && !wayOut(S, watch.state(), far)) bad.push(['stuck', 'no way out in 20 s']); return bad
 }
 /** The shortest end of what a bot did that still goes wrong in the same way. */
 export function shorten(S, H, judge, {seed, kind, what, k}, seconds) {
   const {log} = play(S, H, judge, seed, {kind, seconds, keep: true}), upto = log.slice(0, k); const last = upto.findLastIndex(e => e.put), sure = r => again(S, judge, r).some(b => b[0] === what)
+  if (what === 'stuck') for (const far of [10, 14, 18]) { const r = {what, kind, seed, far, put: upto[last].put.map(v => Number.isFinite(v) ? v : String(v)), steps: []}; if (sure(r)) return r } // who is shut in was shut in from the start: every stride can be taken back
   for (const n of [0, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 9999]) { const i = max(last + 1, upto.length - n), e = upto.slice(i), r = {what, kind, seed, ...i === last + 1 ? {put: upto[last].put.map(v => Number.isFinite(v) ? v : String(v))} : what === 'stuck' && !n ? {start: null} : {start: e[0]?.was}, steps: e.map(q => q.step)}; if (r.start === null || !r.put && !r.start) continue; if (sure(r)) return r; if (i === last + 1) break } return null
 }

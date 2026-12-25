@@ -38,13 +38,13 @@ export class Walker {
     for (let r = .5; r < 700; r *= 1.18) for (let k = 0, n = Math.min(40, 8 + r | 0); k < n; k++) { const a = k / n * 6.2832, p = x + Math.sin(a) * r, q = z + Math.cos(a) * r; if (ok(p, q)) return [p, q] }
     const [a, b] = trail.at(lapNear(x, z)); return Math.hypot(a - x, b - z) > 1 ? this.spot(a, b) : [a, b]
   }
-  /** Whether there is a way from here to somewhere 9 m off, found by feeling about in strides of 45 cm, outward first. */
+  /** Whether there is a way from here to somewhere 24 m off, so out of any yard, found by feeling about in strides of 45 cm, outward first. */
   open(x, z) {
     const seen = new Set([0]), free = (a, b) => !deep(a, b) && room(a, b) >= MARGIN && !this.push(a, b), next = [[0, 0]]
     while (next.length) {
       let k = next.length - 1; for (let i = Math.max(0, k - 12); i < k; i++) if (Math.hypot(...next[i]) > Math.hypot(...next[k])) k = i
-      const [i, j] = next.splice(k, 1)[0], a = x + i * .45, b = z + j * .45, y = floor(a, b); if (Math.hypot(i, j) > 20) return true
-      for (const [u, v] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) { const p = i + u, q = j + v, n = p * 64 + q; if (seen.has(n)) continue; const c = a + u * .45, d = b + v * .45; if (!free(c, d) || !free(a + u * .225, b + v * .225) || Math.abs(floor(c, d) - y) > CLIMB) continue; seen.add(n); next.push([p, q]) }
+      const [i, j] = next.splice(k, 1)[0], a = x + i * .45, b = z + j * .45, y = floor(a, b); if (Math.hypot(i, j) > 53) return true
+      for (const [u, v] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) { const p = i + u, q = j + v, n = p * 256 + q; if (seen.has(n)) continue; const c = a + u * .45, d = b + v * .45; if (!free(c, d) || !free(a + u * .225, b + v * .225) || Math.abs(floor(c, d) - y) > CLIMB) continue; seen.add(n); next.push([p, q]) }
     } return false
   }
   push(x, z, r = BODY) { for (const p of this.solids()) { const s = p.solid(x, z, r); if (s) return s } return null }
