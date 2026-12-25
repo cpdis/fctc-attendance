@@ -225,7 +225,7 @@ export class Bunch {
   /** Dresses whoever runs beside you, and the others we know the look of. Each of those names a place in the bunch: which of the figures it is,
    *  how many metres ahead of you, and how far to the right. */
   cast(mate, others = []) {
-    this.seats.forEach(([base, gap, lane], i) => { const r = this.list[i], o = base === MATE ? mate : others.find(o => o.pack[0] === i); if (o?.pack && base !== MATE) [, gap, lane] = o.pack; r.gap = gap; r.lane = lane; r.talks = base === MATE; r.roams = base === MATE && o?.roams; recast(r, {...base, ...o}) }); this.ways()
+    this.seats.forEach(([base, gap, lane], i) => { const r = this.list[i], o = base === MATE ? mate : others.find(o => o.pack[0] === i); if (o?.pack && base !== MATE) [, gap, lane] = o.pack; r.gap = gap; r.lane = lane; this.huddle = null; r.talks = base === MATE; r.roams = base === MATE && o?.roams; recast(r, {...base, ...o}) }); this.ways()
   }
   /** Each of them has a line of their own past the branches, posts and rails, by where they like to run and how tall they are. */
   ways() { for (const r of this.list) r.way = this.branches.line(r.lane, r.rig.tall) }
@@ -236,12 +236,12 @@ export class Bunch {
    *  there they are waiting for you. `aside` is true while you are off on a side path. */
   run(dt, me, speed, limit = 1e9, eye = null, yaw = 0, aside = false) {
     const {roam} = this, n = trail.length; if (roam) { this.lead += PACE * dt; if (this.lead > n) { this.lead -= n; for (let i = 0; i < this.s.length; i++) this.s[i] -= n } me = this.lead; speed = PACE; limit = 1e9 } else if (Math.abs(me - this.me) > n / 2) for (let i = 0; i < this.s.length; i++) this.s[i] += me - this.me // past the start again
-    // They pick up speed as the world does, or you would run up their backs.
-    const push = (speed - (this.last ?? speed)) * smooth(2.2, 4, Math.max(speed, this.last ?? 0)); this.last = speed; this.me = me; if (this.off) return; if (speed > .3) this.huddle = null; const {list, s} = this, sx = Math.sin(yaw), sz = -Math.cos(yaw)
+    // They set off and pick up speed as you do, or you would run up their backs.
+    const was = this.last ?? speed, more = speed - was, push = more * (more < 0 ? smooth(2.2, 4, was) : roam ? 0 : smooth(.1, 1.2, speed)); this.last = speed; this.me = me; if (this.off) return; if (speed > .3) this.huddle = null; const {list, s} = this, sx = Math.sin(yaw), sz = -Math.cos(yaw)
     for (const r of list) {
       const i = r.i, gap = s[i] - me, race = this.races(r, me); let want
       // Those just ahead of you stop short of the corner, one pair on each side, and clap you in.
-      if (push) r.v = Math.max(0, r.v + push); const post = !race && !roam && r.gap > 0 && r.i < STAY ? this.home - 11 - 3.2 * (r.i >> 1) : 1e9, near = smooth(post - 16, post - 3, s[i]); r.out = near * (r.lane > 0 ? 1.25 : -1.25) + (roam || r.yield ? this.aside(r, eye, dt) : 0); r.clap = lerp(r.clap, s[i] > post - .6 ? 1 : 0, 1 - Math.exp(-dt * 2))
+      if (push) r.v = push < 0 ? Math.max(0, r.v + push) : Math.max(r.v, Math.min(r.v + push, speed + 2)); const post = !race && !roam && r.gap > 0 && r.i < STAY ? this.home - 11 - 3.2 * (r.i >> 1) : 1e9, near = smooth(post - 16, post - 3, s[i]); r.out = near * (r.lane > 0 ? 1.25 : -1.25) + (roam || r.yield ? this.aside(r, eye, dt) : 0); r.clap = lerp(r.clap, s[i] > post - .6 ? 1 : 0, 1 - Math.exp(-dt * 2))
       const keep = r.gap + (r.roams ? 1.1 * Math.sin(r.time * .13) + .7 * Math.sin(r.time * .31 + 1) : 0) // some never settle
       if (s[i] > post - 9) want = s[i] < post ? Math.max(1.2, Math.min(speed + 1, (post - s[i]) * .8)) : 0
       else if (race) want = Math.max(speed, 2.6) + 2.2 + r.pace * .8 + (r.gap < 10 ? .5 : 0)
