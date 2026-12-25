@@ -1,7 +1,7 @@
 // The warehouse, the lane beside it and what stands across the lane, from the club's own videos and photograph, fitted to the outlines on
 // the map. It stands where it stands on the map, so the same shed is there when a run starts and when the lap comes home.
 import * as THREE from 'three'
-import {data, height, random} from '../world.js'
+import {data, height, random, smooth} from '../world.js'
 import {flatDepth} from '../bridge.js'
 import {BRICK, GLASS, Kit, LEAF, LIT, PAINTED, PLAIN, RENDER, RIBS, SHINY, TRIM, kitMaterial, land, paintMaterial} from './kit.js'
 import {DOOR, HIGH, inside} from './inside.js'
@@ -118,9 +118,10 @@ function grates(F) {
 }
 export default function filament({here, shade, tex}) {
   const K = new Kit(), F = new Kit(), B = new Boards(), y = land(...FLOOR_AT), g = data.centre
-  K.map(y); B.map(y); shed(K, B); straw(K); things(K, B); neighbour(K, B); end(K); yard(K); grates(F); lane({here}); const room = inside({here, y})
+  K.map(y); B.map(y); shed(K, B); straw(K); things(K, B); neighbour(K, B); end(K); yard(K); grates(F); lane({here}); const room = inside({here, y, tex})
   const solid = new THREE.Mesh(K.geometry(), kitMaterial()), paint = new THREE.Mesh(F.geometry(), paintMaterial()); paint.renderOrder = 2; here.add(solid, paint, B.mesh(tex)); shade.add(new THREE.Mesh(solid.geometry, flatDepth()))
   // Where the crates go when the lap comes home: beside the door, at the one spot by it that the early sun reaches past the building opposite.
   const x = -941.3 - g[0], z = -753.3 - g[1]
-  return {crates: new THREE.Vector3(x, height(x, z), z), facing: .66, floor: y, room, door: [FACE - g[0], (DOOR[0] + DOOR[1]) / 2 - g[1]]}
+  return {crates: new THREE.Vector3(x, height(x, z), z), facing: .66, floor: y, room, door: [FACE - g[0], (DOOR[0] + DOOR[1]) / 2 - g[1]],
+    lit: (x, z) => smooth(FACE + 2.4, FACE - .4, x + g[0]) * smooth(9, 6, Math.abs(z + g[1] - (DOOR[0] + DOOR[1]) / 2))} // how far the lamps inside reach
 }

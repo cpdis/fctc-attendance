@@ -19,7 +19,7 @@ export const aside = (line, off) => even(line, 1e9).map(p => [p.x + p.rx * off, 
 export const land = (x, z) => height(x - data.centre[0], z - data.centre[1])
 
 export class Kit {
-  constructor() { this.p = []; this.n = []; this.c = []; this.s = []; this.i = []; this.map(0) }
+  constructor() { this.p = []; this.n = []; this.c = []; this.s = []; this.i = []; this.f = []; this.map(0) } // `f` holds the first corner of each flat piece and how many it has
   /** From here on, x and z are places on the real map and y counts up from `y`. */
   map(y) { this.o = [-data.centre[0], y, -data.centre[1]]; this.cos = 1; this.sin = 0; return this }
   /** From here on, everything is measured from one place on the map, turned like rotation.y. */
@@ -32,7 +32,7 @@ export class Kit {
   }
   /** A flat piece with three or more corners. Upright pieces take their pattern from the height, so courses line up round a corner. */
   face(q, tone, kind = PLAIN) {
-    const n = unit(cross(sub(q[1], q[0]), sub(q[2], q[0]))), up = Math.abs(n[1]) < .72, l = Math.hypot(n[0], n[2]) || 1, t = [n[2] / l, -n[0] / l], o = this.p.length / 3
+    const n = unit(cross(sub(q[1], q[0]), sub(q[2], q[0]))), up = Math.abs(n[1]) < .72, l = Math.hypot(n[0], n[2]) || 1, t = [n[2] / l, -n[0] / l], o = this.p.length / 3; this.f.push([o, q.length])
     const flat = Math.abs(n[0]) > Math.abs(n[2]); for (const p of q) up ? this.put(p, n, tone, p[0] * t[0] + p[2] * t[1], p[1], kind) : this.put(p, n, tone, flat ? p[2] : p[0], flat ? p[0] : p[2], kind)
     for (let k = 2; k < q.length; k++) this.i.push(o, o + k - 1, o + k); return this
   }

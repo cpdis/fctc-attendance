@@ -118,7 +118,7 @@ const BLOT = {}, blot = () => material({transparent: true, depthWrite: false, ve
  */
 class Torch {
   constructor(scene, strength = 1) {
-    const quad = Torch.geo ??= new THREE.PlaneGeometry(1, 1); this.at = new THREE.Vector3(); this.way = new THREE.Vector3(0, 0, 1); this.power = {value: 0}
+    const quad = Torch.geo ??= new THREE.PlaneGeometry(1, 1); this.at = new THREE.Vector3(); this.way = new THREE.Vector3(0, 0, 1); this.power = {value: 0}; this.strength = strength
     this.spark = new THREE.Mesh(quad, material({uniforms: {at: {value: this.at}, power: this.power}, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
       vertex: 'uniform vec3 at;out vec2 vUv;void main(){vUv=uv*2.-1.;vec4 p=viewMatrix*vec4(at,1.);p.xy+=vUv*(.05+.022*-p.z);p.z+=.08;gl_Position=projectionMatrix*p;}',
       fragment: 'in vec2 vUv;uniform float power;void main(){float r=length(vUv);if(r>1.)discard;float a=exp(-r*r*60.)*1.3+pow(1.-r,3.)*.28;outColor=vec4(vec3(1.,.97,.90)*a*power,0.);}'}))
@@ -127,10 +127,10 @@ class Torch {
       fragment: 'in vec2 vUv;uniform float power;void main(){float r=length(vUv);if(r>1.)discard;float a=1.-r*r;outColor=vec4(vec3(1.,.96,.86)*(a*a*.42+exp(-r*r*7.)*.16)*power,0.);}'}))
     for (const m of [this.spark, this.pool]) { m.frustumCulled = false; m.renderOrder = 6; scene.add(m) }
   }
-  /** `at` is the lamp, `yaw` which way it points along the ground, and `eye` whoever is looking. */
-  shine(at, yaw, eye) {
+  /** `at` is the lamp, `yaw` which way it points along the ground, `eye` whoever is looking, and `lit` how bright a place already is, 0 to 1. */
+  shine(at, yaw, eye, lit) {
     this.at.copy(at); this.way.set(Math.sin(yaw), 0, Math.cos(yaw)); const d = 3.6, x = at.x + this.way.x * d, z = at.z + this.way.z * d, y = floor(x, z), near = floor(at.x + this.way.x * 1.6, at.z + this.way.z * 1.6), far = floor(at.x + this.way.x * 5.6, at.z + this.way.z * 5.6)
-    this.pool.position.set(x, y + .035, z); this.pool.rotation.set(Math.atan2(near - far, 4), yaw, 0, 'YXZ'); this.pool.scale.set(2.3, 1, 5)
+    this.pool.position.set(x, y + .035, z); this.pool.rotation.set(Math.atan2(near - far, 4), yaw, 0, 'YXZ'); this.pool.scale.set(2.3, 1, 5); this.pool.material.uniforms.power.value = this.strength * (1 - .9 * (lit?.(x, z) ?? 0))
     const look = eye ? eye.clone().sub(at).normalize().dot(this.way) : 0; this.power.value = smooth(.05, .95, look)
   }
   see(on) { this.pool.visible = on; this.spark.visible = on && this.power.value > .01 }
@@ -180,8 +180,8 @@ export class Bunch {
   /** Lights the torches while the sun is below the horizon. You carry one too: `me` is where your eyes are and `yaw` where you run. */
   light(me, yaw) {
     const dark = data.sun[1] < -.4 && !this.off
-    for (const {torch, mesh, rig, yaw: way} of this.list) if (torch) { if (dark && mesh.visible) torch.shine(LAMP.set(0, .115, .115).add(rig.rest[bone.Head]).applyMatrix4(rig.mats[bone.Head]), way, me); torch.see(dark && mesh.visible) }
-    if (dark) this.torch.shine(me, Math.PI - yaw); this.torch.power.value = 0; this.torch.see(dark)
+    for (const {torch, mesh, rig, yaw: way} of this.list) if (torch) { if (dark && mesh.visible) torch.shine(LAMP.set(0, .115, .115).add(rig.rest[bone.Head]).applyMatrix4(rig.mats[bone.Head]), way, me, this.lit); torch.see(dark && mesh.visible) }
+    if (dark) this.torch.shine(me, Math.PI - yaw, null, this.lit); this.torch.power.value = 0; this.torch.see(dark)
   }
   /** Dresses whoever runs beside you, and the others we know the look of. Each of those names a place in the bunch: which of the figures it is,
    *  how many metres ahead of you, and how far to the right. */

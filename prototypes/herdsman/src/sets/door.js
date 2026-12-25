@@ -167,7 +167,7 @@ export default function dress(stage) {
   const feathers = solidMaterial(.14), add = (g, x, z, y, turn, k = 1) => { const m = new THREE.Mesh(g, feathers); m.position.set(x - gx, land(x, z) + y, z - gz); m.rotation.y = turn; m.scale.setScalar(k); here.add(m); return m }
   const mag = add(magpie(), -939.2, -736.1, 2.15, 2.5, 1.12), g = galah(), flock = [[-884.6, -661.4], [-883.5, -660.6], [-885.4, -659.9], [-886.5, -662.3], [-882.6, -662.2], [-884.1, -658.8]].map(([x, z], k) => ({m: add(g, x, z, 0, k * 2.2, 1.15), x: x - gx, z: z - gz, turn: k * 2.2, k})), cross = new Crossing(here, P)
   const v = (x, y, z) => { const p = new THREE.Vector3(x - gx, land(x, z) + y, z - gz); return () => p }
-  return {
+  return {lit: lane.lit,
     lane, lamps, targets: [
       {id: 'magpie', name: 'Magpie', at: () => mag.position, range: 24, live: () => true},
       {id: 'bike', name: 'Somebody rode here', at: v(-942.6, .6, -748.4), range: 14, live: () => true},

@@ -39,6 +39,7 @@ buttons; without all seven files everything is set in National Park.
 | `tools/people.py`, `simplify.mjs` | The runners' bodies, clothes and stride, written with their heads to `data/people.bin` and `textures/people.webp` |
 | `tools/body.py`, `heads.py`, `hair.py` | The body everybody starts from; eleven faces with their skin, eyes and light; hair that is grown strip by strip for each cut |
 | `tools/cars.mjs`, `cars-skin.js` | The kinds of car and the van, written to `data/cars.bin` |
+| `tools/room.mjs`, `room.py`, `surfaces.py` | The light inside the warehouse, for before sunrise and for after the run; its concrete floor and roof foil |
 | `tools/parked.mjs` | Checks that no parked car stands in a fence, a wall or another car |
 | `tools/seen.mjs` | Which distant trees can be seen from where, written to `data/seen.bin` |
 | `src/world.js` | Path, heights and water as functions of position |
@@ -49,7 +50,7 @@ buttons; without all seven files everything is set in National Park.
 | `src/town.js` | Houses, offices, sheds and fences near the lake |
 | `src/far.js`, `beyond.js`, `scenery.js` | The land, trees, homes, poles and city past the map of a stretch; the sky |
 | `src/lamps.js` | Street lamps and head torches before sunrise |
-| `src/sets/` | What people have built along each stretch, by name; `filament.js` is the warehouse, `finale.js` the last scene |
+| `src/sets/` | What people have built along each stretch, by name; `filament.js` is the warehouse, `room.js` and `inside.js` the things in it and how they are lit, `finale.js` the last scene |
 | `src/scene.js`, `steady.js` | What is drawn each frame, and the smoothing that stops fine twigs from sparkling |
 | `src/bridge.js`, `sign.js`, `hide.js` | Timber bridge, signs, bird hide |
 | `src/people.js`, `runners.js` | Human models and how each one runs (`STYLE`), the group ahead |
@@ -73,6 +74,14 @@ python3 tools/bake.py <references dir> <cup gpx> door drain hill centre home
 python3 tools/woods.py <references dir> <cup gpx>
 python3 tools/town.py <references dir> <cup gpx>      # after changing looks.py or a stretch's run
 python3 tools/beyond.py <references dir> <cup gpx>
+```
+
+The inside of the warehouse is lit ahead of time: `room.py` follows light from the lamps, the door and the windows round the room and keeps
+what lands on each surface. **Run it again after any change to `src/sets/room.js`**; the page stops with a message if the two do not match.
+It needs numpy, Pillow, embreex and Intel's Open Image Denoise, and takes under a minute:
+
+```bash
+node tools/room.mjs /tmp/room && RAYS=144 python3 tools/room.py /tmp/room .
 ```
 
 ## The lap

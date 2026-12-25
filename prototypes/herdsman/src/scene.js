@@ -66,7 +66,7 @@ export async function createScene(canvas, {quality = 1, progress = () => {}} = {
     await step(.5, 'Laying the trail'); town({here, mirror: MIRROR, ground: (x, z) => lie(x, z) - drop(x, z), tex}); farLand(here, MIRROR); farCrowns(here, MIRROR); farHomes(here, MIRROR); city(here, MIRROR); poles(here, MIRROR); ground(tex, here, MIRROR)
     await step(.6, 'Planting the reeds'); reedBed(here, MIRROR); set.scatter = new Scatter(tex, here, MIRROR, shade)
     await step(.7, 'Building the bridge'); if (W.BRIDGE) bridge(tex, here, shade, forest)
-    set.hide = hide ? birdHide(tex, here, shade) : null; set.signs = boards.map(p => new Sign(p, tex, here, shade)); set.creatures = new Creatures(here, MIRROR, nook ?? data.swans ?? null); set.dress = SETS[name]?.({here, shade, tex, forest, mirror: MIRROR, step}) ?? null; bunch.learn(forest.limbs(), here)
+    set.hide = hide ? birdHide(tex, here, shade) : null; set.signs = boards.map(p => new Sign(p, tex, here, shade)); set.creatures = new Creatures(here, MIRROR, nook ?? data.swans ?? null); set.dress = SETS[name]?.({here, shade, tex, forest, mirror: MIRROR, step}) ?? null; bunch.lit = set.dress?.lit ?? null; bunch.learn(forest.limbs(), here)
     set.lamps = new Lamps([...data.lamps ?? [], ...set.dress?.lamps ?? []], here)
     // The sun stands still for the whole stretch, so all its shadows are drawn now, a strip at a time.
     for (let i = 0; i < STRIPS; i++) { await step(.8 + i * .02, 'Letting the sun in'); shadow.draw(i, (a, b) => forest.cast(a, b)) }
