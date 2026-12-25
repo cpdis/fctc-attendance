@@ -7,5 +7,6 @@ import {Bunch} from './runners.js'
 
 export const PARTS = [
   ['creatures', ({scene, mirror}) => new Creatures(scene, mirror)],
-  ['bunch', stage => { const bunch = new Bunch(stage.tex, stage.scene, inPerson, (a, b) => stage.forest?.limbs?.(a, b) ?? []); bunch.learn(stage.scene); return bunch }]
+  ['bunch', stage => { const bunch = new Bunch(stage.tex, stage.scene, inPerson, (a, b) => stage.forest?.limbs?.(a, b) ?? []); bunch.learn(stage.scene); bunch.lit = stage.sets?.lit ?? null
+    for (const k of ['forest', 'town', 'bridge', 'hide', 'sets', 'along', 'signs']) { const p = stage[k]; if (p?.solid) bunch.branches.solids.push((x, z, r) => p.solid(x, z, r)) } return bunch }]
 ]

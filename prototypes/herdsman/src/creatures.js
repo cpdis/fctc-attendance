@@ -82,9 +82,9 @@ const BIRDS = {
     S.bone = 1; S.loft([[0, .225, .062, .034, .036], [0, .272, .088, .024, .025], [0, .292, .098, .024, .024]], 9, K); S.ball(0, .298, .106, .024, .023, .031, K, 5, 9); S.loft([[0, .298, .132, .010, .010, [.36, .38, .42]], [0, .292, .165, .006, .007, [.30, .32, .36]], [0, .286, .192, .001, .002, K]], 7, [.36, .38, .42])
     for (const s of [-1, 1]) { S.bone = s < 0 ? 2 : 3; S.loft([[s * .024, .155, -.01, .013, .013, K], [s * .024, .09, -.016, .005, .005], [s * .025, .008, -.004, .0045, .0045]], 5, L); S.loft([[s * .025, .005, -.03, .004, .003], [s * .025, .004, .035, .004, .003]], 4, L, {side: [1, 0, 0]}) }
   }},
-  corella: {name: 'Little corellas', many: 9, neck: [.20, .06], hip: [.10, 0], dip: 1.1, range: 30, reach: 140, pool: 14, shy: 5, pace: .7, bolt: 4.6, flies: [[.80, .80, .77], [.80, .79, .70], .12, .5], shape(S) {
-    const W = [.78, .77, .73], G = [.30, .30, .32]
-    S.loft([[0, .10, -.21, .020, .008], [0, .13, -.13, .038, .026], [0, .155, -.03, .064, .058], [0, .185, .04, .058, .056], [0, .22, .07, .036, .036]], 11, W); S.bone = 1; S.loft([[0, .205, .055, .040, .042], [0, .25, .08, .034, .036]], 9, W); S.ball(0, .268, .092, .034, .035, .040, W, 6, 10); S.loft([[0, .300, .080, .014, .008], [0, .316, .056, .006, .004]], 6, W); S.loft([[0, .276, .126, .013, .014], [0, .262, .147, .010, .010], [0, .246, .145, .003, .004]], 7, [.55, .53, .48]); for (const s of [-1, 1]) S.ball(s * .030, .272, .102, .005, .012, .013, G, 4, 6)
+  corella: {name: 'Little corellas', many: 9, neck: [.20, .06], hip: [.10, 0], dip: 1.1, range: 30, reach: 140, pool: 14, shy: 5, pace: .7, bolt: 4.6, flies: [[.66, .65, .61], [.68, .66, .54], .12, .5], shape(S) {
+    const W = [.64, .63, .58], G = [.30, .30, .32]
+    S.loft([[0, .10, -.21, .020, .008], [0, .13, -.13, .038, .026], [0, .155, -.03, .064, .058], [0, .185, .04, .058, .056], [0, .22, .07, .036, .036]], 11, W); S.bone = 1; S.loft([[0, .205, .055, .040, .042], [0, .25, .08, .034, .036]], 9, W); S.ball(0, .268, .092, .034, .035, .040, W, 6, 10); S.loft([[0, .294, .082, .014, .008], [0, .302, .060, .005, .004]], 6, W); S.loft([[0, .276, .126, .013, .014], [0, .262, .147, .010, .010], [0, .246, .145, .003, .004]], 7, [.55, .53, .48]); for (const s of [-1, 1]) S.ball(s * .030, .272, .102, .005, .012, .013, G, 4, 6)
     for (const s of [-1, 1]) { S.bone = s < 0 ? 2 : 3; S.loft([[s * .026, .11, 0, .014, .014, W], [s * .026, .03, 0, .007, .007], [s * .026, .006, .014, .012, .005]], 5, G) }
   }},
   // Willie wagtail on the grass. What turns about the "neck" is its tail.
@@ -94,7 +94,7 @@ const BIRDS = {
   }},
   cormorant: {name: 'Little pied cormorant', many: 1, perch: true, neck: [.52, .02], dip: .25, range: 32, reach: 130, pool: 3, shy: 0, pace: 0, shape(S) {
     const K = [.020, .021, .024], W = [.70, .69, .65], D = [.070, .062, .054]
-    S.loft([[0, -.6, 0, .080, .085], [.01, .02, 0, .068, .070], [.015, .18, .01, .060, .062], [.01, .27, .015, .050, .052], [.01, .30, .015, .030, .030]], 9, D, {side: [0, 0, 1]}); S.loft([[.05, .06, .02, .03, .03], [.14, .15, .05, .018, .018], [.21, .27, .04, .007, .007]], 6, D, {side: [0, 0, 1]})
+    S.loft([[-.05, -.6, .02, .075, .080], [0, -.02, 0, .056, .064], [.018, .10, .012, .066, .052], [.006, .20, .004, .046, .050], [.012, .27, .012, .050, .040], [.016, .30, .010, .012, .020]], 8, D, {side: [0, 0, 1]}); S.loft([[.03, .02, .02, .034, .030], [.13, .12, .06, .024, .020], [.17, .24, .05, .017, .015], [.27, .33, .09, .006, .006]], 6, D, {side: [0, 0, 1]}); S.loft([[-.03, .08, -.02, .020, .020], [-.10, .17, -.05, .012, .012], [-.12, .23, -.04, .008, .008]], 5, D, {side: [0, 0, 1]})
     S.loft([[0, .20, -.17, .030, .008, K], [0, .25, -.11, .030, .016, K], [0, .29, -.05, .052, .045, K], [0, .38, 0, .062, .060], [0, .47, .02, .052, .052], [0, .54, .03, .030, .032]], 12, W); for (const s of [-1, 1]) S.loft([[s * .02, .25, -.13, .012, .020], [s * .045, .33, -.045, .022, .040], [s * .050, .43, -.015, .020, .040], [s * .036, .50, 0, .008, .016]], 8, K); S.loft([[0, .30, -.075, .03, .02], [0, .42, -.045, .045, .022], [0, .52, -.005, .030, .018]], 8, K)
     S.bone = 1; S.loft([[0, .51, .02, .030, .032], [0, .59, .045, .019, .020], [0, .655, .035, .018, .019]], 9, W); S.loft([[0, .53, -.012, .018, .012], [0, .60, .024, .014, .010], [0, .665, .012, .015, .012]], 7, K); S.ball(0, .672, .046, .019, .020, .032, K, 5, 9); S.loft([[0, .670, .075, .008, .009], [0, .667, .125, .004, .005], [0, .660, .135, .002, .003]], 6, [.50, .40, .12])
   }},
@@ -136,17 +136,19 @@ function crowd(shape, mat, n, sizes, scene, mirror) {
 }
 // What comes over: how many, metres a second, how high, beats a second, how far each beat goes, body, wing tips, neck, size, and how they keep together.
 const OVER = {
-  ibis: {name: 'White ibis', many: 7, v: 12, high: [16, 34], beat: 3.1, amp: .42, body: [.62, .60, .56], wing: [.05, .05, .05], neck: .75, size: .85, vee: 1.5, wet: 1},
-  pelican: {name: 'Australian pelicans', many: 3, v: 11, high: [22, 46], beat: 1.1, amp: .16, body: [.70, .69, .66], wing: [.03, .03, .035], neck: .35, size: 1.6, vee: 3.2, wet: 2},
+  ibis: {name: 'White ibis', many: 7, v: 12, high: [16, 34], beat: 3.1, amp: .42, body: [.62, .60, .56], wing: [.05, .05, .05], neck: .5, size: .85, vee: 1.5, wet: 1},
+  pelican: {name: 'Australian pelicans', many: 3, v: 11, high: [22, 46], beat: 1.1, amp: .16, body: [.70, .69, .66], wing: [.03, .03, .035], neck: .08, size: 1.6, vee: 3.2, wet: 2},
   lorikeet: {name: 'Rainbow lorikeets', many: 6, v: 17, high: [9, 18], beat: 8.5, amp: .62, body: [.07, .22, .05], wing: [.05, .10, .04], neck: 0, size: .32, loose: 1.6, wet: 1},
   corella: {name: 'Little corellas', many: 9, v: 13, high: [12, 24], beat: 4.6, amp: .55, body: [.74, .74, .70], wing: [.74, .72, .62], neck: .05, size: .45, loose: 2.6, wet: 1},
   duck: {name: 'Black ducks', many: 4, v: 18, high: [8, 20], beat: 6.5, amp: .45, body: [.10, .07, .05], wing: [.14, .11, .08], neck: .5, size: .6, vee: 1.4, wet: 2}
 }, FLYERS = 24, V = new THREE.Vector3()
 const turn = a => a - 6.283185307 * Math.round(a / 6.283185307), stand = (x, z) => wet(x, z) > .15 && pathDistance(x, z) > 1.2 && !onDeck(x, z)
 
+/** Where a kind of bird is close by, for src/sound.js: a song comes from whoever sings it. */
+export const about = {seen: () => null}
 export class Creatures {
   constructor(scene, mirror) {
-    this.t = 0; this.tick = 0; this.next = 14; this.kinds = {}; this.targets = []; this.eye = new THREE.Vector3(1e6, 0, 0); this.vx = this.vz = 0; this.over = null
+    about.seen = kind => this.seen(kind); this.t = 0; this.tick = 0; this.next = 14; this.kinds = {}; this.targets = []; this.eye = new THREE.Vector3(1e6, 0, 0); this.vx = this.vz = 0; this.over = null
     for (const [id, K] of Object.entries(BIRDS)) {
       const S = K.geometry ? null : new Solid(); K.shape?.(S); this.kinds[id] = {id, ...K, ...crowd(K.geometry?.() ?? S.geometry(), birdMaterial(K), K.pool, {iA: 4, iB: 3}, scene, mirror), free: Array.from({length: K.pool}, (_, i) => ({n: i, pos: new THREE.Vector3(), rot: 0, seed: 0, k: 1, a: 0, r: 0, ox: 0, oz: 0, run: 0, off: 0, gone: false, on: null, spots: new Float32Array(16)})), count: 0, least: K.pool}
     }
@@ -221,7 +223,7 @@ export class Creatures {
         const still = K.id === 'egret', hop = K.id === 'wagtail', T = still ? 17 : hop ? 2.4 : 6.5, q = t / T + b.seed, k = Math.floor(q), f = q - k, i = k % 8 * 2, j = (k + 1) % 8 * 2, S = b.spots, go = still ? .3 : hop ? .22 : .42, e = smooth(0, go, f), dx = S[j] - S[i], dz = S[j + 1] - S[i + 1], l = Math.hypot(dx, dz)
         x = S[i] + dx * e + b.ox; z = S[i + 1] + dz * e + b.oz; const walk = f < go && l > .15 && b.run < .2 ? Math.sin(f / go * Math.PI) : 0, want = b.run > .15 ? b.flee : l > .15 ? Math.atan2(dx, dz) : b.rot; b.rot += turn(want - b.rot) * (1 - Math.exp(-dt * (hop ? 12 : 5)))
         const y = still ? Math.max(-.25, height(x, z)) : height(x, z); b.pos.set(x, y, z); swing = Math.sin(t * (hop ? 26 : 6 + b.run * 9) + b.seed) * .5 * Math.max(walk, b.run); const peck = f > go ? smooth(go, go + .06, f) * smooth(1, .93, f) : 0
-        dip = still ? K.dip * smooth(.45, .62, noise(t * .16 + b.seed, 2)) - .05 : hop ? -Math.max(0, Math.sin(t * 7 + b.seed)) * .55 * smooth(.1, .6, Math.sin(t * 1.3 + b.seed)) : K.dip * peck * (1 - b.run) * smooth(-.35, .4, Math.sin(t * 2.6 + b.seed * 3)) + walk * .06 * Math.sin(t * 12 + b.seed)
+        dip = still ? K.dip * smooth(.45, .62, noise(t * .16 + b.seed, 2)) - .05 : hop ? .15 + Math.max(0, Math.sin(t * 7 + b.seed)) * .6 * smooth(.1, .6, Math.sin(t * 1.3 + b.seed)) : K.dip * peck * (1 - b.run) * smooth(-.35, .4, Math.sin(t * 2.6 + b.seed * 3)) + walk * .06 * Math.sin(t * 12 + b.seed)
       }
       const Q = b.home, n = Q.count++, near = Math.hypot(b.pos.x - eye.x, b.pos.z - eye.z); Q.iA.setXYZW(n, b.pos.x, b.pos.y, b.pos.z, b.rot); Q.iB.setXYZ(n, b.k * p.grow * (K.family && b.i > 1 ? smooth(118, 100, d) : 1), dip, swing); if (near < best) { best = near; p.near = b }
     }

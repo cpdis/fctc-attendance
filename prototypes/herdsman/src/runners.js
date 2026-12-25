@@ -34,10 +34,11 @@ const EASY = 2.78, legsAt = (v, shown = EASY) => v <= 3 ? v : lerp(3, clamp(show
 /** Whole strides a second for a run at `v`, two steps each: about 168 steps a minute at an easy pace. */
 const turnover = v => 1.40 + (v - 3) * .06
 /** Where the trail is after `s` metres and which way it goes, without leaving anything behind to clean up. The lap is a ring: its end is its start. */
-const HERE = {x: 0, z: 0, h: 0}, round = s => { const n = trail.length; return s >= 0 && s < n ? s : (s % n + n) % n }
+const HERE = {x: 0, z: 0, h: 0}, SEAM = 24, round = s => { const n = trail.length; return s >= 0 && s < n ? s : (s % n + n) % n }
 function onWay(s) {
   const P = lap.path, n = P.length - 1, at = (s, k) => { const t = round(s), i = Math.min(t | 0, n - 1), a = P[i][k], b = P[i + 1][k]; return a + (b - a) * (t - i) }
-  HERE.x = at(s, 0); HERE.z = at(s, 1); HERE.h = Math.atan2(at(s + 2.5, 0) - at(s - 2.5, 0), at(s - 2.5, 1) - at(s + 2.5, 1)); return HERE
+  const last = Math.max(0, 1 - (n - round(s)) / SEAM); HERE.x = at(s, 0) + (P[0][0] - P[n][0]) * last; HERE.z = at(s, 1) + (P[0][1] - P[n][1]) * last // the two ends lie most of a metre apart
+  HERE.h = Math.atan2(at(s + 2.5, 0) - at(s - 2.5, 0), at(s - 2.5, 1) - at(s + 2.5, 1)); return HERE
 }
 const BESIDE = 5.2 // metres ahead of you: close enough to talk
 export const MATE = {body: 'lead', head: 'beard', style: {}, pace: 1, top: BLACK, trim: PINK, shorts: [.030, .033, .042], shoes: [1.2, .95, .85], hair: [.20, .13, .085], socks: [.10, .10, .11]}
@@ -175,6 +176,8 @@ class Runner {
 }
 const LAMP = new THREE.Vector3(), AIM = new THREE.Vector3(), PACE = 2.7 // metres a second when they run on without you
 const RACE = 150, STAY = 4 // metres from the end where they start to race, and how many run in just ahead of you and see you home
+/** Whoever runs with you, for src/sound.js: it wants to know whose feet are near. */
+export const company = {list: []}
 export class Bunch {
   home = 1e9
   constructor(tex, scene, mate, limbs = null) {
@@ -182,7 +185,7 @@ export class Bunch {
     this.list.forEach((r, i) => { r.pal = this.list[i ^ 1] ?? this.list[i - 1] })
     // Not everybody owns a head torch, and nobody needs eleven of them on a phone.
     for (const i of [0, 2, 5, 10]) if (this.list[i]) this.list[i].torch = new Torch(scene); this.torch = new Torch(scene, .6)
-    this.branches = new Branches(limbs); this.lines = new Map(); this.mine = this.branches.line(0, 1.78); this.ways(); this.me = 0; this.s = this.list.map(r => r.gap); this.world = 0; this.shown = undefined; this.roam = false
+    this.branches = new Branches(limbs); this.lines = new Map(); this.mine = this.branches.line(0, 1.78); this.ways(); this.me = 0; company.list = this.list; this.s = this.list.map(r => r.gap); this.world = 0; this.shown = undefined; this.roam = false
   }
   /** How fast the world goes by and how fast the running is meant to look, both in metres a second. Without it an easy six minutes a kilometre is shown. */
   pace(world, shown) { this.world = world; this.shown = shown }
@@ -190,6 +193,15 @@ export class Bunch {
   steps(world = this.world, shown = this.shown) { const v = legsAt(world, shown); return v < 1 ? v * 1.9 : lerp(1.9 + (v - 1) * .3, turnover(v) * 2, smooth(1.4, 2.5, v)) }
   /** While you wander off on your own, they run on along the trail at their own pace, round and round. You meet them now and then, and they give way. */
   free(on) { if (this.roam === on) return; this.roam = on; this.huddle = null; if (on) { this.lead = this.me; for (const r of this.list) r.gone = false } }
+  /**
+   * The one call the game makes for every picture. `how`: title (they stand about at `s`), run (with you, at `v` metres a second), side (they wait while you
+   * are off at a detour), free (they go their own way) or finale (they are out of the picture). `shown` is how fast the running should look, if not easy.
+   * `way` is where you run, `yaw` where you look.
+   */
+  tell({dt, how, s, v = 0, shown, end = 1e9, eye, yaw = 0, way = yaw}) {
+    if (how === 'finale') { this.light(eye, way); return } this.pace(v, shown); this.free(how === 'free')
+    if (how === 'title') this.wait(dt, s, eye); else this.run(dt, s, how === 'run' ? v : 0, 1e9, eye, yaw); this.light(eye, way)
+  }
   /** What people put up beside the trail, as meshes. Call it again for anything that is added later. */
   learn(built) { const n = this.branches.learn(built); this.branches.done.fill(0); return n }
   /** A part of the world is updated with the camera, and then this goes on with the lines past whatever is ahead. The game calls it with its own numbers. */

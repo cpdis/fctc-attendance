@@ -4,6 +4,8 @@ import {BIRDS, HERTZ, song} from './birds.js'
 import {COLS as WIDTH, ROWS as DEPTH, T, X0, Z0, canopy, clamp, lawn, lerp, reeds, smooth, wet} from './world.js'
 import map from '../data/map.json'
 import work from './songs.text.js'
+import {about} from './creatures.js'
+import {company} from './runners.js'
 
 // How often each one sings, by what is around: reeds, open water, trees, lawn, houses and roads, and anywhere at all.
 const LIVES = {
@@ -26,7 +28,7 @@ const SONGS = 3, BIRDSONG = .30 // how many ways each bird has of singing its so
 const LEVEL = 1.75 // loud enough for a phone held in one hand, with room left before anything clips
 export class Sound {
   constructor() {
-    this.on = true; this.next = {bird: 1, frog: 5, car: 6, cup: 3, set: 0}; this.singers = []; this.songs = {}; this.heard = new Set(); this.me = {x: 0, z: 0, yaw: 0}; this.v = 0; this.t = 0; this.heardAt = 0
+    this.on = true; this.next = {bird: 1, frog: 5, car: 6, cup: 3, set: 0}; this.singers = []; this.songs = {}; this.heard = new Set(); this.me = {x: 0, z: 0, yaw: 0}; this.more = {yaw: 0, inside: 0, cars: null}; this.v = 0; this.t = 0; this.heardAt = 0
     this.around = {seen: LOOK.map(() => new Float32Array(4)), now: new Float32Array(4), hum: .2, wet: 9, i: 0, fresh: true}
   }
   /** After a jump to somewhere else. */
@@ -76,7 +78,7 @@ export class Sound {
     g.gain.value = 0; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + Math.min(.02, len * .25)); g.gain.setValueAtTime(gain, t + len * .7); g.gain.linearRampToValueAtTime(0, t + len); w.gain.value = dry; o.connect(g).connect(p); p.connect(w).connect(this.out); if (send) p.connect(this.wood); o.start(t); o.stop(t + len + .02)
   }
   step(kind, foot, speed) {
-    if (!this.c || !this.on) return; const t = this.c.currentTime + .005, v = .5 + Math.min(1, Math.min(speed, 3.6) / 5) * .5, pan = foot ? .16 : -.16, r = () => .88 + Math.random() * .24
+    this.ground = kind; if (!this.c || !this.on) return; const t = this.c.currentTime + .005, v = .5 + Math.min(1, Math.min(speed, 3.6) / 5) * .5, pan = foot ? .16 : -.16, r = () => .88 + Math.random() * .24
     if (kind === 'road') { this.burst(t, .055, 900 * r(), .7, .22 * v, 'lowpass', pan); this.tone(t, .05, 150 * r(), 90, .10 * v, {pan, send: .1}); this.burst(t + .03, .04, 3200 * r(), .9, .035 * v, 'bandpass', pan) }
     else if (kind === 'concrete') { this.burst(t, .035, 1700 * r(), .8, .15 * v, 'bandpass', pan, .12); this.burst(t, .05, 620 * r(), .7, .20 * v, 'lowpass', pan); this.tone(t, .04, 175 * r(), 110, .08 * v, {pan, send: .25}) }
     else if (kind === 'deck') { this.tone(t, .13, 118 * r(), 62, .19 * v, {pan, send: .35}); this.tone(t, .05, 290 * r(), 190, .10 * v, {type: 'triangle', pan, send: .3}); this.burst(t, .05, 1500 * r(), .7, .10 * v, 'bandpass', pan, .2) }
@@ -134,16 +136,16 @@ export class Sound {
   /** The banjo frog: one plucked string, and from the other side of the reeds another answers a little lower. */
   bonk(near) { const t = this.c.currentTime + .05, pan = Math.random() * 1.2 - .6; for (let i = 0; i < 1 + (Math.random() < .6); i++) { const f = 262 - i * 34 + Math.random() * 14; this.tone(t + i * .62, .15, f * 1.06, f * .84, .055 * near, {type: 'triangle', pan: i ? -pan : pan, send: .6, dry: .6}) } }
   /** The feet of the others, when they are close by. `kind` is what they run on. */
-  feet(list, kind = 'sand') {
+  feet(list = company.list, kind = this.ground ?? 'sand') {
     if (!this.c || !this.on) return; const {me} = this; for (const r of list) { const beat = Math.floor(r.phase * 2 + .1); if (beat === r.fell) continue; r.fell = beat; if (!r.mesh.visible || r.legs < 1 || r.x === undefined) continue; const dx = r.x - me.x, dz = r.z - me.z, d = Math.hypot(dx, dz); if (d > 7.5) continue
       const g = .30 / (1 + d * d / 9), pan = Math.sin(Math.atan2(dx, -dz) - me.yaw) * .8, f = kind === 'deck' ? 210 : kind === 'road' || kind === 'concrete' ? 900 : 560; this.burst(this.c.currentTime + .005, .09, f * (.88 + Math.random() * .24), .7, g, 'lowpass', pan, kind === 'deck' ? .3 : 0) }
   }
   /**
-   * Call it for every picture with where you are: metres in the world, metres round the lap and seconds gone by. The rest may be left out: `yaw` is where
-   * you look, `inside` how far you are inside the warehouse (0 to 1), `cars` the ones in sight, and `seen(kind)` where such a bird is.
+   * Call it for every picture with where you are: metres in the world, metres round the lap and seconds gone by. The rest may be left out, or come
+   * by `update`: `yaw` is where you look, `inside` how far you are inside the warehouse (0 to 1), and `cars` the ones in sight.
    */
-  at(x, z, s, dt, {yaw = this.me.yaw, inside = 0, cars = null, seen = null} = {}) {
-    const {me, around: A, next} = this, step = Math.hypot(x - me.x, z - me.z), jump = A.fresh || step > 45; me.x = x; me.z = z; me.yaw = yaw; if (!jump && dt > 0) this.v = lerp(this.v, Math.min(25, step / dt), 1 - Math.exp(-dt * 2)); this.look(x, z, jump); this.t += dt
+  at(x, z, s, dt, more) {
+    if (more) Object.assign(this.more, more); const {yaw, inside, cars} = this.more, {seen} = about, {me, around: A, next} = this, step = Math.hypot(x - me.x, z - me.z), jump = A.fresh || step > 45; me.x = x; me.z = z; me.yaw = yaw; if (!jump && dt > 0) this.v = lerp(this.v, Math.min(25, step / dt), 1 - Math.exp(-dt * 2)); this.look(x, z, jump); this.t += dt
     if (!this.c) { A.fresh = true; return } const slow = jump ? 1 : 1 - Math.exp(-dt / 2.5); A.fresh = false
     for (let k = 0; k < 4; k++) { let n = 0; for (let i = 0; i < 24; i++) n += A.seen[i][k]; A.now[k] = lerp(A.now[k], Math.min(1, n / 24 * 1.8), slow) } A.hum = lerp(A.hum, this.hum(x, z), slow)
     if ((next.set -= dt) < 0) { // nothing here needs setting more than ten times a second, and all of it glides
@@ -167,8 +169,8 @@ export class Sound {
     }
     if ((next.frog -= dt) < 0) { next.frog = 2.5 + Math.random() * 5; const loud = Math.min(1, A.now[0] * 1.7 + A.now[1] * .25) * (1 - inside); if (loud > .08) Math.random() < .62 ? this.frog(loud) : this.bonk(loud) }
     if ((next.car -= dt) < 0) { next.car = lerp(60, 7, Math.min(1, A.hum * 1.25)) * (.5 + Math.random()); this.car(Math.min(1, A.hum + .12)) }
-    if (inside > .3 && (next.cup -= dt) < 0) { next.cup = 1.5 + Math.random() * 3; this.cup(inside) }
+    this.feet(); if (inside > .3 && (next.cup -= dt) < 0) { next.cup = 1.5 + Math.random() * 3; this.cup(inside) }
   }
-  /** The old call, for whoever still uses it. */
-  update(dt, {me, end = 0, cars = null, seen = null}) { if (me) this.at(me.x, me.z, this.heardAt, dt, {yaw: me.yaw, inside: end, cars, seen}) }
+  /** What changes less often, or is known elsewhere. It makes no sound by itself. */
+  update(dt, {me, end = 0, inside = end, cars = null} = {}) { const m = this.more; if (me) m.yaw = me.yaw; m.inside = inside; m.cars = cars }
 }
