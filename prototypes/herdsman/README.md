@@ -45,7 +45,8 @@ buttons; without all seven files everything is set in National Park.
 | `tools/seen.mjs` | Which distant trees can be seen from where, written to `data/seen.bin` |
 | `src/world.js` | Path, heights and water as functions of position |
 | `src/light.js` | Sun, sky, haze and tone, shared by every material |
-| `src/grow.js`, `forest.js`, `atlas.js` | Trees and leaves |
+| `src/grow.js`, `forest.js` | Trees and leaves |
+| `src/paint.js`, `painter.js`, `pictures.js` | Leaves, grass, litter and the trail, painted in a worker at the start |
 | `src/ground.js` | Ground, trail, paving, the inside of the reed beds, and water |
 | `src/plants.js` | Grass, single reeds, shrubs, creeper, litter and fallen limbs |
 | `src/town.js` | Houses, offices, sheds and fences near the lake |

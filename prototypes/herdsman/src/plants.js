@@ -91,14 +91,14 @@ function shrubShape({cut, solid}, part = 1, plain = false) {
   sprays.sort((a, b) => a[0] - b[0]).slice(0, Math.ceil(sprays.length * part)).forEach(([, put], i) => { for (let k = put(); k > 0; k--) rank.push(i / sprays.length) })
   const g = geometry(m); g.setAttribute('mid', g.attributes.far); g.deleteAttribute('far'); g.setAttribute('rank', new THREE.Float32BufferAttribute(rank, 1)); return g
 }
-/** Round leaves on short stalks, as pennywort and young nasturtium grow over damp litter. */
-function leafy(fine) {
+/** Round leaves on short stalks, as pennywort and young nasturtium grow over damp litter. From `corners` 6 with a dent in the middle down to 4, as large, for a leaf of a few dots. */
+function leafy(corners = 6, fine = false) {
   const R = random(71), m = new Mesh(), rank = [], N = 22
   for (let i = 0; i < N; i++) {
     const a = R() * 6.283, r = Math.sqrt(R()) * .30, h = .04 + R() * .10, w = .020 + R() * .022, x = Math.cos(a) * r, z = Math.sin(a) * r, tx = (R() - .5) * .7, tz = (R() - .5) * .7, n = [tx, 1, tz], o = [x, h, z], c = m.vertex(o, n, 0, 0, .7, o), ring = []
-    for (let k = 0; k < 6; k++) { const b = k / 6 * 6.283 + a, e = w * (k ? 1 : .55), dx = Math.cos(b) * e, dz = Math.sin(b) * e; ring.push(m.vertex([x + dx, h - tx * dx - tz * dz, z + dz], n, 0, 0, 1.0, o)) }
-    if (fine) for (let k = 0; k < 6; k++) m.i.push(c, ring[k], ring[(k + 1) % 6]); else for (let k = 1; k < 5; k++) m.i.push(ring[0], ring[k], ring[k + 1])
-    for (let k = 0; k < 7; k++) rank.push(i / N)
+    for (let k = 0; k < corners; k++) { const b = k / corners * 6.283 + a, e = w * (k ? 1 : .55) * (corners < 6 ? 1.16 : 1), dx = Math.cos(b) * e, dz = Math.sin(b) * e; ring.push(m.vertex([x + dx, h - tx * dx - tz * dz, z + dz], n, 0, 0, 1.0, o)) }
+    if (fine) for (let k = 0; k < 6; k++) m.i.push(c, ring[k], ring[(k + 1) % 6]); else for (let k = 1; k < corners - 1; k++) m.i.push(ring[0], ring[k], ring[k + 1])
+    for (let k = 0; k <= corners; k++) rank.push(i / N)
   }
   const g = geometry(m); g.setAttribute('mid', g.attributes.far); g.deleteAttribute('far'); g.setAttribute('rank', new THREE.Float32BufferAttribute(rank, 1)); g.userData = {blades: N, wide: .026}; return g
 }
@@ -194,11 +194,11 @@ export async function plants({tex, scene, shade, mirror, step, W}) {
   stand('rough', T.rough, STRIP.rough, 9000, {from: 7, reach: 30, wind: .16, wide: .52, lawn: 0, foot: .8})
   stand('long', T.long, STRIP.long, 9000, {from: 13, reach: 62, wind: .13, wide: 1.25, lawn: null, foot: .42, thru: .6, round: '(1.-e)*(1.05-.35*e)'})
   await step()
-  const tuft = clump(16, .80, .27, .0030, 50, .62, {steps: 3, droop: .26}), reeds = clump(26, 2.05, .42, .0070, 9, .12, {heads: 2}), reedLook = here(blades(REED, .0070, 18, 29, FATTEST.broad, true)), leaves = leafy(), leafLook = here(blades(LEAFY, .026, 9, 19, FATTEST.broad, false, .2))
+  const tuft = clump(16, .80, .27, .0030, 50, .62, {steps: 3, droop: .26}), reeds = clump(26, 2.05, .42, .0070, 9, .12, {heads: 2}), reedLook = here(blades(REED, .0070, 18, 29, FATTEST.broad, true)), leaves = leafy(4), leafLook = here(blades(LEAFY, .026, 9, 19, FATTEST.broad, false, .2))
   swarm('tuft', [{geo: tuft, mat: here(blades(LONG, .0030, 7, 15, FATTEST.fine)), to: 18, max: 2400}])
   swarm('leaf', [{geo: litter(), mat: litterMaterial(), to: 13, max: 8000}], {tall: .2})
   swarm('stick', [{geo: stick(), mat: stickMaterial(), to: 30, max: 3000}], {tall: .2})
-  swarm('cover', [{geo: leafy(true), mat: leafLook, to: 4.5, max: 1600}, {geo: leaves, mat: leafLook, to: thinned(.55, 9, 19, .026, .2), max: 3000}, {geo: cut(.55, leaves), mat: leafLook, to: 21, max: 3000}], {tall: .3})
+  swarm('cover', [{geo: leafy(6, true), mat: leafLook, to: 2.8, max: 900}, {geo: leafy(), mat: leafLook, to: 7.5, max: 2400}, {geo: leaves, mat: leafLook, to: thinned(.55, 9, 19, .026, .2), max: 3000}, {geo: cut(.55, leaves), mat: leafLook, to: 21, max: 3000}], {tall: .3})
   swarm('reed', [{geo: reeds, mat: reedLook, to: thinned(.7, 18, 29, .0070), max: 1600}, {geo: cut(.7, reeds), mat: reedLook, to: 32, max: 2400}], {tall: 2.8})
   await step()
   const bed = bedMaterial(tex.atlas), cards = wall(), bush = shrubMaterial(tex.atlas)

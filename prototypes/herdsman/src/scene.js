@@ -1,9 +1,8 @@
 import * as THREE from 'three'
 import * as W from './world.js'
 import {Shadow, U, bindMaps, mood, noiseTexture, opened} from './light.js'
-import {atlas} from './atlas.js'
-import {floorTexture, groundRings, trackTexture, water} from './ground.js'
-import {strips, turfAbove} from './turf.js'
+import {groundRings, water} from './ground.js'
+import {pictures} from './pictures.js'
 import {sky} from './scenery.js'
 import {Steady} from './steady.js'
 import {PARTS} from './parts.js'
@@ -31,7 +30,8 @@ export async function createScene(canvas, {quality = 1, lap, get, at = 0, progre
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, .06, 9600), step = async (f, text) => { progress(f, text); await new Promise(r => setTimeout(r, 0)) }
 
   W.setLap(lap); lap_('map'); U.tNoise.value = noiseTexture(); bindMaps(); mood(at); W.ground.start(renderer, lap, get); lap_('noise'); await step(.1, 'Unpacking the bark')
-  const tex = await loadTextures(); lap_('pictures'); tex.atlas = atlas(quality > .6 ? 1024 : 512); lap_('leaves'); tex.floor = floorTexture(tex.litter.image); lap_('litter'); tex.track = trackTexture(tex.sand.image); lap_('trail'); await step(.2, 'Sowing the grass'); tex.above = turfAbove(quality > .6 ? 1024 : 512); lap_('turf'); tex.strips = strips(); lap_('grass')
+  const tex = await loadTextures(), own = pictures(quality > .6 ? 1024 : 512); lap_('photographs'); await step(.2, 'Sowing the grass')
+  for (const k of ['atlas', 'above', 'floor', 'track']) tex[k] = await own[k]; tex.strips = {lawn: await own.lawn, rough: await own.rough, long: await own.long}; lap_('painted pictures')
   const shadow = new Shadow(renderer, quality > .6 ? 4096 : 2048), rings = groundRings(tex, scene, MIRROR), lake = water(scene); sky(scene, MIRROR)
   await step(.3, 'Reading the map'); const start = W.trail.at(at); await W.ground.settle(...start, f => progress(.3 + f * .1, 'Reading the map')); rings.follow(...start); lap_('ground')
 
@@ -50,12 +50,13 @@ export async function createScene(canvas, {quality = 1, lap, get, at = 0, progre
   }
   const frustum = new THREE.Frustum()
   /** What to send. The lists run a little wider than the view, so refreshing them never shows. */
-  function lists() {
-    const p = camera.position; if (!render.fresh && Math.hypot(p.x - seen.x, p.z - seen.y) < .9 && Math.abs(yaw - seen.z) < .06 && Math.abs(camera.projectionMatrix.elements[0] - seen.w) < .01) return
+  function lists() { // the trees in one picture and everything else in the next, so that no picture has to wait for both
+    const p = camera.position, all = render.fresh || Math.abs(yaw - seen.z) > .1, moved = all || Math.hypot(p.x - seen.x, p.z - seen.y) > .9 || Math.abs(yaw - seen.z) > .06 || Math.abs(camera.projectionMatrix.elements[0] - seen.w) > .01, wide = lists.cam ??= new THREE.PerspectiveCamera()
+    if (lists.owed && !all) { lists.owed = false; for (const part of live) if (part !== stage.forest) part.lists?.(wide); return } if (!moved) return
     render.fresh = false; seen.set(p.x, p.z, yaw, camera.projectionMatrix.elements[0])
-    lists.m ??= new THREE.Matrix4(); const wide = lists.cam ??= new THREE.PerspectiveCamera(); wide.copy(camera); wide.fov = Math.min(110, camera.fov * 1.12); wide.aspect = camera.aspect * 1.08; wide.updateProjectionMatrix(); wide.updateMatrixWorld()
+    lists.m ??= new THREE.Matrix4(); wide.copy(camera); wide.fov = Math.min(110, camera.fov * 1.12); wide.aspect = camera.aspect * 1.08; wide.updateProjectionMatrix(); wide.updateMatrixWorld()
     frustum.setFromProjectionMatrix(lists.m.multiplyMatrices(wide.projectionMatrix, wide.matrixWorldInverse)); rings.lists([frustum.planes[0], frustum.planes[1], frustum.planes[5]])
-    for (const part of live) part.lists?.(wide)
+    lists.owed = !all; for (const part of live) if (all || part === stage.forest) part.lists?.(wide)
   }
   const pixel = (fov, h) => { U.pix.value = 2 * Math.tan(fov * Math.PI / 360) / h }
   function reflect(dt) {

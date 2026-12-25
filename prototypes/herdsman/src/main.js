@@ -13,6 +13,7 @@ import {Chart, Corner} from './map.js'
 import {Pacer} from './pacer.js'
 import {Meter} from './meter.js'
 import {drawBook, logbook, page} from './page.js'
+import {pictures} from './pictures.js'
 import {voice} from './people.js'
 import {Sound} from './sound.js'
 import {afterBook, along, arrived, atSign, callOf, club, detour, finale as lastWords, inPerson, leftBook, list, looks, nearSign, script, spotLine, spotted, who} from './story.js'
@@ -468,8 +469,9 @@ function broken(e) { console.error(e); $('fade').classList.add('off'); $('title'
 names()
 /** The whole lake goes up while you pick a name. */
 const opening = (async () => {
+  const quality = (navigator.deviceMemory ?? 8) < 4 ? .6 : 1; pictures(quality > .6 ? 1024 : 512)
   await Promise.all(['500 20px "National Park"', '700 20px "National Park"', '400 20px "Reenie Beanie"', ...['Parkly C', 'Parkly', 'Parkly W', 'Parkly XW', 'Flyrail C', 'Flyrail', 'Flyrail W'].map(f => `20px "${f}"`)].map(f => document.fonts.load(f)).concat(pacer.probe()))
-  world = await createScene(canvas, {lap: text, get, at: START, quality: (navigator.deviceMemory ?? 8) < 4 ? .6 : 1, progress: (f, t) => told(f, t ?? undefined)}); plan = seats(club.people, me, null, byName(who(me))); seat()
+  world = await createScene(canvas, {lap: text, get, at: START, quality, progress: (f, t) => told(f, t ?? undefined)}); plan = seats(club.people, me, null, byName(who(me))); seat()
   corner = new Corner($('corner')); corner.signs(boards); { const h = part('hide'); if (h?.canvas) drawBook(h) } dressed(); gather(false); run.head = trail.heading(START); fit()
   update(.016); world.warm(); world.settle(); if (!world.steady.check()) world.settle(); ready = true; loaded.show(1, 'Ready'); $('load').classList.add('off'); if (!busy) loading = false
   window.lap = {run, who, script, nearSign, finale: lastWords, detour, arrived, atSign, world, sound, update, begin, club, travel, radio, pacer, meter, openSign, turnOff, arrive, photo, shutter, spot, page, skip, stops, seats, lastScene, places, hop, goTo, explore, rejoin, roam, ride, throttle, setOut, detours, START, END, PACES, goal, clock, tick: dt => { update(dt); world.render(dt) }, get courses() { return courses }, get boards() { return boards }, get plan() { return plan }, get trip() { return trip }, get at() { return stopAt(run.s) }, get busy() { return busy }, get me() { return me }, get mate() { return mate }}

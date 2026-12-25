@@ -1,37 +1,9 @@
 // The trail, the ground, the inside of the reed beds, and water.
 import * as THREE from 'three'
-import {lay, lerp, random} from './world.js'
+import {lay} from './world.js'
 import {CORNER, FINISH, HAND_OVER, LAST, OUT, PIXEL, material} from './light.js'
 import {TILE, TONE} from './turf.js'
 
-/** One square of bark litter, 2.6 m wide, painted once: strips of paperbark and gum leaves lying over the litter photograph. */
-const FLOOR = 2.6
-export function floorTexture(photo, size = 1024) {
-  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d', {willReadFrequently: true}), R = random(61), m = size / FLOOR, times = 2
-  for (let j = 0; j < times; j++) for (let i = 0; i < times; i++) g.drawImage(photo, i * size / times, j * size / times, size / times, size / times)
-  const im = g.getImageData(0, 0, size, size), d = im.data; for (let k = 0; k < d.length; k += 4) { let q = [0, 1, 2].map(i => (d[k + i] / 255) ** 2); const l = (q[0] + q[1] + q[2]) / 3; q = q.map((v, i) => (l + (v - l) * .8) * [2.45, 2.7, 3][i] * .82); for (let i = 0; i < 3; i++) d[k + i] = Math.min(255, Math.sqrt(q[i]) * 255) } g.putImageData(im, 0, 0)
-  const css = (q, k = 1, a = 1) => `rgba(${q.map(v => Math.round(Math.min(1, Math.sqrt(Math.max(0, v * k))) * 255)).join()},${a})`, mix3 = (a, b, t) => a.map((v, i) => lerp(v, b[i], t))
-  const strip = (x, y, a, L, W, bend, col, papery) => { // tapered and curled, darker beneath
-    const wrap = Math.max(L, W) + 6; for (const ox of [0, size]) for (const oy of [0, size]) {
-      const X = x - ox * Math.sign(x - size / 2) * 1, Y = y - oy * Math.sign(y - size / 2) * 1; if (X < -wrap || Y < -wrap || X > size + wrap || Y > size + wrap) continue
-      g.save(); g.translate(X, Y); g.rotate(a); const path = o => { g.beginPath(); g.moveTo(-L / 2, o); g.quadraticCurveTo(0, bend - W + o, L / 2, o); g.quadraticCurveTo(0, bend + W + o, -L / 2, o); g.closePath() }
-      g.fillStyle = 'rgba(12,9,6,.42)'; path(W * .35 + 1.4); g.fill(); g.fillStyle = css(col); path(0); g.fill()
-      g.strokeStyle = css(col, papery ? 1.35 : 1.7, .55); g.lineWidth = Math.max(.7, W * .22); g.beginPath(); g.moveTo(-L * .42, -W * .1); g.quadraticCurveTo(0, bend - W * .45, L * .42, -W * .1); g.stroke()
-      g.restore()
-    }
-  }
-  for (let i = 0; i < 1500; i++) { const old = R() < .55, t = R(); if (old) strip(R() * size, R() * size, R() * 6.283, m * (.05 + R() * R() * .22), m * (.006 + R() * .012), (R() - .5) * m * .04, mix3([.26, .22, .17], [.50, .45, .38], t), true); else strip(R() * size, R() * size, R() * 6.283, m * (.05 + R() * .08), m * (.004 + R() * .005), (R() - .5) * m * .03, mix3([.13, .085, .055], [.32, .23, .15], t), false) }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; return t
-}
-/** The crushed limestone of the trail: a coarse and a fine copy of the same photograph laid together, with the clouds taken out of it, so that only the grain is left. */
-export function trackTexture(photo, size = 1024) {
-  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d', {willReadFrequently: true}), N = 4; g.drawImage(photo, 0, 0, size, size); g.globalAlpha = .45; g.translate(size * .3, size * .3)
-  for (let j = -2; j < N; j++) for (let i = -2; i < N; i++) { g.save(); g.translate(i * size / N, j * size / N); g.transform(0, 1, 1, 0, 0, 0); g.drawImage(photo, 0, 0, size / N, size / N); g.restore() }
-  const im = g.getImageData(0, 0, size, size), d = im.data, B = 32, W = size / B, low = new Float32Array(W * W); for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) low[(y / B | 0) * W + (x / B | 0)] += d[(y * size + x) * 4 + 1] / (B * B); const mean = low.reduce((s, v) => s + v) / low.length
-  const soft = (x, y) => { const u = x / B - .5, v = y / B - .5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, at = (i, j) => low[(j + W) % W * W + (i + W) % W]; return lerp(lerp(at(i, j), at(i + 1, j), a), lerp(at(i, j + 1), at(i + 1, j + 1), a), b) }
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const k = (y * size + x) * 4, f = lerp(1, mean / soft(x, y), .85), q = [0, 1, 2].map(i => (d[k + i] * f / 255) ** 2), l = (q[0] + q[1] + q[2]) * .33; for (let i = 0; i < 3; i++) d[k + i] = Math.min(255, Math.sqrt(lerp(l, q[i], .4)) * 255) } g.putImageData(im, 0, 0)
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 6; return t
-}
 const RINGS = 5, N = 48, FINE = .002, DEEP = -4 // rings of ground, the squares from the middle of a ring to its edge, and how heights are written: see src/place.js
 function groundMaterial(tex) {
   const u = {rings: {value: Array.from({length: RINGS}, () => new THREE.Vector4())}, sand: {value: tex.track}, sand_n: {value: tex.sand_n}, floor_: {value: tex.floor}, litter_n: {value: tex.litter_n}, above: {value: tex.above}}
