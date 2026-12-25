@@ -1,8 +1,13 @@
 // One light model shared by every surface: a low sun, the sky seen through the canopy, and haze.
 import * as THREE from 'three'
-import {BRIDGE, HALF, SIZE, maps, nature, random} from './world.js'
+import {BRIDGE, HALF, SHADOWS, SIZE, lay, maps, nature, random} from './world.js'
 
-export const STRIPS = 8, TORCHES = 4
+export const TORCHES = 4
+// The light that throws the shadows, looked at along its own beams: across it, up it, and toward the sun. It is the same all round the lake.
+const RAD = Math.PI / 180, AZ = SHADOWS.az * RAD, ALT = SHADOWS.alt * RAD, SUNWARD = [Math.sin(AZ), -Math.cos(AZ)]
+const TO_SUN = [SUNWARD[0] * Math.cos(ALT), Math.sin(ALT), SUNWARD[1] * Math.cos(ALT)], RIGHT = [SUNWARD[1], 0, -SUNWARD[0]], UP = [-Math.sin(ALT) * SUNWARD[0], Math.cos(ALT), -Math.sin(ALT) * SUNWARD[1]]
+// The shadow sheet: columns WIDE metres across the light and TALL metres up it, SLOTS of them side by side. Heights above the lake run from TOP down DEEP metres.
+const WIDE = 6.4, TALL = 32, SLOTS = 16, SPARE = 4, TOP = 44, DEEP = 52, EDGE = 4
 /** Metres from you where the near ground begins to give way to the far land, and where it has gone. The maps reach at least 216 m. */
 export const NEAR = [186, 212]
 const v = (x, y, z) => new THREE.Vector3(x, y, z)
@@ -16,8 +21,8 @@ export const U = {
   // Street lamps: a map of their light on the ground, a map of which way it comes from, and how bright the brightest spot is. See lamps.js.
   tLamp: {value: null}, tLampTo: {value: null}, lampOn: {value: 0},
   torch: {value: Array.from({length: TORCHES}, () => v(0, -99, 0))}, torchWay: {value: Array.from({length: TORCHES}, () => v(0, 0, 1))}, torchOn: {value: 0}, torchPower: {value: .5},
-  // The sun does not move, so every shadow on the stretch is drawn once, in strips side by side across the light.
-  tShadow: {value: null}, shadowOn: {value: 0}, shRight: {value: v(1, 0, 0)}, shUp: {value: v(0, 1, 0)}, shRow: {value: Array.from({length: STRIPS}, () => new THREE.Vector4())}, shBox: {value: new THREE.Vector4()}, shDepth: {value: new THREE.Vector4()},
+  // Shadows near you: a sheet of columns, and for each slot which column stands in it, how high up the light it begins, and where it lies on the sheet. See Shadow.
+  tShadow: {value: null}, shadowOn: {value: 0}, shCell: {value: Array.from({length: SLOTS}, () => new THREE.Vector4(1e6, 0, 0, 0))}, shSize: {value: new THREE.Vector4()},
   lampBox: {value: new THREE.Vector4(0, 0, 1, 1)}, // the square the lamp maps cover: its first corner and its width
   tNoise: {value: null}, pix: {value: .001} // width of one pixel, seen from one metre
 }
@@ -49,10 +54,12 @@ export function mood(metres, when = metres) {
   U.mist.value = n.mist ?? .6; U.haze.value = n.haze ?? .0011; U.straw.value = n.straw ?? .35; U.bare.value = n.bare ?? 0; U.turf.value = n.turf ?? 1; U.dry.value = n.dry ?? .21 + .32 * (n.gold ?? 0); U.wetness.value = n.puddles ?? 0
 }
 
+const glsl = v => `vec3(${v.map(x => x.toFixed(9)).join()})`
 export const COMMON = /* glsl */`
 precision highp float; precision highp sampler2DShadow;
 uniform vec3 sun,sunCol,zenith,horizon,glow,belt,bounce,cloud; uniform float straw,bare,turf,dry,wetness,haze,mist,exposure,time,clipY,sunMap,reflecting;
-uniform vec4 lampBox; uniform sampler2D tPlace,tLand,tSun,tCover,tNoise,tKind,tLamp,tLampTo; uniform vec3 deck,torch[${TORCHES}],torchWay[${TORCHES}]; uniform float lampOn,torchOn,torchPower; uniform sampler2DShadow tShadow; uniform float shadowOn,pix; uniform vec3 shRight,shUp; uniform vec4 shRow[${STRIPS}],shBox,shDepth;
+uniform vec4 lampBox; uniform sampler2D tPlace,tLand,tSun,tCover,tNoise,tKind,tLamp,tLampTo; uniform vec3 deck,torch[${TORCHES}],torchWay[${TORCHES}]; uniform float lampOn,torchOn,torchPower; uniform sampler2DShadow tShadow; uniform float shadowOn,pix; uniform vec4 shCell[${SLOTS}],shSize;
+const vec3 shSun=${glsl(TO_SUN)},shRight=${glsl(RIGHT)},shUp=${glsl(UP)};
 #define HALF ${HALF.toFixed(1)}
 #define CELLS ${SIZE}
 float hash1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -86,17 +93,17 @@ float farSun(vec3 p){
   float a=y<4.?mix(s.r,s.g,smoothstep(.8,4.,y)):mix(s.g,s.b,smoothstep(4.,8.,y));
   return max(beyond(p),mix(mix(.3,a,sunMap),1.,smoothstep(.72,1.02,y/max(top,3.))));
 }
-// One look at the shadow sheet. Each strip has its own height range, because the trail wanders toward and away from the sun.
+// Finds a place on the shadow sheet, if it is on it. Along a sunbeam only the height changes, so the sheet keeps heights and not distances: that way
+// a column is right for everything in its light, wherever you stand.
 float strip(vec3 p,out vec3 q){
-  float x=(dot(p,shRight)-shBox.x)/shBox.y,i=clamp(floor(x),0.,float(${STRIPS-1}));vec4 r=shRow[int(i)];
-  float u=x-i,w=(dot(p,shUp)-r.z)/r.w;q=vec3(r.x+shBox.z*(u*(1.-2.*shDepth.z)+shDepth.z),r.y+shBox.w*w,(shDepth.x-dot(p,sun))/shDepth.y);
-  return step(0.,x)*step(x,float(${STRIPS}))*step(.004,w)*step(w,.996);
+  float x=dot(p,shRight)*${1 / WIDE},c=floor(x);vec4 r=shCell[int(c)&${SLOTS - 1}];float w=(dot(p,shUp)-r.y)/${TALL.toFixed(1)};
+  q=vec3(r.z+(x-c)*shSize.x,r.w+w*shSize.y,(${TOP.toFixed(1)}-.024-p.y)/${DEEP.toFixed(1)});return r.x==c&&w>.004&&w<.996?1.:0.;
 }
 float sunlight(vec3 p,vec3 n){
   float base=farSun(p),far=1.-smoothstep(30.,40.,distance(p,cameraPosition));
   if(shadowOn<.5||far<=0.)return base;
-  vec3 q;float inside=strip(p+n*.05+sun*.05,q);if(inside<.5)return base;
-  vec2 t=vec2(shDepth.w,shDepth.w*2.)*1.9;float z=q.z-.0004,s=0.;
+  vec3 q;if(strip(p+n*.05+shSun*.05,q)<.5)return base;
+  vec2 t=shSize.zw*1.18;float z=q.z,s=0.;
   s+=texture(tShadow,vec3(q.xy+vec2(1.,.12)*t,z));s+=texture(tShadow,vec3(q.xy+vec2(.4,.95)*t,z));s+=texture(tShadow,vec3(q.xy+vec2(-.62,.8)*t,z));
   s+=texture(tShadow,vec3(q.xy+vec2(-1.,-.15)*t,z));s+=texture(tShadow,vec3(q.xy+vec2(-.4,-.95)*t,z));s+=texture(tShadow,vec3(q.xy+vec2(.62,-.8)*t,z));
   return mix(base,s/6.*(.30+.70*base),far);
@@ -104,15 +111,15 @@ float sunlight(vec3 p,vec3 n){
 // The same for ground and bark, given the wide view of the sun worked out at the corners: four looks, and only up close.
 float sunlight4(vec3 p,vec3 n,float base,float far){
   if(shadowOn<.5||far<=0.)return base;
-  vec3 q;if(strip(p+n*.05+sun*.05,q)<.5)return base;
-  vec2 t=vec2(shDepth.w,shDepth.w*2.)*1.6;float z=q.z-.0004,s=0.;
+  vec3 q;if(strip(p+n*.05+shSun*.05,q)<.5)return base;
+  vec2 t=shSize.zw;float z=q.z,s=0.;
   s+=texture(tShadow,vec3(q.xy+vec2(.92,.38)*t,z));s+=texture(tShadow,vec3(q.xy+vec2(-.38,.92)*t,z));s+=texture(tShadow,vec3(q.xy+vec2(-.92,-.38)*t,z));s+=texture(tShadow,vec3(q.xy+vec2(.38,-.92)*t,z));
   return mix(base,s*.25*(.30+.70*base),far);
 }
 // The same, for foliage, from a single look.
 float sunlight1(vec3 p){
   float base=farSun(p),far=1.-smoothstep(30.,40.,distance(p,cameraPosition));if(shadowOn<.5||far<=0.)return base;
-  vec3 q;if(strip(p+sun*.25,q)<.5)return base;return mix(base,texture(tShadow,vec3(q.xy,q.z-.0004))*(.30+.70*base),far);
+  vec3 q;if(strip(p+shSun*.25,q)<.5)return base;return mix(base,texture(tShadow,q)*(.30+.70*base),far);
 }
 // Grass stands up into a low sun that only grazes the ground, and lets some of it through.
 vec3 throughGrass(vec3 v,float s){return vec3(.92,1.12,.62)*sunCol*s*.24*(.065+.26*pow(max(dot(-v,sun),0.),5.));}
@@ -196,32 +203,75 @@ export function noiseTexture() {
   const t = new THREE.DataTexture(px, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t
 }
 
-const COLS = 2, ROWS = STRIPS / COLS, PAD = .006
-/** Shadows for a whole stretch, about 4 cm across the light. Nothing is redrawn while you run. */
+const PER_ROW = 10, REACH = 41, SLACK = 45 // cells side by side on the sheet, metres round you that have real shadows, and how far you may go toward or from the sun before a column is drawn again
+/**
+ * Shadows for some 40 m round you, about 3 cm fine across the light. They lie on a sheet of columns that stand side by side across the light. A column is
+ * drawn once, when it comes near, and stays as it is until you have left it behind. All of them share one grid, fixed to the world, so nothing shows where two
+ * meet, and one that is drawn anew comes out the same. A new one is always drawn on a spare part of the sheet and then takes its place at once.
+ *
+ * TO THROW A SHADOW: add a THREE.Mesh to `stage.shade`, built in world metres (or moved there by its matrix), with a material that writes nothing of note, such
+ * as flatDepth() or depthMaterial(). Everything there must stand still. Give every piece of up to some 30 m a mesh of its own, with a true `geometry.boundingSphere`
+ * (three.js works it out for a plain mesh; for instances use `Batch.fix()` or set it by hand), for a column draws every mesh whose sphere it touches.
+ * What is added or taken away after the start, near to somebody, must be told with `stage.shadow.touch(x, z, r)`.
+ */
 export class Shadow {
   constructor(renderer, width = 4096) {
-    this.r = renderer; this.scene = new THREE.Scene(); const w = width, h = Math.round(w * 5 / 32) * ROWS
-    this.target = new THREE.WebGLRenderTarget(w, h, {depthBuffer: true, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false})
-    const d = this.target.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedShortType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; U.tShadow.value = d; const old = renderer.getRenderTarget(); renderer.setRenderTarget(this.target); renderer.clear(); renderer.setRenderTarget(old)
+    this.r = renderer; this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = true; const fine = width > 2048, w = this.w = fine ? 208 : 112, h = this.h = fine ? 800 : 512, W = PER_ROW * (w + EDGE * 2), H = (SLOTS + SPARE) / PER_ROW * h
+    this.target = new THREE.WebGLRenderTarget(W, H, {depthBuffer: true, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false})
+    const d = this.target.depthTexture = new THREE.DepthTexture(W, H, THREE.UnsignedShortType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; U.tShadow.value = d; const old = renderer.getRenderTarget(); renderer.setRenderTarget(this.target); renderer.clear(); renderer.setRenderTarget(old)
+    // The last two numbers are how far apart the looks at the sheet are: 5.8 and 9 cm.
+    U.shSize.value.set(w / W, h / H, .058 / WIDE * w / W, .09 / TALL * h / H)
+    this.slots = Array.from({length: SLOTS}, () => ({c: 1e6, base: 0, from: 0, cell: -1})); this.free = Array.from({length: SLOTS + SPARE}, (_, i) => i); this.casters = []; this.x = this.z = 1e6; this.known = new WeakSet(); this.drawn = 0
+    const c = this.cam = new THREE.Camera(); c.matrixAutoUpdate = c.matrixWorldAutoUpdate = false
   }
-  /** Lays the strips out for the points along one stretch and where the sun is there. A third number is how far a point stands above the usual ground. */
-  fit(points) {
-    U.shadowOn.value = 0; const w = this.target.width, s = U.sun.value, R = this.right = v(-s.z, 0, s.x).normalize(), Y = this.up = R.clone().cross(s).normalize(); if (Y.y < 0) { R.negate(); Y.negate() }
-    const across = points.map(p => p[0] * R.x + p[1] * R.z), along = points.map(p => p[0] * Y.x + p[1] * Y.z + (p[2] ?? 0) * Y.y), REACH = 41
-    this.x0 = Math.min(...across) - REACH; this.wide = (Math.max(...across) + REACH - this.x0) / STRIPS; const near = points.map(p => p[0] * s.x + p[1] * s.z); this.front = Math.max(...near) + 150; this.back = Math.min(...near) - 60
-    this.low = []; let tall = 0
-    for (let i = 0; i < STRIPS; i++) { const a = this.x0 + i * this.wide - REACH, b = a + this.wide + REACH * 2; let lo = 1e9, hi = -1e9; across.forEach((x, k) => { if (x > a && x < b) { lo = Math.min(lo, along[k]); hi = Math.max(hi, along[k]) } }); const m = REACH * Math.hypot(Y.x, Y.z); if (lo > hi) lo = hi = 0; this.low.push([lo - m - 1, hi + m + 13]); tall = Math.max(tall, hi - lo + 2 * m + 14) }
-    this.tall = tall
-    U.shRight.value.copy(R); U.shUp.value.copy(Y); U.shBox.value.set(this.x0, this.wide, 1 / COLS, 1 / ROWS); U.shDepth.value.set(this.front, this.front - this.back, PAD, 1 / w); U.shRow.value.forEach((r, i) => r.set((i % COLS) / COLS, Math.floor(i / COLS) / ROWS, this.low[i][0], tall))
+  /** Works out how much of a column can be seen from a place: from `lo` to `hi` metres up the light. */
+  span(c, x, z) {
+    const u0 = across(x, z), mid = (c + .5) * WIDE, off = Math.max(0, Math.abs(mid - u0) - WIDE / 2), half = Math.max(6, Math.sqrt(Math.max(0, REACH * REACH - off * off))), n = Math.ceil(half / 8), a = x + RIGHT[0] * (mid - u0), b = z + RIGHT[2] * (mid - u0); let lo = 1e9, hi = -1e9
+    for (let i = -n; i <= n; i++) { const t = i / n * half, px = a + SUNWARD[0] * t, pz = b + SUNWARD[1] * t, w = px * UP[0] + lay(px, pz) * UP[1] + pz * UP[2]; if (w < lo) lo = w; if (w > hi) hi = w }
+    this.lo = lo - 1.2; this.hi = Math.min(hi + 13, lo + TALL - 2)
   }
-  /** Draws one strip. `fill` readies the trees that can throw a shadow into it. */
-  draw(i, fill) {
-    const {r, target: t} = this, s = U.sun.value, w = this.wide, m = w * PAD / (1 - 2 * PAD), x = this.x0 + i * w, c = this.cam ??= new THREE.OrthographicCamera(), [lo] = this.low[i]; fill(x - m, x + w + m)
-    // The camera looks down the sunbeams, with the strip's own edges as its frame.
-    c.left = x - m; c.right = x + w + m; c.bottom = lo; c.top = lo + this.tall; c.near = 0; c.far = this.front - this.back; c.position.copy(s).multiplyScalar(this.front); c.up.copy(this.up); c.lookAt(0, 0, 0)
-    c.updateMatrixWorld(); const e = c.matrixWorld.elements, flip = e[0] * this.right.x + e[2] * this.right.z < 0; if (flip) { c.left = -(x + w + m); c.right = -(x - m) } c.updateProjectionMatrix(); if (flip) { const p = c.projectionMatrix.elements; p[0] *= -1; p[12] *= -1; c.projectionMatrixInverse.copy(c.projectionMatrix).invert() }
-    const old = r.getRenderTarget(), auto = r.autoClear; r.autoClear = false; const W = t.width / COLS, H = t.height / ROWS; t.viewport.set((i % COLS) * W, Math.floor(i / COLS) * H, W, H); t.scissor.copy(t.viewport); t.scissorTest = true
-    r.setRenderTarget(t); r.clear(); r.render(this.scene, c); r.setRenderTarget(old); r.autoClear = auto; U.shadowOn.value = 1
+  fits(s, c, x, z) { if (s.c !== c) return false; this.span(c, x, z); return this.lo >= s.base + .15 && this.hi <= s.base + TALL - .15 && toward(x, z) - REACH >= s.from }
+  /** Call it every frame. It draws one column at the most, the one that is wanted soonest. `all` draws whatever is missing. */
+  follow(x, z, vx = 0, vz = 0, all = false) {
+    if (sunAt.alt < -1.7 && !all) { U.shadowOn.value = 0; this.x = x; this.z = z; this.stale = true; return } // no sunlight before -1.2 degrees, and by then the sheet is full
+    const still = U.shadowOn.value && !this.stale && Math.hypot(x - this.x, z - this.z) < .4; if (still && !all) return
+    if (Math.hypot(x - this.x, z - this.z) > 30) all = true; this.x = x; this.z = z; this.stale = false
+    const fast = Math.hypot(vx, vz), lead = fast ? Math.min(14, fast * .7) / fast : 0, ax = x + vx * lead, az = z + vz * lead, u = across(x, z), first = Math.floor((u - REACH) / WIDE), last = Math.floor((u + REACH) / WIDE), ahead = across(ax, az) - u
+    for (;;) {
+      let best = -1, score = 1e9, missing = false
+      for (let i = -1; i <= SLOTS - 2; i++) {
+        const c = first + i, s = this.slots[c & SLOTS - 1], in_ = c >= first && c <= last, off = Math.abs((c + .5) * WIDE - u); let v
+        if (in_ && !this.fits(s, c, x, z)) { v = off; missing = true } else if (in_ && !this.fits(s, c, ax, az)) v = 100 + off; else if (!in_ && ((c - first) * ahead > 0 || !fast) && !this.fits(s, c, ax, az)) v = 200 + off; else if (s.stale) v = 300 + off; else continue
+        if (v < score) { score = v; best = c }
+      }
+      if (!missing) U.shadowOn.value = 1; if (best < -1e5 || score === 1e9) return
+      this.draw(best, x, z, ax, az); if (!all) { this.stale = true; return }
+    }
   }
-  across(x, z) { return x * this.right.x + z * this.right.z }
+  /** Draws a column anew, on a spare part of the sheet, high enough up the light to do for where you are and where you are going. */
+  draw(c, x, z, ax, az) {
+    this.span(c, x, z); let {lo, hi} = this; this.span(c, ax, az); lo = Math.min(lo, this.lo); hi = Math.max(hi, this.hi)
+    const {r, target: t, cam, w, h} = this, e = TALL / h, base = Math.round((hi - lo > TALL ? this.lo - .5 : (lo + hi - TALL) / 2) / e) * e, from = Math.min(toward(x, z), toward(ax, az)) - REACH - SLACK, cell = this.free.shift(), g = WIDE * EDGE / w, W = WIDE + g * 2
+    const X = cell % PER_ROW * (w + EDGE * 2), Y = Math.floor(cell / PER_ROW) * h, l = c * WIDE - g, m = cam.projectionMatrix
+    // From metres in the world straight to the sheet: across the light, up the light, and height above the lake for depth.
+    m.set(RIGHT[0] * 2 / W, 0, RIGHT[2] * 2 / W, -2 * l / W - 1, UP[0] * 2 / TALL, UP[1] * 2 / TALL, UP[2] * 2 / TALL, -2 * base / TALL - 1, 0, -2 / DEEP, 0, 2 * TOP / DEEP - 1, 0, 0, 0, 1); cam.projectionMatrixInverse.copy(m).invert()
+    for (const f of this.casters) f.cast(l, l + W, base, base + TALL, from); this.tidy()
+    const old = r.getRenderTarget(), auto = r.autoClear; r.autoClear = false; t.viewport.set(X, Y, w + EDGE * 2, h); t.scissor.copy(t.viewport); t.scissorTest = true; r.setRenderTarget(t); r.clear(); r.render(this.scene, cam); r.setRenderTarget(old); r.autoClear = auto
+    const s = this.slots[c & SLOTS - 1]; if (s.cell >= 0) this.free.push(s.cell); s.c = c; s.base = base; s.from = from; s.cell = cell; s.stale = false; this.drawn++
+    U.shCell.value[c & SLOTS - 1].set(c, base, (X + EDGE) / t.width, Y / t.height)
+  }
+  /** Meshes that came without a bounding sphere get one, so that none is drawn where it cannot be. */
+  tidy() { for (const g of this.scene.children) if (!this.known.has(g)) { this.known.add(g); g.traverse(o => { if (!o.isMesh || o.userData.roams) return; if (o.geometry.isInstancedBufferGeometry && !o.geometry.boundingSphere) { if (o.geometry.attributes.iA) around(o.geometry); else { console.warn('A caster without a boundingSphere is drawn into every column.'); return } } o.frustumCulled = true }) } }
+  /** Something that throws a shadow has come or gone here. */
+  touch(x, z, r) { const u = across(x, z), reach = r + TALL / Math.tan(ALT); for (const s of this.slots) if (s.cell >= 0 && u + r > s.c * WIDE && u - r < (s.c + 1) * WIDE && Math.abs(toward(x, z) - toward(this.x, this.z)) < reach) s.stale = this.stale = true }
+  /** Has all shadows round a place ready at once. */
+  bring(x, z) { for (const s of this.slots) s.stale = true; this.x = this.z = 1e6; this.follow(x, z, 0, 0, true) }
+}
+/** Metres across the light, and metres toward the sun over the ground. */
+export const across = (x, z) => x * RIGHT[0] + z * RIGHT[2], toward = (x, z) => x * SUNWARD[0] + z * SUNWARD[1], upLight = (x, y, z) => x * UP[0] + y * UP[1] + z * UP[2]
+/** The sphere round all instances of a batch: `iA` has where they stand, the first number of `iB` how large they are. */
+export function around(g) {
+  const p = g.attributes.position.array, a = g.attributes.iA.array, b = g.attributes.iB?.array, n = Math.min(g.instanceCount, a.length / 4), k = g.attributes.iB?.itemSize ?? 3; let r = 0; for (let i = 0; i < p.length; i += 3) r = Math.max(r, Math.hypot(p[i], p[i + 1], p[i + 2])); r *= 1.15
+  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < n; i++) { const q = r * (b ? b[i * k] : 1); for (let j = 0; j < 3; j++) { lo[j] = Math.min(lo[j], a[i * 4 + j] - q); hi[j] = Math.max(hi[j], a[i * 4 + j] + q) } }
+  g.boundingSphere = new THREE.Sphere(v(...lo).add(v(...hi)).multiplyScalar(.5), n ? v(...hi).sub(v(...lo)).length() / 2 : 0); return g
 }

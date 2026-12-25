@@ -87,7 +87,7 @@ export async function createScene(canvas, {quality = 1, lap, get, at = 0, progre
   return {...stage, stage, target, lake, aim, render, get yaw() { return yaw }, stats, warm, steady,
     resize(w, h, dpr) { renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); render.fresh = true; renderer.getDrawingBufferSize(size); steady.resize(size.x, size.y) },
     /** Has everything round a place ready before it is shown. Use it before you put somebody down far from where they were. */
-    async bring(x, z, tell) { await W.ground.settle(x, z, tell); for (const part of live) await part.bring?.(x, z); last.set(1e6, 0, 0); render.fresh = true },
+    async bring(x, z, tell) { await W.ground.settle(x, z, tell); for (const part of live) await part.bring?.(x, z); shadow.bring(x, z); last.set(1e6, 0, 0); render.fresh = true },
     /** A picture that owes nothing to the one before. More `takes` make it finer, for a photograph. */
     settle(takes = 1) { camera.updateProjectionMatrix(); render.fresh = steady.fresh = true; render(99); steady.fresh = true; for (let i = 1; i < takes; i++) render() }}
 }
