@@ -37,9 +37,9 @@ export class Body {
    * over the way, and `dir` is -1 on the way back. Without a thumb you simply take the easy line.
    */
   run(dt, t, s, v, a, way, easy, dir = 1) {
-    // How much room there is, now and in the next second or so: you give way as early as it takes to do it without a jolt.
-    let L = -REACH, R = REACH; const fast = Math.max(v, 1.5), far = Math.ceil(1.5 + v * 1.35), i0 = Math.round(s)
-    for (let d = 0; d <= far; d++) { const o = this.row(way, easy, i0 + d * dir), r = this.at, give = Math.max(0, d - .8) * 1.25 / fast, l = dir > 0 ? r[o] : -r[o + 1], q = dir > 0 ? r[o + 1] : -r[o]; if (l - give > L) L = l - give; if (q + give < R) R = q + give }
+    // How much room there is, now and in the next second or so: you give way as early as it takes to do it without a jolt, and are clear of it a fifth of a second before.
+    let L = -REACH, R = REACH; const fast = Math.max(v, 1.5), far = Math.ceil(1.5 + v * 1.7), i0 = Math.round(s)
+    for (let d = 0; d <= far; d++) { const o = this.row(way, easy, i0 + d * dir), r = this.at, give = Math.max(0, d - .8 - v * .22) * 1.15 / fast, l = dir > 0 ? r[o] : -r[o + 1], q = dir > 0 ? r[o + 1] : -r[o]; if (l - give > L) L = l - give; if (q + give < R) R = q + give }
     if (L > R) L = R = (L + R) / 2; this.left = L; this.right = R
     let k = way.heading(s + 7) - way.heading(s - 7); k = (k - Math.round(k / TAU) * TAU) / 14 * dir; this.bend = k; const pull = v * v * k, [, , hold] = FEEL[this.ground]
     // A line you chose stays yours for a good while, and then you drift back to where everybody runs.
