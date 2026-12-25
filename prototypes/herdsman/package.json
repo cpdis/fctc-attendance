@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "test": "node --test --test-reporter=spec tests/*.test.mjs"
   },
   "devDependencies": {
     "@fontsource/national-park": "^5.3.1",

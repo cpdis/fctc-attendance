@@ -25,7 +25,7 @@ const run = {mode: 'title', free: false, s: START, v: 0, a: 0, go: false, held: 
 const fresh = () => ({moving: 0, seen: [], passed: [], read: [], ran: [], skipped: [], said: [], been: [], book: false, animals: {}})
 let trip = fresh()
 const mark = (list, v) => { if (!list.includes(v)) { list.push(v); return true } return false }
-const save = () => { if (run.mode === 'title' || run.free || run.ended) return; keep({who: me?.name ?? '', s: Math.round(run.s), pace: run.pace, ...trip}) }
+const save = () => { if (run.mode === 'title' || run.free && !trip.waits || run.ended) return; keep({who: me?.name ?? '', s: Math.round(run.s), pace: run.pace, ...trip}) }
 
 // ---------------------------------------------------------------- what stands in the world
 // Every part of the world is built by somebody else and may be missing, so it is always asked for by name.
@@ -212,7 +212,7 @@ const FIRST = 1290, DAYBREAK = 5 * 60 + 48 // where somebody starts who came for
 /** To anywhere on the map. */
 function goTo(x, z, name = 'Herdsman Lake', yaw = null) { const at = roam.spot(x, z) ?? [x, z]; return hop(name, clock(roam.when), ...at, () => { gather(false); const {when, gone} = roam; wander(...(roam.spot(x, z) ?? at), yaw ?? run.yaw, when); roam.gone = gone }) }
 /** Back to the lap that was left, where it was left. */
-function rejoin() { if (busy) return; if (trip.waits) travel(run.s, {name: stopAt(run.s).name}); else begin(me) }
+function rejoin() { if (busy) return; if (trip.waits) travel(run.s, {name: stopAt(run.s).name}); else begin(me, me && saved(me.name)) }
 function wandering(dt) {
   const k = ride.keys, ahead = (k.up ? 1 : 0) - (k.down ? 1 : 0) || (ride.v ? 1 : 0), aside = (k.right ? 1 : 0) - (k.left ? 1 : 0), keyed = k.up || k.down || aside
   let want = !ahead && !aside ? 0 : keyed ? k.fast ? clamp(ride.last * 2.8, 8, TOP) : Math.max(ride.v, ride.last) : ride.v; if (ahead < 0) want = Math.min(want, 2.2)
@@ -258,7 +258,7 @@ function places() {
     for (const d of detours) if (stopAt(d.junction) === t) { const name = d.name ?? {hide: 'Bird hide', mound: 'Top of the mound', boardwalk: 'Boardwalk'}[d.kind] ?? 'Side path'; row.append(press(name, () => { if (!run.free) return visit(d.junction - 30, name); $('log').hidden = true; const [x, z] = d.at(d.length); goTo(x, z, name, facing(d)) }, 'spot')) } if (row.children.length) box.append(row); list.append(box)
   }
   $('tally').textContent = run.free ? 'Tap anywhere on the map to go there.' : `${trip.passed.length} of ${plan.length} signs passed`
-  $('other').textContent = !run.free ? 'Leave the run and explore' : trip.waits ? `Back to the run, at ${km(run.s)}` : 'Run the lap'; $('hands').hidden = !run.free; $('hands').textContent = `Lever on the ${left() ? 'right' : 'left'}`
+  $('other').textContent = !run.free ? 'Leave the run and explore' : trip.waits ? `Back to the run, at ${km(run.s)}` : (at => at ? `Back to the run, at ${km(at.s)}` : 'Run the lap')(me && saved(me.name)); $('hands').hidden = !run.free; $('hands').textContent = `Lever on the ${left() ? 'right' : 'left'}`
   const s = $('said'); s.textContent = ''; if (!radio.said.length) s.append(el('p', `Nothing yet. Start running and ${who(me)} will ${inPerson ? 'come with you' : 'find you'}.`, 'none')); for (const [t, mine] of radio.said) s.append(el('p', mine ? 'You: ' + t : t, mine ? 'me' : ''))
 }
 /** Which thumb has the lever. */
@@ -439,7 +439,7 @@ function meet(p) {
 }
 /** Starts a lap, or carries on with the one that was put down. */
 async function begin(p, was = null) {
-  if (busy) return; meet(p); trip = fresh(); if (was) for (const k in trip) trip[k] = was[k] ?? trip[k]; run.pace = was?.pace ?? run.pace; pace(); const s = was?.s ?? START
+  if (busy) return; meet(p); trip = fresh(); if (was) { for (const k in trip) trip[k] = was[k] ?? trip[k]; for (const k of ['passed', 'read']) trip[k] = trip[k].filter(n => plan.some(q => q.person.name === n)) } run.pace = was?.pace ?? run.pace; pace(); const s = was?.s ?? START
   const set = moving => { seat(); animals(); dressed(); direct(); gather(s > FAR); put(s, moving); $('title').classList.add('gone') }
   if (ready && run.mode === 'title' && s === START) { set(); blendFrom(1.4) } else if (!await hop(was ? stopAt(s).name : 'The warehouse', `${km(s)}, ${clock(s)}`, ...trail.at(s), () => set())) return
   go(false); hint('Press Run when you’re ready.', 0); canvas.focus({preventScroll: true})

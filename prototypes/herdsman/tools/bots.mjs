@@ -63,7 +63,7 @@ export class Watch {
     const u = j.under(x, z, .55), {W} = j; if (!Number.isFinite(u.land)) { bad.push(['offmap', 'no ground']); return false }
     if (!u.board) { const wet = j.plane('wet', x, z) * .1 - 12.75; if (wet < -KNEE - .02) bad.push(['water', `${(-wet).toFixed(2)} m from the shore`]); if (u.land < -.5) bad.push(['deep', `${(-u.land).toFixed(2)} m deep`]) }
     const lo = u.board ? min(u.land, u.board.y) : u.land, hi = u.board ? max(u.land, u.board.y) : u.land, on = u.board && u.off < -.05; this.low = min(this.low ?? 0, y - (on ? u.board.y : lo)); this.top = max(this.top ?? 0, y - hi)
-    if (y < (on ? u.board.y : lo) - .3) bad.push(['under', `${((on ? u.board.y : lo) - y).toFixed(2)} m under the ${on ? 'boards' : 'ground'}`]); if (y > hi + .35) bad.push(['above', `${(y - hi).toFixed(2)} m above the ${u.board ? 'boards' : 'ground'}`])
+    if (y < (on ? u.board.y : lo) - .22) bad.push(['under', `${((on ? u.board.y : lo) - y).toFixed(2)} m under the ${on ? 'boards' : 'ground'}`]); if (y > hi + .32) bad.push(['above', `${(y - hi).toFixed(2)} m above the ${u.board ? 'boards' : 'ground'}`])
     return true
   }
   place(x, z) { const bad = [], {w} = this; w.place(x, z); if (this.stand(bad)) { let least = 1e9; for (let a = 0; a < 24; a++) for (let r = 0; r <= 190; r += 10) { const p = w.x + sin(a * PI / 12) * r, q = w.z - cos(a * PI / 12) * r, {W} = this.j; if (!W.tile(down((q - W.Z0) / 64) * W.COLS + down((p - W.X0) / 64))) least = min(least, r) } if (least < 180 && this.j.plane('wet', w.x, w.z) > 0 && !this.nearLake(w.x, w.z)) bad.push(['edge', `the ground ends ${least} m off`]) } return bad }
@@ -141,7 +141,7 @@ export const KINDS = {
 }
 export const NAMES = Object.keys(KINDS)
 /** How this phone counts its time: even, jittery, slow, or with a hang now and then. */
-const clocks = R => { const k = down(R() * 9), j = 1 / 144 + R() * .05; return [() => 1 / 144, () => 1 / 120, () => 1 / 60, () => 1 / 30, () => .06, () => .25, () => 1 / 144 + R() * R() * .24, () => R() < .01 ? 2 : 1 / 60, () => j * (.5 + R())][k] }
+const clocks = R => { const k = down(R() * 14), j = 1 / 144 + R() * .05; return [() => 1 / 144, () => 1 / 120, () => 1 / 60, () => 1 / 60, () => 1 / 30, () => 1 / 30, () => 1 / 25, () => .06, () => .06, () => .1, () => .25, () => 1 / 144 + R() * R() * .24, () => R() < .01 ? 2 : 1 / 60, () => j * (.5 + R())][k] }
 
 /** Lets one bot loose. `keep` holds on to all it did, so that a failure can be cut down to a replay. */
 export function play(S, H, judge, seed, {seconds = 60, kind = NAMES[seed % NAMES.length], keep = false} = {}) {

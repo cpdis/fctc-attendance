@@ -46,11 +46,11 @@ export class Solids {
       if (over > most) { most = over; ox = d > 1e-6 ? px / d * over : over; oz = d > 1e-6 ? pz / d * over : 0 }
     }
     // The dots push together, each by how deep you are in it, so that a slanting row of them feels like one smooth wall.
-    let deep = 0, sx = 0, sz = 0; const reach = r + DOT / 2, i0 = Math.floor((x - reach) / DOT), i1 = Math.floor((x + reach) / DOT), j0 = Math.floor((z - reach) / DOT), j1 = Math.floor((z + reach) / DOT); let last = null, d = null
-    if (this.dots.size) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const I = Math.floor(i / N), J = Math.floor(j / N), k = key(I, J); if (k !== last) { last = k; d = this.dots.get(k) } if (!d || !d[(j - J * N) * N + i - I * N]) continue
+    let deep = 0, sx = 0, sz = 0; const reach = r + DOT / 2, i0 = Math.floor((x - reach) / DOT), i1 = Math.floor((x + reach) / DOT), j0 = Math.floor((z - reach) / DOT), j1 = Math.floor((z + reach) / DOT)
+    if (this.dots.size) for (let J = Math.floor(j0 / N); J <= j1 / N; J++) for (let I = Math.floor(i0 / N); I <= i1 / N; I++) {
+      const d = this.dots.get(key(I, J)), J0 = J * N, I0 = I * N; if (d) for (let j = Math.max(j0, J0); j <= Math.min(j1, J0 + N - 1); j++) for (let i = Math.max(i0, I0); i <= Math.min(i1, I0 + N - 1); i++) if (d[(j - J0) * N + i - I0]) {
       const px = x - (i + .5) * DOT, pz = z - (j + .5) * DOT, l = Math.hypot(px, pz) || 1e-3, over = reach - l; if (over <= 0) continue; if (over > deep) deep = over; sx += px / l * over; sz += pz / l * over
-    }
+    } }
     if (deep > most) { const l = Math.hypot(sx, sz); most = deep; ox = l > 1e-4 ? sx / l * deep : deep; oz = l > 1e-4 ? sz / l * deep : 0 }
     return most > 0 ? [ox, oz] : null
   }

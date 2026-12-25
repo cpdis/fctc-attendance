@@ -60,10 +60,14 @@ export function outline({plan, me, mate, lines, nearSign, detour, sights = [], e
 
 const KEY = 'lap-progress', store = {get(k) { try { return localStorage.getItem(k) } catch { return null } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch { /* private window */ } }}
 export {store}
-/** A lap that was put down. When the lap still came in six pieces, the place was kept as a piece and the metres into it. */
+const words = l => Array.isArray(l) ? [...new Set(l.filter(v => typeof v === 'string'))].slice(0, 500) : [], spans = l => Array.isArray(l) ? l.filter(r => Array.isArray(r) && r.length === 2 && r.every(Number.isFinite)).map(r => r.map(v => clamp(v, 0, END)).sort((a, b) => a - b)).slice(-2000) : []
+/** A lap that was put down, or null. It may be old, half written or not ours at all, so only what makes sense is taken over. When the lap still came in six pieces,
+ *  the place was kept as a piece and the metres into it. What there is to spot is not taken from here: the lake itself knows that. */
 export function convert(p) {
   if (!p || typeof p !== 'object') return null; const t = p.stop !== undefined ? stop(p.stop) : null; if (p.stop !== undefined && !t) return null
-  const {stop: _, animals, ...rest} = p, s = (t ? t.lap : 0) + p.s; return Number.isFinite(s) ? {...rest, s: clamp(s, START, END - 1), animals: t ? {} : animals ?? {}} : null
+  const s = (t ? t.lap : 0) + p.s; if (!Number.isFinite(s)) return null
+  return {who: p.who, s: clamp(s, START, END - 1), pace: [0, 1, 2].includes(p.pace) ? p.pace : 1, moving: p.moving > 0 && Number.isFinite(p.moving) ? p.moving : 0, book: p.book === true, animals: {}, ...Object.fromEntries(['seen', 'passed', 'read', 'said', 'been'].map(k => [k, words(p[k])])), ran: spans(p.ran), skipped: spans(p.skipped)}
 }
 export const saved = name => { try { const p = JSON.parse(store.get(KEY)); return p && p.who === name ? convert(p) : null } catch { return null } }
-export const keep = p => store.set(KEY, p && JSON.stringify(p))
+let last // what this tab wrote. A tab that has not moved since then keeps quiet, or closing an old one would undo what another has done
+export const keep = p => { const text = p && JSON.stringify(p); if (text !== last) store.set(KEY, last = text) }
