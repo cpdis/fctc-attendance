@@ -47,8 +47,8 @@ h2,#watch b,#gait b{font-family:var(--rail);letter-spacing:0}#run{font-family:va
 /* your left wrist: --k is 0 while it is out of sight and 1 while it is up, --mm is one millimetre of it, and all of it hangs from the middle of the watch */
 #wrist{position:absolute;left:var(--wx);bottom:var(--wy);width:0;height:0;will-change:transform;--k:0;--bob:0px;transform:translate(calc((1 - var(--k))*-26px),calc((1 - var(--k))*(var(--wy) + 74*var(--mm)) + var(--bob))) rotate(calc(var(--tilt) + (1 - var(--k))*11deg))}
 #arm{position:absolute;left:calc(-190*var(--mm));top:calc(-44*var(--mm));width:calc(268*var(--mm));height:calc(114*var(--mm));filter:drop-shadow(0 5px 14px rgba(0,0,0,.4))}
-#hud #watch{--r:calc(18.7*var(--mm));position:absolute;left:calc(-1*var(--r));top:calc(-1*var(--r));width:calc(2*var(--r));height:calc(2*var(--r));border-radius:50%;color:#eef1e8;font-size:calc(4.3*var(--mm));line-height:1;text-align:center;touch-action:none;-webkit-user-select:none;user-select:none;padding:0}
-#watch:before{content:"";position:absolute;inset:calc(-5*var(--mm));border-radius:50%}#hud:not(.up) #watch{pointer-events:none}
+#hud #watch{--r:calc(23.7*var(--mm));border:calc(5*var(--mm)) solid transparent;position:absolute;left:calc(-1*var(--r));top:calc(-1*var(--r));width:calc(2*var(--r));height:calc(2*var(--r));border-radius:50%;color:#eef1e8;font-size:calc(4.3*var(--mm));line-height:1;text-align:center;touch-action:none;-webkit-user-select:none;user-select:none;padding:0}
+#hud:not(.up) #watch{pointer-events:none}
 #watch>*{position:absolute}#watch #dial{inset:0;width:100%;height:100%;border-radius:50%;background:#070a0a}
 #watch>span,#watch>b{left:0;right:0;text-shadow:0 0 3px #070a0a,0 0 3px #070a0a,0 0 6px #070a0a}
 #time{top:17%;font-size:1.32em;font-weight:700}#watch>#km{top:38%;font-size:2.5em;letter-spacing:-.01em}#rate{top:71%;font-size:1.12em}

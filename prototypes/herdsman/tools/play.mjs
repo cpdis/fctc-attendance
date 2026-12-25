@@ -5,6 +5,7 @@
 //   node tools/play.mjs free               going where you like; add `desk` for a mouse and keys, --half=a or --half=b for one half of it
 //                                          (a lap has three: a without a stop, b and c stopping for everything)
 //   node tools/play.mjs narrow             does every line and every panel fit a phone 320 dots wide?
+// With --blind it plays without drawing a thing, for a machine that is busy with something else.
 // The page is served with the ground beside it. The test turns the clock itself and hardly draws, because here pictures are slow to make: a lap of
 // nine minutes goes by in under one. Needs Playwright with Chromium. It is not in package.json because nothing else here uses it.
 import {createRequire} from 'node:module'
@@ -24,6 +25,8 @@ const [what, kind = 'member'] = words, [width, height] = what === 'free' && kind
 const site = await serve(0, file), browser = await chromium.launch({args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']})
 // A member's lap runs with every movement on. The others ask for less motion, which is quicker and has to work as well.
 const context = await browser.newContext({viewport: {width, height}, hasTouch: hands, isMobile: hands, reducedMotion: kind === 'member' ? 'no-preference' : 'reduce'})
+// With --blind nothing is drawn at all: the game is played just the same, and on a busy machine it is up many times sooner.
+if (process.argv.includes('--blind')) await context.addInitScript(() => { for (const f of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'generateMipmap']) WebGL2RenderingContext.prototype[f] = () => {} })
 await context.addInitScript(() => {
   window.paused = true; const nap = ms => new Promise(r => setTimeout(r, ms)), $ = q => document.querySelector(q), seen = e => !!e && !e.closest('[hidden]') && e.getClientRects().length > 0, slow = {n: 0, worst: 0, at: '', steps: 0, all: 0}
   const T = window.T = {nap, $, seen, slow, clock: 0,
@@ -48,7 +51,7 @@ await context.addInitScript(() => {
       if (seen($('#lever'))) { const a = $('#lever').getBoundingClientRect(); for (const q of ['#prompts button', 'nav button', '#watch', '#hint']) for (const e of document.querySelectorAll(q)) { if (!seen(e)) continue; const b = e.getBoundingClientRect(); if (b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top) out.push(`${where}: ${q} lies over the lever`) } }
       // While your wrist is up, what lies round the watch may not lie over it or over each other, nor over what is being said, and has to be big enough for a thumb.
       if ($('#hud').classList.contains('up') && !$('#hud').hidden) {
-        const seenIn = q => [...document.querySelectorAll(q)].filter(e => seen(e) && getComputedStyle(e).visibility !== 'hidden'), list = [...seenIn('#watch'), ...seenIn('#deck button'), ...seenIn('#pop'), ...seenIn('#prompts button'), ...seenIn('#hint')].filter(e => e.textContent.trim() || e.tagName === 'BUTTON'), B = list.map(e => e.getBoundingClientRect())
+        const seenIn = q => [...document.querySelectorAll(q)].filter(e => seen(e) && getComputedStyle(e).visibility !== 'hidden'), list = [...seenIn('#watch'), ...seenIn('#deck button'), ...seenIn('#pop'), ...seenIn('#prompts button'), ...seenIn('#hint')].filter(e => e.textContent.trim() || e.tagName === 'BUTTON'), B = list.map(e => { const r = e.getBoundingClientRect(), a = r.x + r.width / 2, b = r.y + r.height / 2, h = e.offsetWidth / 2; return e.id === 'watch' ? new DOMRect(a - h, b - h, h * 2, h * 2) : r }) // the watch is round, and it is held at a slant
         list.forEach((e, i) => { const a = B[i]; if (e.tagName === 'BUTTON' && Math.min(a.width, a.height) < 44) out.push(`${where}: ${e.id || e.textContent} is too small to press`); for (let j = 0; j < i; j++) { const b = B[j]; if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3) out.push(`${where}: ${e.id || e.textContent} lies over ${list[j].id || list[j].textContent}`) } })
       } else if (seen($('#deck')) && +getComputedStyle($('#deck')).opacity > .02 && !$('#deck').getAnimations().length) out.push(`${where}: there are buttons on the screen with your wrist down`)
       return out
