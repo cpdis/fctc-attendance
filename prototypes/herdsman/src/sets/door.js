@@ -32,7 +32,7 @@ function roads(K, F, P) {
 /** A flat raised surface with the outline of `q`. */
 function island(K, q, lift, tone) { K.map(0); K.face(q.map(([x, z]) => [x, land(x, z) + lift, z]), tone, STONE) }
 
-function furniture(K, F, P, lamps) {
+function furniture(K, P, lamps) {
   // Street lights stand down the middle of the drive, each with one long arm.
   for (const [x, z] of P.lights) { K.at(x, z, 0); const y = land(x, z), T = [.30, .31, .32]; K.tube([[0, -.1, 0], [0, 5, 0], [0, 10.6, 0], [0, 11.15, .25], [0, 11.42, .95], [0, 11.5, 2.3]], [.105, .085, .06, .05, .045, .04], T, {sides: 8}); K.box(-.2, 0, -.2, .2, .06, .2, STEEL); K.box(-.13, 11.40, 2.15, .13, 11.58, 2.95, [.25, .25, .25]); K.box(-.10, 11.36, 2.3, .10, 11.41, 2.85, [11, 5.0, 1.35], BULB); lamps.push({at: [x, y + 11.36, z + 2.57], col: [.34, .165, .048], reach: 27, size: .6}) }
   // Timber power poles carry the wires along the north side of Pearson Way, and one line back over the roofs.
@@ -55,8 +55,8 @@ function palm(K, x, z, tall) {
     for (let k = 1; k < n; k++) for (let h = 0; h < 3; h++) { const t = (k + h / 3) / n, q = spine[k].map((v, i) => v + (spine[k + 1][i] - v) * h / 3), len = .52 * Math.sin(Math.min(1, t * 1.15) * 2.7 + .25), f = [spine[k + 1][0] - spine[k][0], spine[k + 1][1] - spine[k][1], spine[k + 1][2] - spine[k][2]], fl = Math.hypot(...f); for (const s of [-1, 1]) { const d = [-Math.sin(a) * s * .8 + f[0] / fl * .6, .12 - R() * .35 + f[1] / fl * .5, Math.cos(a) * s * .8 + f[2] / fl * .6], w = .02, o = K.p.length / 3, c = tone.map(v => v * (.75 + R() * .5)); K.put([q[0], q[1] - w, q[2]], [0, 1, 0], c, 0, .5, LEAF); K.put([q[0] + f[0] / fl * w * 2, q[1] + w, q[2] + f[2] / fl * w * 2], [0, 1, 0], c, 0, .7, LEAF); K.put([q[0] + d[0] * len, q[1] + d[1] * len, q[2] + d[2] * len], [0, 1, 0], c, 0, 1, LEAF); K.i.push(o, o + 1, o + 2) } } }
   for (let k = 0; k < 46; k++) frond(k * 2.4, 1.35 - k / 46 * 1.6, 2.7 + R() * .5, [.10, .145, .055], 1.0 + R() * .5); for (let k = 0; k < 26; k++) frond(k * 2.4 + .4, -.75 - R() * .5, 1.9 + R() * .5, [.21, .155, .09], .5)
 }
-function agave(K, x, z, r, seed, tone = [.17, .235, .19]) {
-  const R = random(seed); K.at(x, z, R() * 6); for (let k = 0; k < 24; k++) { const a = k * 2.4, e = 1.4 - k / 24 * 1.25, L = r * (.75 + R() * .4), c = Math.cos(a), s = Math.sin(a), p = t => [c * Math.cos(e) * L * t, .04 + Math.sin(e) * L * t - t * t * r * .10, s * Math.cos(e) * L * t], w = r * .085; const row = [0, .35, .75, 1].map(t => { const q = p(t), h = w * [.8, 1, .62, .03][Math.round(t * 3)]; return [[q[0] - s * h, q[1] + h * .5, q[2] + c * h], q, [q[0] + s * h, q[1] + h * .5, q[2] - c * h]] }); K.sheet(row, i => [tone.map(v => v * (.7 + i * .18)), LEAF]) }
+function agave(K, x, z, r, seed) {
+  const tone = [.17, .235, .19], R = random(seed); K.at(x, z, R() * 6); for (let k = 0; k < 24; k++) { const a = k * 2.4, e = 1.4 - k / 24 * 1.25, L = r * (.75 + R() * .4), c = Math.cos(a), s = Math.sin(a), p = t => [c * Math.cos(e) * L * t, .04 + Math.sin(e) * L * t - t * t * r * .10, s * Math.cos(e) * L * t], w = r * .085; const row = [0, .35, .75, 1].map(t => { const q = p(t), h = w * [.8, 1, .62, .03][Math.round(t * 3)]; return [[q[0] - s * h, q[1] + h * .5, q[2] + c * h], q, [q[0] + s * h, q[1] + h * .5, q[2] - c * h]] }); K.sheet(row, i => [tone.map(v => v * (.7 + i * .18)), LEAF]) }
 }
 function yard(K, F) { // the fenced car yard between the two roads
   const box = [[-918, -718.4], [-854.6, -719.2], [-850.2, -715.9], [-849.7, -701.7], [-918, -702.4], [-918, -718.4]]; K.map(0)
@@ -80,7 +80,7 @@ const offTrail = (x, z) => { near ??= lap.path.filter(p => p[0] > -935 && p[0] <
 function park(K, F, P) { // the lake car park and the playground
   const lake = [[-924.8, -597.7], [-905, -603.9], [-880, -608.3], [-862, -612.7], [-852, -615.9]], land_ = [[-926.6, -612.6], [-861.6, -626.2]], R = random(77)
   // Pine logs on short stumps keep the cars off the grass, with a gap where the path goes through.
-  for (const [l, side] of [[lake, 1], [land_, -1]]) for (const s of parts(l, (x, z) => Math.min(pathDistance(x, z), offTrail(x, z)) > 1.6)) { const q = even(s, .5); for (let k = 0; k + 6 < q.length; k += 7) { const a = q[k], b = q[Math.min(q.length - 1, k + 6)], ya = land(a.x, a.z) + .30, yb = land(b.x, b.z) + .30; K.map(0); K.tube([[a.x, ya, a.z], [b.x, yb, b.z]], .10 + R() * .015, PINE.map(v => v * (.7 + R() * .4)), {sides: 9}); for (const p of [q[k + 1], q[k + 5]]) K.post(p.x, p.z, land(p.x, p.z) - .1, land(p.x, p.z) + .24, .085, PINE.map(v => v * .7), {sides: 8}) } }
+  for (const l of [lake, land_]) for (const s of parts(l, (x, z) => Math.min(pathDistance(x, z), offTrail(x, z)) > 1.6)) { const q = even(s, .5); for (let k = 0; k + 6 < q.length; k += 7) { const a = q[k], b = q[Math.min(q.length - 1, k + 6)], ya = land(a.x, a.z) + .30, yb = land(b.x, b.z) + .30; K.map(0); K.tube([[a.x, ya, a.z], [b.x, yb, b.z]], .10 + R() * .015, PINE.map(v => v * (.7 + R() * .4)), {sides: 9}); for (const p of [q[k + 1], q[k + 5]]) K.post(p.x, p.z, land(p.x, p.z) - .1, land(p.x, p.z) + .24, .085, PINE.map(v => v * .7), {sides: 8}) } }
   for (const [l, s] of [[lake, -1], [land_, 1]]) { const q = even(l, 2.6); for (let k = 1; k < q.length; k++) { const p = q[k], a = [p.x + p.rx * s * .5, p.z + p.rz * s * .5], b = [p.x + p.rx * s * 5.3, p.z + p.rz * s * 5.3]; F.strip([a, b], -.05, .05, .008, WHITE, PAINT) } }
   for (const p of even([[-926.8, -611.4], [-925.2, -598.6]], 1.6)) { K.map(0); K.post(p.x, p.z, land(p.x, p.z) - .1, land(p.x, p.z) + .78, .075, [.10, .085, .07], {sides: 10}) }
   for (const [x, z, t] of [[-898.6, -604.9, .3], [-873.4, -609.2, .2], [-840.2, -640, 1.4], [-912.6, -613.8, 3.4]]) { K.at(x, z, t); K.tube([[0, -.1, 0], [0, 2.1, 0]], .026, STEEL, {sides: 6}); K.box(-.2, 1.6, .02, .2, 2.05, .035, WHITE); K.box(-.17, 1.9, .036, .17, 2.02, .038, [.03, .16, .07]) }
@@ -114,7 +114,7 @@ function galah() {
 }
 function bike(K, x, z, turn) {
   K.at(x, z, turn); const lean = p => [p[0], p[1] * .985, p[2] - p[1] * .17], T = [.03, .13, .12], pipe = (a, b, r = .017, t = T) => K.tube([lean(a), lean(b)], r, t, {sides: 7}), A = [-.5, .34, 0], B = [.53, .34, 0], C = [-.06, .29, 0], H = [.36, .78, 0], S = [-.2, .80, 0]
-  for (const [cx, w] of [[A, 0], [B, 1]]) { const rim = (r, t, c) => K.tube(Array.from({length: 33}, (_, k) => lean([cx[0] + Math.cos(k * .19635) * r, cx[1] + Math.sin(k * .19635) * r, 0])), t, c, {sides: 6, caps: false}); rim(.325, .019, BLACK); rim(.302, .010, STEEL); for (let k = 0; k < 14; k++) pipe(cx, [cx[0] + Math.cos(k * .4488) * .3, cx[1] + Math.sin(k * .4488) * .3, 0], .0016, STEEL) }
+  for (const cx of [A, B]) { const rim = (r, t, c) => K.tube(Array.from({length: 33}, (_, k) => lean([cx[0] + Math.cos(k * .19635) * r, cx[1] + Math.sin(k * .19635) * r, 0])), t, c, {sides: 6, caps: false}); rim(.325, .019, BLACK); rim(.302, .010, STEEL); for (let k = 0; k < 14; k++) pipe(cx, [cx[0] + Math.cos(k * .4488) * .3, cx[1] + Math.sin(k * .4488) * .3, 0], .0016, STEEL) }
   pipe(C, H, .02); pipe(S, C); pipe(S, H, .016); pipe(A, C, .010); pipe(A, [-.17, .72, 0], .009); pipe(H, B, .014, BLACK); pipe(S, [-.24, .93, 0], .013, BLACK); pipe([.36, .78, 0], [.33, .93, 0], .014, BLACK); pipe([.33, .93, -.22], [.33, .93, .22], .012, BLACK); for (const s of [-1, 1]) K.tube([[.33, .93, .22 * s], [.46, .93, .215 * s], [.48, .86, .21 * s], [.42, .80, .21 * s]].map(lean), .013, BLACK, {sides: 6}); K.tube([[-.38, .95, 0], [-.24, .96, 0], [-.10, .945, 0]].map(lean), [.06, .05, .018], BLACK, {sides: 8}); K.tube([lean([-.06, .29, -.04]), lean([-.06, .29, .05])], .09, BLACK, {sides: 14}); pipe([-.06, .29, .06], [.04, .15, .06], .010, STEEL); pipe([-.06, .29, -.06], [-.16, .43, -.06], .010, STEEL)
 }
 
@@ -166,7 +166,7 @@ class Crossing {
 
 export default async function dress(stage) {
   const {here, shade, step, walls} = stage, P = lap.props, K = new Kit(), Q = new Kit(), F = new Kit(), lamps = [], lane = await filament(stage); await step()
-  roads(K, F, P); furniture(K, F, P, lamps); yard(K, F); await step(); park(Q, F, P); await step()
+  roads(K, F, P); furniture(K, P, lamps); yard(K, F); await step(); park(Q, F, P); await step()
   palm(K, -958.2, -735.8, 7.4); for (let k = 0; k < 7; k++) agave(K, -920.4 + k * 1.6, -737.6 + k * .55 + (k % 2) * .5, .55 + (k * 7 % 4) * .1, k + 3); for (let k = 0; k < 5; k++) agave(K, -960.6 + k * 1.15, -734.2 + (k % 2) * .8, .5, k + 20)
   dressCars(stage.tex); for (const lot of Object.values(PARKED)) { const C = new Cars(); for (const c of lot) parkCar(C, ...c); const cars = C.meshes(); here.add(...cars); walls.fill(cars[0].geometry); shade.add(new THREE.Mesh(cars[0].geometry, flatDepth())) }
   bike(K, -942.62, -748.4, Math.PI / 2); await step()

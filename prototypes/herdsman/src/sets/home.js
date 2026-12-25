@@ -100,8 +100,8 @@ function bollards(rails, shadow) {
   for (let i = 1; i < line.length; i++) { const [a, b] = [line[i - 1], line[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); let d = left; for (; d < l; d += 1.7) { const x = W.lerp(a[0], b[0], d / l), z = W.lerp(a[1], b[1], d / l), y = W.height(x, z), k2 = .75 + R() * .45, t = PINE.map(c => c * k2); if (W.pathDistance(x, z) < 1.7) continue; for (const g of [rails, shadow]) g.piece([x, y - .2, z], [x + (R() - .5) * .05, y + .62 + R() * .05, z + (R() - .5) * .05], .15, .15, t, {sides: 8}) } left = d - l }
 }
 /** A park bench of slats on a steel frame. */
-export function bench(rails, shadow, x, z, turn, tone = [.20, .135, .085]) {
-  const c = Math.cos(turn), s = Math.sin(turn), y = W.height(x, z), at = (a, h, b) => [x + a * c - b * s, y + h, z + a * s + b * c]
+function bench(rails, shadow, x, z, turn) {
+  const tone = [.20, .135, .085], c = Math.cos(turn), s = Math.sin(turn), y = W.height(x, z), at = (a, h, b) => [x + a * c - b * s, y + h, z + a * s + b * c]
   for (const g of [rails, shadow]) {
     for (const b of [-.17, -.05, .07, .19]) g.piece(at(-.9, .45, b), at(.9, .45, b), .10, .035, tone)
     for (const [h, b] of [[.62, -.25], [.76, -.29]]) g.piece(at(-.9, h, b), at(.9, h, b), .035, .10, tone)
@@ -111,7 +111,7 @@ export function bench(rails, shadow, x, z, turn, tone = [.20, .135, .085]) {
 
 // ---------------------------------------------------------------- ponies
 const COATS = {chestnut: [[.150, .066, .034], [.20, .095, .048], [.05, .04, .035]], grey: [[.50, .49, .47], [.62, .61, .58], [.10, .10, .10]], bay: [[.15, .072, .038], [.022, .018, .018], [.03, .028, .028]]}
-function ponyBody(S, [coat, mane, hoof], sock) {
+function ponyBody(S, [coat, , hoof], sock) {
   S.loft([[0, 1.02, -.67, .05, .08], [0, 1.0, -.61, .18, .21], [0, .965, -.43, .255, .272], [0, .905, -.15, .275, .285], [0, .90, .10, .262, .272], [0, .95, .34, .222, .285], [0, .99, .50, .165, .23], [0, 1.02, .60, .07, .12]], 20, coat)
   for (const s of [-1, 1]) {
     S.loft([[s * .12, .90, .40, .07, .15], [s * .135, .66, .42, .062, .085], [s * .125, .44, .415, .044, .052], [s * .12, .39, .41, .036, .044], [s * .118, .20, .41, .029, .034], [s * .118, .115, .415, .038, .043], [s * .118, .07, .435, .037, .040, sock]], 10, coat)

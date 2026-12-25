@@ -260,7 +260,7 @@ export default async function dress({here, shade, tex, forest, mirror, walls, st
   const white = [.52, .52, .50], yellow = [.55, .38, .06], line = (x0, z0, x1, z1, wide = .09, tone = white) => { // paint follows the ground, a metre at a time
     const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(l)), a = -(z1 - z0) / l * wide / 2, b = (x1 - x0) / l * wide / 2, q = (t, s) => { const [X, Z] = w(lerp(x0, x1, t) + a * s, lerp(z0, z1, t) + b * s); return [X, height(X, Z) + .03, Z] }
     for (let i = 0; i < n; i++) B.face([q(i / n, 1), q((i + 1) / n, 1), q((i + 1) / n, -1), q(i / n, -1)], tone, PAINT) }
-  const bays = (x0, z0, x1, z1, deep, gap = () => false) => { // along the outer kerb, with the stops set in from it
+  const bays = (x0, z0, x1, z1, deep, gap) => { // along the outer kerb, with the stops set in from it
     const l = Math.hypot(x1 - x0, z1 - z0), n = Math.round(l / 2.65), ux = (x1 - x0) / l, uz = (z1 - z0) / l, nx = -uz * deep, nz = ux * deep, s = l / n
     for (let i = 0; i <= n; i++) line(x0 + ux * i * s + nx * .06, z0 + uz * i * s + nz * .06, x0 + ux * i * s + nx, z0 + uz * i * s + nz)
     for (let i = 0; i < n; i++) { const x = x0 + ux * (i + .5) * s + nx * .12, z = z0 + uz * (i + .5) * s + nz * .12; if (!gap(x, z)) B.box(frame(x, z, Math.atan2(uz, ux) / rad), -.85, .85, 0, .11, -.08, .08, [.42, .41, .38], STONE, STONE) } }

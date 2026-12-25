@@ -63,7 +63,7 @@ export class Body {
   /** The feet: 165 to 180 steps a minute, however fast the ground goes by, and slower than that only at a walk. Gives the steps that fell: 0 or 1. */
   feet(dt, v) { const c = v < 1 ? v * 1.9 : lerp(1.9 + (v - 1) * .45, 2.76 + .2 * smooth(3, 7, v) - .16 * smooth(11, 22, v), smooth(1.2, 2.4, v)), was = Math.floor(this.phase); this.cadence = c; this.phase += dt * c; return Math.floor(this.phase) - was }
   /** Where the eyes are in this step, from what they would be standing still: up, to the side, and how the head tilts, nods and turns. `much` is 0 for those who asked for less motion. */
-  eyes(v, much = 1) {
+  eyes(v, much) {
     const [dip, snap] = FEEL[this.ground], m = much * smooth(.2, 2.4, v) * (1 - .5 * smooth(7, 18, v)) * (1 - .22 * this.good), f = this.phase * TAU, side = Math.sin(this.phase * Math.PI)
     return {y: m * dip * -.024 * (Math.sin(f) + snap * Math.sin(f * 2)) - this.sink.x * much - this.low.x, u: side * .018 * m, roll: much * -this.lean.x + side * .0035 * m, pitch: this.nod.x * much - .0022 * m * Math.sin(f - .6), yaw: this.turning * much}
   }

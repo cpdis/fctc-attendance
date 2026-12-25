@@ -90,7 +90,7 @@ export class Rig {
     for (let f = 0; f < n; f++) for (let i = 0; i < 20; i++) { const k = (f * 20 + i) * 4; frames[f][i].set(rot[k], rot[k + 1], rot[k + 2], rot[k + 3]).normalize().multiply(fix[i]) }
     frames = this.even(frames, hips, n); this.loosen(frames, k === 'run' ? 1 : .45)
     for (const f of frames) { f[at.LeftToe].copy(f[at.LeftFoot]); f[at.RightToe].copy(f[at.RightFoot]) }
-    const mean = BONES.map((b, i) => { const s = [0, 0, 0, 0], o = frames[0][i]; for (const f of frames) { const q = f[i], k = q.dot(o) < 0 ? -1 : 1; s[0] += q.x * k; s[1] += q.y * k; s[2] += q.z * k; s[3] += q.w * k } return Q().set(...s).normalize() })
+    const mean = BONES.map((_, i) => { const s = [0, 0, 0, 0], o = frames[0][i]; for (const f of frames) { const q = f[i], k = q.dot(o) < 0 ? -1 : 1; s[0] += q.x * k; s[1] += q.y * k; s[2] += q.z * k; s[3] += q.w * k } return Q().set(...s).normalize() })
     const o = {frames, n, mean, hips, duration: c.duration, stride: c.travel[2] * c.duration * this.leg / .86, mid: 0, ground: 0}
     // Mid-stance on the left foot is the start of every stride, so walking and running keep step with each other.
     this.q ??= BONES.map(Q); this.pos ??= BONES.map(() => V()); const lift = [], ahead = []

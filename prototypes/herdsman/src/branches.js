@@ -64,7 +64,7 @@ export class Branches {
     } while (now() < end); return true
   }
   /** Has everything round `s` worked out at once: for behind a black screen. */
-  finish(s, ahead = 130) { this.job = null; const t = now(); while (this.work(s, 20, ahead) && now() - t < 900); }
+  finish(s) { this.job = null; const t = now(); while (this.work(s, 20, 130) && now() - t < 900); }
   /** Sorts the branches of the next stretch into its rows, about a millisecond's worth at a time: there can be a thousand of them. */
   gather(J) {
     const first = J.from + J.row, rows = J.wood = this.rows ??= Array.from({length: WOOD}, () => []), mid = this.wrap(first + WOOD / 2) * 4, s0 = this.wrap(first) * STEP

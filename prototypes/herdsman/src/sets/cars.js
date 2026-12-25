@@ -71,7 +71,7 @@ function wheel(K, h, x, s, style, far) {
   if (style === 'steel') { // pressed steel: a pale rim and dish with a ring of round holes, and a black cap
     const G = [.26, .255, .245], D = [.060, .057, .054], B = [.10, .097, .093]
     K.wheelwork(c, s, [[rim, w - .018, B, METAL, 1], [rim - .004, w - .010, B, METAL, 1], [rim - .012, w - .016, B, METAL, 1], [rim - .016, w - .052, D, METAL, 1], [rim - .022, w - .056, B, METAL, 1], [rim - .030, w - .052, G, METAL, 1], [rim - .064, w - .038, G, METAL, 1]], n); K.wheelwork(c, s, [[rim - .064, w - .038, G, METAL, 1], [rim - .090, w - .030, G, METAL, 1], [.080, w - .040, G, METAL, 1], [.070, w - .046, B, METAL, 1], [.056, w - .046, B, METAL], [.054, w - .022, BLACK, GLOSS], [.044, w - .012, BLACK, GLOSS, 1], [.001, w - .010, BLACK, GLOSS]], 16)
-    const q = [], zz = z + s * (w - .0435); for (let k = 0; k < 16; k++) { const a = k / 16 * 6.28319 + .1, cx = x + Math.cos(a) * (rim - .048), cy = R + Math.sin(a) * (rim - .048); K.face(Array.from({length: 8}, (_, i) => [cx + Math.cos(i * .7854) * .0165, cy + Math.sin(i * .7854) * .0165, zz + s * .003 + s * (Math.cos(i * .7854 - a) * -.0068)]), [.008, .008, .008], MATT) }
+    const zz = z + s * (w - .0435); for (let k = 0; k < 16; k++) { const a = k / 16 * 6.28319 + .1, cx = x + Math.cos(a) * (rim - .048), cy = R + Math.sin(a) * (rim - .048); K.face(Array.from({length: 8}, (_, i) => [cx + Math.cos(i * .7854) * .0165, cy + Math.sin(i * .7854) * .0165, zz + s * .003 + s * (Math.cos(i * .7854 - a) * -.0068)]), [.008, .008, .008], MATT) }
     for (let k = 0; k < 5; k++) { const a = k * 1.25664 + .4; K.wheelwork([x + Math.cos(a) * .061, R + Math.sin(a) * .061, z], s, [[.013, w - .052, BLACK, GLOSS], [.012, w - .024, BLACK, GLOSS], [.001, w - .022, BLACK, GLOSS]], 6) }
   } else { // alloy: spokes over a dark well with the disc of the brake in it
     K.wheelwork(c, s, far ? [[rim, w - .010, ALLOY, METAL], [rim - .014, w - .012, ALLOY, METAL], [rim - .020, w - .09, well, MATT], [.074, w - .10, well, MATT]] : [[rim, w - .018, ALLOY, METAL, 1], [rim - .003, w - .008, ALLOY, METAL, 1], [rim - .014, w - .012, ALLOY, METAL, 1], [rim - .020, w - .060, well, MATT], [rim - .022, w - .10, well, MATT]], n); K.wheelwork(c, s, far ? [[.074, w - .034, ALLOY, METAL], [.001, w - .020, BLACK, GLOSS]] : [[rim - .022, w - .10, well, MATT], [.13, w - .11, [.10, .095, .09], METAL], [.075, w - .10, well, MATT], [.074, w - .034, ALLOY, METAL], [.050, w - .026, ALLOY, METAL], [.030, w - .022, [.05, .05, .052], GLOSS], [.001, w - .020, BLACK, GLOSS]], far ? 8 : 16)
@@ -94,7 +94,7 @@ const FIT = {
 }
 /** One car in metres, nose along +x. `far` is 0 for one you can touch, 1 for one across the street, 2 for the distance. Gives back where its lamps are. */
 export function car(K, kind, paint, {on = false, far = 0} = {}) {
-  const h = bodies()[kind], f = FIT[kind], inner = [.010, .010, .011], black = f.black ? TRIM : paint, mat = f.black ? GLOSS : FRONT
+  const h = bodies()[kind], f = FIT[kind], inner = [.010, .010, .011], black = f.black ? TRIM : paint
   skin(K, h, paint, far, TRAY[kind]); for (const x of h.wheels) for (const s of [1, -1]) { const o = K.p.length; wheel(K, h, x, s, STYLE[kind], far); if (x > 0 && STEER[kind]) turned(K, o, [x, h.r, s * h.track], -STEER[kind]) }
   // Dark wells behind the arches, and a floor, so that nothing shows through from below.
   const a = h.arch + .016, y0 = h.r + .012, wide = h.half - .035; for (const x of h.wheels) for (const s of [1, -1]) { const q = Array.from({length: far ? 6 : 13}, (_, i, l = far ? 5 : 12) => { const t = -.18 + i / l * (Math.PI + .36); return [x + Math.cos(t) * a, y0 + Math.sin(t) * a] }); K.sheet(q.map(([u, v]) => [[u, v, s * Math.min(wide, sideAt(h, u, Math.max(v, .36)) - .03)], [u, v, s * .48]]), () => [inner, MATT]); K.face(q.map(([u, v]) => [u, v, s * .48]), inner, MATT) }
@@ -121,8 +121,6 @@ export function car(K, kind, paint, {on = false, far = 0} = {}) {
 }
 /** A parked car: `deg` turns it like rotation.y, `paint` is its colour and `up` how high its floor lies above the land. */
 export function park(K, x, z, deg, kind, paint, far = 0, up = 0) { const t = deg * Math.PI / 180; K.at(x, z, t, land(x, z) + up); car(K, kind, paint, {far}); const h = bodies()[kind]; K.feet.push({x, z, t, up, a: h.tail, b: h.nose, w: h.half}) }
-/** The four corners of a parked car on the map, `more` metres larger all round. */
-export const corners = ([x, z, deg, kind], more = 0) => { const h = bodies()[kind], t = deg * Math.PI / 180, c = Math.cos(t), s = Math.sin(t); return [[h.tail - more, -h.half - more], [h.nose + more, -h.half - more], [h.nose + more, h.half + more], [h.tail - more, h.half + more]].map(([a, b]) => [x + a * c + b * s, z - a * s + b * c]) }
 
 const VERTEX = /* glsl */`in vec3 tone;in vec4 skin;out vec3 vP,vN,vC;out vec2 vU;flat out float vK;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=mat3(modelMatrix)*normal;vC=tone;vU=skin.xy;vK=skin.z;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`
 /** What paint and glass show again: the sky down to a dark, uneven line of roofs and trees, and the asphalt below it. */

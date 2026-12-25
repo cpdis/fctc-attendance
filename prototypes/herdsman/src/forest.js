@@ -3,7 +3,7 @@
 import * as THREE from 'three'
 import * as W from './world.js'
 import {COLS, ROWS, T, X0, Z0, clamp, lerp, random, smooth} from './world.js'
-import {CORNER, FINISH, PIXEL, U, across, around, material, toward, upLight} from './light.js'
+import {CORNER, FINISH, PIXEL, U, across, material, toward, upLight} from './light.js'
 import {meshes, skeleton} from './grow.js'
 
 // Metres from the eye. Near limbs have turned into far limbs by SIMPLE. Between FLAT[0] and FLAT[3] a tree hands over to a picture of itself.
@@ -346,7 +346,7 @@ export class Forest {
     const g = this.gaze; if (!g || Math.hypot(x - g.x, z - g.z) > 9) return null; const k = Math.PI * 2 / WAYS; for (let i = Math.floor(from / k); i <= Math.ceil(to / k); i++) if (this.wet[(i % WAYS + WAYS) % WAYS]) return true; return false
   }
   /** Every limb near the trail between two places on it, in metres round the lap, as lists of [x, y, z, radius]. Other parts add those of their own trees to `extra`. */
-  limbs(s0 = -1e9, s1 = 1e9) {
+  limbs(s0, s1) {
     if (!this.packed) this.pack(); const out = [], here = s => s >= s0 && s <= s1
     for (const t of this.order) if (t.path < 9 && here(t.along)) {
       const c = Math.cos(t.rot), z = Math.sin(t.rot), k = t.s

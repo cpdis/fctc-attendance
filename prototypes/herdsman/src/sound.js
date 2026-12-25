@@ -70,9 +70,8 @@ export class Sound {
     const c = this.c, s = c.createBufferSource(), h = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(); s.buffer = this.noise; h.type = type; h.frequency.value = f; h.Q.value = q; p.pan.value = pan
     g.gain.value = 0; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + .006); g.gain.exponentialRampToValueAtTime(.0008, t + len); s.connect(h).connect(g).connect(p).connect(this.out); if (send) p.connect(this.wood); s.start(t, Math.random() * 1.7, len + .05)
   }
-  tone(t, len, f0, f1, gain, {type = 'sine', pan = 0, send = .5, dry = 1, mod = 0, depth = 0} = {}) {
+  tone(t, len, f0, f1, gain, {type = 'sine', pan = 0, send = .5, dry = 1} = {}) {
     const c = this.c, o = c.createOscillator(), g = c.createGain(), p = c.createStereoPanner(), w = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); p.pan.value = pan
-    if (mod) { const m = c.createOscillator(), a = c.createGain(); m.frequency.value = mod; a.gain.value = depth; m.connect(a).connect(o.frequency); m.start(t); m.stop(t + len) }
     g.gain.value = 0; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + Math.min(.02, len * .25)); g.gain.setValueAtTime(gain, t + len * .7); g.gain.linearRampToValueAtTime(0, t + len); w.gain.value = dry; o.connect(g).connect(p); p.connect(w).connect(this.out); if (send) p.connect(this.wood); o.start(t); o.stop(t + len + .02)
   }
   step(kind, foot, speed) {
@@ -85,19 +84,19 @@ export class Sound {
     else { this.burst(t, .10, 520 * r(), .6, .30 * v, 'lowpass', pan); this.burst(t + .012, .085, 2500 * r(), .8, .085 * v, 'bandpass', pan); this.burst(t + .05, .07, 4200 * r(), 1, .028 * v, 'bandpass', pan) }
   }
   /** Your own breath, close and soft: in through the nose, out through the mouth. */
-  air(out, much, speed = 1) {
+  air(out, much, speed) {
     if (!this.c || !this.on) return; const c = this.c, t = c.currentTime + .01, len = (out ? .46 : .36) / speed, s = c.createBufferSource(), h = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; h.type = 'bandpass'; h.Q.value = out ? .7 : 1.1
     h.frequency.setValueAtTime(out ? 1050 : 1500, t); h.frequency.linearRampToValueAtTime(out ? 560 : 2300, t + len); g.gain.value = 0; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime((out ? .030 : .017) * much, t + len * .35); g.gain.linearRampToValueAtTime(0, t + len); s.connect(h).connect(g).connect(this.out); s.start(t, Math.random() * 6, len + .05)
   }
   /** Something goes by close to your ear: a trunk or a post when the ground goes by fast, or reeds and leaves at the edge of the way. */
   past(side, near, speed, soft = false) { if (this.c && this.on) { const t = this.c.currentTime + .005, len = soft ? .16 : clamp(2.4 / speed, .10, .3); this.burst(t, len, soft ? 3900 : 520 + speed * 16, soft ? .6 : .9, (soft ? .030 : .10) * near, 'bandpass', side * .85) } }
-  radio(open = true) {
+  radio(open) {
     if (!this.c || !this.on) return; const t = this.c.currentTime + .01
     if (open) { this.burst(t, .16, 1900, 1.2, .11); this.burst(t + .10, .06, 2600, 2, .08); this.tone(t + .17, .045, 980, 960, .03, {type: 'square', send: 0}) } else { this.burst(t, .10, 2100, 1.4, .07); this.burst(t + .08, .16, 1300, 1, .045) }
   }
   click() { if (this.c && this.on) { const t = this.c.currentTime; this.burst(t, .02, 3200, 2, .16); this.burst(t + .06, .03, 2100, 2, .13) } }
   /** The watch: `n` short beeps, small and thin, as from a wrist. */
-  beep(n = 1) { if (this.c && this.on) for (let i = 0; i < n; i++) this.tone(this.c.currentTime + .01 + i * .17, .085, 2730, 2725, .035, {type: 'square', pan: -.15, send: .12}) }
+  beep(n) { if (this.c && this.on) for (let i = 0; i < n; i++) this.tone(this.c.currentTime + .01 + i * .17, .085, 2730, 2725, .035, {type: 'square', pan: -.15, send: .12}) }
   page() { if (this.c && this.on) { const t = this.c.currentTime; this.burst(t, .22, 3400, .6, .05); this.burst(t + .09, .16, 5200, .7, .04) } }
   keep(kind, a) { const b = this.c.createBuffer(1, a.length, HERTZ); b.copyToChannel(a, 0); (this.songs[kind] ??= []).push(b) }
   write(kind) { this.keep(kind, song(kind, (this.songs[kind]?.length ?? 0) * 7 + 3)) }

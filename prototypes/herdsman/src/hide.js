@@ -36,7 +36,7 @@ function dress({tex, here: scene, shade: shadowScene, walls}) {
   for (const a of [left, right]) for (const b of [back, front]) T.beam(at(a, -1.3, b), at(a, top(b), b), .12, .12, F, .75)
   T.beam(at(-.56, 0, back), at(-.56, top(back), back), .1, .1, F, .75); for (const a of [left + 1.27, left + 2.54]) { T.beam(at(a, -1.3, front - .1), at(a, sill, front - .1), .1, .1, F, .7); T.beam(at(a, head, front - .1), at(a, top(front), front - .1), .1, .1, F, .7) }
   /** Palings side by side from p to q, with cracks between them that let slivers of light in. */
-  const palings = (p, q, h0, h1, out) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.round(L / .112), side = [0, 1, 2].map(i => ((q[0] - p[0]) * F[i] + (q[1] - p[1]) * G[i]) / L); for (let i = 0; i < n; i++) { const t = (i + .5) / n, a = lerp(p[0], q[0], t), b = lerp(p[1], q[1], t), low = h0(b) + (h0(b) < .1 ? (R() - .5) * .03 : 0); T.beam(at(a, low, b), at(a, h1(b) - R() * .012, b), .1, .02, out, .8 + R() * .3, neg(out)) } }
+  const palings = (p, q, h0, h1, out) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.round(L / .112); for (let i = 0; i < n; i++) { const t = (i + .5) / n, a = lerp(p[0], q[0], t), b = lerp(p[1], q[1], t), low = h0(b) + (h0(b) < .1 ? (R() - .5) * .03 : 0); T.beam(at(a, low, b), at(a, h1(b) - R() * .012, b), .1, .02, out, .8 + R() * .3, neg(out)) } }
   const flat = v => () => v, out = .07
   palings([left, back - out], [-.6, back - out], flat(-.08), top, neg(G))
   palings([left - out, back], [left - out, front], flat(-.08), top, neg(F)); palings([right + out, back], [right + out, front], flat(-.08), top, F)

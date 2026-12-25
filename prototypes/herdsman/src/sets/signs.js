@@ -27,10 +27,10 @@ const PLAIN = 0, PRINT = 1, RIBBED = 2, INK = 3
 export class Boards {
   constructor() { this.K = new Kit() }
   map(y) { this.K.map(y); return this }
-  add(name, x, y, z, {turn = 0, lean = 0, wide, thick = .003, back = [.55, .56, .55], blank = false} = {}) {
+  add(name, x, y, z, {turn = 0, lean = 0, wide, thick = .003, back = [.55, .56, .55]} = {}) {
     const {K} = this, b = board(name), W = wide ?? b.wide, H = b.high * W / b.wide, c = Math.cos(turn), s = Math.sin(turn), l = Math.sin(lean), t = Math.cos(lean)
     const at = (u, v, d) => [x + c * u + s * (d * t - v * l), y + v * t + d * l, z - s * u + c * (d * t - v * l)], n = [s * t, l, c * t], o = K.p.length / 3
-    for (const [u, v, q, r] of [[0, 0, b.u0, b.v1], [W, 0, b.u1, b.v1], [W, H, b.u1, b.v0], [0, H, b.u0, b.v0]]) K.put(at(u, v, thick), n, b.tone, q, r, blank ? PLAIN : PRINT); K.i.push(o, o + 1, o + 2, o, o + 2, o + 3)
+    for (const [u, v, q, r] of [[0, 0, b.u0, b.v1], [W, 0, b.u1, b.v1], [W, H, b.u1, b.v0], [0, H, b.u0, b.v0]]) K.put(at(u, v, thick), n, b.tone, q, r, PRINT); K.i.push(o, o + 1, o + 2, o, o + 2, o + 3)
     if (thick) { const f = [at(0, 0, 0), at(W, 0, 0), at(W, H, 0), at(0, H, 0)], g = [at(0, 0, thick), at(W, 0, thick), at(W, H, thick), at(0, H, thick)]; for (let i = 0; i < 4; i++) K.face([f[i], f[(i + 1) % 4], g[(i + 1) % 4], g[i]], back, PLAIN); K.face([f[1], f[0], f[3], f[2]], back, PLAIN) }
     return this
   }

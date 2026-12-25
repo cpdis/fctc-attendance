@@ -1,4 +1,4 @@
-// Bundles the stretch into one HTML file. The result holds names and results, so dist/ stays out of git.
+// Bundles the lake into one HTML file. The result holds names and results, so dist/ stays out of git.
 import {build, transform} from 'esbuild'
 import {readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync} from 'node:fs'
 import {basename, dirname, join, resolve} from 'node:path'

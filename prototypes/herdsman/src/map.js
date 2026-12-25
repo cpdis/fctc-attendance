@@ -13,7 +13,7 @@ const FRAME = LAP.reduce((b, [x, z]) => [Math.min(b[0], x), Math.min(b[1], z), M
 const NOTES = [['the warehouse', -975, -745], ['dirt mound', -1388, 391], ['Wildlife Centre', -640, 1712], ['timber bridge', 0, 0], ['bird hide', -75, -60], ['pony club', -560, -560], ['Floreat Lake', -1190, 60, 1], ['the main drain', -860, 190, 1], ['open water', -640, 640, 1], ['reeds', -800, -90, 1], ['reeds', -480, 1010, 1], ['first water', -935, -330, 1]]
 
 /** Draws the country. `at` turns metres into dots on the canvas, `u` is one screen dot. */
-function country(g, w, h, at, scale, u, posts = [], names = NOTES) {
+function country(g, w, h, at, scale, u, posts) {
   const R = random(14), pen = (line, amount = 1.1, closed = false) => { // a line that wavers a little, as a hand does
     const P = line.map(p => at(...p)); g.beginPath(); let run = 0
     P.forEach(([x, y], i) => { if (i) { const [a, b] = P[i - 1], d = Math.hypot(x - a, y - b), n = Math.max(1, Math.round(d / (9 * u))); for (let k = 1; k <= n; k++) { const t = k / n, q = run + d * t, e = (noise(q / (16 * u), line.length * 3.7) - .5) * 2 * amount * u, f = (noise(q / (16 * u) + 50, line.length * 1.9) - .5) * 2 * amount * u; g.lineTo(a + (x - a) * t + e, b + (y - b) * t + f) } run += d } else g.moveTo(x, y) })
@@ -43,7 +43,7 @@ function country(g, w, h, at, scale, u, posts = [], names = NOTES) {
   g.fillStyle = PAPER; for (const [x, y, a, b] of [[0, 0, bx0, h], [bx1, 0, w - bx1, h], [0, 0, w, by0], [0, by1, w, h - by1]]) if (a > 0 && b > 0) g.fillRect(x, y, a, b)
   { const soft = 150 * scale; for (const [x, y, a, b] of [[bx0, by0, 1, 0], [bx1, by1, -1, 0], [bx0, by0, 0, 1], [bx1, by1, 0, -1]]) { const c = g.createLinearGradient(x, y, x + a * soft, y + b * soft); c.addColorStop(0, PAPER); c.addColorStop(1, 'rgba(241,232,212,0)'); g.fillStyle = c; g.fillRect(a < 0 ? x - soft : a ? x - 2 * u : bx0 - 2 * u, b < 0 ? y - soft : b ? y - 2 * u : by0 - 2 * u, a ? soft + 4 * u : bx1 - bx0 + 4 * u, b ? soft + 4 * u : by1 - by0 + 4 * u) } }
   const size = clamp(118 * scale / u, 18, 25) * u, taken = posts.map(([x, y]) => [x - 17 * u, y - 17 * u, x + 17 * u, y + 17 * u]), path = LAP.filter((_, i) => i % 2 === 0).map(p => at(...p)); g.font = `${size}px "Reenie Beanie"`; g.textBaseline = 'middle'; g.textAlign = 'left'
-  for (const [t, x, z, inside] of names) {
+  for (const [t, x, z, inside] of NOTES) {
     const [a, b] = at(x, z), wide = g.measureText(t).width, tall = size * .62; let best = null, least = inside ? 40 : 400
     for (const d of inside ? [0, 12, 24, 40] : [9, 16, 24, 34, 46, 60]) for (let k = 0; k < (d ? 16 : 1); k++) {
       const c = Math.cos(k * Math.PI / 8), s = Math.sin(k * Math.PI / 8), X = a + c * d * u + (inside ? 0 : c * wide / 2) - wide / 2, Y = b + s * d * u + (inside ? 0 : s * tall / 2), box = [X - 3 * u, Y - tall / 2 - 2 * u, X + wide + 3 * u, Y + tall / 2 + 2 * u]

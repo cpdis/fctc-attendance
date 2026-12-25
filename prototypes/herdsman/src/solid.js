@@ -28,7 +28,7 @@ export class Solid {
 }
 export const solidMaterial = (gloss = .1, more = {}) => material({
   side: THREE.DoubleSide, vertex: 'in vec3 tone;out vec3 vP,vN,vC;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=mat3(modelMatrix)*normal;vC=tone;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
-  fragment: `in vec3 vP,vN,vC;void main(){if(vP.y<clipY)discard;vec3 n=normalize(vN);if(!gl_FrontFacing)n=n;vec3 col=shade(vC*(.9+.2*vnoise(vP.xz*60.+vP.y*41.)),n,vP,1.,0.,${gloss.toFixed(2)});${OUT}}`, ...more
+  fragment: `in vec3 vP,vN,vC;void main(){if(vP.y<clipY)discard;vec3 n=normalize(vN);vec3 col=shade(vC*(.9+.2*vnoise(vP.xz*60.+vP.y*41.)),n,vP,1.,0.,${gloss.toFixed(2)});${OUT}}`, ...more
 })
 /** A flat picture on a surface, such as a routed board or a page. */
 export const pictureMaterial = (canvas, gloss = .12) => {

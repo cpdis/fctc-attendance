@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import {createScene} from './scene.js'
 import {mood} from './light.js'
 import {get, lap as text} from './files.js'
-import {canopy, clamp, concrete, floor, grass, hollow, lap as lake, lapNear, lawn, lerp, mulch, onDeck, pathDistance, paving, reeds, smooth, trail, wet} from './world.js'
+import {canopy, clamp, concrete, floor, grass, hollow, lap as lake, lapNear, lawn, lerp, mulch, onDeck, pathDistance, paving, reeds, smooth, trail} from './world.js'
 import {$, buzz, calm, el, figures, pause, press, touch, win} from './dom.js'
 import {END, START, clock, detours, done, keep, km, metresAt, minutes, outline, saved, seats, stopAt, stops, store, take} from './lap.js'
 import {PACES, follow, plan as course, reading, speed} from './director.js'
@@ -20,7 +20,7 @@ import {drawBook, logbook, page} from './page.js'
 import {pictures} from './pictures.js'
 import {voice} from './people.js'
 import {Sound} from './sound.js'
-import {afterBook, along, arrived, atSign, callOf, club, detour, finale as lastWords, inPerson, leftBook, list, looks, nearSign, script, spotLine, spotted, who} from './story.js'
+import {afterBook, along, arrived, atSign, callOf, club, detour, finale as lastWords, inPerson, leftBook, looks, nearSign, script, spotLine, spotted, who} from './story.js'
 
 const turn = (a, b) => { let d = (b - a) % 6.28319; if (d > 3.14159) d -= 6.28319; if (d < -3.14159) d += 6.28319; return d }
 
@@ -47,7 +47,7 @@ function seat() {
 const goal = () => finale().at
 /** The people of the last scene stand in the same lane you set out from, so they only come out while you are far away. */
 const gather = on => { const f = finale(); if (f.shown !== on) { f.show(on); f.set(0) } }
-const solids = () => ['town', 'forest', 'bridge', 'hide', 'sets', 'signs', 'along'].map(part).filter(p => p?.solid)
+const solids = () => ['town', 'forest', 'bridge', 'hide', 'sets', 'signs', 'along'].map(part)
 /** The body you run with, once the lake is there. */
 let body = null, splash = null
 
@@ -358,7 +358,7 @@ function update(dt) {
   if (run.blend) { const b = run.blend; b.t += dt / b.T; if (b.t >= 1) run.blend = null; else { const k = b.t * b.t * (3 - 2 * b.t); p = b.p.clone().lerp(cam.p, k); yaw = b.yaw + turn(b.yaw, cam.yaw) * k; pitch = lerp(b.pitch, cam.pitch, k); cam.yaw = yaw; cam.pitch = pitch } }
   camera.position.copy(p); world.aim(yaw, pitch, roll)
   const place = run.free ? roam.near : run.s; if (run.free) mood(place, roam.when); else mood(run.mode === 'title' ? START : place)
-  company(dt, p, yaw); widen(dt, p)
+  company(dt, p, yaw); widen(dt)
   if (run.mode !== 'title') {
     if (radio.asked && run.v > .5 && (radio.left -= dt) < 0) answer(null)
     $('pop').classList.toggle('wait', !$('book').hidden); if (!run.shooting && $('book').hidden && !busy) speak(dt)
@@ -377,7 +377,7 @@ function rushing(s) {
   for (let i = Math.floor(was) + 1; i <= s; i++) for (const side of [0, 1]) { const near = R[i * 4 + 2 + side]; if (near < 2.6 && run.time > (run.whoosh ?? 0)) { run.whoosh = run.time + .13; sound.past(side ? 1 : -1, smooth(2.8, .5, near) * smooth(6, 14, run.v), run.v) } }
 }
 /** The picture is a little wider the faster it goes and the better you run, and the dot under your thumb shows where on the path you are. */
-function widen(dt, p) {
+function widen(dt) {
   const {camera} = world, to = run.mode === 'run' && !calm ? 4 * smooth(6, 19, run.v) + 3.5 * body.good : 0; run.wide = lerp(run.wide ?? 0, to, 1 - Math.exp(-dt * .9)); const fov = lerp(baseFov(), 16, Math.pow(run.zoom ?? 0, .8)) + (run.zoom ? 0 : run.wide); if (Math.abs(fov - camera.fov) > .015) { camera.fov = fov; camera.updateProjectionMatrix() }
   sound.good = body.good; sound.talk = radio.open; bunch().beat = run.mode === 'run' && run.v > 2 ? [body.phase, body.good] : null
   if (thumb?.from !== undefined && thumb) $('lane').style.setProperty('--x', `${(body.u * WIDTH).toFixed(1)}px`)

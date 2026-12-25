@@ -36,8 +36,6 @@ export class Solids {
   /** A line through several points. */
   run(points, t) { for (let i = 1; i < points.length; i++) this.line(points[i - 1], points[i], t); return this }
   round(x, z, r) { return this.put(x - r - 1, z - r - 1, x + r + 1, z + r + 1, [x, z, x, z, r]) }
-  /** The four sides of a block about (x, z), `w` by `d` metres, turned like rotation.y. */
-  block(x, z, w, d, turn = 0, t = .05) { const c = Math.cos(turn), s = Math.sin(turn), at = (a, b) => [x + a * c + b * s, z - a * s + b * c], q = [at(-w / 2, -d / 2), at(w / 2, -d / 2), at(w / 2, d / 2), at(-w / 2, d / 2)]; return this.run([...q, q[0]], t) }
   /** Whether somebody `r` metres round, up to a metre, is in the way of something at (x, z): null, or the way out as [x, z] metres to step. */
   hit(x, z, r = .3) {
     let most = 0, ox = 0, oz = 0; const c = this.cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL)))

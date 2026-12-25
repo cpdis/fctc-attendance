@@ -8,7 +8,7 @@ export const GROUND = {bridge: [-30, -30, 40, 40], hide: [-160, -220, -40, -100]
 let asked = null
 export const signGround = ({ground}) => Promise.all(lap.signs.map(({s}) => { const [x, z] = trail.at(s); return ground.need(x - 16, z - 16, x + 16, z + 16) }))
 /** The same for the small things along the way, by the squares of ground they stand on. */
-export const thingGround = ({ground}) => { const at = new Map(); for (const t of lap.things ?? []) for (const [x, z] of t.path ?? [t.at]) at.set(Math.floor(x / 32) + ',' + Math.floor(z / 32), [x, z]); return Promise.all([...at.values()].map(([x, z]) => ground.need(x - 34, z - 34, x + 34, z + 34))) }
+export const thingGround = ({ground}) => { const at = new Map(); for (const t of lap.things) for (const [x, z] of t.path ?? [t.at]) at.set(Math.floor(x / 32) + ',' + Math.floor(z / 32), [x, z]); return Promise.all([...at.values()].map(([x, z]) => ground.need(x - 34, z - 34, x + 34, z + 34))) }
 const ahead = W => { if (!asked) { asked = Object.fromEntries(Object.entries(GROUND).map(([k, box]) => [k, W.ground.need(...box)])); asked.signs = signGround(W); thingGround(W) } return asked }
 
 /**

@@ -17,7 +17,7 @@ void stand(vec3 p){float c=cos(iA.w),s=sin(iA.w);vP=vec3(p.x*c+p.z*s,p.y,-p.x*s+
 // Blades: `mid` runs down the middle of the blade, `rank` is its turn to go. A blade is never drawn thinner than most of a pixel, so it
 // cannot sparkle, and as the blades that are left get wider, others go, so that together they cover the same.
 const LEAN_ON = 1.25, FATTEST = {fine: 5, broad: 3.4}
-const bladeVertex = (a, b, wide, most, dense, spread = .7) => `${PLANT}
+const bladeVertex = (a, b, wide, most, dense, spread) => `${PLANT}
 in vec3 mid;in float rank;out vec3 vL,vG;out vec4 vH;out float vD;
 void main(){float d=distance(iA.xz,cameraPosition.xz),fat=max(1.,d*pix*.8/${wide.toFixed(4)}),keep=min(1.,${LEAN_ON.toFixed(2)}/fat)*smoothstep(${b.toFixed(1)},${a.toFixed(1)},d+(iB.y-.5)*${((b - a) * spread).toFixed(1)});
  vec3 p=(mid+(position-mid)*min(fat,${most.toFixed(1)}))*iB.x;p.y*=(.75+.5*fract(iB.y*7.3))*smoothstep(rank,rank+.16,keep*1.16);stand(p);vD=iB.z;
@@ -37,7 +37,6 @@ export function clump(blades, tall, spread, wide, seed, lean, {steps = 3, droop 
   }
   const g = geometry(m); g.setAttribute('mid', g.attributes.far); g.deleteAttribute('far'); g.setAttribute('rank', new THREE.Float32BufferAttribute(rank, 1)); g.userData = {blades, wide}; return g
 }
-const three = q => ({value: new THREE.Vector3(...q)})
 /** How far off all but the first `part` of a tuft's blades have gone, on this screen. A shorter tuft can take over from there unseen. */
 const thinned = (part, a, b, wide, spread = .7) => () => { let d = a; const slack = (b - a) * spread * .5; while (d < b + slack && Math.min(1, LEAN_ON / Math.max(1, d * U.pix.value * .8 / wide)) * smooth(b, a, d - slack) * 1.17 > part) d += .5; return d }
 /** `alb` turns height up the blade (t), a number for the tuft (k) and how dry it is (dry) into a colour. */
@@ -84,7 +83,7 @@ function shrubShape({cut, solid}, part = 1, plain = false) {
     const at = [], n = plain ? 2 : 4, k = plain ? 4 : 6; for (let j = 0; j <= n; j++) for (let i = 0; i <= k; i++) { const e = Math.PI * (j / n - .5), a = i / k * 6.283, d = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)]; at.push(m.vertex([x + d[0] * r * .62, Math.max(-.05, y + d[1] * r * .62), z + d[2] * r * .62], unit([d[0], d[1] + .3, d[2]]), u0 + i / k * w, v0 + j / n * w, lerp(.12, .45, j / n))); rank.push(-1) }
     for (let j = 0; j < n; j++) for (let i = 0; i < k; i++) { const [a, b, c, d] = [at[j * (k + 1) + i], at[j * (k + 1) + i + 1], at[(j + 1) * (k + 1) + i + 1], at[(j + 1) * (k + 1) + i]]; if (j === 0) m.i.push(a, c, d); else if (j === n - 1) m.i.push(a, b, c); else m.quad(a, b, c, d) }
     for (let i = 0; i < 27; i++) {
-      const e = Math.asin(R() * 1.25 - .25), a = R() * 6.283, d = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)], g = unit([d[0] + R() - .5, d[1] + .5, d[2] + R() - .5]), s = unit([g[2], 0, -g[0]].map((v, i) => v + (R() - .5) * .5)), c = [x + d[0] * r * .74, Math.max(.05, y + d[1] * r * .74), z + d[2] * r * .74], h = .25 + R() * .11
+      const e = Math.asin(R() * 1.25 - .25), a = R() * 6.283, d = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)], g = unit([d[0] + R() - .5, d[1] + .5, d[2] + R() - .5]), s = unit([g[2], 0, -g[0]].map(v => v + (R() - .5) * .5)), c = [x + d[0] * r * .74, Math.max(.05, y + d[1] * r * .74), z + d[2] * r * .74], h = .25 + R() * .11
       sprays.push([R(), () => { const v = rows.flatMap(q => [q.a, q.b].map(o => m.vertex(c.map((p, i) => p + g[i] * (1 - 2 * q.v) * h + s[i] * (2 * o - 1) * h), unit([d[0], d[1] + .4, d[2]]), o * .5, q.v * .5, lerp(.6, 1.08, clamp(d[1] * .5 + .5)), c))); for (let k = 0; k + 3 < v.length; k += 2) m.quad(v[k], v[k + 1], v[k + 3], v[k + 2]); return v.length }])
     }
   }
@@ -126,7 +125,7 @@ export class Beds {
   constructor(geo, mat, points, scene, reach, tall, layer, BED = 16) {
     this.reach = reach; this.list = []; this.cut = geo.userData.blades && mat.userData.b ? {...geo.userData, ...mat.userData, index: geo.index.count} : null; const sort = new Map()
     for (const p of points) { const k = Math.floor(p[0] / BED) + ',' + Math.floor(p[2] / BED); sort.get(k)?.push(p) ?? sort.set(k, [p]) }
-    for (const [k, ps] of sort) {
+    for (const ps of sort.values()) {
       const g = new THREE.InstancedBufferGeometry(), a = new Float32Array(ps.length * 4), b = new Float32Array(ps.length * 4), box = new THREE.Box3(); for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); g.setIndex(geo.index)
       ps.forEach((p, i) => { a.set(p.slice(0, 4), i * 4); b.set([p[4], p[5], p[6] ?? 0, 0], i * 4); box.expandByPoint(new THREE.Vector3(p[0], p[1], p[2])) }); g.setAttribute('iA', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(b, 4)); g.instanceCount = ps.length
       box.expandByScalar(tall); g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); const mesh = new THREE.Mesh(g, mat); if (layer) mesh.layers.enable(layer); scene.add(mesh); this.list.push({mesh, box})

@@ -20,7 +20,7 @@ const SOLID = ['forest', 'town', 'bridge', 'hide', 'sets', 'along', 'signs']
 function bunch(stage) {
   const b = new Bunch(stage.tex, stage.scene, inPerson, (s0, s1) => stage.forest.limbs(s0, s1))
   b.branches.learn(stage.scene); b.lit = stage.sets.lit
-  for (const k of SOLID) if (stage[k].solid) b.branches.solids.push((x, z, r) => stage[k].solid(x, z, r))
+  for (const k of SOLID) b.branches.solids.push((x, z, r) => stage[k].solid(x, z, r))
   return b
 }
 

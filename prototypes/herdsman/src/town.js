@@ -115,10 +115,9 @@ function house(pile, more, shade_, h, T, toward) {
   const shade = .88 + R() * .22, wall = T.walls[h.wall].map(v => v * shade), roof = T.roofs[h.roof].map(v => v * (.9 + shade * .1)), of = h.brick ? OF_BRICK : 0, letter = 'KGSWOTRBFP'[h.roof], flat = letter === 'F', frame = h.brick ? R() < .4 ? [.10, .07, .05] : [.42, .41, .38] : R() < .55 ? [.035, .035, .038] : [.50, .50, .48], pale = 'OTRB'.includes(letter) ? [.44, .40, .33] : [.50, .50, .49], metal = T.metal[h.roof], hut = letter === 'P', door = R() < .5 ? pale : roof.map(v => v * .8 + .05)
   const storeys = r => r.up ? 2 : 1, all = h.rects.map(r => ({...r, top: storeys(r) * WALL_H})), base = {wall, line, seed}; let garage = !h.small && h.face, way = null
   // Which side looks at the lake: that is where the balcony or the columns are.
-  const out = [[0, 1], [1, 0], [0, -1], [-1, 0]]
   all.forEach((r, i) => {
-    const [a, b, d, e] = r.b, edges = [[2, d, b, d, e, 1, 0], [3, d, e, a, e, 0, 1], [0, a, e, a, b, -1, 0], [1, a, b, d, b, 0, -1]] // face number as the baker counts it is quarter turns from +u
-    for (const [k, u0, v0, u1, v1, nu, nv] of edges) for (let f = 0; f < storeys(r); f++) {
+    const [a, b, d, e] = r.b, edges = [[d, b, d, e, 1, 0], [d, e, a, e, 0, 1], [a, e, a, b, -1, 0], [a, b, d, b, 0, -1]]
+    for (const [u0, v0, u1, v1, nu, nv] of edges) for (let f = 0; f < storeys(r); f++) {
       const L = Math.hypot(u1 - u0, v1 - v0), du = (u1 - u0) / L, dv = (v1 - v0) / L; let open = [[0, L]]
       all.forEach((q, j) => {
         if (j === i || storeys(q) <= f) return
@@ -188,10 +187,10 @@ function plant(pile, [kind, X, Z, y, h, ...l]) {
   const n = fan ? 30 : 19, reach = fan ? 1.7 : h * .27
   for (let i = 0; i < n; i++) { // each frond bends over in four steps
     const a = i * 2.4 + R() * .5, lift = fan ? 1.35 - i / n * 2 : 1.35 - i / n * 1.55, tone = green.map(v => v * (.75 + .5 * R())), c = Math.cos(a), s = Math.sin(a), L = reach * (.85 + R() * .3), N = 4, at = []; let r = .05, q = 0, t = lift
-    for (let k = 0; k <= N; k++) { at.push([r, q, t]); r += Math.cos(t) * L / N; q += Math.sin(t) * L / N; t -= (fan ? .35 : .55) * (k / N + .55) }
+    for (let k = 0; k <= N; k++) { at.push([r, q]); r += Math.cos(t) * L / N; q += Math.sin(t) * L / N; t -= (fan ? .35 : .55) * (k / N + .55) }
     const wide = k => (fan ? [.08, .35, .75, .6, .15] : [.10, .30, .36, .28, .05])[k] * (fan ? 1 : h * .085)
     for (let k = 0; k < N; k++) for (const side of [-1, 1]) {
-      const [r0, q0, t0] = at[k], [r1, q1, t1] = at[k + 1], P = (r, q, w, sag) => [crown[0] + c * r - s * w * side, crown[1] + q - w * sag, Z + s * r + c * w * side], w0 = wide(k), w1 = wide(k + 1), sag = fan ? .15 : .9, d = k / N * L, e = (k + 1) / N * L
+      const [r0, q0] = at[k], [r1, q1] = at[k + 1], P = (r, q, w, sag) => [crown[0] + c * r - s * w * side, crown[1] + q - w * sag, Z + s * r + c * w * side], w0 = wide(k), w1 = wide(k + 1), sag = fan ? .15 : .9, d = k / N * L, e = (k + 1) / N * L
       pile.face([P(r0, q0, 0, 0), P(r1, q1, 0, 0), P(r1, q1, w1, sag), P(r0, q0, w0, sag)], [[d, 0], [e, 0], [e, w1], [d, w0]], {wall: tone, kind: FROND, bay: Math.max(.1, w0, w1), line})
     }
   }

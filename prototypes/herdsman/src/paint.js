@@ -5,7 +5,7 @@ import {clamp, lerp, noise, random, smooth} from './place.js'
 const TILE = 1.28
 const sheet = (w, h, round) => { const c = typeof OffscreenCanvas === 'undefined' ? Object.assign(document.createElement('canvas'), {width: w, height: h}) : new OffscreenCanvas(w, h), g = c.getContext('2d', {willReadFrequently: true}); if (round) g.lineCap = 'round'; return g }
 const read = g => { const {width: w, height: h} = g.canvas; return {px: new Uint8Array(g.getImageData(0, 0, w, h).data.buffer), w, h} }
-const ink = (r, g, b, a = 1) => `rgba(${Math.round(clamp(Math.sqrt(Math.max(0, r))) * 255)},${Math.round(clamp(g) * 255)},${Math.round(clamp(b) * 255)},${a})`
+const ink = (r, g, b) => `rgba(${Math.round(clamp(Math.sqrt(Math.max(0, r))) * 255)},${Math.round(clamp(g) * 255)},${Math.round(clamp(b) * 255)},1)`
 
 /** Four cells: paperbark needles, gum leaves, dead twigs, reeds. */
 export function leaves(size) {
@@ -103,8 +103,8 @@ export function floor(photo, size = 1024) {
   return read(g)
 }
 /** The crushed limestone of the trail: a coarse and a fine copy of the same photograph laid together, with the clouds taken out of it, so that only the grain is left. */
-export function track(photo, size = 1024) {
-  const g = sheet(size, size), N = 4; g.drawImage(photo, 0, 0, size, size); g.globalAlpha = .45; g.translate(size * .3, size * .3)
+export function track(photo) {
+  const size = 1024, g = sheet(size, size), N = 4; g.drawImage(photo, 0, 0, size, size); g.globalAlpha = .45; g.translate(size * .3, size * .3)
   for (let j = -2; j < N; j++) for (let i = -2; i < N; i++) { g.save(); g.translate(i * size / N, j * size / N); g.transform(0, 1, 1, 0, 0, 0); g.drawImage(photo, 0, 0, size / N, size / N); g.restore() }
   const im = g.getImageData(0, 0, size, size), d = im.data, B = 32, W = size / B, low = new Float32Array(W * W); for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) low[(y / B | 0) * W + (x / B | 0)] += d[(y * size + x) * 4 + 1] / (B * B); const mean = low.reduce((s, v) => s + v) / low.length
   const soft = (x, y) => { const u = x / B - .5, v = y / B - .5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, at = (i, j) => low[(j + W) % W * W + (i + W) % W]; return lerp(lerp(at(i, j), at(i + 1, j), a), lerp(at(i, j + 1), at(i + 1, j + 1), a), b) }

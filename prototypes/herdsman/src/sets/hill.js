@@ -82,7 +82,7 @@ function swamphen() {
   const leg = () => { const L = new Solid(); L.loft([[0, 0, 0, .012, .012], [0, -.10, -.018, .008, .008], [0, -.205, .004, .006, .006]], 6, R); for (const a of [-.45, 0, .45, 3.1]) L.loft([[0, -.205, 0, .004, .004], [Math.sin(a) * .066, -.212, Math.cos(a) * .066, .003, .002]], 4, R); return L.geometry() }; return [S.geometry(), leg(), leg()]
 }
 
-export default async function dress({here, shade, tex, mirror, walls, step}) {
+export default async function dress({here, shade, tex, mirror, walls}) {
   const R = random(33), add = m => { here.add(m); return m }, cast = m => shade.add(new THREE.Mesh(m.geometry, flatDepth()))
 
   // ---------------------------------------------------------------- the bridge: short, low and dark, with two rails

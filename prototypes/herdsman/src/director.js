@@ -22,7 +22,7 @@ const EASE = 3.7, ROUND = 8, GAP = .4 // metres a second gained or lost each sec
  * share the shift between them so that the sum of its squares is least, and a beat with more `hold` moves less. The order never changes. Where
  * they stand so close that they would still end up far from their places, the ground goes by more slowly there.
  */
-export function arrange(beats, v, first = 0) {
+export function arrange(beats, v, first) {
   const list = [...beats].sort((a, b) => a.at - b.at).map(b => ({...b, v}))
   for (let round = 0; ; round++) {
     const blocks = []; let need = 0, i = 0, again = false
@@ -63,12 +63,12 @@ export function speed(plan, s, owed = 0, next = 1e9) {
   return Math.min(v, Math.max(plan.near * .72, (next - s) / owed))
 }
 /** One step towards a wanted speed. Gaining and losing are eased, so that nothing about them feels like a jerk. `state` is {v, a}. */
-export function follow(state, want, dt, {up = 4, down = 4, brisk = 2.2} = {}) {
-  const a = clamp((want - state.v) * brisk, -down, up); state.a += (a - state.a) * (1 - Math.exp(-dt * 7)); state.v = Math.max(0, state.v + state.a * dt); if (want === 0 && state.v < .03) state.v = state.a = 0; return state.v
+export function follow(state, want, dt, {up = 4, down = 4} = {}) {
+  const a = clamp((want - state.v) * 2.2, -down, up); state.a += (a - state.a) * (1 - Math.exp(-dt * 7)); state.v = Math.max(0, state.v + state.a * dt); if (want === 0 && state.v < .03) state.v = state.a = 0; return state.v
 }
 /** Runs a plan without a page, for the tests: how long it takes, and the hardest it ever pulls. */
-export function rehearse(plan, dt = 1 / 60) {
-  const m = {v: 0, a: 0}; let s = plan.start, t = 0, pull = 0, late = 0, i = 0, free = 0; const heard = []
+export function rehearse(plan) {
+  const dt = 1 / 60, m = {v: 0, a: 0}; let s = plan.start, t = 0, pull = 0, late = 0, i = 0, free = 0; const heard = []
   while (s < plan.end && t < 3600) {
     while (i < plan.beats.length && s >= plan.beats[i].place) { const b = plan.beats[i++]; if (b.small && free > t) continue; const at = Math.max(t, free); late = Math.max(late, at - t); free = at + b.secs; heard.push({...b, begins: at}) }
     follow(m, speed(plan, s + m.v * .45, free - t, plan.beats.slice(i).find(b => !b.small)?.place), dt); s += m.v * dt; t += dt; pull = Math.max(pull, Math.abs(m.a)); for (const h of heard) if (h.ends === undefined && t >= h.begins + h.secs) h.ends = s

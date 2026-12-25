@@ -4,7 +4,7 @@ import {height, random} from '../world.js'
 import {OUT, material} from '../light.js'
 
 // What a surface is made of. The shader draws the pattern in real metres and lets it fade before it gets finer than the pixels.
-export const PLAIN = 0, RIBS = 1, BRICK = 2, SLATS = 3, PAINTED = 4, GLASS = 5, LIT = 6, LITRIBS = 7, LEAF = 8, PAINT = 9, STONE = 10, SHINY = 11, SPRAY = 12, RENDER = 13, TRIM = 14, BULB = 15, WOOD = 16, POLE = 17
+export const PLAIN = 0, RIBS = 1, BRICK = 2, PAINTED = 4, GLASS = 5, LEAF = 8, PAINT = 9, STONE = 10, SHINY = 11, SPRAY = 12, RENDER = 13, TRIM = 14, BULB = 15, WOOD = 16, POLE = 17
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 const unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
@@ -38,7 +38,7 @@ export class Kit {
     const flat = Math.abs(n[0]) > Math.abs(n[2]); for (const p of q) up ? this.put(p, n, tone, p[0] * t[0] + p[2] * t[1], p[1], kind) : this.put(p, n, tone, flat ? p[2] : p[0], flat ? p[0] : p[2], kind)
     for (let k = 2; k < q.length; k++) this.i.push(o, o + k - 1, o + k); return this
   }
-  box(x0, y0, z0, x1, y1, z1, tone, kind = PLAIN, top = tone, topKind = kind === BRICK || kind === RIBS || kind === SLATS ? PLAIN : kind) {
+  box(x0, y0, z0, x1, y1, z1, tone, kind = PLAIN, top = tone, topKind = kind === BRICK || kind === RIBS ? PLAIN : kind) {
     const f = (...q) => this.face(q, tone, kind)
     f([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]); f([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]); f([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]); f([x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0])
     this.face([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], top, topKind); return this.face([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], tone, topKind)
@@ -74,7 +74,7 @@ export class Kit {
   }
   post(x, z, y0, y1, r, tone, more) { return this.tube([[x, y0, z], [x, y1, z]], r, tone, more) }
   /** A cable that hangs between two points. */
-  wire(a, b, sag, r = .011, tone = [.02, .02, .022]) { return this.tube(Array.from({length: 15}, (_, k) => { const t = k / 14; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t] }), r, tone, {sides: 3, caps: false}) }
+  wire(a, b, sag) { return this.tube(Array.from({length: 15}, (_, k) => { const t = k / 14; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t] }), .011, [.02, .02, .022], {sides: 3, caps: false}) }
   /** A strip that lies on the ground, from `a` to `b` metres to the right of a line on the map. `dash` is [on, off]. */
   strip(line, a, b, lift, tone, kind = PLAIN, dash) {
     const pts = even(line, dash ? .75 : 1.2), n = Math.max(1, Math.ceil(Math.abs(b - a) / 1.2)); let l = 0, was = null; this.map(0)
@@ -121,13 +121,12 @@ export const kitMaterial = (more = {}) => material({
     vec2 ux=dFdx(vU),uy=dFdy(vU);vec3 T=X*uy.y-Y*ux.y,B=Y*ux.x-X*uy.x;T/=max(length(T),1e-6);B/=max(length(B),1e-6);
     float big=texture(tNoise,(vU+vP.xz*.13)*.11).a,small=texture(tNoise,vU*.9+vP.xz*.21).r;
     if(k<.5)a*=.86+.28*mix(.5,small,near);
-    else if(k<1.5||k>6.5&&k<7.5){float p=.0762,f=fine(vU.x,p),q=vU.x/p*6.2832,lap=hash1(vec2(floor(vU.x/.762),3.)),run=vnoise(vec2(vU.x*7.,vU.y*.35));
+    else if(k<1.5){float p=.0762,f=fine(vU.x,p),q=vU.x/p*6.2832,lap=hash1(vec2(floor(vU.x/.762),3.)),run=vnoise(vec2(vU.x*7.,vU.y*.35));
       n=normalize(n+T*cos(q)*.75*f);a*=mix(.88,.72+.30*sin(q),f)*(.88+.16*lap)*(.80+.34*run);a=mix(a,a*vec3(.78,.70,.62),smoothstep(.62,.9,big+.2*run)*.5);gloss=.22;}
     else if(k<2.5||k>3.5&&k<4.5){vec2 p=vec2(.24,.086);float row=floor(vU.y/p.y);vec2 q=vec2(vU.x/p.x+.5*mod(row,2.),vU.y/p.y),c=fract(q);float f=min(fine(vU.y,p.y),1.),h=hash1(vec2(floor(q.x),row)),
       wx=fwidth(vU.x)/p.x*.6,wy=fwidth(vU.y)/p.y*.6, // joints thinner than a pixel fade into the wall instead of crawling
       m=max(smoothstep(.055+wx,.02-wx,min(c.x,1.-c.x))*.04/(.04+wx),smoothstep((k<3.?.10:.13)+wy,.05-wy,min(c.y,1.-c.y))*.08/(.08+wy))*f;vec3 one=a*(k<3.?mix(1.,.80+.40*h,f):mix(1.,.93+.12*h,f));
       a=mix(one,k<3.?vec3(.33,.285,.225):a*.72,m*(k<3.?.72:.55));if(k<3.)a=mix(a,vec3(.46,.41,.37),smoothstep(.60,.86,big*.7+small*.35)*.34);a*=.84+.30*big;n=normalize(n+B*(smoothstep(.13,.02,c.y)-smoothstep(.87,.98,c.y))*.35*f);a*=.82+.18*smoothstep(.0,.5,vU.y);}
-    else if(k<3.5){float p=.086,f=fine(vU.y,p),q=vU.y/p*6.2832;n=normalize(n+B*cos(q)*.7*f);a*=mix(.88,.74+.28*sin(q),f)*(.82+.3*big);gloss=.18;}
     else if(k>7.5&&k<8.5){thru=.55;ao=.55+.45*clamp(vU.y,0.,1.);a*=.8+.4*small;}
     else if(k>8.5&&k<9.5){float wear=smoothstep(.30,.62,texture(tNoise,vP.xz*.83).r*.6+texture(tNoise,vP.xz*.21).g*.5);a=mix(vec3(.115,.115,.12),a,.42+.58*wear);}
     else if(k>9.5&&k<10.5){a*=.78+.26*small+.20*big;}
@@ -145,7 +144,7 @@ export const kitMaterial = (more = {}) => material({
       vec2 q=vec2(abs(vU.x),vU.y);float s=(q.y-q.x*.42)*7.,f=fwidth(s),e=.92*sqrt(max(0.,sin(3.0*min(1.,q.y*.94+.08)))),w=abs(fract(s)-.5)*2.,leaf=smoothstep(.12,-.12,w-1.02*sqrt(max(0.,1.-q.x/max(e,.01))));
       cover=mix(max(leaf,smoothstep(.10,.05,q.x)*step(q.y,.9)),step(q.x,e*.8),smoothstep(.35,.9,f));if(cover<.3)discard;thru=.5;a*=.72+.5*q.x+.25*q.y;ao=.8;}
     vec3 col;
-    if(k>5.5&&k<7.5)col=a*mix(1.,.86+.3*texture(tNoise,vP.xz*.23+vP.y*.2).a,step(max(a.r,a.g),1.2));
+    if(k>5.5&&k<6.5)col=a*mix(1.,.86+.3*texture(tNoise,vP.xz*.23+vP.y*.2).a,step(max(a.r,a.g),1.2));
     else{col=shade(a,n,vP,ao,thru,gloss);
       if(k>4.5&&k<5.5||k>10.5&&k<11.5){vec3 r=reflect(-v,n);r.y=abs(r.y)*.9+.04;float fr=(k<6.?.06:.03)+.8*pow(clamp(1.-dot(n,v),0.,1.),4.);col+=skyBase(normalize(r))*fr*mix(.25,1.,skyVis(vP+vec3(0.,1.5,0.)));}}
     ${OUT}outColor.a=min(1.,vA*1.05)*cover;}`, ...more
