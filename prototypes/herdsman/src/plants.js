@@ -1,7 +1,7 @@
 // Everything small that grows or lies on the ground: grass, reeds, low shrubs, leafy cover, litter and fallen limbs. Here is what they look like and
 // how they are drawn. Where they stand is worked out tile by tile in the worker: see src/sow.js.
 import * as THREE from 'three'
-import {SIZE, clamp, lerp, random, smooth} from './place.js'
+import {SIZE, T as TILE, X0, Z0, clamp, floor, lerp, random, smooth} from './place.js'
 import {CORNER, FINISH, HAND_OVER, NEAR, OUT, PIXEL, U, material} from './light.js'
 import {Mesh, tube} from './grow.js'
 import {STRIP, Swarm, cardMaterial, cardShape, eye, here, many} from './turf.js'
@@ -185,7 +185,8 @@ class Casters {
 }
 
 /** The part that draws all of it: see src/parts.js. Tiles bring what grows on them ready made, so only what is in view has to be copied to the graphics chip. */
-export async function plants({tex, scene, shade, mirror, step}) {
+export async function plants({tex, scene, shade, mirror, step, W}) {
+  eye.value.set(X0 + W.ground.ci * TILE, 2, Z0 + W.ground.cj * TILE)
   const T = tex.strips, S = tex.atlas.userData, one = cardShape(), all = [], swarm = (kind, levels, o) => { const s = new Swarm(kind, levels, scene, o); all.push(s); return s }
   const stand = (kind, map, strip, max, o) => swarm(kind, [{geo: one, mat: cardMaterial(map, strip, o), to: o.reach, max}], {keep: d => 1.12 * Math.min(1, o.from / Math.max(o.from, d)) * smooth(o.reach, o.reach * .55, d), tall: 1})
   const cut = (blades, from) => { const g = new THREE.BufferGeometry(); for (const k in from.attributes) g.setAttribute(k, from.attributes[k]); g.setIndex(Array.from(from.index.array.slice(0, Math.ceil(from.index.count * blades)))); return g }
@@ -215,13 +216,13 @@ export async function plants({tex, scene, shade, mirror, step}) {
     swarms: all, casters,
     come(t) { if (!t.sown) return; for (const k in t.sown) { const o = t.sown[k]; if (o.a) o.words = new Uint32Array(o.a.buffer, o.a.byteOffset, o.a.length / 2) } near.push(t); if (t.sown.near) for (const c of casters) c.come(t); fresh = true },
     go(t) { const i = near.indexOf(t); if (i < 0) return; near[i] = near.at(-1); near.pop(); for (const c of casters) c.go(t) },
-    bring() { fresh = true },
+    bring(x, z) { eye.value.set(x, floor(x, z) + 1.6, z); fresh = true }, // the shadows are drawn before the next update
     update(camera) { eye.value.copy(camera.position) },
     lists(camera) {
       const {x, z} = camera.position, e = camera.matrixWorldInverse.elements; frustum.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
       for (let i = 0; i < 3; i++) { const p = frustum.planes[i === 2 ? 5 : i]; view.planes[i * 4] = p.normal.x; view.planes[i * 4 + 1] = p.normal.y; view.planes[i * 4 + 2] = p.normal.z; view.planes[i * 4 + 3] = p.constant }
       view.x = x; view.z = z; view.yaw = Math.atan2(e[2], e[10]); view.wide = camera.projectionMatrix.elements[0]; view.n = 0
-      for (let i = 0; i < near.length; i++) { const t = near[i], dx = Math.max(t.x - x, 0, x - t.x - 64), dz = Math.max(t.z - z, 0, z - t.z - 64), d = Math.hypot(dx, dz); if (d < END + 6 && view.n < 256) { view.tiles[view.n] = t; view.away[view.n++] = d } }
+      for (let i = 0; i < near.length; i++) { const t = near[i], dx = Math.max(t.x - x, 0, x - t.x - TILE), dz = Math.max(t.z - z, 0, z - t.z - TILE), d = Math.hypot(dx, dz); if (d < END + 6 && view.n < 256) { view.tiles[view.n] = t; view.away[view.n++] = d } }
       for (const s of all) s.update(view, fresh); fresh = false
     }
   }
