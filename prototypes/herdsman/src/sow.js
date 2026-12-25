@@ -119,7 +119,7 @@ export function sow(tile) {
     const lush = edge(x0 + 2, z0 + 2); if (lush > 0 && w0 < 6 && w0 > -9) for (let n = A * .226 * lush + r8() | 0; n > 0; n--) {
       const x = x0 + r8() * Q, z = z0 + r8() * Q, own = r8(), a = r8() * 6.283, size = .75 + r8() * .6, g = r8(); at(x, z); const w = water(); if (w > 1.3 || w < -1.7 - 2.5 * noise(x * .08, z * .08) || path() < 2.4 || read(crown) > 50 && g < .86 || paved() < .3 || noise(x * .09 + 4, z * .09) < .33) continue; reed(x, height(x, z), z, a, size, own)
     }
-    if (b0 > -3) { const f = Math.min(d, p0 < 12 ? p0 * 2 : 99); for (let n = A * (b0 < 6 ? f < 28 ? 2.6 : lerp(1.0, .30, smooth(28, 110, f)) : b0 < 26 ? lerp(.24, .06, smooth(20, 110, f)) : .022) + r9() | 0; n > 0; n--) {
+    if (b0 > -3) { const f = Math.min(d, p0 < 12 ? p0 * 2 : 99); for (let n = A * (b0 < 6 ? f < 28 ? 2.6 : lerp(1.0, .30, smooth(28, 110, f)) : b0 < 26 ? lerp(.24, .09, smooth(20, 110, f)) : .04) + r9() | 0; n > 0; n--) {
       const x = x0 + r9() * Q, z = z0 + r9() * Q, own = r9(), a = r9() * 6.283, g = r9(); at(x, z); const e = read(bed) / 8 - 16; if (e > .1 && path() > 2) reed(x, height(x, z), z, a, (.80 + g * .36) * smooth(-1, 2.2, e) * lerp(1, 1.18, smooth(28, 110, f)) + .05, own)
     } }
     if (most.shrub[k] > 0) for (const thick of [false, true]) for (let n = A * .55 + r10() | 0; n > 0; n--) { // thick bush closes over the ground
