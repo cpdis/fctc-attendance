@@ -319,11 +319,12 @@ def main(refs):
         rows.append([round(c.x * 10), round(c.y * 10), round(b['base'] * 100), roofs.index(b['roof']), [v for p in ring for v in p],
                      [[round(p[0], 2), round(p[1], 2), round(p[2], 2), fronts.index(p[3]), tones.index(p[4]), tones.index(p[5]), round(p[6], 2), round(p[7], 1), *([p[8]] if len(p) > 8 else []), *([fronts.index(p[9])] if len(p) > 9 else [])] for p in b['parts']], round(b['down'] * 100), *two(light[len(houses) + k])])
 
-    index = np.cumsum([0] + [h[7] for h in H]); doors, lies = [], []
+    index = np.cumsum([0] + [h[7] for h in H]); doors, lies, mail = [], [], []
     for n, h in enumerate(H):  # the ground under each drive, every 2.5 m, in centimetres from the floor of the house
         way = door(h, [[v / 20 for v in r[:4]] + [r[4]] for r in R[index[n]:index[n + 1]]]); doors.append(way); drive = h[6] >> 2 & 63
         if not drive: continue
         m = math.ceil(drive / 2.5) + 1; u, v, nu, nv = way or (0, 0, 0, 0); c, s = math.cos(h[2] / 1000), math.sin(h[2] / 1000); q = [(u + nu * drive * k / (m - 1), v + nv * drive * k / (m - 1)) for k in range(m)]
+        if way: mail += [(h[0] / 10 + a * c - b * s, h[1] / 10 + a * s + b * c) for o in (-3.7, 3.7) for a, b in [(u + nu * drive - nv * o, v + nv * drive + nu * o)]]  # where the letterbox may be
         lies += [[round(float(y) * 100) - h[3]] for y in ground([h[0] / 10 + a * c - b * s for a, b in q], [h[1] / 10 + a * s + b * c for a, b in q])]
 
     # ------------------------------------------------------------ fences, plants and what stands along the streets
@@ -334,7 +335,16 @@ def main(refs):
             # The pony paddock has post-and-rail fences, which belong to the last stretch.
             if trail.distance(Point(*e.mean(0))) < REACH and not (-725 < e[0, 0] < -500 and -600 < e[0, 1] < -300):
                 fences.append(['render' if kind == 'wall' else 'mesh', 1.8, LineString(e).simplify(.5).coords])
-    walls = []
+    # Outlines and fences come from different hands, so a fence may run a little through a house, or a palm stand in one. The house wins.
+    solid = unary_union([b['q'] for b in every + apart]); cut = []
+    for kind, h, ps in fences:
+        rest = LineString(ps).difference(solid.buffer(.12)); cut += [[kind, h, list(l.coords)] for l in getattr(rest, 'geoms', [rest]) if l.length > .8]
+    fences, walls = cut, []
+
+    def outside(x, z, off):
+        p = Point(x, z)
+        if solid.distance(p) >= off: return x, z
+        ring = min((g.buffer(off, join_style=2).exterior for g in getattr(solid, 'geoms', [solid])), key=lambda r: r.distance(p)); q = ring.interpolate(ring.project(p)); return q.x, q.y
     for kind, h, ps in fences:  # in lengths of at most 9 m, with the ground at each end
         q = [tuple(map(float, ps[0]))]
         for a, b in zip(ps, list(ps)[1:]):
@@ -342,9 +352,10 @@ def main(refs):
         q = np.array(q); c = q.mean(0)
         walls.append([kind, h, [round(v, 1) for p in q for v in p.tolist()], [round(float(v), 2) for v in ground(q[:, 0], q[:, 1])], *two(reach([c])[0])])
     at = lambda x, z: [round(x, 1), round(z, 1), round(float(ground(x, z)[0]), 2)]
-    plants = [[k, *at(x, z), h, *two(reach([(x, z)])[0])] for k, x, z, h in looks.PLANTS]
+    plants = [[k, *at(*outside(x, z, 1.1)), h, *two(reach([(x, z)])[0])] for k, x, z, h in looks.PLANTS]
     lights = [[*at(x, z), a] for x, z, a in looks.LIGHTS]
-    solid = unary_union([b['q'] for b in every + apart]); near_wall = STRtree([b['q'] for b in every + apart]); full = [b['q'] for b in every + apart]
+    full = [b['q'].buffer(2.1, join_style=2) if b.get('extra') else b['q'] for b in every + apart]  # a balcony stands on columns out in front
+    near_wall = STRtree(full)
     fence_lines = [LineString(ps) for _, _, ps in fences]; fence_tree = STRtree(fence_lines)
     kerbs = []
     for kind in ('bus_stop', 'street_cabinet', 'post_box'):
@@ -390,7 +401,7 @@ def main(refs):
 
     tick('gardens')
     # ------------------------------------------------------------ parked cars
-    cars, boxes = [], []; rng = np.random.default_rng(7); trunk = STRtree([Point(g[:2]) for g in garden]); wood = STRtree([Point(*p) for p in t[:2].T]); all_trees = [Point(*p) for p in t[:2].T]
+    cars, boxes = [], []; rng = np.random.default_rng(7); trunk, post = STRtree([Point(g[:2]) for g in garden]), STRtree([Point(p) for p in mail]); wood = STRtree([Point(*p) for p in t[:2].T]); all_trees = [Point(*p) for p in t[:2].T]
     aisles = [(p, LineString(e)) for p, e in features(refs / 'maps', 'roads.geojson') if p.get('class') == 'service']; lots = [Polygon(local(np.array(wkb_.exterior.coords)[:, :2])) for c, wkb_ in infra if c == 'parking' and wkb_.geom_type == 'Polygon']
     lanes = [LineString(e) for e in roads(refs)]; lane_tree = STRtree(lanes); made = [looks_[:2] for looks_ in looks.CARS]
 
@@ -401,6 +412,7 @@ def main(refs):
         if any(full[k].distance(q) < .35 for k in near_wall.query(wide)) or any(fence_lines[k].distance(q) < .6 for k in fence_tree.query(q.buffer(.7))) or any(o.distance(q) < .5 for o in boxes if abs(o.centroid.x - x) < 9 and abs(o.centroid.y - z) < 9): return False
         if len(wood.query(q.buffer(.8), 'intersects')) or any(math.hypot(p[1] - x, p[2] - z) < 3 for p in plants + kerbs) or any(math.hypot(p[0] - x, p[1] - z) < 3 for p in lights): return False
         if not always and lane and any(lanes[k].distance(q) < lane for k in lane_tree.query(q.buffer(lane))): return False
+        if len(post.query(q.buffer(.55), 'intersects')): return False
         for k in trunk.query(q.buffer(.9), 'intersects'): drop.add(int(k))  # a bush gives way: the survey does not see cars
         boxes.append(q); cars.append([round(x * 10), round(z * 10), round(turn * 1000), round(float(ground(x, z)[0]) * 100), kind, paint]); return True
     drop = set(); kinds = lambda v: 0 if v < .5 else 1 if v < .74 else 2 if v < .92 else 3
