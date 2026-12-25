@@ -317,7 +317,7 @@ function update(dt) {
     const legs = run.mode === 'free' ? 1 - smooth(6.4, 8, run.v) : 1, fell = body.feet(dt, run.v) && run.v > .5 && legs > .5, step = body.eyes(run.v, calm ? 0 : legs)
     if (fell || run.v < .1) body.ground = underfoot(cam.p.x, cam.p.z)
     if (fell) {
-      run.foot ^= 1; sound.step?.(body.ground, run.foot, Math.min(run.v, 5) * (1 - .25 * body.good)); if (body.ground === 'puddle') { const h = run.free ? run.yaw : run.head, f = run.foot ? .13 : -.13; splash.hit(cam.p.x + Math.cos(h) * f + Math.sin(h) * 1.5, cam.p.z + Math.sin(h) * f - Math.cos(h) * 1.5, h, run.v); if (run.wet !== 'puddle') buzz(8) } run.wet = body.ground
+      run.foot ^= 1; sound.step?.(body.ground, run.foot, Math.min(run.v, 5) * (1 - .25 * body.good)); if (body.ground === 'puddle') { const h = run.free ? run.yaw : run.head, f = run.foot ? .13 : -.13; splash.hit(cam.p.x + Math.cos(h) * f + Math.sin(h) * 1.6, cam.p.z + Math.sin(h) * f - Math.cos(h) * 1.6, h, run.v, true); if (run.wet !== 'puddle') buzz(8) } run.wet = body.ground
       if (run.mode === 'run') { const h = run.head, c = Math.cos(h), q = Math.sin(h); for (const side of [-1, 1]) { const near = Math.max(...[.7, 1.3].map(d => smooth(-.6, .4, reeds(cam.p.x + c * d * side, cam.p.z + q * d * side)))); if (near > .1) sound.past?.(side, near * smooth(1, 6, run.v), run.v, true) } }
     }
     const air = body.air(fell, dt, run.v); if (air && run.mode !== 'finale') sound.air?.(air < 0, body.puff, run.v > 1.6 ? 1.2 : .9)

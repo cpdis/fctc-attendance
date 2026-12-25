@@ -48,8 +48,8 @@ export class Body {
     const wide = clamp(pull * .034 * (1.5 - hold), -.42, .42) * (t - this.held < .4 ? .35 : 1), to = clamp(lerp(easy?.(s + v * .12) ?? 0, this.line ?? 0, this.mine) - wide, L, R)
     const most = Math.min(SHIFT, .15 + v * .5), want = clamp((to - this.u) * 3.4, -most, most), push = clamp((want - this.uv) * (6 + 5 * hold), -PUSH, PUSH); this.ua += (push - this.ua) * ease(dt, 24); this.uv += this.ua * dt; this.u += this.uv * dt
     if (this.u < L - .02 || this.u > R + .02) { const e = ease(dt, 10); this.u = lerp(this.u, clamp(this.u, L, R), e) }
-    // Under a branch you are down before you get there and up again once it is behind you.
-    let low = 0; if (easy) for (let d = -.7; d <= .8 + v * .26; d += .5) { const n = this.branches.least(s + d, this.u); if (n <= .34) low = Math.max(low, n) } this.ducks = low > .05; spring(this.low, low * smooth(.05, .8, v), dt, 13, 1)
+    // Under a branch you are down before you get there and up again once it is behind you, also when you are on your way across: then it is the one where you will be that counts.
+    let low = 0; if (easy) for (let d = -.7; d <= .8 + v * .26; d += .5) for (const on of [0, .5, 1]) { const n = this.branches.least(s + d, this.u + this.uv * on * Math.min(.5, Math.max(0, d) / fast)); if (n <= .34) low = Math.max(low, n) } this.ducks = low > .05; spring(this.low, low * smooth(.05, .8, v), dt, 13, 1)
     this.weigh(dt, v, a, pull, this.ua); this.settle(dt, t, v, Math.abs(this.ua))
   }
   /** Weight: you lean into a bend and into a step to the side, go down a little as you push off or pull up, and come back with a small rebound. */
