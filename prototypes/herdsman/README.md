@@ -39,6 +39,7 @@ buttons; without all seven files everything is set in National Park.
 | `tools/people.py`, `simplify.mjs` | The runners' bodies, clothes and stride, written with their heads to `data/people.bin` and `textures/people.webp` |
 | `tools/body.py`, `heads.py`, `hair.py` | The body everybody starts from; eleven faces with their skin, eyes and light; hair that is grown strip by strip for each cut |
 | `tools/cars.mjs`, `cars-skin.js` | The kinds of car and the van, written to `data/cars.bin` |
+| `tools/thin.mjs` | Which corners of each runner are enough from a few metres off, written to `data/fewer.bin`. Run it again after `people.py` |
 | `tools/room.mjs`, `room.py`, `surfaces.py` | The light inside the warehouse, for before sunrise and for after the run; its concrete floor and roof foil |
 | `tools/parked.mjs` | Checks that no parked car stands in a fence, a wall or another car |
 | `tools/seen.mjs` | Which distant trees can be seen from where, written to `data/seen.bin` |
@@ -108,7 +109,13 @@ Nothing may appear, vanish or change shape while you run. So:
 - Everything that stands still is on the graphics card before the run starts, and every shader is warmed up while the title shows.
 - Detail fades as a smooth function of distance, inside the shader. Moving something in or out of a draw list must never show.
 - Shadows of trees are drawn once at load. Far trees are pictures of the near ones, taken at load from eight sides.
-- `main.js` works out the screen's own rate (60, 90, 120 or 144) and softens the picture a step only if that helps to hold it.
+- `src/pacer.js` times the screen's own rate (60, 90, 120 or 144) and holds it: when frames come late the picture gives up sharpness, then plants far off, then
+  every other picture in the lake's mirror, in twenty steps too small to see, and takes them back slowly. A phone that saves power shows 30 a second whatever we do; that is noticed too.
+- `src/meter.js` is the readout in the map panel (or `f`), and the speed test next to it: ten heavy places in half a minute, and a text to copy and send.
+- What is dear to paint and mostly covered, the ground above all, is painted last (`LAST` in `src/light.js`).
+
+`node tools/load.mjs views|paint|run|start|split|look` counts strokes, triangles, how often each dot is painted, bytes and milliseconds, and fails past its budgets.
+`run --cars=200` puts two hundred cars on the roads round the start.
 
 `data/seen.bin` lists the distant trees worth drawing from each point. **Run it again whenever the trees, the trail or the signs
 move**; until then the page notices the mismatch and draws every tree, which is right but slower. It takes about three minutes:
