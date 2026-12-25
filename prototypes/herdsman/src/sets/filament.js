@@ -1,9 +1,9 @@
 // The warehouse, the lane beside it and what stands across the lane, from the club's own videos and photograph, fitted to the outlines on
 // the map. It stands where it stands on the map, so the same shed is there when a run starts and when the lap comes home.
 import * as THREE from 'three'
-import {data, height, random, smooth} from '../world.js'
+import {height, random, smooth} from '../world.js'
 import {flatDepth} from '../bridge.js'
-import {BRICK, GLASS, Kit, LEAF, LIT, PAINTED, PLAIN, RENDER, RIBS, SHINY, TRIM, kitMaterial, land, paintMaterial} from './kit.js'
+import {BRICK, BULB, GLASS, Kit, LEAF, PAINTED, PLAIN, RENDER, RIBS, SHINY, TRIM, kitMaterial, land, paintMaterial} from './kit.js'
 import {DOOR, HIGH, inside} from './inside.js'
 import {Boards} from './signs.js'
 import lane from './lane.js'
@@ -41,7 +41,7 @@ function shed(K, B) {
   const iron = [.105, .055, .045], z = FRONT + .10, bar = (a, b, w = .026) => K.tube([a, b], w, iron, {sides: 4}); for (const x of [side + .02, side + .13]) bar([x, 4.05, z], [x, 6.6, z], .03); for (let y = 4.3; y < 6.3; y += .5) { bar([side + .02, y, z], [side + .13, y + .25, z], .014); bar([side + .13, y + .25, z], [side + .02, y + .5, z], .014) }
   bar([side + .1, 5.0, z], [side + 1.55, 6.35, z]); bar([side + .1, 5.35, z], [side + .95, 5.80, z], .02); bar([side + .1, 6.45, z], [side + 1.6, 6.45, z]); bar([side + .1, 6.0, z], [side + .6, 6.45, z], .018); bar([side + .06, 5.9, z], [side + .02, 4.05, FRONT - 2.6], .02); K.tube([[side + .10, 5.4, z + .03], [side + .15, 4.9, z + .05], [side + .07, 4.3, z + .04], [side + .05, 3.8, FRONT + .03]], .011, [.5, .5, .5], {sides: 4})
   // Two dark flood lights and a white dome on the lane side of the corner.
-  for (const dz of [-.36, -.52]) K.tube([[side + .02, 3.50, FRONT + dz], [side + .16, 3.44, FRONT + dz], [side + .25, 3.36, FRONT + dz + (dz < -.4 ? -.05 : .05)]], [.03, .045, .07], BLACK, {sides: 10}); K.face([0, 1, 2, 3, 4, 5, 6, 7].map(i => [side + .252, 3.36 + Math.sin(i * .785) * .046, FRONT - .57 + Math.cos(i * .785) * .046]), data.sun[1] < 0 ? [3.2, 2.9, 2.3] : [.3, .3, .28], data.sun[1] < 0 ? LIT : SHINY); K.tube([[side, 3.18, FRONT - .42], [side + .06, 3.17, FRONT - .42], [side + .11, 3.15, FRONT - .42]], [.06, .06, .03], WHITE, {sides: 12, kind: SHINY})
+  for (const dz of [-.36, -.52]) K.tube([[side + .02, 3.50, FRONT + dz], [side + .16, 3.44, FRONT + dz], [side + .25, 3.36, FRONT + dz + (dz < -.4 ? -.05 : .05)]], [.03, .045, .07], BLACK, {sides: 10}); K.face([0, 1, 2, 3, 4, 5, 6, 7].map(i => [side + .252, 3.36 + Math.sin(i * .785) * .046, FRONT - .57 + Math.cos(i * .785) * .046]), [3.2, 2.9, 2.3], BULB); K.tube([[side, 3.18, FRONT - .42], [side + .06, 3.17, FRONT - .42], [side + .11, 3.15, FRONT - .42]], [.06, .06, .03], WHITE, {sides: 12, kind: SHINY})
   // A slab of kerb lies loose at the foot of the brick, and dry grass has come up wherever it can.
   K.at(side + .28, -745.6, .16, K.o[1]); K.box(-.13, -.02, -.75, .13, .075, .75, [.33, .31, .28]); K.map(K.o[1])
 }
@@ -84,7 +84,7 @@ function neighbour(K, B) {
   K.box(side + 1.12, 0, Z, side + 1.22, 3.5, Z + .09, SUNNY)
   K.face([[side, 5.55, END], [side, 5.55, Z], [-932, 6.4, Z], [-932, 6.4, END]], [.42, .42, .41], RIBS); K.face([[-925.4, 5.2, END], [-925.4, 5.2, Z], [-932, 6.4, Z], [-932, 6.4, END]], [.42, .42, .41], RIBS)
   // The box over the front, and the name painted on it. Its left part is read from the video, the rest from its reflection in the van's window and the business's public listing.
-  const f = Z + 1.6; K.box(side + .10, 3.52, Z - .2, -925.2, 6.45, f, CREAM, RIBS); K.box(side + .08, 3.5, Z - .2, side + .13, 6.47, f + .01, [.62, .61, .58]); K.box(side + .1, 6.42, Z - .2, -925.2, 6.49, f + .02, [.50, .47, .38]); K.face([[side + .1, 3.505, Z - .2], [-925.2, 3.505, Z - .2], [-925.2, 3.505, f], [side + .1, 3.505, f]], TERRA.map(v => v * .8)); B.painted('mannino', side + .10, 3.52, -925.2, 6.45, f + .006, side + .80, 3.52 + .725)
+  const f = Z + 1.6; K.box(side + .10, 3.52, Z - .2, -925.2, 6.45, f, CREAM, RIBS); K.box(side + .08, 3.5, Z - .2, side + .13, 6.47, f + .01, [.62, .61, .58]); K.box(side + .1, 6.42, Z - .2, -925.2, 6.49, f + .02, [.50, .47, .38]); K.face([[side + .1, 3.505, Z - .2], [-925.2, 3.505, Z - .2], [-925.2, 3.505, f], [side + .1, 3.505, f]], TERRA.map(v => v * .8)); B.painted('mannino', side + .10, 3.52, -925.2, 6.45, f + .03, side + .80, 3.52 + .725)
   // The workshops behind: joined sheds with a saw-dust extractor standing over them.
   K.box(-925.8, -.3, -800, -911.8, 4.9, -767.8, [.36, .36, .35], RIBS, [.42, .42, .41], RIBS); K.box(-911.8, -.3, -816, -887.5, 5.1, -765.2, [.40, .39, .36], RIBS, [.42, .42, .41], RIBS)
   const X = -922.8, C = -765.2, T = [.21, .215, .225], cone = [[2.6, .16], [4.6, 1.05], [7.4, 1.05], [7.5, 1.1], [7.9, .62], [9.4, .62], [9.9, .75]]; K.tube(cone.map(r => [X, r[0], C]), cone.map(r => r[1]), T, {sides: 18, kind: SHINY})
@@ -116,12 +116,12 @@ function grates(F) {
   const y = land(...FLOOR_AT), lie = (x0, z0, x1, z1, lift, t, kind = PLAIN) => F.face([[x0, lift, z0], [x1, lift, z0], [x1, lift, z1], [x0, lift, z1]], t, kind); F.map(y)
   for (const [x, z, s] of [[-941.1, -756.75, 1], [-941.35, -768.5, .9], [-941.2, -783.6, .9]]) { const w = .30 * s, d = .21 * s; lie(x - w, z - d, x + w, z + d, .012, [.20, .20, .19]); lie(x - w + .02, z - d + .02, x + w - .02, z + d - .02, .014, [.012, .012, .012]); for (let i = 0; i < 13; i++) { const u = x - w + .03 + i * (w * 2 - .06) / 12; lie(u - .009, z - d + .02, u + .009, z + d - .02, .017, [.26, .26, .25]) } for (const v of [-.07, .07]) lie(x - w + .02, z + v - .008, x + w - .02, z + v + .008, .019, [.24, .24, .23]) }
 }
-export default function filament({here, shade, tex}) {
-  const K = new Kit(), F = new Kit(), B = new Boards(), y = land(...FLOOR_AT), g = data.centre
-  K.map(y); B.map(y); shed(K, B); straw(K); things(K, B); neighbour(K, B); end(K); yard(K); grates(F); lane({here}); const room = inside({here, y, tex})
-  const solid = new THREE.Mesh(K.geometry(), kitMaterial()), paint = new THREE.Mesh(F.geometry(), paintMaterial()); paint.renderOrder = 2; here.add(solid, paint, B.mesh(tex)); shade.add(new THREE.Mesh(solid.geometry, flatDepth()))
+export default async function filament({here, shade, tex, renderer, walls, step}) {
+  const K = new Kit(), F = new Kit(), B = new Boards(), y = land(...FLOOR_AT)
+  K.map(y); B.map(y); shed(K, B); straw(K); things(K, B); neighbour(K, B); end(K); yard(K); grates(F); await step(); lane({here}); await step(); const room = inside({here, y, tex, renderer})
+  const solid = new THREE.Mesh(K.geometry(), kitMaterial()), paint = new THREE.Mesh(F.geometry(), paintMaterial()); paint.renderOrder = 2; here.add(solid, paint, B.mesh(tex)); shade.add(new THREE.Mesh(solid.geometry, flatDepth())); walls.fill(solid.geometry, y).fill(room.geometry, y)
   // Where the crates go when the lap comes home: beside the door, at the one spot by it that the early sun reaches past the building opposite.
-  const x = -941.3 - g[0], z = -753.3 - g[1]
-  return {crates: new THREE.Vector3(x, height(x, z), z), facing: .66, floor: y, room, door: [FACE - g[0], (DOOR[0] + DOOR[1]) / 2 - g[1]],
-    lit: (x, z) => smooth(FACE + 2.4, FACE - .4, x + g[0]) * smooth(9, 6, Math.abs(z + g[1] - (DOOR[0] + DOOR[1]) / 2))} // how far the lamps inside reach
+  const x = -941.3, z = -753.3
+  return {crates: new THREE.Vector3(x, height(x, z), z), facing: .66, floor: y, room, door: [FACE, (DOOR[0] + DOOR[1]) / 2],
+    lit: (x, z) => smooth(FACE + 2.4, FACE - .4, x) * smooth(9, 6, Math.abs(z - (DOOR[0] + DOOR[1]) / 2))} // how far the lamps inside reach
 }

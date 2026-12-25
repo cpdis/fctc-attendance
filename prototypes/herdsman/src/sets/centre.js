@@ -1,14 +1,16 @@
 // The branch drain with its blue footbridge, the Wildlife Centre, its car park and shelter, and the boardwalk through the flooded paperbarks.
 // Shapes, sizes and colours are read by eye from the club's photographs and from the street. Places come from the map.
 import * as THREE from 'three'
-import {data, decks, floor, height, lerp, noise, onDeck, random, reeds, side, smooth, trail, trees, wet} from '../world.js'
+import {decks, floor, height, lap, lerp, noise, onDeck, random, reeds, sides, smooth, trail, trees, wet} from '../world.js'
 import {material, OUT} from '../light.js'
 import {Timber, flatDepth, timberMaterial} from '../bridge.js'
 import {Solid, solidMaterial} from '../solid.js'
 import {Batch, geometry} from '../forest.js'
 import {meshes} from '../grow.js'
-import {Beds, blades, clump, shades} from '../plants.js'
+import {Beds, blades, clump} from './tufts.js'
 
+/** The boardwalk, as a detour from the trail. */
+let side = null
 const V = (x, y, z) => new THREE.Vector3(x, y, z), rad = Math.PI / 180
 const PLAIN = 0, BOARDS = 1, IRON = 2, GLASS = 3, PAINT = 4, STONE = 5
 
@@ -126,9 +128,9 @@ function rushes(P, here) {
   for (let i = 0; i < 40000; i++) {
     const [a, b] = spots[Math.floor(R() * spots.length)], g = R() * 6.283, d = 1.4 + R() * 27, x = a + Math.cos(g) * d, z = b + Math.sin(g) * d, r = reeds(x, z), k = Math.round(x * 1.25) + ',' + Math.round(z * 1.25)
     if (r < -.7 || taken.has(k) || onDeck(x, z, .55, .6)) continue; taken.add(k); if (noise(x * .3, z * .3) < (r < 3 ? .24 : .1)) continue
-    const t = R(), up = smooth(3.4, 7.5, r); if (r < 4) front.push([x, Math.max(-.3, height(x, z)) - .05, z, R() * 6.283, (.62 + R() * .46) * (r < 0 ? .8 : 1), t, t]); else heart.push([x, lerp(0, 1.15, up) + noise(x * .21, z * .21) * .5 * up, z, R() * 6.283, .75 + R() * .4, t, t])
+    const t = R(), up = smooth(3.4, 7.5, r); if (r < 4) front.push([x, Math.max(-.3, height(x, z)) - .05, z, R() * 6.283, (.62 + R() * .46) * (r < 0 ? .8 : 1), t]); else heart.push([x, lerp(0, 1.15, up) + noise(x * .21, z * .21) * .5 * up, z, R() * 6.283, .75 + R() * .4, t])
   }
-  const look = wide => blades(shades([.03, .03, .014], [.13, .155, .05], [.30, .235, .10]), wide, 23, 34); return [new Beds(clump(24, 2.05, .42, .0075, 9, .12), look(.0075), front, here, 34, 2.8), new Beds(clump(13, 1.25, .62, .010, 10, .22), look(.010), heart, here, 34, 1.8)]
+  const look = wide => blades([[.03, .03, .014], [.13, .155, .05], [.30, .235, .10]], wide, 23, 34); return [new Beds(clump(24, 2.05, .42, .0075, 9, .12), look(.0075), front, here, 34, 2.8), new Beds(clump(13, 1.25, .62, .010, 10, .22), look(.010), heart, here, 34, 1.8)]
 }
 
 // ---------------------------------------------------------------- things to spot
@@ -184,18 +186,18 @@ function perch(forest) {
 }
 /** Shallow water beside the boards, with nothing between it and you while you come up to it. */
 function shallows(from, to) {
-  let best = null, score = 1e9; const list = trees().filter(t => Math.abs(t.x - 50) < 60 && t.z < -30), clear = (a, b, c, d) => { let k = 0; const l = Math.hypot(c - a, d - b); for (const t of list) { const u = Math.min(1, Math.max(0, ((t.x - a) * (c - a) + (t.z - b) * (d - b)) / l / l)); k += smooth(.5 + t.h * .24, .4, Math.hypot(t.x - a - (c - a) * u, t.z - b - (d - b) * u)) } return k }
+  let best = null, score = 1e9; const list = trees().filter(t => Math.abs(t.x + 550) < 60 && Math.abs(t.z - 1490) < 80), clear = (a, b, c, d) => { let k = 0; const l = Math.hypot(c - a, d - b); for (const t of list) { const u = Math.min(1, Math.max(0, ((t.x - a) * (c - a) + (t.z - b) * (d - b)) / l / l)); k += smooth(.5 + t.h * .24, .4, Math.hypot(t.x - a - (c - a) * u, t.z - b - (d - b) * u)) } return k }
   for (let s = from; s < to; s++) { const [x, z] = side.at(s), h = side.heading(s); for (const e of [-1, 1]) for (let d = 3.5; d < 8; d += .5) {
     const X = x + Math.cos(h) * d * e, Z = z + Math.sin(h) * d * e, w = wet(X, Z); if (w > -.3 || w < -5) continue
     const k = Math.abs(d - 4.8) * .5 + Math.abs(w + 1.1) * .4 + [-9, -5, 0].reduce((q, b) => q + clear(...side.at(s + b), X, Z), 0) * 2; if (k < score) { score = k; best = {p: V(X, 0, Z), turn: Math.atan2(x - X, z - Z), s} } } }
   return best
 }
 
-export default function dress({here, shade, tex, forest, mirror}) {
-  makeWay(forest); const [cx, cz] = data.centre, w = (x, z) => [x - cx, z - cz], B = new Built(), D = new Built()
+export default async function dress({here, shade, tex, forest, mirror, walls, step}) {
+  side = sides.find(s => s.kind === 'boardwalk'); if (forest) makeWay(forest); const w = (x, z) => [x, z], B = new Built(), D = new Built()
   /** A frame that sits on the map: metres along, height above the ground there, metres across. At 0 degrees `a` is east and `b` is south. */
   const frame = (x, z, turn = 0, y = null) => { const [X, Z] = w(x, z), c = Math.cos(turn * rad), s = Math.sin(turn * rad), g = y ?? height(X, Z); return (a, h, b) => [X + a * c - b * s, g + h, Z + a * s + b * c] }
-  const add = (g, m, cast = true, seen = true) => { const o = new THREE.Mesh(g, m); if (seen) o.layers.enable(mirror); here.add(o); if (cast) shade.add(new THREE.Mesh(g, flatDepth())); return o }
+  const add = (g, m, cast = true, seen = true) => { const o = new THREE.Mesh(g, m); if (seen) o.layers.enable(mirror); here.add(o); if (cast) { shade.add(new THREE.Mesh(g, flatDepth())); walls.fill(g) } return o }
   // Timber that stands in water is cut off at the surface when the water is what is looking.
   const wood = tint => { const m = timberMaterial(tex, tint); m.uniforms.clipY = {value: 0}; m.fragmentShader = m.fragmentShader.replace('void main(){', 'void main(){if(vP.y<clipY)discard;').replace('a*=mix(.35,1.,smoothstep(.07,.15,ed)*smoothstep(.93,.85,ed));', 'a*=mix(mix(.35,1.,smoothstep(.07,.15,ed)*smoothstep(.93,.85,ed)),.84,smoothstep(.10,.42,fwidth(vUv.x)*9.));'); return m } // far off, the dark edge of each board melts into its colour
 
@@ -206,8 +208,9 @@ export default function dress({here, shade, tex, forest, mirror}) {
   for (const s of [-1, 1]) railing(T, spur.points, s, spur.y, half, [half + .12, 0]); { const E = spur.points[1], F = spur.points[0], l = Math.hypot(E[0] - F[0], E[1] - F[1]), n = [-(E[1] - F[1]) / l, (E[0] - F[0]) / l]; railing(T, [[E[0] - n[0] * half, E[1] - n[1] * half], [E[0] + n[0] * half, E[1] + n[1] * half]], -1, spur.y, 0) }
   add(T.geometry(), wood([.63, .65, .67]))
 
+  await step()
   // ------------------------------------------------ the blue footbridge
-  const blue = decks.find(d => d.kind === 'blue'), [P0, P1] = blue.points, len = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]), navy = [.012, .020, .046], C = new Timber(), way = Math.atan2(P1[1] - P0[1], P1[0] - P0[0]) / rad, over = frame(P0[0] + cx, P0[1] + cz, way, blue.y), e = blue.width / 2 + .03
+  const blue = decks.find(d => d.kind === 'blue'), [P0, P1] = blue.points, len = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]), navy = [.012, .020, .046], C = new Timber(), way = Math.atan2(P1[1] - P0[1], P1[0] - P0[0]) / rad, over = frame(P0[0], P0[1], way, blue.y), e = blue.width / 2 + .03
   for (let a = .07, R = random(4); a < len; a += .145) { const h = -.02 + (R() - .5) * .004; C.beam(over(a, h, -e + .02), over(a, h, e - .02), .138, .04) } add(C.geometry(), wood([1.0, 1.06, 1.10]))
   for (const s of [-1, 1]) {
     const b = s * (e + .05); B.box(over, -.12, len + .12, -.36, -.03, b - .05, b + .05, navy).box(over, 0, len, .07, .11, b - .02, b + .02, navy).bar(over(-.05, 1.19, b), over(len + .05, 1.19, b), .032, .032, navy)
@@ -252,6 +255,7 @@ export default function dress({here, shade, tex, forest, mirror}) {
     B.box(f, -k - .1, -k + .1, 0, .80, -k, k, cream).box(f, -k, k, 0, .80, k - .1, k + .1, cream).box(f, -k - .14, -k + .14, .80, .86, -k, k, cream.map(v => v * 1.08)).box(f, -k, k, .80, .86, k - .14, k + .14, cream.map(v => v * 1.08))
     B.box(f, -k + .15, -k + .5, .42, .47, -k + .3, k - .3, [.17, .12, .085]).box(f, -k + .5, k - .3, .42, .47, k - .5, k - .15, [.17, .12, .085]); for (const q of [-1.3, 0, 1.3]) B.box(f, -k + .2, -k + .45, .05, .42, q - .04, q + .04, steel).box(f, q - .04, q + .04, .05, .42, k - .45, k - .2, steel) }
 
+  await step()
   // ------------------------------------------------ the car park
   const white = [.52, .52, .50], yellow = [.55, .38, .06], line = (x0, z0, x1, z1, wide = .09, tone = white) => { // paint follows the ground, a metre at a time
     const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(l)), a = -(z1 - z0) / l * wide / 2, b = (x1 - x0) / l * wide / 2, q = (t, s) => { const [X, Z] = w(lerp(x0, x1, t) + a * s, lerp(z0, z1, t) + b * s); return [X, height(X, Z) + .03, Z] }
@@ -283,17 +287,18 @@ export default function dress({here, shade, tex, forest, mirror}) {
   for (const [x, z, turn] of [[-697.9, 1657.7, 82], [-705.6, 1651.9, 82]]) { const f = frame(x, z, turn), p = [[-.22, 0], [-.22, .22], [-.22, .44], [-.22, .66], [-.12, .82], [.12, .82], [.22, .66], [.22, .44], [.22, .22], [.22, 0]]; p.slice(1).forEach(([a, y], i) => B.bar(f(p[i][0], p[i][1], 0), f(a, y, 0), .032, .032, i % 2 ? [.55, .54, .52] : [.42, .03, .025], 8)) }
 
   const beds = rushes(P.slice(3, 16), here)
-  hedge(forest, tex, here, shade, 142, 190, -3.05)
-  add(B.geometry(), builtMaterial()); add(D.geometry(), barsMaterial(), false)
-  const weed = new THREE.PlaneGeometry(150, 125, 1, 1); weed.rotateX(-Math.PI / 2); const W = add(weed, weedMaterial(), false, false); W.position.set(85, .012, -98)
+  const gate = lap.stops.find(s => s.id === 'centre').lap; if (forest) hedge(forest, tex, here, shade, gate + 142, gate + 190, -3.05); await step()
+  add(B.geometry(), builtMaterial()); walls.fill(add(D.geometry(), barsMaterial(), false).geometry)
+  const weed = new THREE.PlaneGeometry(150, 125, 1, 1); weed.rotateX(-Math.PI / 2); const W = add(weed, weedMaterial(), false, false); W.position.set(-515, .012, 1502)
 
+  await step()
   // ------------------------------------------------ things to spot
   const float = {uniforms: {clipY: {value: 0}}}, feather = solidMaterial(.1, float), targets = []
-  const [eb, en] = egretShape(), wade = shallows(222, side.length - 6) ?? {p: V(40, 0, -80), turn: 0}, egret = new THREE.Group(), neck = new THREE.Mesh(en, feather); egret.add(new THREE.Mesh(eb, feather), neck); neck.position.set(0, .595, .15); egret.position.copy(wade.p).setY(-.10); for (const m of egret.children) m.layers.enable(mirror); here.add(egret)
+  const [eb, en] = egretShape(), wade = shallows(222, side.length - 6) ?? {p: V(-560, 0, 1520), turn: 0}, egret = new THREE.Group(), neck = new THREE.Mesh(en, feather); egret.add(new THREE.Mesh(eb, feather), neck); neck.position.set(0, .595, .15); egret.position.copy(wade.p).setY(-.10); for (const m of egret.children) m.layers.enable(mirror); here.add(egret)
   targets.push({id: 'egret', name: 'Great egret', at: () => egret.position.clone().setY(.6), range: 16, live: () => true})
   const duck = new THREE.Mesh(muskDuckShape(), solidMaterial(.2, float)); duck.layers.enable(mirror); here.add(duck); let under = false, gaze = null
   targets.push({id: 'muskduck', name: 'Musk duck', at: () => duck.position, range: 26, live: () => !under})
-  const roost = perch(forest); if (roost) {
+  const roost = forest ? perch(forest) : null; if (roost) {
     const bird = new THREE.Mesh(frogmouthShape(), barky()); bird.position.copy(roost.p); bird.rotation.set(-.10, roost.turn, .06, 'YXZ'); bird.scale.setScalar(1.12); here.add(bird)
     const eyes = new Solid(); for (const s of [-1, 1]) eyes.ball(s * .044, .362, .072, .010, .007, .008, [.85, .42, .04], 5, 8).ball(s * .046, .362, .078, .0045, .0055, .004, [.01, .01, .01], 4, 6); gaze = new THREE.Mesh(eyes.geometry(), solidMaterial(.7)); bird.add(gaze)
     targets.push({id: 'frogmouth', name: 'Tawny frogmouth', at: () => roost.p, range: 11, live: () => true})
@@ -306,7 +311,7 @@ export default function dress({here, shade, tex, forest, mirror}) {
       // The egret hunts with its neck out, and stands tall when somebody comes close.
       const d = from.distanceTo(egret.position), k = 1 - Math.exp(-dt * 2.2); alert += (smooth(8, 4.5, d) - alert) * k; const hunt = smooth(.1, .5, Math.sin(t * .23)) * (1 - alert); neck.rotation.set(.12 + hunt * .62 - alert * .10, Math.sin(t * .31) * .35 * (1 - hunt), 0); neck.scale.setScalar(1).y = 1 + alert * .16 - hunt * .05; egret.rotation.y = wade.turn + 1.1 + Math.sin(t * .05) * .3
       // The musk duck idles round the open pool. It slips under without a splash and comes up somewhere else.
-      const c = t % 34, dive = smooth(20, 21.2, c) - smooth(27, 28, c), a = t * .055 + Math.floor((t + 10) / 34) * 1.9, x = 71.2 + Math.cos(a) * 4.6, z = -131.4 + Math.sin(a) * 2.1; under = dive > .5
+      const c = t % 34, dive = smooth(20, 21.2, c) - smooth(27, 28, c), a = t * .055 + Math.floor((t + 10) / 34) * 1.9, x = -528.8 + Math.cos(a) * 4.6, z = 1468.6 + Math.sin(a) * 2.1; under = dive > .5
       duck.position.set(x, -.018 + Math.sin(t * 1.7) * .005 - dive * .42, z); duck.rotation.set(dive * .8, Math.atan2(-Math.sin(a) * 4.6, Math.cos(a) * 2.1), 0, 'YXZ'); duck.visible = dive < .98
       if (gaze) { const n = from.distanceTo(roost.p); lid += (smooth(7, 4.5, n) * smooth(.35, .5, noise(t * .4, 2)) - lid) * (1 - Math.exp(-dt * 5)); gaze.visible = lid > .06; gaze.scale.y = Math.max(.05, lid); gaze.position.y = .362 * (1 - gaze.scale.y) }
     }

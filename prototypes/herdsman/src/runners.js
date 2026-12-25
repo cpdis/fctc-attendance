@@ -1,7 +1,7 @@
 // The rest of Wednesday's bunch. Real body shapes, moving on a captured stride.
 import * as THREE from 'three'
-import {clamp, data, floor, lerp, noise, smooth, trail} from './world.js'
-import {material, OUT} from './light.js'
+import {clamp, floor, lerp, noise, smooth, trail} from './world.js'
+import {material, OUT, sunAt} from './light.js'
 import {Face, NB, SHEET, voice, Rig, at as bone, geometry, marks, paint} from './people.js'
 import {Branches} from './branches.js'
 
@@ -179,7 +179,7 @@ export class Bunch {
   see(r, on) { if (r.mesh.visible !== on) r.mesh.visible = r.blot.visible = on }
   /** Lights the torches while the sun is below the horizon. You carry one too: `me` is where your eyes are and `yaw` where you run. */
   light(me, yaw) {
-    const dark = data.sun[1] < -.4 && !this.off
+    const dark = sunAt.alt < -.4 && !this.off
     for (const {torch, mesh, rig, yaw: way} of this.list) if (torch) { if (dark && mesh.visible) torch.shine(LAMP.set(0, .115, .115).add(rig.rest[bone.Head]).applyMatrix4(rig.mats[bone.Head]), way, me, this.lit); torch.see(dark && mesh.visible) }
     if (dark) this.torch.shine(me, Math.PI - yaw, null, this.lit); this.torch.power.value = 0; this.torch.see(dark)
   }

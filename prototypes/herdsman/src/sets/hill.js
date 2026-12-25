@@ -1,10 +1,10 @@
 // The dirt mound and the western bridge: the low bridge over the drain, the wall and tennis court of the estate beside it,
 // the horse ring behind the mound, dry grass and fallen sticks on its sides, and three birds.
 import * as THREE from 'three'
-import {data, decks, height, lerp, noise, pathDistance, random, smooth, wet} from '../world.js'
+import {decks, height, lerp, noise, pathDistance, random, smooth, wet} from '../world.js'
 import {Timber, timberMaterial, flatDepth} from '../bridge.js'
 import {Solid, solidMaterial} from '../solid.js'
-import {Beds, blades, clump, shades} from '../plants.js'
+import {Beds, blades, clump} from './tufts.js'
 import {material, OUT} from '../light.js'
 
 // ---------------------------------------------------------------- walls, boards and the court, all in one mesh
@@ -82,12 +82,12 @@ function swamphen() {
   const leg = () => { const L = new Solid(); L.loft([[0, 0, 0, .012, .012], [0, -.10, -.018, .008, .008], [0, -.205, .004, .006, .006]], 6, R); for (const a of [-.45, 0, .45, 3.1]) L.loft([[0, -.205, 0, .004, .004], [Math.sin(a) * .066, -.212, Math.cos(a) * .066, .003, .002]], 4, R); return L.geometry() }; return [S.geometry(), leg(), leg()]
 }
 
-export default function dress({here, shade, tex, mirror}) {
-  const [cx, cz] = data.centre, L = ([x, z]) => [x - cx, z - cz], R = random(33), add = m => { here.add(m); return m }, cast = m => shade.add(new THREE.Mesh(m.geometry, flatDepth()))
+export default async function dress({here, shade, tex, mirror, walls, step}) {
+  const R = random(33), add = m => { here.add(m); return m }, cast = m => shade.add(new THREE.Mesh(m.geometry, flatDepth()))
 
   // ---------------------------------------------------------------- the bridge: short, low and dark, with two rails
   const T = new Timber()
-  for (const {points: [a, b], width: w, y} of decks) {
+  for (const {points: [a, b], width: w, y} of decks.filter(d => d.points[0][0] < -1300)) {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], at = (s, o, e) => [a[0] + u[0] * s - u[1] * o, y + e, a[1] + u[1] * s + u[0] * o], bays = 8
     for (let s = .08; s < l; s += .168) { const o = (R() - .5) * .024; T.beam(at(s, -w / 2 - .12 + o, -.022 + (R() - .5) * .007), at(s, w / 2 + .12 + o, -.022 + (R() - .5) * .007), .158, .044) }
     for (const o of [-w / 2 + .2, 0, w / 2 - .2]) T.beam(at(0, o, -.17), at(l, o, -.17), .12, .25, [0, 1, 0], .4)
@@ -96,50 +96,50 @@ export default function dress({here, shade, tex, mirror}) {
       for (let k = 0; k < bays; k += 2) { const p = lerp(.02, l - .02, k / bays), q = lerp(.02, l - .02, (k + 2) / bays); T.beam(at(p, e, 1.005), at(q, e, 1.005), .15, .048, [0, 1, 0], 1.05); T.beam(at(p, e - o * .07, .52), at(q, e - o * .07, .52), .045, .12, [0, 1, 0], .95) }
     }
   }
-  cast(add(new THREE.Mesh(T.geometry(), timberMaterial(tex, [.60, .54, .48]))))
+  { const rails = add(new THREE.Mesh(T.geometry(), timberMaterial(tex, [.60, .54, .48]))); cast(rails); walls.fill(rails.geometry) }
 
   // ---------------------------------------------------------------- the estate: limestone pillars with boards between, and the tennis court behind
   const B = new Built(), V = new Veil(), top = (x, z) => height(x, z) - .12
-  const wall = [[-1652, 509.5], [-1531, 510.5], [-1530, 543.5], [-1546, 557.5], [-1604, 606], [-1662, 653.5]].map(L)
+  const wall = [[-1652, 509.5], [-1531, 510.5], [-1530, 543.5], [-1546, 557.5], [-1604, 606], [-1662, 653.5]]
   for (let k = 1; k < wall.length; k++) {
     const a = wall[k - 1], b = wall[k], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / 3.1)), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], at = s => [a[0] + u[0] * s, a[1] + u[1] * s]
     for (let i = 0; i <= n; i++) { const s = l * i / n, p = at(s - .23), q = at(s + .23), y = Math.min(top(...p), top(...q)); if (i || k === 1) { B.run(p, q, y, 2.02, .46, STONE); B.run(at(s - .28), at(s + .28), y + 2.02, .09, .56, STONE) } if (i < n) { const c = at(s + .23), d = at(s + l / n - .23); B.run(c, d, Math.min(top(...c), top(...d)) + .06, 1.76, .07, BOARDS) } }
   }
-  { const [x0, z0] = L([-1549, 512]), [x1, z1] = L([-1532.6, 546]); let y = 0; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 8; j++) y = Math.max(y, height(lerp(x0, x1, i / 4), lerp(z0, z1, j / 8))); y += .05
+  { const [x0, z0] = [-1549, 512], [x1, z1] = [-1532.6, 546]; let y = 0; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 8; j++) y = Math.max(y, height(lerp(x0, x1, i / 4), lerp(z0, z1, j / 8))); y += .05
     B.flat(x0, z0, x1, z1, y, COURT); for (const [p, q] of [[[x0, z0], [x1, z0]], [[x1, z0], [x1, z1]], [[x1, z1], [x0, z1]], [[x0, z1], [x0, z0]]]) { B.run(p, q, y - .4, .38, .12, STONE); V.fence(p, q, y, 3) }
     const x = (x0 + x1) / 2, z = (z0 + z1) / 2; V.fence([x - 6.4, z], [x + 6.4, z], y, .98, {cover: .42, tone: .04, gap: 12.8, wide: .08}); V.quad([x - 6.4, y + .93, z], [x + 6.4, y + .93, z], [x + 6.4, y + 1, z], [x - 6.4, y + 1, z], [0, 0, 1], .72, 1, .07) }
-  const built = add(B.mesh()); built.layers.enable(mirror); cast(built); add(V.mesh())
+  const built = add(B.mesh()); built.layers.enable(mirror); cast(built); walls.fill(built.geometry).fill(add(V.mesh()).geometry)
 
   // ---------------------------------------------------------------- the horse ring behind the mound, which only shows from the top
-  const P = new Timber(), ring = [[-1423, 324], [-1399, 314], [-1359, 314], [-1340, 328], [-1339, 351], [-1359, 361], [-1403, 361], [-1423, 347]].map(L)
+  const P = new Timber(), ring = [[-1423, 324], [-1399, 314], [-1359, 314], [-1340, 328], [-1339, 351], [-1359, 361], [-1403, 361], [-1423, 347]]
   ring.forEach((a, k) => { const b = ring[(k + 1) % ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(l / 3); for (let i = 0; i < n; i++) { const p = [0, 1].map(j => { const t = (i + j) / n, x = lerp(a[0], b[0], t), z = lerp(a[1], b[1], t); return [x, height(x, z), z] }), up = (q, e) => [q[0], q[1] + e, q[2]]; P.beam(up(p[0], -.3), up(p[0], 1.28), .12, .12, [1, 0, 0], .9); for (const e of [1.18, .68]) P.beam(up(p[0], e), up(p[1], e), .05, .13, [0, 1, 0], 1.1) } })
-  add(new THREE.Mesh(P.geometry(), timberMaterial(tex, [.95, .90, .82])))
+  walls.fill(add(new THREE.Mesh(P.geometry(), timberMaterial(tex, [.95, .90, .82]))).geometry)
 
   // ---------------------------------------------------------------- a gum that fell into the drain, and dead sticks and holes on the mound
-  const S = new Solid(), bark = [.21, .185, .155], pale = [.34, .31, .27], [tx, tz] = L([-1490.5, 0]), drain = L([0, 500.4])[1]
+  const S = new Solid(), bark = [.21, .185, .155], pale = [.34, .31, .27], tx = -1490.5, drain = 500.4
   S.loft([[tx - 2.6, .62, drain + 6.6, .30, .28], [tx - 1.4, .44, drain + 3.8, .25, .24], [tx, .16, drain + .6, .21, .20], [tx + 1.3, .02, drain - 2.4, .16, .15], [tx + 2.0, .10, drain - 4.6, .10, .10], [tx + 2.2, .34, drain - 6.4, .05, .05]], 12, bark)
   S.loft([[tx - .2, .22, drain + 1, .11, .11], [tx - 1.2, .72, drain - .2, .075, .075], [tx - 1.6, 1.42, drain - 1.5, .045, .045], [tx - 1.5, 1.98, drain - 2.2, .015, .015]], 8, pale); S.loft([[tx + 1.2, .08, drain - 2.2, .09, .09], [tx + 2.6, .46, drain - 2.6, .055, .055], [tx + 3.7, .60, drain - 3.4, .02, .02]], 8, bark); S.loft([[tx - 2.6, .62, drain + 6.6, .30, .30], [tx - 2.9, .72, drain + 7.3, .46, .50], [tx - 3, .72, drain + 7.5, .20, .24]], 9, [.13, .10, .075])
   const grit = (x, z) => height(x, z) > 1.5 && pathDistance(x, z) > 2.1
   for (let i = 0; i < 420; i++) { // grey sticks from the wattles, lying down the slope
-    const x = lerp(-60, 118, R()), z = lerp(-128, -58, R()); if (!grit(x, z) || noise(x * .13, z * .13 + 5) < .46) continue
+    const x = lerp(-1480, -1302, R()), z = lerp(362, 432, R()); if (!grit(x, z) || noise((x + 1420) * .13, (z - 490) * .13 + 5) < .46) continue
     const a = R() * 6.283, l = .35 + R() * R() * 1.5, r = .006 + l * .007, k = [0, .45, 1].map((t, j) => { const w = a + j * (R() - .5) * .5, X = x + Math.cos(w) * l * t, Z = z + Math.sin(w) * l * t; return [X, height(X, Z) + r + (j === 1 ? .05 : .02 + R() * .10), Z, r * (1 - t * .7), r * (1 - t * .7)] }); S.loft(k, 5, R() < .5 ? pale : [.27, .235, .20])
   }
   // Bee-eaters dig their nests into the bare sand.
-  const face = L([-1317.4, 402.2]), slope = (x, z) => new THREE.Vector3(height(x - .5, z) - height(x + .5, z), 1, height(x, z - .5) - height(x, z + .5)).normalize()
+  const face = [-1317.4, 402.2], slope = (x, z) => new THREE.Vector3(height(x - .5, z) - height(x + .5, z), 1, height(x, z - .5) - height(x, z + .5)).normalize()
   for (const [a, b] of [[0, 0], [.7, .5], [-.5, 1.1]]) { const x = face[0] + a, z = face[1] + b, n = slope(x, z), y = height(x, z); S.loft([[x + n.x * .012, y + n.y * .012, z + n.z * .012, .062, .05], [x - n.x * .02, y - n.y * .02, z - n.z * .02, .04, .03]], 10, [.010, .008, .006], {side: [n.z, 0, -n.x]}) }
-  const [bx, bz] = L([-1314.3, 402.6]), by = height(bx, bz) // a dead branch to hunt from
+  const [bx, bz] = [-1314.3, 402.6], by = height(bx, bz) // a dead branch to hunt from
   S.loft([[bx, by - .2, bz, .034, .034], [bx + .05, by + .6, bz - .03, .027, .027], [bx - .04, by + 1.15, bz + .02, .019, .019], [bx + .06, by + 1.75, bz, .010, .010], [bx, by + 2.1, bz + .05, .004, .004]], 7, pale); S.loft([[bx, by + 1.2, bz, .013, .013], [bx + .22, by + 1.50, bz - .12, .010, .010], [bx + .62, by + 1.66, bz - .37, .004, .004]], 6, pale); S.loft([[bx - .02, by + .85, bz, .014, .014], [bx - .34, by + 1.18, bz + .22, .008, .008], [bx - .55, by + 1.62, bz + .3, .003, .003]], 6, pale)
-  const wood = add(new THREE.Mesh(S.geometry(), solidMaterial(.05))); cast(wood)
+  const wood = add(new THREE.Mesh(S.geometry(), solidMaterial(.05))); cast(wood); walls.fill(wood.geometry)
 
   // Grass on the mound grows long over winter and has mostly dried by October.
-  const dry = [], green = []; for (let i = 0; i < 15000; i++) { const x = lerp(-60, 118, R()), z = lerp(-128, -56, R()), h = height(x, z); if (h < 1.05 || pathDistance(x, z) < 1.98) continue; const n = noise(x * .16, z * .16) * .6 + noise(x * .5 + 8, z * .5) * .4; if (R() > smooth(.30, .72, n) * .40) continue; (R() < .74 ? dry : green).push([x, h - .03, z, R() * 6.283, .7 + R() * .8, R()]) }
-  new Beds(clump(11, .46, .26, .0048, 71, 1.15), blades(shades([.11, .092, .045], [.34, .275, .125], [.52, .43, .24]), .0048, 15, 36), dry, here, 36, .8, 0, 32); new Beds(clump(10, .30, .24, .0052, 72, .9), blades(shades([.03, .045, .014], [.17, .215, .055], [.34, .32, .13]), .0052, 13, 30), green, here, 30, .6, 0, 32)
+  const dry = [], green = []; for (let i = 0; i < 15000; i++) { const x = lerp(-1480, -1302, R()), z = lerp(362, 434, R()), h = height(x, z); if (h < 1.05 || pathDistance(x, z) < 1.98) continue; const n = noise((x + 1420) * .16, (z - 490) * .16) * .6 + noise((x + 1420) * .5 + 8, (z - 490) * .5) * .4; if (R() > smooth(.30, .72, n) * .40) continue; (R() < .74 ? dry : green).push([x, h - .03, z, R() * 6.283, .7 + R() * .8, R()]) }
+  const beds = [new Beds(clump(11, .46, .26, .0048, 71, 1.15), blades([[.11, .092, .045], [.34, .275, .125], [.52, .43, .24]], .0048, 15, 36), dry, here, 36, .8, 32), new Beds(clump(10, .30, .24, .0052, 72, .9), blades([[.03, .045, .014], [.17, .215, .055], [.34, .32, .13]], .0052, 13, 30), green, here, 30, .6, 32)]
 
   // ---------------------------------------------------------------- birds
   const feathers = solidMaterial(.12), flock = make => { const [body, l, r] = make(), g = new THREE.Group(), [b, L_, R_] = [body, l, r].map(q => { const m = new THREE.Mesh(q, feathers); g.add(m); return m }); here.add(g); g.rotation.order = 'YXZ'; return {g, b, l: L_, r: R_} }
   const flap = (o, a, sweep = 0) => { o.l.scale.x = o.r.scale.x = 1; o.l.rotation.set(0, sweep, a); o.r.rotation.set(0, -sweep, -a) }, fold = o => { o.l.scale.x = o.r.scale.x = .78; o.l.rotation.set(0, 1.44, 0, 'YXZ'); o.r.rotation.set(0, -1.44, 0, 'YXZ') }
   const sitter = flock(beeEater), hunter = flock(beeEater), hawk = flock(kite), hen = flock(swamphen); sitter.g.scale.setScalar(1.45); hunter.g.scale.setScalar(1.45); hawk.g.scale.setScalar(1.35); hen.g.scale.setScalar(1.12)
-  const seat = new THREE.Vector3(bx - .30, by + 1.255, bz + .20), post = new THREE.Vector3(bx + .34, by + 1.665, bz - .20), off = new THREE.Vector3(), was = new THREE.Vector3(), [kx, kz] = L([-1346, 476]), [hx, hz] = L([-1318.6, 427.2])
+  const seat = new THREE.Vector3(bx - .30, by + 1.255, bz + .20), post = new THREE.Vector3(bx + .34, by + 1.665, bz - .20), off = new THREE.Vector3(), was = new THREE.Vector3(), [kx, kz] = [-1346, 476], [hx, hz] = [-1318.6, 427.2]
   hen.l.position.set(.034, .205, 0); hen.r.position.set(-.034, .205, 0)
   let gone = -1, wait = 5, stage = {x: hx, z: hz, yaw: .6, to: [hx, hz], rest: 2, step: 0}
   const targets = [
@@ -147,7 +147,8 @@ export default function dress({here, shade, tex, mirror}) {
     {id: 'kite', name: 'Black-shouldered kite', at: () => hawk.g.position, range: 95, live: () => true},
     {id: 'swamphen', name: 'Swamphen', at: () => hen.g.position, range: 24, live: () => true}
   ]
-  function update(t, dt) {
+  function update(t, dt, eye) {
+    if (eye) for (const b of beds) b.update(eye.x, eye.z)
     // One bird keeps watch. The other darts out after an insect, loops and comes back to the branch.
     sitter.g.position.copy(post); sitter.g.rotation.set(-.95, 1.1 + Math.round(noise(t * .4, 2) * 3) * .5, 0); fold(sitter)
     if (gone < 0 && (wait -= dt) < 0) gone = 0

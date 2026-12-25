@@ -1,18 +1,16 @@
-// Stretch one: the lane, Pearson Way, Jon Sanders Drive with a car or two, the car park, the playground and first water.
+// The street where the lap starts and ends: Pearson Way, Jon Sanders Drive with a car or two, the car park, the playground and first water.
 // Kerbs, lines and furniture follow the satellite view and the street view. The road lines themselves come with the map.
 import * as THREE from 'three'
-import {data, height, pathDistance, random, smooth, trail} from '../world.js'
+import {height, lap, pathDistance, random, smooth, trail} from '../world.js'
 import {flatDepth} from '../bridge.js'
-import {OUT, material} from '../light.js'
+import {OUT, U, material} from '../light.js'
 import {Solid, solidMaterial} from '../solid.js'
 import filament from './filament.js'
-import {Kit, LEAF, LIT, PAINT, PLAIN, SHINY, STONE, aside, even, glows, kitMaterial, land, paintMaterial} from './kit.js'
+import finale from './finale.js'
+import {BULB, Kit, LEAF, PAINT, PLAIN, SHINY, STONE, aside, even, glows, kitMaterial, land, paintMaterial} from './kit.js'
 import {Cars, dressCars, moving, park as parkCar} from './cars.js'
 
 const LANES = 7.2, WHITE = [.66, .66, .63], STEEL = [.33, .34, .35], POLE = [.21, .17, .125], BLACK = [.02, .02, .022], GLASSY = [.012, .014, .016], PINE = [.34, .255, .15], BLUE = [.03, .10, .36]
-const [gx, gz] = [-950, -575]
-/** From the map's metres to those of the stretch that is out: the way home borrows this street with a centre of its own. */
-const rel = (x, z) => [x - data.centre[0], z - data.centre[1]]
 /** The parts of a line where `keep` holds, so a kerb can stop at a driveway. */
 function parts(line, keep) { const out = []; let run = null; for (const p of even(line, 1)) { if (keep(p.x, p.z)) (run ??= (out.push([]), out.at(-1))).push([p.x, p.z]); else run = null } return out.filter(r => r.length > 1) }
 
@@ -36,7 +34,7 @@ function island(K, q, lift, tone) { K.map(0); K.face(q.map(([x, z]) => [x, land(
 
 function furniture(K, F, P, lamps) {
   // Street lights stand down the middle of the drive, each with one long arm.
-  for (const [x, z] of P.lights) { K.at(x, z, 0); const y = land(x, z), T = [.30, .31, .32]; K.tube([[0, -.1, 0], [0, 5, 0], [0, 10.6, 0], [0, 11.15, .25], [0, 11.42, .95], [0, 11.5, 2.3]], [.105, .085, .06, .05, .045, .04], T, {sides: 8}); K.box(-.2, 0, -.2, .2, .06, .2, STEEL); K.box(-.13, 11.40, 2.15, .13, 11.58, 2.95, [.25, .25, .25]); K.box(-.10, 11.36, 2.3, .10, 11.41, 2.85, [11, 5.0, 1.35], LIT); lamps.push({at: [x - gx, y + 11.36, z - gz + 2.57], col: [.34, .165, .048], reach: 27, size: .6}) }
+  for (const [x, z] of P.lights) { K.at(x, z, 0); const y = land(x, z), T = [.30, .31, .32]; K.tube([[0, -.1, 0], [0, 5, 0], [0, 10.6, 0], [0, 11.15, .25], [0, 11.42, .95], [0, 11.5, 2.3]], [.105, .085, .06, .05, .045, .04], T, {sides: 8}); K.box(-.2, 0, -.2, .2, .06, .2, STEEL); K.box(-.13, 11.40, 2.15, .13, 11.58, 2.95, [.25, .25, .25]); K.box(-.10, 11.36, 2.3, .10, 11.41, 2.85, [11, 5.0, 1.35], BULB); lamps.push({at: [x, y + 11.36, z + 2.57], col: [.34, .165, .048], reach: 27, size: .6}) }
   // Timber power poles carry the wires along the north side of Pearson Way, and one line back over the roofs.
   const poles = [[-919.4, -740.5, .05, 10.6], [-873.5, -737.4, 0, 10.4], [-828, -737.6, 0, 10.6], [-782, -737.9, 0, 10.4], [-962.5, -786, .8, 11]], arm = (x, z, a, o) => [x + Math.sin(a) * o, z + Math.cos(a) * o]
   for (const [x, z, a, h] of poles) { K.at(x, z, a); K.tube([[0, -.2, 0], [0, h * .5, 0], [0, h, 0]], [.17, .145, .115], POLE, {sides: 10}); for (const y of [h - .35, h - 1.7]) { K.box(-.06, y - .06, -1.15, .06, y + .06, 1.15, POLE.map(v => v * .8)); for (const o of [-1.05, -.4, .4, 1.05]) K.tube([[0, y + .06, o], [0, y + .2, o]], .035, [.33, .22, .15], {sides: 6}) } K.tube([[.0, h - 1.6, -.9], [0, h - 2.2, 0]], .02, STEEL, {sides: 4}) }
@@ -76,12 +74,13 @@ export const PARKED = {
     [-872.23, -620.88, -78.2, 'wagon', [.15, .16, .15], 1]
   ]
 }
-/** Metres to the line you run, which also crosses paving, where `pathDistance` knows of no path. */
-const offTrail = (x, z) => { let d = 1e9; for (let i = 0; i <= trail.length; i++) { const p = trail.at(i); d = Math.min(d, Math.hypot(p[0] - x, p[1] - z)) } return d }
+/** Metres to the line you run, out or home, which also crosses paving, where `pathDistance` knows of no path. */
+let near = null
+const offTrail = (x, z) => { near ??= lap.path.filter(p => p[0] > -935 && p[0] < -840 && p[1] > -640 && p[1] < -585); let d = 1e9; for (const p of near) d = Math.min(d, Math.hypot(p[0] - x, p[1] - z)); return d }
 function park(K, F, P) { // the lake car park and the playground
   const lake = [[-924.8, -597.7], [-905, -603.9], [-880, -608.3], [-862, -612.7], [-852, -615.9]], land_ = [[-926.6, -612.6], [-861.6, -626.2]], R = random(77)
   // Pine logs on short stumps keep the cars off the grass, with a gap where the path goes through.
-  for (const [l, side] of [[lake, 1], [land_, -1]]) for (const s of parts(l, (x, z) => Math.min(pathDistance(...rel(x, z)), offTrail(...rel(x, z))) > 1.6)) { const q = even(s, .5); for (let k = 0; k + 6 < q.length; k += 7) { const a = q[k], b = q[Math.min(q.length - 1, k + 6)], ya = land(a.x, a.z) + .30, yb = land(b.x, b.z) + .30; K.map(0); K.tube([[a.x, ya, a.z], [b.x, yb, b.z]], .10 + R() * .015, PINE.map(v => v * (.7 + R() * .4)), {sides: 9}); for (const p of [q[k + 1], q[k + 5]]) K.post(p.x, p.z, land(p.x, p.z) - .1, land(p.x, p.z) + .24, .085, PINE.map(v => v * .7), {sides: 8}) } }
+  for (const [l, side] of [[lake, 1], [land_, -1]]) for (const s of parts(l, (x, z) => Math.min(pathDistance(x, z), offTrail(x, z)) > 1.6)) { const q = even(s, .5); for (let k = 0; k + 6 < q.length; k += 7) { const a = q[k], b = q[Math.min(q.length - 1, k + 6)], ya = land(a.x, a.z) + .30, yb = land(b.x, b.z) + .30; K.map(0); K.tube([[a.x, ya, a.z], [b.x, yb, b.z]], .10 + R() * .015, PINE.map(v => v * (.7 + R() * .4)), {sides: 9}); for (const p of [q[k + 1], q[k + 5]]) K.post(p.x, p.z, land(p.x, p.z) - .1, land(p.x, p.z) + .24, .085, PINE.map(v => v * .7), {sides: 8}) } }
   for (const [l, s] of [[lake, -1], [land_, 1]]) { const q = even(l, 2.6); for (let k = 1; k < q.length; k++) { const p = q[k], a = [p.x + p.rx * s * .5, p.z + p.rz * s * .5], b = [p.x + p.rx * s * 5.3, p.z + p.rz * s * 5.3]; F.strip([a, b], -.05, .05, .008, WHITE, PAINT) } }
   for (const p of even([[-926.8, -611.4], [-925.2, -598.6]], 1.6)) { K.map(0); K.post(p.x, p.z, land(p.x, p.z) - .1, land(p.x, p.z) + .78, .075, [.10, .085, .07], {sides: 10}) }
   for (const [x, z, t] of [[-898.6, -604.9, .3], [-873.4, -609.2, .2], [-840.2, -640, 1.4], [-912.6, -613.8, 3.4]]) { K.at(x, z, t); K.tube([[0, -.1, 0], [0, 2.1, 0]], .026, STEEL, {sides: 6}); K.box(-.2, 1.6, .02, .2, 2.05, .035, WHITE); K.box(-.17, 1.9, .036, .17, 2.02, .038, [.03, .16, .07]) }
@@ -128,56 +127,70 @@ class Traffic {
     this.g.add(this.lamps = glows([[x + .06, y, -z, 7, 6.6, 5.6, 1], [x + .06, y, z, 7, 6.6, 5.6, 1]]), this.tails = glows([[u - .06, v, -w, 2.2, .09, .05, .42], [u - .06, v, w, 2.2, .09, .05, .42]]), this.beam = beam()); here.add(this.g); this.g.visible = false
   }
   place(s, eye) {
-    const n = this.pts.length, i = Math.min(n - 2, Math.max(0, s | 0)), f = s - i, a = this.pts[i], b = this.pts[i + 1], x = a.x + (b.x - a.x) * f, z = a.z + (b.z - a.z) * f, y = land(x, z), yaw = Math.atan2(-(b.z - a.z), b.x - a.x); this.g.position.set(x - gx, y, z - gz); this.g.rotation.set(0, yaw, 0)
-    const ex = eye.x - this.g.position.x, ez = eye.z - this.g.position.z, front = (ex * Math.cos(yaw) - ez * Math.sin(yaw)) / (Math.hypot(ex, ez) || 1), k = smooth(0, 26, s) * smooth(n - 1, n - 34, s); this.lamps.visible = front > 0; this.tails.visible = front <= 0; this.lamps.material.uniforms.power.value = k * smooth(-.05, .85, front); this.tails.material.uniforms.power.value = k * smooth(.05, -.85, front); this.g.visible = s > 0 && s < n - 1; this.body.visible = k > .3; this.beam.visible = k > .5
+    const n = this.pts.length, i = Math.min(n - 2, Math.max(0, s | 0)), f = s - i, a = this.pts[i], b = this.pts[i + 1], x = a.x + (b.x - a.x) * f, z = a.z + (b.z - a.z) * f, y = land(x, z), yaw = Math.atan2(-(b.z - a.z), b.x - a.x); this.g.position.set(x, y, z); this.g.rotation.set(0, yaw, 0)
+    const ex = eye.x - this.g.position.x, ez = eye.z - this.g.position.z, front = (ex * Math.cos(yaw) - ez * Math.sin(yaw)) / (Math.hypot(ex, ez) || 1), k = smooth(0, 26, s) * smooth(n - 1, n - 34, s); this.lamps.visible = front > 0; this.tails.visible = front <= 0; this.lamps.material.uniforms.power.value = k * smooth(-.05, .85, front); this.tails.material.uniforms.power.value = k * smooth(.05, -.85, front); this.g.visible = s > 0 && s < n - 1; this.body.visible = k > .3; this.beam.visible = k > .5 && U.sun.value.y < .02
   }
 }
-/** Two early cars, timed off the runner: one from the right on the near side, one from the left on the far side. Both give way to anybody on the road. */
+/** Two early cars, timed off the runner: one from the right on the near side, one from the left on the far side, and the same two on the way home. Both give way to anybody on the road. */
 class Crossing {
   constructor(here, {north, south}) {
-    const at = (line, off) => aside(line, off), hit = (line, z0) => { for (let s = 0; s < trail.length; s += .25) { const [x, z] = trail.at(s); if (z + gz > z0(x + gx)) return s } return 0 }, zAt = (line, x) => { const p = even(line, 1); return p.reduce((b, q) => Math.abs(q.x - x) < Math.abs(b.x - x) ? q : b).z }
-    this.cars = [[at(north, -1.8), at(north, -LANES / 2), 'hatch', [.24, .245, .25], 6.4], [at(south, 1.8).reverse(), at(south, -LANES / 2), 'wagon', [.05, .055, .065], 6.4]].map(([lane, edge, kind, paint, short]) => { const kerb = hit(edge, x => zAt(edge, x)), [x, z] = trail.at(kerb + 3), T = new Traffic(here, lane, kind, paint); let best = 0, d = 1e9; T.pts.forEach((p, i) => { const e = Math.hypot(p.x - gx - x, p.z - gz - z); if (e < d) { d = e; best = i } }); return {T, kerb, cross: best, s: -1, v: 0, short} }); this.at = 0; this.pace = 3
+    const zAt = (line, x) => { const p = even(line, 1); return p.reduce((b, q) => Math.abs(q.x - x) < Math.abs(b.x - x) ? q : b).z }
+    this.out = lap.stops.find(s => s.id === 'door').length; this.home = lap.stops.find(s => s.id === 'home').lap
+    /** Metres round the lap where you come to a line across the way: `way` is 1 going south and -1 going north. */
+    const hit = (line, from, to, way) => { const z = zAt(line, trail.at(way > 0 ? from + 60 : to - 60)[0]); let best = from; for (let s = from; s < to; s += .25) { const p = trail.at(s); if (Math.abs(p[0] + 926) < 60 && (p[1] - (Math.abs(p[1] - z) < 12 ? zAt(line, p[0]) : z)) * way > 0) return s } return best }
+    this.cars = [[aside(north, -1.8), aside(north, -LANES / 2), aside(north, LANES / 2), 'hatch', [.24, .245, .25], 6.4], [aside(south, 1.8).reverse(), aside(south, -LANES / 2), aside(south, LANES / 2), 'wagon', [.05, .055, .065], 6.4]].map(([lane, first, second, kind, paint, short]) => {
+      const T = new Traffic(here, lane, kind, paint), way = (kerb, on) => { const [x, z] = trail.at(kerb + on); let cross = 0, d = 1e9; T.pts.forEach((p, i) => { const e = Math.hypot(p.x - x, p.z - z); if (e < d) { d = e; cross = i } }); return {kerb, cross} }
+      return {T, ways: [way(hit(first, 0, this.out, 1), 3), way(hit(second, this.home, trail.length, -1), 3)], s: -1, v: 0, short}
+    }); this.at = 0; this.pace = 3; this.mid = trail.at(this.cars[0].ways[0].kerb)
+  }
+  /** Metres round the lap for somebody at a place, looking near where they were first. */
+  whereabouts(eye) {
+    let best = -1, d = 8; const look = (a, b, step) => { for (let s = Math.max(0, a); s < Math.min(trail.length, b); s += step) { const [x, z] = trail.at(s), e = Math.hypot(x - eye.x, z - eye.z); if (e < d) { d = e; best = s } } }
+    look(this.at - 12, this.at + 14, .5); if (best < 0) { look(0, this.out, 2); if (best < 0) look(this.home, trail.length, 2) } return best
   }
   update(dt, eye) {
-    let best = this.at, d = 1e9; for (let s = Math.max(0, this.at - 12); s < Math.min(trail.length, this.at + 14); s += .5) { const [x, z] = trail.at(s), e = Math.hypot(x - eye.x, z - eye.z); if (e < d) { d = e; best = s } } if (d > 12) { for (let s = 0; s < trail.length; s += 2) { const [x, z] = trail.at(s), e = Math.hypot(x - eye.x, z - eye.z); if (e < d) { d = e; best = s } } }
-    if (dt > 0 && dt < .5 && this.was) this.pace += (Math.min(6, Math.hypot(eye.x - this.was[0], eye.z - this.was[1]) / dt) - this.pace) * Math.min(1, dt * 1.5); this.was = [eye.x, eye.z]; this.at = best
+    // Nothing to do unless somebody is near the crossing, on the way.
+    const at = Math.hypot(eye.x - this.mid[0], eye.z - this.mid[1]) < 190 ? this.whereabouts(eye) : -1; if (at < 0) { for (const c of this.cars) if (c.s >= 0) { c.s += (c.v = Math.max(c.v, 8)) * dt; if (c.s >= c.T.pts.length - 1 || this.at < 0) c.s = -1; if (c.s < 0) c.T.g.visible = false; else c.T.place(c.s, eye) } this.was = null; return }
+    if (dt > 0 && dt < .5 && this.was) this.pace += (Math.min(6, Math.hypot(eye.x - this.was[0], eye.z - this.was[1]) / dt) - this.pace) * Math.min(1, dt * 1.5); (this.was ??= [0, 0])[0] = eye.x; this.was[1] = eye.z; this.at = at
     for (const c of this.cars) {
-      const left = c.kerb - this.at
+      const {kerb, cross} = c.ways[+(at > this.home - 1)], left = kerb - at
       const due = Math.max(.6, (left - c.short) / Math.max(1.6, this.pace)), fair = v => Math.min(20, Math.max(11, v)) // it goes by while the runner is still looking, in the space between the narrator, five metres ahead, and the first of the others
       if (left > 60 || left < -140) c.s = -1 // ready for the next time round
-      else if (c.s < 0 && left < 40 && left > 12) { c.v = c.want = fair(c.cross / due); c.s = Math.max(1, c.cross - c.v * due) }
-      if (c.s < c.cross && left > c.short + 3) c.want = fair((c.cross - c.s) / due)
+      else if (c.s < 0 && left < 40 && left > 12) { c.v = c.want = fair(cross / due); c.s = Math.max(1, cross - c.v * due) }
+      if (c.s < cross && left > c.short + 3) c.want = fair((cross - c.s) / due)
       if (c.s < 0) { c.T.g.visible = false; continue }
-      const gap = c.cross - c.s, onRoad = left < 2.2 && left > -LANES - 1.2, want = onRoad && gap > 2 && gap < 60 ? Math.min(c.want, Math.max(0, (gap - 6) * .55)) : c.want; c.v += Math.max(-9 * dt, Math.min(2.4 * dt, want - c.v)); c.s += c.v * dt; c.T.place(c.s, eye); if (c.s >= c.T.pts.length - 1) c.T.g.visible = false
+      const gap = cross - c.s, onRoad = left < 2.2 && left > -LANES - 1.2, want = onRoad && gap > 2 && gap < 60 ? Math.min(c.want, Math.max(0, (gap - 6) * .55)) : c.want; c.v += Math.max(-9 * dt, Math.min(2.4 * dt, want - c.v)); c.s += c.v * dt; c.T.place(c.s, eye); if (c.s >= c.T.pts.length - 1) c.T.g.visible = false
     }
   }
 }
 
-export default function dress(stage) {
-  const {here, shade} = stage, P = data.props, K = new Kit(), Q = new Kit(), F = new Kit(), lamps = [], lane = filament(stage)
-  roads(K, F, P); furniture(K, F, P, lamps); yard(K, F); park(Q, F, P)
+export default async function dress(stage) {
+  const {here, shade, step, walls} = stage, P = lap.props, K = new Kit(), Q = new Kit(), F = new Kit(), lamps = [], lane = await filament(stage); await step()
+  roads(K, F, P); furniture(K, F, P, lamps); yard(K, F); await step(); park(Q, F, P); await step()
   palm(K, -958.2, -735.8, 7.4); for (let k = 0; k < 7; k++) agave(K, -920.4 + k * 1.6, -737.6 + k * .55 + (k % 2) * .5, .55 + (k * 7 % 4) * .1, k + 3); for (let k = 0; k < 5; k++) agave(K, -960.6 + k * 1.15, -734.2 + (k % 2) * .8, .5, k + 20)
-  dressCars(stage.tex); for (const lot of Object.values(PARKED)) { const C = new Cars(); for (const c of lot) parkCar(C, ...c); const cars = C.meshes(); here.add(...cars); shade.add(new THREE.Mesh(cars[0].geometry, flatDepth())) }
-  bike(K, -942.62, -748.4, Math.PI / 2)
-  const solid = [K, Q].map(k => new THREE.Mesh(k.geometry(), kitMaterial())), paint = new THREE.Mesh(F.geometry(), paintMaterial()); here.add(...solid, paint); for (const m of solid) shade.add(new THREE.Mesh(m.geometry, flatDepth()))
+  dressCars(stage.tex); for (const lot of Object.values(PARKED)) { const C = new Cars(); for (const c of lot) parkCar(C, ...c); const cars = C.meshes(); here.add(...cars); walls.fill(cars[0].geometry); shade.add(new THREE.Mesh(cars[0].geometry, flatDepth())) }
+  bike(K, -942.62, -748.4, Math.PI / 2); await step()
+  const solid = [K, Q].map(k => new THREE.Mesh(k.geometry(), kitMaterial())), paint = new THREE.Mesh(F.geometry(), paintMaterial()); here.add(...solid, paint); for (const m of solid) { shade.add(new THREE.Mesh(m.geometry, flatDepth())); walls.fill(m.geometry) } await step()
   // The flood lights at the corner of the shed, what spills out of the open door, and the light in the room for whoever stands there.
-  lamps.push({at: [-942.7 - gx, lane.floor + 3.38, -744.85 - gz], col: [.94, .84, .71], reach: 10, size: .14}, {at: [-942.3 - gx, lane.floor + 2.0, -756.7 - gz], col: [1.2, .74, .38], reach: 7, size: 0}, {at: [-946.2 - gx, lane.floor + 3.4, -758.2 - gz], col: [1.5, 1.08, .68], reach: 6.5, size: 0})
+  lamps.push({at: [-942.7, lane.floor + 3.38, -744.85], col: [.94, .84, .71], reach: 10, size: .14}, {at: [-942.3, lane.floor + 2.0, -756.7], col: [1.2, .74, .38], reach: 7, size: 0}, {at: [-946.2, lane.floor + 3.4, -758.2], col: [1.5, 1.08, .68], reach: 6.5, size: 0})
 
   // A magpie sings from the end pillar of the terracotta wall; galahs feed on the mown verge past the drive.
-  const feathers = solidMaterial(.14), add = (g, x, z, y, turn, k = 1) => { const m = new THREE.Mesh(g, feathers); m.position.set(x - gx, land(x, z) + y, z - gz); m.rotation.y = turn; m.scale.setScalar(k); here.add(m); return m }
-  const mag = add(magpie(), -939.2, -736.1, 2.15, 2.5, 1.12), g = galah(), flock = [[-884.6, -661.4], [-883.5, -660.6], [-885.4, -659.9], [-886.5, -662.3], [-882.6, -662.2], [-884.1, -658.8]].map(([x, z], k) => ({m: add(g, x, z, 0, k * 2.2, 1.15), x: x - gx, z: z - gz, turn: k * 2.2, k})), cross = new Crossing(here, P)
-  const v = (x, y, z) => { const p = new THREE.Vector3(x - gx, land(x, z) + y, z - gz); return () => p }
+  const feathers = solidMaterial(.14), add = (g, x, z, y, turn, k = 1) => { const m = new THREE.Mesh(g, feathers); m.position.set(x, land(x, z) + y, z); m.rotation.y = turn; m.scale.setScalar(k); here.add(m); return m }
+  const mag = add(magpie(), -939.2, -736.1, 2.15, 2.5, 1.12), g = galah(), flock = [[-884.6, -661.4], [-883.5, -660.6], [-885.4, -659.9], [-886.5, -662.3], [-882.6, -662.2], [-884.1, -658.8]].map(([x, z], k) => ({m: add(g, x, z, 0, k * 2.2, 1.15), x, z, turn: k * 2.2, k})), cross = new Crossing(here, P)
+  await step(); const end = await finale({...stage, lane}), v = (x, y, z) => { const p = new THREE.Vector3(x, land(x, z) + y, z); return () => p }
   return {lit: lane.lit,
     lane, lamps, targets: [
       {id: 'magpie', name: 'Magpie', at: () => mag.position, range: 24, live: () => true},
       {id: 'bike', name: 'Somebody rode here', at: v(-942.6, .6, -748.4), range: 14, live: () => true},
-      {id: 'galahs', name: 'Galahs', at: () => flock[0].m.position, range: 30, live: () => true}
-    ],
-    crossing: cross.cars.map(c => c.kerb), cars: cross.cars.map(c => c.T.g),
+      {id: 'galahs', name: 'Galahs', at: () => flock[0].m.position, range: 30, live: () => true},
+      {id: 'crates', name: 'The milk crates', at: () => end.crates, range: 18, live: () => end.shown}
+    ], finale: end,
+    /** Metres round the lap where you step onto each road, going out, and the cars that go by. */
+    crossing: cross.cars.map(c => c.ways[0].kerb), cars: cross.cars.map(c => c.T.g),
     update(t, dt, eye) {
       const sing = smooth(.35, .8, Math.sin(t * .7)); mag.rotation.set(-.32 * sing + Math.sin(t * 9) * .03 * sing, 2.5 + Math.round(Math.sin(t * .31) * 2) * .35, 0)
       for (const b of flock) { const q = Math.sin(t * (.9 + b.k * .13) + b.k * 1.7), peck = smooth(-.2, .35, q); b.m.rotation.set(peck * (.75 + .12 * Math.sin(t * 11 + b.k)), b.turn + Math.sin(t * .11 + b.k) * .8, 0, 'YXZ'); b.m.position.x = b.x + Math.sin(t * .07 + b.k * 2) * .5; b.m.position.z = b.z + Math.cos(t * .06 + b.k) * .5; b.m.position.y = height(b.m.position.x, b.m.position.z) }
-      cross.update(dt, eye)
+      cross.update(dt, eye); end.update(t, dt, eye)
     }
   }
 }

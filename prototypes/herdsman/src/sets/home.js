@@ -1,4 +1,4 @@
-// The way home: a tunnel of old paperbarks, the pony club's paddock, and the milk crates outside the warehouse.
+// The way home: a tunnel of old paperbarks, and the pony club's paddock.
 import * as THREE from 'three'
 import * as W from '../world.js'
 import {barkMaterial, Batch, geometry} from '../forest.js'
@@ -7,11 +7,9 @@ import {material, OUT} from '../light.js'
 import {flatDepth} from '../bridge.js'
 import {Solid, solidMaterial} from '../solid.js'
 import {Rails, railMaterial} from './crafts.js'
-import street from './door.js'
-import finale from './finale.js'
 
-// Along the path, in metres: where the old trees close overhead, and where the ground between them never dries.
-const TUNNEL = [82, 172], WET = [104, 150]
+// Metres past the pony club's gate: where the old trees close overhead, and where the ground between them never dries. "from()" is that gate, in metres round the lap.
+const TUNNEL = [82, 172], WET = [104, 150], from = () => W.lap.stops.find(s => s.id === 'home').lap
 const PINE = [.25, .215, .17], GREY = [.30, .285, .255], WHITE = [.62, .60, .56]
 
 // Each old tree is a few stems from one foot, given as points: metres toward the trail, up, and along it, then the thickness at both ends.
@@ -43,8 +41,8 @@ function batch(g, mat, home, list, share) {
   b.flush(); b.geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); b.geo.boundingSphere.radius += 9; b.mesh.frustumCulled = true; home.add(b.mesh)
 }
 function veterans(tex, here, shade, forest) {
-  const {trail, height} = W, R = W.random(64), spots = SHAPES.map(() => []), mats = forest.materials, late = s => s > TUNNEL[1] + 20 ? 1 : 0
-  const put = (s, off, k, scale, tint) => { const h = trail.heading(s), [px, pz] = trail.at(s), x = px + Math.cos(h) * off, z = pz + Math.sin(h) * off, a = -Math.sign(off); spots[k].push({x, z, late: late(s), y: height(x, z) - .1, rot: Math.atan2(-Math.sin(h) * a, Math.cos(h) * a) + (R() - .5) * .4, s: scale, tint}) }
+  const {height} = W, R = W.random(64), spots = SHAPES.map(() => []), mats = forest.materials, late = s => s > TUNNEL[1] + 20 ? 1 : 0
+  const put = (s, off, k, scale, tint) => { const h = W.trail.heading(s + from()), [x, z] = beside(s, off), a = -Math.sign(off); spots[k].push({x, z, late: late(s), y: height(x, z) - .1, rot: Math.atan2(-Math.sin(h) * a, Math.cos(h) * a) + (R() - .5) * .4, s: scale, tint}) }
   let k = 0; for (let s = TUNNEL[0], side = -1; s < TUNNEL[1]; s += 3.6 + R() * 1.5, side = -side) put(s, side * (2.9 + R() * .9), k++ % SHAPES.length, 1.0 + R() * .24, .3 + R() * .6)
   // Past the car park three more stand between the trail and the lake.
   for (const [s, off] of [[463, -4.6], [476, -3.9], [489, -4.8]]) put(s, off, k++ % SHAPES.length, 1.1 + R() * .2, R())
@@ -60,7 +58,7 @@ function veterans(tex, here, shade, forest) {
   for (const [g, mat, home] of [[geometry(m.near), pale, here], [leaf, mats.leaves, here], [geometry(m.far), mats.dw, shade], [leaf, mats.dl, shade]]) batch(g, mat, home, [{x, y: height(x, z) - .1, z, rot: 1.2, s: 1, tint: .8}])
 }
 /** A point beside the trail: metres along it, and metres to the right. */
-const beside = (s, off) => { const h = W.trail.heading(s), [x, z] = W.trail.at(s); return [x + Math.cos(h) * off, z + Math.sin(h) * off] }
+const beside = (s, off) => { s += from(); const h = W.trail.heading(s), [x, z] = W.trail.at(s); return [x + Math.cos(h) * off, z + Math.sin(h) * off] }
 
 /** The trail through the tunnel is black mud in the middle, with water standing in the hollows. */
 function mire(here) {
@@ -85,18 +83,17 @@ function mire(here) {
 
 /** Post and rail round the paddock, as the map draws it. */
 const PADDOCK = [[-629, -524], [-632, -518], [-639, -503], [-716.5, -505], [-717.8, -503], [-718.6, -316.5], [-596, -315], [-596, -423], [-513, -494]], YARD = [[-716.5, -508], [-716.5, -576]]
-const local = ([x, z]) => [x - W.data.centre[0], z - W.data.centre[1]]
 function fences(rails, shadow) {
   const R = W.random(8)
   for (const line of [PADDOCK, YARD]) for (let i = 1; i < line.length; i++) {
-    const [ax, az] = local(line[i - 1]), [bx, bz] = local(line[i]), l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l / 2.7)), top = []
+    const [ax, az] = line[i - 1], [bx, bz] = line[i], l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l / 2.7)), top = []
     for (let k = 0; k <= n; k++) { const x = W.lerp(ax, bx, k / n), z = W.lerp(az, bz, k / n), y = W.height(x, z), h = 1.24 + (R() - .5) * .06, dx = (R() - .5) * .05, dz = (R() - .5) * .05, k0 = .8 + R() * .4, tone = GREY.map(c => c * k0); top.push([x, y, z]); if (k || i === 1) for (const g of [rails, shadow]) g.piece([x, y - .3, z], [x + dx, y + h, z + dz], .125, .125, tone, {sides: g === rails ? 7 : 4}) }
     for (let k = 1; k <= n; k++) for (const h of [.42, .78, 1.12]) { const [a, b] = [top[k - 1], top[k]], sag = () => (R() - .5) * .04, nx = -(bz - az) / l * .075, nz = (bx - ax) / l * .075, from = [a[0] + nx, a[1] + h + sag(), a[2] + nz], to = [b[0] + nx, b[1] + h + sag(), b[2] + nz], k1 = .82 + R() * .36, tone = GREY.map(c => c * k1); for (const g of [rails, shadow]) g.piece(from, to, .038, .105, tone, {cap: false}) }
   }
 }
 /** Short timber posts keep cars off the grass, from the pony club's gate to the car park by the lake. */
 function bollards(rails, shadow) {
-  const line = [[-727.5, -590.6], [-738, -592.6], [-756, -599.6], [-772, -605.4], [-795, -611.4], [-814, -617.4], [-831, -622]].map(local), R = W.random(12); let left = 0
+  const line = [[-727.5, -590.6], [-738, -592.6], [-756, -599.6], [-772, -605.4], [-795, -611.4], [-814, -617.4], [-831, -622]], R = W.random(12); let left = 0
   for (let i = 1; i < line.length; i++) { const [a, b] = [line[i - 1], line[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); let d = left; for (; d < l; d += 1.7) { const x = W.lerp(a[0], b[0], d / l), z = W.lerp(a[1], b[1], d / l), y = W.height(x, z), k2 = .75 + R() * .45, t = PINE.map(c => c * k2); if (W.pathDistance(x, z) < 1.7) continue; for (const g of [rails, shadow]) g.piece([x, y - .2, z], [x + (R() - .5) * .05, y + .62 + R() * .05, z + (R() - .5) * .05], .15, .15, t, {sides: 8}) } left = d - l }
 }
 /** A park bench of slats on a steel frame. */
@@ -156,23 +153,18 @@ function kookaburra() {
   head.loft([[0, .038, .045, .026, .012], [0, .034, .085, .018, .010], [0, .031, .128, .004, .003]], 10, [.045, .04, .038]); head.loft([[0, .022, .044, .024, .010], [0, .021, .085, .016, .007], [0, .026, .124, .003, .002]], 10, [.42, .33, .22]); return [body.geometry(), head.geometry()]
 }
 
-export default function dress({here, shade, tex, forest, mirror}) {
-  const rails = new Rails(), shadow = new Rails(), solid = solidMaterial(.14); veterans(tex, here, shade, forest); mire(here); fences(rails, shadow); bollards(rails, shadow)
-  { const [x, z] = local([-751, -309]); bench(rails, shadow, x, z, Math.PI) }
-  const ponies = [new Pony(here, shade, mirror, solid, local([-716.4, -412]), -Math.PI / 2 - .25, 'chestnut', {blaze: true, seed: .3}), new Pony(here, shade, mirror, solid, local([-706.5, -424]), .7, 'grey', {down: true, seed: .6, size: 1.06}), new Pony(here, shade, mirror, solid, local([-684, -389]), 2.4, 'bay', {down: true, seed: .9, size: .97})]
-  const [kb, kh] = kookaburra(), bird = new THREE.Group(), head = new THREE.Mesh(kh, solid), [bx, bz] = local([-717.95, -479.5]); head.position.set(0, .262, .02); bird.add(new THREE.Mesh(kb, solid), head); bird.position.set(bx, W.height(bx, bz) + 1.25, bz); bird.rotation.y = -Math.PI / 2 - .5; bird.scale.setScalar(1.12); here.add(bird); rails.piece([bx, W.height(bx, bz), bz], [bx, W.height(bx, bz) + 1.25, bz], .13, .13, GREY, {sides: 7})
-  // The road and the lane are the ones you set out along. Its cars and birds belong to that run, so they are put away here.
-  const out = street({here, shade, tex, forest, mirror}); out.update(0, 0, new THREE.Vector3(1e3, 0, 1e3)); const {lane} = out, end = finale({here, shade, tex, mirror, lane})
-  here.add(new THREE.Mesh(rails.geometry(), railMaterial())); const flat = shadow.geometry(), pos = flat.attributes.position.array, off = flat.attributes.off.array; for (let i = 0; i < pos.length; i++) pos[i] += off[i]; shade.add(new THREE.Mesh(flat, flatDepth()))
+export default async function dress({here, shade, tex, forest, mirror, walls, step}) {
+  const rails = new Rails(), shadow = new Rails(), solid = solidMaterial(.14); if (forest) veterans(tex, here, shade, forest); await step(); mire(here); fences(rails, shadow); bollards(rails, shadow); bench(rails, shadow, -751, -309, Math.PI); await step()
+  const ponies = [new Pony(here, shade, mirror, solid, [-716.4, -412], -Math.PI / 2 - .25, 'chestnut', {blaze: true, seed: .3}), new Pony(here, shade, mirror, solid, [-706.5, -424], .7, 'grey', {down: true, seed: .6, size: 1.06}), new Pony(here, shade, mirror, solid, [-684, -389], 2.4, 'bay', {down: true, seed: .9, size: .97})]
+  const [kb, kh] = kookaburra(), bird = new THREE.Group(), head = new THREE.Mesh(kh, solid), [bx, bz] = [-717.95, -479.5]; head.position.set(0, .262, .02); bird.add(new THREE.Mesh(kb, solid), head); bird.position.set(bx, W.height(bx, bz) + 1.25, bz); bird.rotation.y = -Math.PI / 2 - .5; bird.scale.setScalar(1.12); here.add(bird); rails.piece([bx, W.height(bx, bz), bz], [bx, W.height(bx, bz) + 1.25, bz], .13, .13, GREY, {sides: 7})
+  here.add(new THREE.Mesh(rails.geometry(), railMaterial())); const flat = shadow.geometry(), pos = flat.attributes.position.array, off = flat.attributes.off.array; for (let i = 0; i < pos.length; i++) pos[i] += off[i]; shade.add(new THREE.Mesh(flat, flatDepth())); walls.fill(flat); for (const p of ponies) walls.round(p.at.x, p.at.z, .6)
   return {
     targets: [
       {id: 'pony', name: 'A pony at the fence', at: () => ponies[0].at, range: 22, live: () => true},
-      {id: 'kookaburra', name: 'Kookaburra', at: () => bird.position, range: 16, live: () => true},
-      {id: 'crates', name: 'The milk crates', at: () => end.crates, range: 18, live: () => true}
+      {id: 'kookaburra', name: 'Kookaburra', at: () => bird.position, range: 16, live: () => true}
     ],
-    finale: end,
     update(t, dt, eye) {
-      for (const p of ponies) p.update(t, dt, eye); const q = Math.round(W.noise(t * .45, 11) * 5) / 5 - .5; head.rotation.y = W.lerp(head.rotation.y, q * 2.2, 1 - Math.exp(-dt * 14)); head.rotation.z = W.lerp(head.rotation.z, (W.noise(t * .3, 4) - .5) * .5, 1 - Math.exp(-dt * 6)); end.update(t, dt, eye)
+      for (const p of ponies) p.update(t, dt, eye); const q = Math.round(W.noise(t * .45, 11) * 5) / 5 - .5; head.rotation.y = W.lerp(head.rotation.y, q * 2.2, 1 - Math.exp(-dt * 14)); head.rotation.z = W.lerp(head.rotation.z, (W.noise(t * .3, 4) - .5) * .5, 1 - Math.exp(-dt * 6))
     }
   }
 }

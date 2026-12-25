@@ -1,7 +1,7 @@
 // The lane and the forecourt underfoot: old grey asphalt, patched and cracked, with a rough strip of pale concrete down its length.
 // Where the joints, patches and cracks run was read off the club's own video. They are drawn here once, as a map, and the shader makes stone of it.
 import * as THREE from 'three'
-import {data, random} from '../world.js'
+import {random} from '../world.js'
 import {OUT, material} from '../light.js'
 import {land} from './kit.js'
 
@@ -32,9 +32,9 @@ function plan() {
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; return t
 }
 export default function lane({here}) {
-  const nx = 18, nz = 68, p = [], idx = [], [cx, cz] = data.centre; for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = X0 + (X1 - X0) * i / nx, z = Z0 + (Z1 - Z0) * j / nz; p.push(x - cx, land(x, z) + .008, z - cz) } for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i; if (X0 + (X1 - X0) * (i + 1) / nx < -943.6 && Z0 + (Z1 - Z0) * (j + 1) / nz < -745) continue; idx.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2) }
+  const nx = 18, nz = 68, p = [], idx = []; for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = X0 + (X1 - X0) * i / nx, z = Z0 + (Z1 - Z0) * j / nz; p.push(x, land(x, z) + .008, z) } for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i; if (X0 + (X1 - X0) * (i + 1) / nx < -943.6 && Z0 + (Z1 - Z0) * (j + 1) / nz < -745) continue; idx.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2) }
   const g = new THREE.BufferGeometry(), map = plan(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(idx)
-  const m = new THREE.Mesh(g, material({uniforms: {hall: {value: new THREE.Vector2(-943.12 - cx, -744.45 - cz)}, plan: {value: map}, box: {value: new THREE.Vector4(X0 - cx, Z0 - cz, X1 - X0, Z1 - Z0)}}, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3,
+  const m = new THREE.Mesh(g, material({uniforms: {hall: {value: new THREE.Vector2(-943.12, -744.45)}, plan: {value: map}, box: {value: new THREE.Vector4(X0, Z0, X1 - X0, Z1 - Z0)}}, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3,
     vertex: 'out vec3 vP;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
     fragment: /* glsl */`in vec3 vP;uniform sampler2D plan;uniform vec4 box;uniform vec2 hall;void main(){if(vP.y<clipY)discard;
       vec2 p=vP.xz,uv=(p-box.xy)/box.zw;float l=distance(vP,cameraPosition),near=smoothstep(12.,2.,l),mid=smoothstep(30.,8.,l);

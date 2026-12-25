@@ -86,14 +86,16 @@ const HAND = {...LOOKS[2], plain: true, top: [.12, .17, .25], trim: [.10, .14, .
 // The two who can be on the crates. A name always gets the same one, so no names are needed here; a look from runners.js works too.
 const HOSTS = [{...MATE, top: [.62, .10, .18], trim: [.05, .052, .058], shorts: [.055, .07, .11], hair: [.36, .26, .16]}, MATE], hosted = who => typeof who === 'object' && who ? {...MATE, ...who, body: MATE.body} : HOSTS[who ? [...String(who)].reduce((a, c) => a + c.codePointAt(0), 0) % 2 : 1]
 
-export default function finale({here, shade, tex, mirror, lane}) {
+export default async function finale({here: home, shade, tex, mirror, lane, step: rest}) {
+  // All of it stands ready from the start, in a group of its own that nobody sees until `show(true)`: people set out from this same lane.
+  const here = new THREE.Group(); here.visible = false; home.add(here)
   const {crates: C, facing} = lane, f = V(Math.sin(facing), 0, Math.cos(facing)), left = V().crossVectors(Y, f), yaw = Math.atan2(f.x, f.z), ground = (x, z) => W.floor(x, z)
   // Everything below is said from the crates: `a` to the left of whoever stands on them, `b` out in front.
   const spot = (a, b, y = 0) => { const x = C.x + left.x * a + f.x * b, z = C.z + left.z * a + f.z * b; return V(x, ground(x, z) + y, z) }, toward = (p, q) => Math.atan2(q.x - p.x, q.z - p.z), local = (p, e, out = V()) => out.copy(e).sub(p.p).applyAxisAngle(Y, -p.yaw)
   const S = new Solid(), put = (a, b, y, turn, colour) => crate(S, new THREE.Matrix4().makeRotationY(yaw + turn).setPosition(spot(a, b, y)), colour), RED = [.34, .034, .023], WORN = [.29, .042, .032]
   put(.172, 0, 0, .03, RED); put(-.172, .01, 0, -.02, WORN); put(1.02, -.12, 0, .4, WORN); put(1.02, -.10, CRATE, .22, RED); put(-1.40, .55, 0, -.5, RED); put(.62, -2.62, 0, .25, RED); put(.60, -2.60, CRATE, .05, WORN)
   const at = spot(1.02, -.10, CRATE * 2); keg(S, at.x, at.y, at.z); { const b = spot(.60, -2.60, CRATE * 2); binoculars(S, b.x, b.y, b.z, yaw + .5) }
-  const things = new THREE.Mesh(S.geometry(), solidMaterial(.28)); things.layers.enable(mirror); here.add(things); shade.add(new THREE.Mesh(things.geometry, flatDepth()))
+  const things = new THREE.Mesh(S.geometry(), solidMaterial(.28)); things.layers.enable(mirror); here.add(things); const dark = new THREE.Mesh(things.geometry, flatDepth()); dark.visible = false; shade.add(dark); await rest()
   // Soft shade where the crates meet the ground.
   for (const [a, b, w, d] of [[0, 0, 1.12, .78], [1.02, -.11, .74, .74], [-1.40, .55, .74, .74], [.62, -2.62, .72, .72]]) { const m = under(here, w, d); m.position.copy(spot(a, b, .03)); m.rotation.y = yaw }
   const glass = cup(), shine = solidMaterial(.7), cups = [], serve = () => { const m = new THREE.Mesh(glass, shine); here.add(m); cups.push(m); return m }
@@ -116,7 +118,7 @@ export default function finale({here, shade, tex, mirror, lane}) {
   }
   const OUT = side => V(side * .9, -.55, -.15), LOW = side => V(side * .35, -1, -.25), tmp = V(), hand = (p, side, m, tilt = 0) => { p.grip(side, tmp); m.position.set(tmp.x, tmp.y - .030, tmp.z); m.rotation.set(0, 0, 0); if (tilt > .01) m.rotateOnWorldAxis(V(Math.cos(p.yaw), 0, -Math.sin(p.yaw)), -tilt) }
   // At work inside: a while bent over the tubs, a while at the tank. For the hug they come to the door and wave.
-  const [cx, cz] = W.data.centre ?? [0, 0], way = ROUND.map(([x, z]) => V(x - cx, lane.floor, z - cz)), along = way.reduce((a, p, i) => [...a, i ? a[i - 1] + p.distanceTo(way[i - 1]) : 0], []), [TUBS, TANK] = [along[2], along[4]]
+  const way = ROUND.map(([x, z]) => V(x, lane.floor, z)), along = way.reduce((a, p, i) => [...a, i ? a[i - 1] + p.distanceTo(way[i - 1]) : 0], []), [TUBS, TANK] = [along[2], along[4]]
   const job = {d: TUBS, clock: 0, steps: 0, move: 0, hail: 0, since: 0}, turn = (a, b, q) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * q; busy.yaw = Math.PI
   function work(dt, you) {
     const out = k > .12, goal = out ? 0 : job.clock % 24 < 13 ? TUBS : TANK, left = goal - job.d, ease = q => 1 - Math.exp(-dt * q), walking = Math.abs(left) > .02, go = clamp(left, -dt * (out ? 1.9 : 1.05), dt * (out ? 1.9 : 1.05)) * (met < .4 || out ? 1 : 0)
@@ -159,14 +161,16 @@ export default function finale({here, shade, tex, mirror, lane}) {
   }
   pose()
   return {
-    crates: spot(0, 0, CRATE), seconds: SECONDS, view,
-    /** Metres along the path where you stop, about three strides from the crates. */
+    crates: spot(0, 0, CRATE), seconds: SECONDS, view, get shown() { return here.visible },
+    /** Puts them all in the lane, or takes them away. Do it while nobody is near: on the lap that is once the sun is up and you are on the far side of the lake. */
+    show(on) { here.visible = dark.visible = !!on; if (on) pose() },
+    /** Metres round the lap where you stop, about three strides from the crates. */
     at: (() => { const w = spot(0, 3.3); let best = 1e9, s = 0; for (let i = W.trail.length * .7 | 0; i < W.trail.length; i += .5) { const [x, z] = W.trail.at(i), d = Math.hypot(x - w.x, z - w.z); if (d < best) { best = d; s = i } } return s })(),
     set(q) { k = clamp(q); pose() },
     /** They look back at you when you look at them. */
     meet(on) { meeting = +on },
     /** Who is on the crates, and which of the club stand round with a cup. */
     dress(name, others = []) { host.wear(hosted(name)); crew.forEach((p, i) => recast(p, {...p.g.look, ...others.find(o => o.stand === i), style: {}})) },
-    update(t, dt, from) { time = t; near = from.distanceTo(C) < 190; /* the belt of trees hides them before that */ for (const p of [...crew, busy, host]) p.show(near); for (const c of cups) if (c !== pour && c !== mine) c.visible = near; if (near) pose(dt); else { me.show(false); pour.visible = mine.visible = false } }
+    update(t, dt, from) { if (!here.visible) return; time = t; near = from.distanceTo(C) < 190; /* the belt of trees hides them before that */ for (const p of [...crew, busy, host]) p.show(near); for (const c of cups) if (c !== pour && c !== mine) c.visible = near; if (near) pose(dt); else { me.show(false); pour.visible = mine.visible = false } }
   }
 }
