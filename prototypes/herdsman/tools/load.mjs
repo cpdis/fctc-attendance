@@ -87,17 +87,18 @@ if (does('run')) for (const cars of opt('cars', '0').split(',').map(Number)) for
   const had = await cpu(), v = await tab.evaluate(async ([at, cars, n]) => {
     const {world: w, run} = lap, S = w.stage, parts = {}, T = () => performance.now(), time = (o, k, name) => { const f = o[k]; if (!f || f.timed) return; o[k] = function (...a) { const t = T(), r = f.apply(this, a); parts[name].now += T() - t; return r }; o[k].timed = true; parts[name] ??= {now: 0, all: []} }
     for (const k in S) if (S[k] && typeof S[k] === 'object') { time(S[k], 'update', k); time(S[k], 'lists', k + ' lists') } time(S.bunch, 'tell', 'bunch tell'); time(w.W.ground, 'roll', 'ground'); time(S.shadow, 'follow', 'shadow columns'); time(w.renderer, 'render', 'three.js, all passes'); time(lap, 'update', 'the game'); time(w, 'render', 'the picture')
-    if (cars) { // real cars, clones of the two that cross the road, all driving
+    if (cars) { // as many more of the parked cars, all driving: like those they go to the graphics chip by the kind, not one by one
+      const {parked} = S.town, stood = window.stood = parked.list.length;
       const all = window.fleet = [], roads = Object.values(w.W.lap.props).filter(l => Array.isArray(l) && Array.isArray(l[0]) && l.length > 1 && l[0].length === 2), lines = roads.map(l => { const at = [0]; for (let i = 1; i < l.length; i++) at.push(at[i - 1] + Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1])); return {l, at, long: at.at(-1)} }).filter(q => q.long > 40)
-      for (let i = 0; i < cars; i++) { const g = S.sets.cars[i % 2].clone(), q = lines[i % lines.length]; g.visible = true; g.traverse(o => { o.visible = true }); w.scene.add(g); all.push({g, q, s: (i * 37.7) % q.long, side: i % 2 ? 1 : -1, v: 9 + i % 7}) }
-      window.driveAll = dt => { for (const c of all) { c.s = (c.s + c.v * dt) % c.q.long; const {l, at} = c.q; let i = 1; while (at[i] < c.s) i++; const f = (c.s - at[i - 1]) / (at[i] - at[i - 1]), dx = l[i][0] - l[i - 1][0], dz = l[i][1] - l[i - 1][1], k = Math.hypot(dx, dz), x = l[i - 1][0] + dx * f - dz / k * 1.8 * c.side, z = l[i - 1][1] + dz * f + dx / k * 1.8 * c.side; c.g.position.set(x, w.W.floor(x, z), z); c.g.rotation.y = Math.atan2(-dz * c.side, dx * c.side) } }; window.driveAll(0)
+      for (let i = 0; i < cars; i++) { const g = {...parked.list[i % stood]}, q = lines[i % lines.length]; parked.list.push(g); all.push({g, q, s: (i * 37.7) % q.long, side: i % 2 ? 1 : -1, v: 9 + i % 7}) }
+      window.driveAll = dt => { for (const c of all) { c.s = (c.s + c.v * dt) % c.q.long; const {l, at} = c.q; let i = 1; while (at[i] < c.s) i++; const f = (c.s - at[i - 1]) / (at[i] - at[i - 1]), dx = l[i][0] - l[i - 1][0], dz = l[i][1] - l[i - 1][1], k = Math.hypot(dx, dz), x = l[i - 1][0] + dx * f - dz / k * 1.8 * c.side, z = l[i - 1][1] + dz * f + dx / k * 1.8 * c.side; c.g.x = x; c.g.y = w.W.floor(x, z); c.g.z = z; c.g.turn = Math.atan2(dz * c.side, dx * c.side) } parked.lists(w.camera) }; window.driveAll(0)
     }
     const own = [], bytes = [], heap = [], calls = [], tri = [], made = gpu.made; let miss = 0
     for (let k = -30; k < n; k++) {
       await nap(6); for (const p of Object.values(parts)) p.now = 0; gpu.bytes = 0; run.v = 24; const h = performance.memory.usedJSHeapSize, t = T(); window.driveAll?.(1 / 60); lap.update(1 / 60); w.render(1 / 60); const ms = T() - t, g = performance.memory.usedJSHeapSize - h; if (k < 0) continue
       own.push(ms); bytes.push(gpu.bytes); if (g > 0) heap.push(g); const s = w.stats(); calls.push(s.calls); tri.push(s.triangles); miss += s.missing > 0; for (const p of Object.values(parts)) p.all.push(p.now)
     }
-    for (const c of window.fleet ?? []) c.g.removeFromParent(); window.driveAll = null
+    if (window.driveAll) S.town.parked.list.length = window.stood; window.driveAll = null
     return {own, bytes, heap, calls, tri, miss, made: gpu.made - made, parts: Object.fromEntries(Object.entries(parts).map(([k, p]) => [k, p.all]))}
   }, [at, cars, +opt('frames', 300)])
   if (who) { // names, if the build kept them: which functions take the time, and which leave garbage
