@@ -86,7 +86,7 @@ const runnerMaterial = (bones, look, tex) => material({uniforms: {bones: {value:
     vec3 h=normalize(v+sun);float nh=max(dot(n,h),0.),fr=.03+.97*pow(max(1.-dot(v,h),0.),5.),nv=max(dot(n,v),0.);
     col+=sc*s*e*max(nl,0.)*fr*gloss*(1.2*pow(nh,14.)+3.2*pow(nh,70.));
     col+=skyBase(reflect(-v,n))*sv*gloss*(.018+.15*pow(max(1.-nv,0.),4.)*ao);return col;}
-  void main(){if(vP.y<clipY)discard;vec3 n=normalize(vN)*(gl_FrontFacing?1.:-1.),v=normalize(cameraPosition-vP),col;float a=1.,ao=vK.y;
+  void main(){vec3 n=normalize(vN)*(gl_FrontFacing?1.:-1.),v=normalize(cameraPosition-vP),col;float a=1.,ao=vK.y;
     if(vM==5||vM==13){ // hair
       vec4 t=texture(sheet,vUv);bool chin=vM==13;vec2 px=fwidth(vUv)*vec2(textureSize(sheet,0));a=clamp((t.a-(chin?.26:.38)*mix(1.,.45,smoothstep(1.2,5.,max(px.x,px.y))))/max(fwidth(t.a),.08)+.5,0.,1.);if(a<.08)discard;vec3 T=normalize(vT),N=normalize(vN);float own=fract(vK.x*7.3+t.g*3.1),r=t.r;
       vec3 c=(chin?beard.rgb:vC*.74)*(.52+.96*r)*(.88+.28*vK.x);ao=max(ao,.30);c=mix(c,vec3(.20,.188,.172)*(.55+.9*r),smoothstep(.12,-.12,own-grey*(chin?.55:.30+.5*smoothstep(.02,.075,abs(vR.x))))*.85*step(.01,grey));

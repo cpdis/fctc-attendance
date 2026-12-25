@@ -44,7 +44,7 @@ const thinned = (part, a, b, wide, spread = .7) => () => { let d = a; const slac
 /** `alb` turns height up the blade (t), a number for the tuft (k) and how dry it is (dry) into a colour. */
 export const blades = (alb, wide, a, b, most = FATTEST.broad, dense = false, spread = .7) => {
   const m = material({lit: true, vertex: bladeVertex(a, b, wide, most, dense, spread), side: THREE.DoubleSide,
-    fragment: `in vec3 vP,vL,vG;in vec4 vH;in float vS,vT,vD;vec3 blade(float t,float k,float dry){${alb}}void main(){if(vP.y<clipY)discard;vec3 col=mix(blade(vS,vT,vD)*vL+vG,vH.rgb,vH.a);${FINISH}}`})
+    fragment: `in vec3 vP,vL,vG;in vec4 vH;in float vS,vT,vD;vec3 blade(float t,float k,float dry){${alb}}void main(){vec3 col=mix(blade(vS,vT,vD)*vL+vG,vH.rgb,vH.a);${FINISH}}`})
   m.userData = {a, b}; return m
 }
 /** The simplest colouring: dark at the foot, light above, and some tufts going to the colour of their tips. */
@@ -56,7 +56,7 @@ const LEAFY = 'return mix(vec3(.022,.050,.012),mix(vec3(.070,.145,.026),vec3(.13
 
 const litterMaterial = () => here(material({
   vertex: `${PLANT}void main(){float d=distance(iA.xz,cameraPosition.xz),k=clamp((13.-iB.y*6.-d)/3.,0.,1.);stand(position*iB.x*k);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`, side: THREE.DoubleSide,
-  fragment: `in vec3 vP,vN;in float vS,vT;void main(){if(vP.y<clipY)discard;vec3 alb=vT<.35?mix(vec3(.20,.115,.07),vec3(.33,.21,.14),vT*2.8):vT<.8?mix(vec3(.30,.25,.19),vec3(.52,.45,.36),vT):vec3(.17,.18,.09);vec3 col=shade(alb,normalize(vN+vec3(sin(vT*40.),0.,cos(vT*31.))*.35),vP,.9,.1,.25);${OUT}}`
+  fragment: `in vec3 vP,vN;in float vS,vT;void main(){vec3 alb=vT<.35?mix(vec3(.20,.115,.07),vec3(.33,.21,.14),vT*2.8):vT<.8?mix(vec3(.30,.25,.19),vec3(.52,.45,.36),vT):vec3(.17,.18,.09);vec3 col=shade(alb,normalize(vN+vec3(sin(vT*40.),0.,cos(vT*31.))*.35),vP,.9,.1,.25);${OUT}}`
 }))
 // Reed beds far off are pictures on crossed cards. They are in place before the real blades in front of them shrink away.
 const bedMaterial = map => here(material({
@@ -65,22 +65,22 @@ const bedMaterial = map => here(material({
     // Farther off fewer stand, each of them wider.
     k*=reflecting>.5?1.:smoothstep(rank,rank+.12,keep*1.12);k*=smoothstep(${SINK[1]}.,${SINK[0]}.,d);float w=reflecting>.5?1.5:min(1.9,inversesqrt(keep));if(k<=.002){gl_Position=vec4(2.,2.,2.,1.);return;}
     stand(position*iB.x*vec3(w,k*(.82+.36*fract(iB.y*3.3)),w));vUv=uv;vD=iB.z;vec3 n=normalize(vN);vec3 v=normalize(cameraPosition-vP);vL=lightOn(n,v,skyShare(vP,n,vS,.75),vS,sunlight1(vP)*standing(v,vS*.9),.75)+lamps(vP,n,.4)*vS;vH=hazeAt(vP);gl_Position=k<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-  fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vD;uniform sampler2D map;void main(){if(vP.y<clipY)discard;float e=abs(vUv.x*4.-3.),up=(2.-vUv.y*2.)/(1.-.5*e*e*e);if(up>1.)discard; // lower toward both ends, so that a clump on its own is no box
+  fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vD;uniform sampler2D map;void main(){float e=abs(vUv.x*4.-3.),up=(2.-vUv.y*2.)/(1.-.5*e*e*e);if(up>1.)discard; // lower toward both ends, so that a clump on its own is no box
     vec4 t=texture(map,vec2(vUv.x,1.-up*.5));float a=clamp((t.a-.40)/max(fwidth(t.a),.12)+.5,0.,1.);if(a<.12)discard;
     vec3 alb=mix(vec3(dot(t.rgb,vec3(.3,.5,.2))),t.rgb,.3)*4.2*reedTone(vD+(vT-.5)*.35);outColor=vec4(film(mix(alb*vL,vH.rgb,vH.a)),a);}`
 }))
 /** Low shrubs of the shore: saltbush, silver or green (iB.z). */
 const shrubMaterial = map => here(material({
   lit: true, uniforms: {map: {value: map}}, side: THREE.DoubleSide, alphaToCoverage: true,
-  vertex: `${PLANT}out vec2 vUv;out vec3 vL;out vec4 vH;out float vD;in vec3 mid;in float rank;void main(){float d=distance(iA.xz,cameraPosition.xz),keep=1./(1.+max(0.,d*sparse-12.)*.086),k=smoothstep(rank,rank+.1,keep*1.1)*smoothstep(${SINK[1]}.,${SINK[0]}.,d);stand(mid*iB.x*vec3(1.,.8+.4*fract(iB.y*5.1),1.));vec3 lit=vP;
+  vertex: `${PLANT}out vec2 vUv;out vec3 vL;out vec4 vH;out float vD;in vec3 mid;in float rank;void main(){float d=distance(iA.xz,cameraPosition.xz),keep=1./(1.+max(0.,d*sparse-12.)*.086),k=smoothstep(rank,rank+.1,keep*1.1)*smoothstep(${SINK[1]}.,${SINK[0]}.,d);if(k<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}stand(mid*iB.x*vec3(1.,.8+.4*fract(iB.y*5.1),1.));vec3 lit=vP;
     stand((mid+(position-mid)*k*min(1.8,inversesqrt(keep)))*iB.x*vec3(1.,.8+.4*fract(iB.y*5.1),1.));vUv=uv;vD=iB.z;lit=mix(vP,lit,smoothstep(7.,12.,d));vec3 n=normalize(vN);vL=lightOn(n,normalize(cameraPosition-vP),skyShare(vP,n,vS,.3),vS,sunlight1(lit)*smoothstep(.1,.8,vS),.3)+lamps(vP,n,.3)*vS;vH=hazeAt(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-  fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vD;uniform sampler2D map;void main(){if(vP.y<clipY)discard;vec4 t=texture(map,vUv);float a=clamp((t.a-.45)/max(fwidth(t.a),.14)+.5,0.,1.);if(a<.12)discard;
+  fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vD;uniform sampler2D map;void main(){vec4 t=texture(map,vUv);float a=clamp((t.a-.45)/max(fwidth(t.a),.14)+.5,0.,1.);if(a<.12)discard;
     float l=dot(t.rgb,vec3(.3,.6,.1));vec3 alb=l*mix(mix(vec3(.62,.86,.34),vec3(1.05,1.16,.52),vT),mix(vec3(1.35,1.48,1.22),vec3(1.95,2.0,1.72),vT),vD);outColor=vec4(film(mix(alb*vL,vH.rgb,vH.a)),a);}`
 }))
-/** `part` keeps the first of the sprays, in the order they stay. `plain` has simpler lumps behind the sprays. */
-function shrubShape({cut, solid}, part = 1, plain = false) {
+/** `part` keeps the first of the sprays, in the order they stay. `plain` has simpler lumps behind the sprays. `close` cuts the sprays along their outline: near ones cover most of the screen, and most of what a loose cut paints is nothing. */
+function shrubShape({cut, solid}, part = 1, plain = false, close = false) {
   const m = new Mesh(), R = random(8), rank = [], sprays = [], lumps = [[0, .34, 0, .40], [.34, .26, .12, .30], [-.30, .28, .20, .31], [.05, .24, -.36, .30], [-.26, .22, -.24, .27]], [u0, v0, w] = solid, unit = v => { const l = Math.hypot(...v) || 1; return v.map(a => a / l) }
-  const rows = [{v: cut[0][0].v, a: Math.min(...cut[0].map(q => q.a)), b: Math.max(...cut[0].map(q => q.b))}, {v: cut[0].at(-1).v, a: .15, b: Math.max(...cut[0].map(q => q.b))}]
+  const rows = close ? cut[0] : [{v: cut[0][0].v, a: Math.min(...cut[0].map(q => q.a)), b: Math.max(...cut[0].map(q => q.b))}, {v: cut[0].at(-1).v, a: .15, b: Math.max(...cut[0].map(q => q.b))}]
   for (const [x, y, z, r] of lumps) {
     const at = [], n = plain ? 2 : 4, k = plain ? 4 : 6; for (let j = 0; j <= n; j++) for (let i = 0; i <= k; i++) { const e = Math.PI * (j / n - .5), a = i / k * 6.283, d = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)], q = r * (d[1] < 0 ? .5 : .62); at.push(m.vertex([x + d[0] * q, Math.max(-.05, y + d[1] * r * .62), z + d[2] * q], unit([d[0], Math.max(.1, d[1]) + .3, d[2]]), u0 + i / k * w, v0 + j / n * w, lerp(.30, .5, j / n))); rank.push(-1) }
     for (let j = 0; j < n; j++) for (let i = 0; i < k; i++) { const [a, b, c, d] = [at[j * (k + 1) + i], at[j * (k + 1) + i + 1], at[(j + 1) * (k + 1) + i + 1], at[(j + 1) * (k + 1) + i]]; if (j === 0) m.i.push(a, c, d); else if (j === n - 1) m.i.push(a, b, c); else m.quad(a, b, c, d) }
@@ -110,7 +110,7 @@ function stick() {
 }
 const stickMaterial = () => here(material({
   vertex: `${PLANT}void main(){float d=distance(iA.xz,cameraPosition.xz),k=clamp((30.-iB.y*20.-d)/4.,0.,1.);stand(position*vec3(1.,1.5,1.5)*iB.x*k);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-  fragment: `in vec3 vP,vN;in float vS,vT;void main(){if(vP.y<clipY)discard;vec3 alb=mix(vec3(.13,.095,.065),vec3(.36,.32,.27),vT*vT)*(.8+.4*sin(vP.x*90.+vP.z*70.)*.5);vec3 col=shade(alb,normalize(vN),vP,.8,.05,.1);${OUT}}`
+  fragment: `in vec3 vP,vN;in float vS,vT;void main(){vec3 alb=mix(vec3(.13,.095,.065),vec3(.36,.32,.27),vT*vT)*(.8+.4*sin(vP.x*90.+vP.z*70.)*.5);vec3 col=shade(alb,normalize(vN),vP,.8,.05,.1);${OUT}}`
 }))
 /** A limb that came down some winters ago: bare, grey, a fork or two. */
 function deadLimb(seed) {
@@ -145,7 +145,7 @@ export class Beds {
 const limbMaterial = tex => here(material({
   lit: true, uniforms: {map: {value: tex.paperbark}, nmap: {value: tex.bark_n}}, side: THREE.DoubleSide,
   vertex: `${PLANT}in float rad;out vec2 vUv;${CORNER}void main(){float d=distance(iA.xz,cameraPosition.xz),k=smoothstep(58.,46.,d+iB.y*8.);stand((position+normal*max(0.,d*pix*.55/iB.x-rad))*iB.x*k);vUv=uv;corner(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-  fragment: `in vec3 vP,vN;in vec2 vUv;in float vS,vT;${PIXEL}uniform sampler2D map,nmap;void main(){if(vP.y<clipY)discard;vec2 q=vUv*vec2(1.,1.35);vec3 n=normalize(vN),t=normalize(cross(vec3(0.,1.,0.)+n.yzx*.01,n)),b=cross(n,t),m=texture(nmap,q).xyz*2.-1.,c=texture(map,q).rgb;n=normalize(n+(t*m.x+b*m.y)*.9);
+  fragment: `in vec3 vP,vN;in vec2 vUv;in float vS,vT;${PIXEL}uniform sampler2D map,nmap;void main(){vec2 q=vUv*vec2(1.,1.35);vec3 n=normalize(vN),t=normalize(cross(vec3(0.,1.,0.)+n.yzx*.01,n)),b=cross(n,t),m=texture(nmap,q).xyz*2.-1.,c=texture(map,q).rgb;n=normalize(n+(t*m.x+b*m.y)*.9);
     c*=c;c*=.62+1.1*dot(c,vec3(.6,.9,.5));c=mix(vec3(dot(c,vec3(.3,.5,.2))),c,.12)*vec3(1.15,1.12,1.05)*(.74+.52*vT);c=mix(c*vec3(.42,.38,.33),c,smoothstep(-.05,.9,vP.y));
     vec3 col=shadeFast(c,n,vP,min(vS,1.),sunlight4(vP,normalize(vN),vBase,1.),.05);col=mix(col,dot(col,vec3(.25,.6,.15))*vec3(1.05,1.,.92),.38);${FINISH}}`
 }))
@@ -154,7 +154,7 @@ const blockMaterial = () => material({
   lit: true, uniforms: {eye},
   vertex: `in vec4 iP;uniform vec3 eye;out vec3 vP,vN;${CORNER}void main(){vec2 o=iP.xy/128.,g=position.xz;o+=${SIZE}.*floor((eye.xz-o)/${SIZE}.+.5);vec2 a=vec2(floor(iP.z/256.),mod(iP.z,256.)),b=vec2(floor(iP.w/256.),mod(iP.w,256.)),h=(g.y<.5?a:b)/110.-.4;
     vP=vec3(o.x+g.x*4.,g.x<.5?h.x:h.y,o.y+g.y*4.);vN=vec3((vnoise(vP.xz*.4)-.5)*.6,1.,(vnoise(vP.xz*.4+vec2(9.,0.))-.5)*.6);corner(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-  fragment: `in vec3 vP,vN;${PIXEL}${HAND_OVER}void main(){if(vP.y<clipY||handOver(vP)>.5)discard;vec2 p=vP.xz;float near=smoothstep(260.,40.,length(vP-cameraPosition));vec4 M=texture(tNoise,p*.013),N=texture(tNoise,p*.21);
+  fragment: `in vec3 vP,vN;${PIXEL}${HAND_OVER}void main(){if(handOver(vP)>.5)discard;vec2 p=vP.xz;float near=smoothstep(260.,40.,length(vP-cameraPosition));vec4 M=texture(tNoise,p*.013),N=texture(tNoise,p*.21);
     float tuft=mix(.5,N.b*.6+N.r*.4,near);vec3 a=reedTone(M.a)*mix(.62,.30+.95*tuft,near)*mix(.25,1.,smoothstep(.5,1.25,vP.y));vec3 col=shadeFast(a,normalize(normalize(vN)+vec3(N.r-.5,0.,N.g-.5)*.8*near),vP,1.,vBase*standing(cameraPosition-vP,.85),.02);${FINISH}}`
 })
 const blockShape = () => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(8), 2)); g.setIndex([0, 2, 1, 1, 2, 3]); return g }
@@ -204,7 +204,7 @@ export async function plants({tex, scene, shade, mirror, step, W}) {
   await step()
   const bed = bedMaterial(tex.atlas), cards = wall(), bush = shrubMaterial(tex.atlas)
   swarm('reed', [{geo: cards, mat: bed, to: END, max: 12000}], {tall: 3, slack: 3, keep: d => 1.12 * 45 / Math.max(45, d * U.sparse.value)})
-  swarm('shrub', [{geo: shrubShape(S), mat: bush, to: 6, max: 500}, {geo: shrubShape(S, 1, true), mat: bush, to: 21, max: 900}, {geo: shrubShape(S, .62, true), mat: bush, to: 36, max: 900}, {geo: shrubShape(S, .36, true), mat: bush, to: 66, max: 1400}, {geo: shrubShape(S, .20, true), mat: bush, to: 105, max: 2500}, {geo: shrubShape(S, .123, true), mat: bush, to: END, max: 4000}], {tall: 1.2, slack: 2})
+  swarm('shrub', [{geo: shrubShape(S, 1, false, true), mat: bush, to: 6, max: 500}, {geo: shrubShape(S, 1, true), mat: bush, to: 21, max: 900}, {geo: shrubShape(S, .62, true), mat: bush, to: 36, max: 900}, {geo: shrubShape(S, .36, true), mat: bush, to: 66, max: 1400}, {geo: shrubShape(S, .20, true), mat: bush, to: 105, max: 2500}, {geo: shrubShape(S, .123, true), mat: bush, to: END, max: 4000}], {tall: 1.2, slack: 2})
   swarm('block', [{geo: blockShape(), mat: blockMaterial(), to: END + 2, max: 7000}], {tall: 4, slack: 3, mirror})
   // The lake mirrors only what stands along its edge, and its ripples hide that fewer of them do.
   swarm('reedMirror', [{geo: cards, mat: bed, to: END, max: 5000}], {tall: 3, slack: 3, mirror, only: true})

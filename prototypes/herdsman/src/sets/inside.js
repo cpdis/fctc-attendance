@@ -37,7 +37,7 @@ const roomMaterial = ({tex, corner, tall}) => material({
   vec3 seen(vec3 q,vec3 d,float blur){
     vec3 s=vec3(d.x>0.?1.:-1.,d.y>0.?1.:-1.,d.z>0.?1.:-1.),t=(SIZE*vec3(1.,1.,${((S - N) / (BACK - N)).toFixed(4)})*(s*.5+.5)-q)/(s*max(abs(d),vec3(1e-4)));vec3 e=normalize(q+d*max(.05,min(t.x,min(t.y,t.z)))-EYE);
     vec3 c=textureLod(tSeen,vec2(atan(e.z,e.x)/6.28319,.5-asin(clamp(e.y,-1.,1.))/3.14159),blur).rgb;return c*c*6.;}
-  void main(){if(vP.y<clipY||vA<.08)discard;
+  void main(){if(vA<.08)discard;
     vec3 X=dFdx(vR),Y=dFdy(vR),g=normalize(cross(X,Y)),v=normalize(-vR);if(dot(g,v)<0.)g=-g;vec3 n=normalize(vN);if(dot(n,g)<0.)n=-n;
     vec3 q=vP-corner,a=vC,f=n;float k=vK,near=smoothstep(14.,3.,distance(vP,cameraPosition));
     vec3 E=vL.w>.5?texture(tLit,vL.xy).rgb:vL.rgb;E*=E*most;

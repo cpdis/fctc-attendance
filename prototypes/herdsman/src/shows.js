@@ -8,7 +8,7 @@ export class Shows {
   constructor(renderer, scene) {
     this.gl = renderer.getContext(); this.asked = new Map(); this.drawn = 0; this.time = 0; this.free = []; const {gl} = this, shape = new THREE.PlaneGeometry(1, 1)
     for (let i = 0; i < 6; i++) {
-      const mat = new THREE.RawShaderMaterial({glslVersion: THREE.GLSL3, colorWrite: false, depthWrite: false, transparent: true, uniforms: {size: {value: .1}}, vertexShader: 'precision highp float;in vec3 position;uniform mat4 modelViewMatrix,projectionMatrix;uniform float size;void main(){vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);p.xy+=position.xy*max(size,-p.z*.0028);gl_Position=projectionMatrix*p;}', fragmentShader: 'precision lowp float;out vec4 o;void main(){o=vec4(1.);}'})
+      const mat = new THREE.RawShaderMaterial({glslVersion: THREE.GLSL3, colorWrite: false, depthWrite: false, transparent: true, uniforms: {size: {value: .1}}, vertexShader: 'precision highp float;in vec3 position;uniform mat4 modelViewMatrix,projectionMatrix;uniform float size;void main(){vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);p.xy+=position.xy*max(size,-p.z*.0028);gl_Position=projectionMatrix*p;}', fragmentShader: 'precision highp float;out vec4 o;void main(){o=vec4(1.);}'})
       const dot = new THREE.Mesh(shape, mat); dot.frustumCulled = false; dot.visible = false; dot.renderOrder = 1e6; dot.query = gl.createQuery(); dot.state = 'idle'
       dot.onBeforeRender = () => { if (dot.state === 'up') gl.beginQuery(gl.ANY_SAMPLES_PASSED, dot.query) }; dot.onAfterRender = () => { if (dot.state === 'up') { gl.endQuery(gl.ANY_SAMPLES_PASSED); dot.state = 'sent' } }
       scene.add(dot); this.free.push(dot)

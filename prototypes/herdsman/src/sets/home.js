@@ -70,7 +70,7 @@ function mire(here) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('at', new THREE.Float32BufferAttribute(q, 3)); g.setIndex(idx)
   const m = new THREE.Mesh(g, material({
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertex: 'in vec3 at;out vec3 vP,vQ;void main(){vP=position;vQ=at;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
-    fragment: /* glsl */`in vec3 vP,vQ;void main(){if(vP.y<clipY)discard;vec2 p=vP.xz;float l=distance(vP,cameraPosition),near=smoothstep(18.,4.,l);
+    fragment: /* glsl */`in vec3 vP,vQ;void main(){vec2 p=vP.xz;float l=distance(vP,cameraPosition),near=smoothstep(18.,4.,l);
       vec4 A=texture(tNoise,p*.052),B=texture(tNoise,p*.021+.4),C=texture(tNoise,p*.31);float low=A.r*.5+B.g*.42+C.b*.10*mix(.5,1.,near),mid=1.-smoothstep(.5,2.05,abs(vQ.x+sin(vQ.y*.31)*.35));
       float k=low+mid*.36-.30+vQ.z*.12,mud=smoothstep(.34,.52,k)*vQ.z,pool=smoothstep(.555,.585,k)*vQ.z;if(mud<.01)discard;
       vec3 v=normalize(cameraPosition-vP);float sv=skyVis(vP+vec3(0.,.4,0.)),s=sunlight(vP,vec3(0.,1.,0.));

@@ -22,7 +22,7 @@ function groundMaterial(tex) {
         vP.y+=texture(tCover,mapUV(vP)).a*uv.x*.42*smoothstep(24.,60.,distance(vP.xz,cameraPosition.xz));corner(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
     fragment: /* glsl */`in vec3 vP,vN;${PIXEL}${HAND_OVER}uniform sampler2D sand,sand_n,floor_,litter_n,above;${TONE}
     vec3 sq(vec3 c){return c*c;}
-    void main(){if(vP.y<clipY||handOver(vP)>.5)discard;
+    void main(){if(handOver(vP)>.5)discard;
       vec2 p=vP.xz;float l=length(vP-cameraPosition),near=smoothstep(26.,5.,l);
       vec4 cov=texture(tCover,mapUV(vP)),place=texture(tPlace,mapUV(vP));float d=place.r*12.75,crown=place.g*25.5;
       vec4 N=texture(tNoise,p*.10625),M=texture(tNoise,p*.0287+.37);float n=N.r,n2=texture(tNoise,p*.394).g,big=M.a;
@@ -105,7 +105,10 @@ export function groundRings(tex, scene, mirror) {
 
 // ---------------------------------------------------------------- water
 export function water(scene) {
-  const g = new THREE.PlaneGeometry(6400, 6400); g.rotateX(-Math.PI / 2)
+  // Small squares under your feet and larger ones farther out. As two triangles of six kilometres each the lake was a hand too high or too low, depending on the way
+  // you looked, because a graphics chip rounds the corners it cuts off: the water jumped over the shore and back.
+  const half = [3, 9, 24, 64, 170, 450, 1200, 3200], line = [...half.map(v => -v).reverse(), ...half], n = line.length, g = new THREE.PlaneGeometry(1, 1, n - 1, n - 1), at = g.attributes.position
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) at.setXYZ(j * n + i, line[i], 0, line[j])
   const u = {mirror: {value: null}, mirrorOn: {value: 0}, screen: {value: new THREE.Vector2(1, 1)}}
   const m = new THREE.Mesh(g, material({
     uniforms: u, transparent: true, depthWrite: true, vertex: 'out vec3 vP;void main(){vP=position+vec3(cameraPosition.x,0.,cameraPosition.z);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
@@ -115,7 +118,7 @@ export function water(scene) {
       vec3 v=normalize(cameraPosition-vP);float l=length(cameraPosition-vP),w=mix(texture(tPlace,mapUV(vP)).b*25.5-12.75,-9.,beyond(vP)),open=smoothstep(-1.5,-9.,w);
       vec2 r=(wave(vP.xz*.9,time*.12)*.55+wave(vP.xz*vec2(3.6,2.9),-time*.21)*.45)*mix(.05,.13,open)*mix(1.,.45,smoothstep(20.,150.,l));
       vec3 n=normalize(vec3(r.x,1.,r.y));float f=.02+.98*pow(clamp(1.-dot(n,v),0.,1.),5.);
-      vec3 rd=reflect(-v,n);rd.y=abs(rd.y);vec3 sky=skyBase(rd)*mix(1.,skyVis(vP+vec3(0.,.3,0.)),.85*(1.-open));
+      vec3 rd=reflect(-v,n);rd.y=abs(rd.y);vec3 sky=vec3(0.);if(mirrorOn<1.)sky=skyBase(rd)*mix(1.,skyVis(vP+vec3(0.,.3,0.)),.85*(1.-open));
       if(mirrorOn>0.){vec2 q=gl_FragCoord.xy/screen+r*vec2(.10,.34);sky=mix(sky,texture(mirror,clamp(q,.002,.998)).rgb,mirrorOn);}
       float depth=smoothstep(.9,-1.6,w);vec3 body=mix(vec3(.040,.038,.027),vec3(.013,.014,.010),depth)*(.25+skyVis(vP+vec3(0.,.5,0.))*1.6);
       vec3 col=mix(body,sky,clamp(f*1.05,0.,1.));

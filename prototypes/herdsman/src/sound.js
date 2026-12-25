@@ -48,7 +48,9 @@ export class Sound {
     if (this.c) { this.c.resume?.(); return }
     const A = window.AudioContext || window.webkitAudioContext; if (!A) return
     const c = this.c = new A(), n = c.sampleRate * 7, b = this.noise = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1
-    this.out = c.createGain(); this.out.gain.value = this.on ? LEVEL : 0; const k = c.createDynamicsCompressor(); this.out.connect(k).connect(c.destination); this.noisy = roadNoise()
+    this.out = c.createGain(); this.out.gain.value = this.on ? LEVEL : 0; const k = c.createDynamicsCompressor(); k.connect(c.destination)
+    // With your head under water all of that comes from far away, and what is down there with you goes round it.
+    this.water = c.createBiquadFilter(); this.water.type = 'lowpass'; this.water.frequency.value = 20000; this.water.Q.value = .2; this.out.connect(this.water).connect(k); this.below = c.createGain(); this.below.gain.value = this.out.gain.value; this.below.connect(k); this.noisy = roadNoise()
     // Everything outdoors goes through here, so that walls can take the edge off it.
     this.open = c.createGain(); this.wall = c.createBiquadFilter(); this.wall.type = 'lowpass'; this.wall.frequency.value = 20000; this.wall.Q.value = .3; this.open.connect(this.wall).connect(this.out)
     const ir = c.createBuffer(2, c.sampleRate * 1.1, c.sampleRate); for (let q = 0; q < 2; q++) { const a = ir.getChannelData(q); for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / a.length, 3.2) * (i < 900 ? i / 900 : 1) }
@@ -65,7 +67,7 @@ export class Sound {
   }
   /** A steady hiss or rumble. Two copies at different speeds, so it never comes round to the same place. */
   bed(f, q, type) { const c = this.c, h = c.createBiquadFilter(), g = c.createGain(); h.type = type; h.frequency.value = f; h.Q.value = q; g.gain.value = 0; for (const rate of [1, .83]) { const s = c.createBufferSource(), half = c.createGain(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = rate; half.gain.value = .71; s.connect(half).connect(h); s.start(0, Math.random() * 6) } h.connect(g).connect(type === 'highpass' ? this.out : this.open); return g }
-  mute(m) { this.on = !m; if (this.c) this.out.gain.setTargetAtTime(m ? 0 : LEVEL, this.c.currentTime, .05) }
+  mute(m) { this.on = !m; if (this.c) for (const g of [this.out, this.below]) g.gain.setTargetAtTime(m ? 0 : LEVEL, this.c.currentTime, .05) }
   burst(t, len, f, q, gain, type = 'bandpass', pan = 0, send = 0) {
     const c = this.c, s = c.createBufferSource(), h = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(); s.buffer = this.noise; h.type = type; h.frequency.value = f; h.Q.value = q; p.pan.value = pan
     g.gain.value = 0; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + .006); g.gain.exponentialRampToValueAtTime(.0008, t + len); s.connect(h).connect(g).connect(p).connect(this.out); if (send) p.connect(this.wood); s.start(t, Math.random() * 1.7, len + .05)
@@ -137,6 +139,24 @@ export class Sound {
   ping(t, len, f, gain, pan) { const c = this.c, o = c.createOscillator(), g = c.createGain(), p = c.createStereoPanner(); o.frequency.value = f; p.pan.value = pan; g.gain.value = 0; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + .003); g.gain.exponentialRampToValueAtTime(.0002, t + len); o.connect(g).connect(p); p.connect(this.out); p.connect(this.wood); o.start(t); o.stop(t + len + .02) }
   /** A glass filling: the note climbs as the room in it runs out. */
   pour(t, len, f0, f1, gain, pan) { const c = this.c, s = c.createBufferSource(), h = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(); s.buffer = this.noise; h.type = 'bandpass'; h.Q.value = 2.2; h.frequency.setValueAtTime(f0, t); h.frequency.exponentialRampToValueAtTime(f1, t + len); p.pan.value = pan; g.gain.value = 0; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + .12); g.gain.setValueAtTime(gain, t + len - .1); g.gain.linearRampToValueAtTime(0, t + len); s.connect(h).connect(g).connect(p).connect(this.out); s.start(t, Math.random() * .1, len + .05) }
+  /** Your head goes under, or comes out. */
+  under(on) {
+    if (!this.c) return; const t = this.c.currentTime; this.water.frequency.setTargetAtTime(on ? 330 : 20000, t, on ? .03 : .09); this.out.gain.setTargetAtTime(this.on ? on ? LEVEL * .55 : LEVEL : 0, t, .08); this.hush ??= this.bed(150, .7, 'lowpass'); this.hush.gain.setTargetAtTime(on ? .16 : 0, t, .3); if (!on) this.dread(0)
+    if (on && this.on) { this.within(() => { this.burst(t + .01, .9, 420, .5, .42, 'lowpass'); this.burst(t + .05, 1.3, 950, .6, .10) }); this.bubbles(26) }
+  }
+  /** What sounds in the water itself, and not over it. */
+  within(f) { const {out} = this; this.out = this.below; try { f() } finally { this.out = out } }
+  /** Breaking through the surface from above in `wait` seconds, or a softer splash (`soft`) from below or at the edge. */
+  plunge(wait, soft = 0) { if (!this.c || !this.on) return; const t = this.c.currentTime + .01 + wait, k = soft || 1; this.burst(t, .32, 620, .5, .40 * k, 'lowpass'); this.burst(t + .02, .55, 1500, .6, .22 * k); this.burst(t + .10, .8, 3400, .7, .07 * k); if (soft) for (let i = 0; i < 7; i++) this.ping(t + .15 + Math.random() * .8, .05, 1100 + Math.random() * 1900, .010, Math.random() - .5) }
+  bubbles(n) { if (!this.c || !this.on) return; const t = this.c.currentTime + .02; this.within(() => { for (let i = 0; i < n; i++) { const f = 240 + Math.random() ** 2 * 900; this.tone(t + i * .045 * (.4 + Math.random()), .05 + Math.random() * .05, f, f * (1.35 + Math.random() * .5), .022, {pan: Math.random() * .7 - .35, send: 0}) } }) }
+  stroke(v) { if (this.c && this.on) { const t = this.c.currentTime + .01; this.within(() => this.burst(t, .75, 260, .6, .10 * v, 'lowpass', Math.random() * .3 - .15)) } }
+  /** Six metres of shark goes past. */
+  rush() { if (this.c && this.on) { const t = this.c.currentTime + .01; this.within(() => { this.burst(t, 1.3, 190, .5, .75, 'lowpass'); this.burst(t + .08, .9, 520, .6, .16); this.tone(t, .5, 92, 48, .25, {send: 0}) }); this.bubbles(18) } }
+  /** Two low notes that rub against each other, louder the nearer it is: 0 to 1. */
+  dread(k) {
+    if (!this.c) return; if (!this.low) { if (!k) return; const c = this.c, g = this.low = c.createGain(), h = c.createBiquadFilter(); h.type = 'lowpass'; h.frequency.value = 270; g.gain.value = 0; for (const f of [73.4, 77.3, 146.2]) { const o = c.createOscillator(), a = c.createGain(); o.type = 'sawtooth'; o.frequency.value = f; a.gain.value = f > 100 ? .25 : .5; o.connect(a).connect(h); o.start() } h.connect(g).connect(this.below) }
+    this.low.gain.setTargetAtTime(k * k * .13, this.c.currentTime, .35)
+  }
   /** Bare hands. */
   clap(near, pan) { if (!this.c || !this.on) return; const t = this.c.currentTime + .01, f = 1050 + Math.random() * 500; this.burst(t, .035, f, 1.3, .16 * near, 'bandpass', pan, .25); this.burst(t, .02, f * 2.3, 1, .05 * near, 'bandpass', pan) }
   /** Two people in wet running shirts, slapping each other on the back. */

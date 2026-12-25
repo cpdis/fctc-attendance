@@ -21,7 +21,7 @@ function knobs() {
   const without = k => () => { const was = [...new Set(all(parts[k]).flatMap(m => m.material))].filter(x => x?.visible); for (const x of was) x.visible = false; return () => { for (const x of was) x.visible = true } }
   pacer.fixed = true; pacer.set(0)
   return {
-    'as it is': () => () => {}, '60 a second': () => { const was = heat.every; heat.every = Math.max(1, Math.round(1000 / pacer.own / 60)); return () => { heat.every = was } }, '30 a second': () => { const was = heat.every; heat.every = Math.max(1, Math.round(1000 / pacer.own / 30)); return () => { heat.every = was } },
+    'as it is': () => () => {}, 'as many as the screen shows': () => { pacer.hurry(true); return () => pacer.hurry(false) },
     'one dot for each of the page': () => { world.resize(innerWidth, innerHeight, 1); return () => world.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, 1.75)) },
     'one sample a dot, not four': () => { const s = world.steady, set = n => { s.shot.samples = n; s.shot.dispose(); s.fresh = true }; set(0); return () => set(4) },
     'no reflection': () => { pacer.apply({sharp: 1, sparse: 1, mirror: 1e9}); return () => pacer.apply({sharp: 1, sparse: 1, mirror: 1}) },

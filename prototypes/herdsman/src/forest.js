@@ -42,7 +42,7 @@ export const barkMaterial = (map, normal, tint, sat = 1, gloss = .05, distant = 
       'float r=rad*(1.-smoothstep(FLAT.z,FLAT.w,d)),w=max(r,d*pix*.55/iB.x);vA=clamp(r/w,0.,1.);place(position+normal*(w-rad),normal,1.);' : 'float t=smoothstep(SIMPLE-4.,SIMPLE,d),w=max(rad,d*pix*.55/iB.x)*t;vA=rad>0.&&w>rad?rad/w:1.;vNear=smoothstep(SIMPLE,SIMPLE-3.5,d);place(mix(position,far,t)+normal*(rad>0.?max(0.,w-rad):0.),normal,1.);'}
     corner(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
   fragment: `in vec3 vP,vN;in vec2 vUv;in float vS,vT,vUp;${distant ? 'in float vA;' : 'in float vA,vNear;'}${PIXEL}uniform sampler2D map,nmap;uniform vec3 tint;uniform float sat,pale;${BARK}
-  void main(){if(vP.y<clipY)discard;if(vA<.06)discard;
+  void main(){if(vA<.06)discard;
     vec3 n=normalize(vN),t=normalize(cross(vec3(0,1,0)+n.yzx*.01,n)),b=cross(n,t);
     vec3 m=texture(nmap,vUv*vec2(1.,1.35)).xyz*2.-1.;n=normalize(n+(t*m.x+b*m.y)*(pale>0.?mix(.9,.18,smoothstep(2.6,4.2,vUp)):.9));
     vec3 alb=barkTone(vUv*vec2(1.,1.35),vUp)*(.74+.52*vT);
@@ -71,7 +71,7 @@ export const leafMaterial = map => material({
     if(vIn>.5)vF=smoothstep(1.6,3.4,length(vP-cameraPosition))*(iC.z>0.?1.:mix(1.,smoothstep(1.9,3.4,path),smoothstep(4.6,3.2,vP.y)))*(iB.z>.5?1.:smoothstep(FLAT.y+2.,FLAT.y,d));
     gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
   fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vF;flat in float vIn;uniform sampler2D map;
-  void main(){if(vP.y<clipY)discard;
+  void main(){
     vec4 t=texture(map,vUv);vec2 q=vUv*2048.;float lod=max(0.,.5*log2(max(dot(dFdx(q),dFdx(q)),dot(dFdy(q),dFdy(q)))));
     // Close leaves have crisp edges. Farther ones thin out into a veil, as needles do.
     float a=clamp((t.a-.45)/max(fwidth(t.a),.08)+.5,0.,1.);a=mix(a,t.a*1.05,smoothstep(.6,2.4,lod));float leafy=1.;
@@ -190,7 +190,7 @@ const flatMaterial = ([A, B], edge, K) => material({
     float b=beyond(vP),up=p.y/9.6;vSv=mix(skyVis(vP),mix(1.-crowd*.85,1.,smoothstep(.25,1.,up)),b);vSv=pow(vSv,.72)*(b<1.?mix(openSide(vP,out_),1.,b):1.);vSl=mix(sunlight1(vP),mix(1.-crowd*1.05,1.,smoothstep(.55,1.,up)),b);vH=hazeAt(vP);vLm=lamps(vP,out_,.6);vT=iB.y;vSee=see;
     gl_Position=see<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vP,1.);}`,
   fragment: /* glsl */`in vec3 vP;in vec4 vUv,vH;flat in vec3 vSun,vE;in vec3 vW,vLm;in float vSv,vSl;flat in float vT,vSee;uniform sampler2D A,B;
-  void main(){if(vP.y<clipY)discard;
+  void main(){
     // Most of the time one picture is enough. Two are mixed only while the angle passes from one to the next.
     vec4 a=vUv.w<=0.?texture(A,vUv.xz):vUv.w>=1.?texture(A,vUv.yz):mix(texture(A,vUv.xz),texture(A,vUv.yz),vUv.w);float cut=mix(1.05,.42,vSee),al=clamp((a.a-cut)/max(fwidth(a.a),.16)+.5,0.,1.);if(al<.12||a.a<.02)discard; // where the picture changes fast, in the mirror, even an empty dot can pass, and has no colour to give
     vec3 b=(vUv.w<=0.?texture(B,vUv.xz):vUv.w>=1.?texture(B,vUv.yz):mix(texture(B,vUv.xz),texture(B,vUv.yz),vUv.w)).rgb/a.a,c=a.rgb/a.a;c*=c*2.;b.xy=b.xy*2.-1.;

@@ -52,7 +52,7 @@ const box = name => { const {u0, v0, u1, v1} = board(name); return `vec4(${[u0, 
 export const boardMaterial = picture => material({
   side: THREE.DoubleSide, alphaToCoverage: true, uniforms: {tSign: {value: picture ?? null}, signs: {value: picture ? 1 : 0}}, vertex: VERTEX,
   fragment: /* glsl */`in vec3 vP,vN,vC;in vec2 vU;in float vA;flat in float vK;uniform sampler2D tSign;uniform float signs;
-  void main(){if(vP.y<clipY)discard;float cover=1.;vec3 v=normalize(cameraPosition-vP),n=normalize(vN),a=vC;if(dot(n,v)<0.)n=-n;
+  void main(){float cover=1.;vec3 v=normalize(cameraPosition-vP),n=normalize(vN),a=vC;if(dot(n,v)<0.)n=-n;
     float big=texture(tNoise,vP.xy*.31+vP.z*.17).a,small=texture(tNoise,(vP.xy+vP.zy)*1.7).r,run=texture(tNoise,vec2((vP.x+vP.z)*2.3,vP.y*.16)).g,gloss=.04;
     if(vK>2.5){cover=signs>.5?smoothstep(.10,.55,1.-texture(tSign,vU,-.6).r)*(.72+.4*small):0.;if(cover<.1)discard;gloss=.5;}
     else if(vK>1.5){ // the sheets of the box across the lane, with brown paint on them

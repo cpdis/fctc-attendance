@@ -53,7 +53,7 @@ class Built {
 }
 const builtMaterial = () => material({
   side: THREE.DoubleSide, vertex: 'in vec3 tone;in float kind;out vec3 vP,vN,vC;out vec2 vUv;flat out float vK;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=mat3(modelMatrix)*normal;vC=tone;vUv=uv;vK=kind;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
-  fragment: /* glsl */`in vec3 vP,vN,vC;in vec2 vUv;flat in float vK;void main(){if(vP.y<clipY)discard;
+  fragment: /* glsl */`in vec3 vP,vN,vC;in vec2 vUv;flat in float vK;void main(){
     vec3 n=normalize(vN),a=vC,v=cameraPosition-vP;if(dot(n,v)<0.)n=-n;float gloss=.10,w=max(fwidth(vUv.x),1e-4);
     vec3 X=dFdx(vP)*dFdy(vUv.y)-dFdy(vP)*dFdx(vUv.y);X/=max(length(X),1e-6);if(dFdx(vUv.x)*dFdy(vUv.y)-dFdy(vUv.x)*dFdx(vUv.y)<0.)X=-X; // along the surface
     float grime=texture(tNoise,vec2(vUv.x*.21,vUv.y*.05)+vP.xz*.013).a;
@@ -75,7 +75,7 @@ const barsMaterial = () => material({
   side: THREE.DoubleSide, alphaToCoverage: true, vertex: 'in vec3 tone;in float kind;out vec3 vP,vN,vC;out vec2 vUv;flat out float vK;void main(){vP=position;vN=normal;vC=tone;vUv=uv;vK=kind;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
   fragment: /* glsl */`in vec3 vP,vN,vC;in vec2 vUv;flat in float vK;
     float bars(float u,float pitch,float r,float side,out float off){float f=(fract(u/pitch)-.5)*pitch,w=max(fwidth(u),1e-4),h=min(r/side,pitch*.5);off=clamp(f/h,-1.,1.);return mix(clamp((h-abs(f))/w+.5,0.,1.),min(1.,2.*h/pitch),smoothstep(.35,.8,w/pitch));}
-    void main(){if(vP.y<clipY)discard;vec3 n=normalize(vN),d=normalize(cameraPosition-vP);if(dot(n,d)<0.)n=-n;float o,p,a;
+    void main(){vec3 n=normalize(vN),d=normalize(cameraPosition-vP);if(dot(n,d)<0.)n=-n;float o,p,a;
       vec3 up=vec3(0.,1.,0.),along=normalize(cross(up,n));float side=max(.12,sqrt(1.-pow(dot(d,along),2.)/max(1e-4,1.-d.y*d.y)));
       if(vK<.5){a=bars(vUv.x,.108,.0085,side,o);n=normalize(n*sqrt(max(.0,1.-o*o))+along*o);}
       else{float b;a=bars(vUv.x+vUv.y,.075,.0019,.75,o);b=bars(vUv.x-vUv.y,.075,.0019,.75,p);a=a+b-a*b;}
@@ -198,8 +198,7 @@ export default async function dress({here, shade, tex, forest, mirror, walls, st
   /** A frame that sits on the map: metres along, height above the ground there, metres across. At 0 degrees `a` is east and `b` is south. */
   const frame = (x, z, turn = 0, y = null) => { const [X, Z] = w(x, z), c = Math.cos(turn * rad), s = Math.sin(turn * rad), g = y ?? height(X, Z); return (a, h, b) => [X + a * c - b * s, g + h, Z + a * s + b * c] }
   const add = (g, m, cast = true, seen = true) => { const o = new THREE.Mesh(g, m); if (seen) o.layers.enable(mirror); here.add(o); if (cast) { shade.add(new THREE.Mesh(g, flatDepth())); walls.fill(g) } return o }
-  // Timber that stands in water is cut off at the surface when the water is what is looking.
-  const wood = tint => { const m = timberMaterial(tex, tint); m.uniforms.clipY = {value: 0}; m.fragmentShader = m.fragmentShader.replace('void main(){', 'void main(){if(vP.y<clipY)discard;').replace('a*=mix(.35,1.,smoothstep(.07,.15,ed)*smoothstep(.93,.85,ed));', 'a*=mix(mix(.35,1.,smoothstep(.07,.15,ed)*smoothstep(.93,.85,ed)),.84,smoothstep(.10,.42,fwidth(vUv.x)*9.));'); return m } // far off, the dark edge of each board melts into its colour
+  const wood = tint => { const m = timberMaterial(tex, tint); m.fragmentShader = m.fragmentShader.replace('a*=mix(.35,1.,smoothstep(.07,.15,ed)*smoothstep(.93,.85,ed));', 'a*=mix(mix(.35,1.,smoothstep(.07,.15,ed)*smoothstep(.93,.85,ed)),.84,smoothstep(.10,.42,fwidth(vUv.x)*9.));'); return m } // far off, the dark edge of each board melts into its colour
 
   // ------------------------------------------------ the boardwalk
   const T = new Timber(), [walk, spur] = decks.filter(d => d.kind === 'boards'), P = walk.points, half = walk.width / 2, J = P.findIndex(p => Math.hypot(p[0] - spur.points[0][0], p[1] - spur.points[0][1]) < .1)
@@ -289,14 +288,14 @@ export default async function dress({here, shade, tex, forest, mirror, walls, st
   const beds = rushes(P.slice(3, 16), here)
   const gate = lap.stops.find(s => s.id === 'centre').lap; if (forest) hedge(forest, tex, here, shade, gate + 142, gate + 190, -3.05); await step()
   add(B.geometry(), builtMaterial()); walls.fill(add(D.geometry(), barsMaterial(), false).geometry)
-  const weed = new THREE.PlaneGeometry(150, 125, 1, 1); weed.rotateX(-Math.PI / 2); const W = add(weed, weedMaterial(), false, false); W.position.set(-515, .012, 1502)
+  const weed = new THREE.PlaneGeometry(150, 125, 30, 25); weed.rotateX(-Math.PI / 2); const W = add(weed, weedMaterial(), false, false); W.position.set(-515, .012, 1502)
 
   await step()
   // ------------------------------------------------ things to spot
-  const float = {uniforms: {clipY: {value: 0}}}, feather = solidMaterial(.1, float), targets = []
+  const feather = solidMaterial(.1), targets = []
   const [eb, en] = egretShape(), wade = shallows(222, side.length - 6) ?? {p: V(-560, 0, 1520), turn: 0}, egret = new THREE.Group(), neck = new THREE.Mesh(en, feather); egret.add(new THREE.Mesh(eb, feather), neck); neck.position.set(0, .595, .15); egret.position.copy(wade.p).setY(-.10); for (const m of egret.children) m.layers.enable(mirror); here.add(egret)
   targets.push({id: 'egret', name: 'Great egret', at: () => egret.position.clone().setY(.6), range: 16, live: () => true})
-  const duck = new THREE.Mesh(muskDuckShape(), solidMaterial(.2, float)); duck.layers.enable(mirror); here.add(duck); let under = false, gaze = null
+  const duck = new THREE.Mesh(muskDuckShape(), solidMaterial(.2)); duck.layers.enable(mirror); here.add(duck); let under = false, gaze = null
   targets.push({id: 'muskduck', name: 'Musk duck', at: () => duck.position, range: 26, live: () => !under})
   const roost = forest ? perch(forest) : null; if (roost) {
     const bird = new THREE.Mesh(frogmouthShape(), barky()); bird.position.copy(roost.p); bird.rotation.set(-.10, roost.turn, .06, 'YXZ'); bird.scale.setScalar(1.12); here.add(bird)

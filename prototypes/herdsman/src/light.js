@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import {BRIDGE, HALF, SHADOWS, SIZE, lay, maps, nature, random} from './world.js'
 
 /** What lies behind everything that stands on it, and costs the most to paint, is painted last (renderOrder), so that only what still shows of it is worked out. */
-export const LAST = 1.5
+export const LAST = 1.5, CUT_OUT = .5
 // The light that throws the shadows, looked at along its own beams: across it, up it, and toward the sun. It is the same all round the lake.
 const RAD = Math.PI / 180, AZ = SHADOWS.az * RAD, ALT = SHADOWS.alt * RAD, SUNWARD = [Math.sin(AZ), -Math.cos(AZ)]
 const TO_SUN = [SUNWARD[0] * Math.cos(ALT), Math.sin(ALT), SUNWARD[1] * Math.cos(ALT)], RIGHT = [SUNWARD[1], 0, -SUNWARD[0]], UP = [-Math.sin(ALT) * SUNWARD[0], Math.cos(ALT), -Math.sin(ALT) * SUNWARD[1]]
@@ -16,7 +16,7 @@ export const U = {
   sun: {value: v(0, 1, 0)}, sunCol: {value: v(9.0, 6.4, 4.0)},
   zenith: {value: v(.17, .33, .66)}, horizon: {value: v(.72, .80, .86)}, glow: {value: v(1.5, .72, .30)},
   belt: {value: v(.20, .09, .11)}, bounce: {value: v(.105, .088, .058)}, cloud: {value: v(1.02, .93, .90)}, straw: {value: .35}, bare: {value: 0}, turf: {value: 0}, dry: {value: .3}, wetness: {value: 0},
-  haze: {value: .0011}, mist: {value: .6}, sunMap: {value: 1}, reflecting: {value: 0}, exposure: {value: 1}, time: {value: 0}, clipY: {value: -99},
+  haze: {value: .0011}, mist: {value: .6}, sunMap: {value: 1}, reflecting: {value: 0}, exposure: {value: 1}, time: {value: 0},
   tPlace: {value: null}, tLand: {value: null}, tSun: {value: null}, tCover: {value: null}, tKind: {value: null},
   tFar: {value: Object.assign(new THREE.DataTexture(new Uint8Array([0, 255, 255, 0]), 1, 1), {needsUpdate: true})}, farBox: {value: new THREE.Vector4(0, 0, 1, 1)}, // the whole lake, coarsely, and the box it covers: src/far.js makes it
   deck: {value: new THREE.Vector3(9e3, 8e3, 9e3)}, // both ends and the middle line of the timber bridge
@@ -59,7 +59,7 @@ export function mood(metres, when = metres) {
 const glsl = v => `vec3(${v.map(x => x.toFixed(9)).join()})`
 export const COMMON = /* glsl */`
 precision highp float; precision highp sampler2DShadow;
-uniform vec3 sun,sunCol,zenith,horizon,glow,belt,bounce,cloud; uniform float straw,bare,turf,dry,wetness,haze,mist,exposure,time,clipY,sunMap,reflecting;
+uniform vec3 sun,sunCol,zenith,horizon,glow,belt,bounce,cloud; uniform float straw,bare,turf,dry,wetness,haze,mist,exposure,time,sunMap,reflecting;
 uniform vec4 lampBox; uniform sampler2D tPlace,tLand,tSun,tCover,tNoise,tKind,tLamp,tLampTo; uniform vec3 deck; uniform float lampOn; uniform sampler2DShadow tShadow; uniform float shadowOn,pix,sparse; uniform vec4 shCell[${SLOTS}],shSize;
 const vec3 shSun=${glsl(TO_SUN)},shRight=${glsl(RIGHT)},shUp=${glsl(UP)};
 #define HALF ${HALF.toFixed(1)}

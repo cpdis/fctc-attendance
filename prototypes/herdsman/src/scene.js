@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import * as W from './world.js'
-import {Shadow, U, bindMaps, mood, noiseTexture, opened} from './light.js'
+import {CUT_OUT, Shadow, U, bindMaps, mood, noiseTexture, opened} from './light.js'
 import {groundRings, water} from './ground.js'
 import {pictures} from './pictures.js'
 import {sky} from './scenery.js'
@@ -40,12 +40,15 @@ export async function createScene(canvas, {quality = 1, lap, get, at = 0, progre
   const stage = {renderer, scene, camera, tex, shadow, shade: shadow.scene, mirror: MIRROR, quality, step, W, U, targets: [], lamps: [], signs: []}, live = []
   for (const [i, [name, build]] of PARTS.entries()) { await step(.4 + i / PARTS.length * .55, null); const part = stage[name] = await build(stage) ?? {}; lap_(name); live.push(part); if (part.targets) stage.targets.push(...part.targets); if (part.come || part.go) { W.followers.push(part); for (const n of W.ground.here) part.come?.(W.tile(n)) } }
   W.ground.free(); lap_('rest')
+  // Whatever is solid all through goes first: a surface that is cut out has to be painted before the chip knows what it hides.
+  scene.traverse(o => { const m = o.material; if (o.isMesh && !o.renderOrder && !m.transparent && (m.alphaToCoverage || /\bdiscard\b/.test(m.fragmentShader))) o.renderOrder = CUT_OUT })
 
   const mirrorCam = new THREE.PerspectiveCamera(); mirrorCam.layers.set(MIRROR)
   const target = new THREE.WebGLRenderTarget(quality > .6 ? 512 : 384, quality > .6 ? 384 : 288, {type: THREE.HalfFloatType, generateMipmaps: false})
-  let eased = {sharp: 1, sparse: 1, mirror: 1}, turns = 0, yaw = 0, pitch = 0, seen = new THREE.Vector4(1e6, 0, 0, 0), wetAhead = 0
-  const aim = (y, p, roll = 0) => { yaw = y; pitch = p; camera.rotation.set(p, -y, roll, 'YXZ'); camera.updateMatrixWorld() }
+  let eased = {sharp: 1, sparse: 1, mirror: 1}, under = false, yaw = 0, pitch = 0, seen = new THREE.Vector4(1e6, 0, 0, 0), wetAhead = 0
+  const held = {age: 0, yaw: 9, pitch: 9, fov: 0, p: new THREE.Vector3(1e6, 0, 0)}, aim = (y, p, roll = 0) => { yaw = y; pitch = p; camera.rotation.set(p, -y, roll, 'YXZ'); camera.updateMatrixWorld() }
   function exposure(dt) { // the eye, or a phone, opens up under the trees
+    if (under) { U.exposure.value = W.lerp(U.exposure.value, stage.dive.eye * opened, 1 - Math.exp(-dt * 5)); return }
     const {x, z} = camera.position, c = [[0, .2], [8, .3], [17, .3], [28, .2]].reduce((s, [d, w]) => s + w * W.canopy(x + Math.sin(yaw) * d, z - Math.cos(yaw) * d), 0), open = W.smooth(7, 2, c), e = W.lerp(2.2, .86, open) * opened
     U.exposure.value = W.lerp(U.exposure.value, e, 1 - Math.exp(-dt * 1.8))
   }
@@ -61,15 +64,21 @@ export async function createScene(canvas, {quality = 1, lap, get, at = 0, progre
   }
   const pixel = (fov, h) => { U.pix.value = 2 * Math.tan(fov * Math.PI / 360) / h }
   function reflect(dt) {
-    wetAhead = W.clamp(wetAhead + (nearWater() ? dt : -dt) * 1.6, 0, 1); lake.uniforms.mirrorOn.value = wetAhead; if (!wetAhead || !steady.fresh && turns++ % eased.mirror) return
+    wetAhead = W.clamp(wetAhead + (nearWater() ? dt : -dt) * 1.6, 0, 1); lake.uniforms.mirrorOn.value = wetAhead; if (!wetAhead) return
+    // Every second picture will do while the view has moved by less than one dot of the mirror. It never waits for longer than that.
+    const p = camera.position, same = Math.abs(yaw - held.yaw) < .0025 && Math.abs(pitch - held.pitch) < .0025 && held.p.distanceToSquared(p) < .01 && held.fov === camera.fov; if (!steady.fresh && ++held.age < Math.max(eased.mirror, same ? 2 : 1)) return
+    held.age = 0; held.yaw = yaw; held.pitch = pitch; held.p.copy(p); held.fov = camera.fov
     pixel(camera.fov, target.height)
     mirrorCam.fov = camera.fov; mirrorCam.aspect = camera.aspect; mirrorCam.near = .1; mirrorCam.far = 9600; mirrorCam.updateProjectionMatrix()
     mirrorCam.position.copy(camera.position); mirrorCam.position.y *= -1; mirrorCam.rotation.set(-pitch, -yaw, 0, 'YXZ'); mirrorCam.scale.set(1, 1, 1); mirrorCam.updateMatrixWorld()
     // Flipping the picture vertically makes screen position the lookup for the reflection.
-    mirrorCam.projectionMatrix.elements[5] *= -1; mirrorCam.projectionMatrix.elements[1] *= -1; mirrorCam.projectionMatrixInverse.copy(mirrorCam.projectionMatrix).invert()
-    U.clipY.value = .02; const e = U.exposure.value; U.reflecting.value = 1; lake.mesh.visible = false
+    mirrorCam.projectionMatrix.elements[5] *= -1
+    // The front of its view lies along the water, aslant, so that nothing under water is in it and no surface has to ask (after Eric Lengyel).
+    const P = mirrorCam.projectionMatrix.elements, [,,,, a, b, c] = mirrorCam.matrixWorldInverse.elements, d = mirrorCam.position.y - .02, k = 2 / (Math.abs(a) / P[0] + Math.abs(b / P[5]) - c + d * (1 + P[10]) / P[14])
+    P[2] = a * k; P[6] = b * k; P[10] = c * k + 1; P[14] = d * k
+    const e = U.exposure.value; U.reflecting.value = 1; lake.mesh.visible = false
     renderer.setRenderTarget(target); renderer.clear(); renderer.render(scene, mirrorCam); renderer.setRenderTarget(null)
-    lake.mesh.visible = true; U.clipY.value = -99; U.exposure.value = e; U.reflecting.value = 0; lake.uniforms.mirror.value = target.texture
+    lake.mesh.visible = true; U.exposure.value = e; U.reflecting.value = 0; lake.uniforms.mirror.value = target.texture
   }
   function nearWater() { // is there water ahead, close enough for its reflection to show?
     const {x, z} = camera.position, half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) + .1
@@ -81,8 +90,9 @@ export async function createScene(canvas, {quality = 1, lap, get, at = 0, progre
   /** One picture. Everything that belongs to the world and not to the game happens here: the ground rolls on, the shadows follow, the lists are refreshed. */
   function render(dt = 0) {
     const p = camera.position, vx = dt ? (p.x - last.x) / dt : 0, vz = dt ? (p.z - last.z) / dt : 0, far = last.distanceTo(p) > 3; last.copy(p); renderer.info.reset()
+    if (under !== (under = stage.dive.down(p))) steady.fresh = render.fresh = true // through the surface, and nothing of the last picture is of any use
     if (far) steady.fresh = true; stats.missing = W.ground.roll(p.x, p.z, far ? 0 : vx, far ? 0 : vz); rings.follow(p.x, p.z); for (const part of live) part.update?.(camera, dt)
-    exposure(dt); scene.updateMatrixWorld(); renderer.getDrawingBufferSize(size); if (steady.on) size.copy(steady.size); pixel(camera.fov, size.y); lists(); lake.uniforms.screen.value.copy(size); reflect(dt); pixel(camera.fov, size.y); steady.render(scene, camera); shows.update(Math.min(dt, .1))
+    exposure(dt); scene.updateMatrixWorld(); renderer.getDrawingBufferSize(size); if (steady.on) size.copy(steady.size); pixel(camera.fov, size.y); if (under) { steady.render(stage.dive.scene, camera); return } lists(); lake.uniforms.screen.value.copy(size); reflect(dt); pixel(camera.fov, size.y); steady.render(scene, camera); shows.update(Math.min(dt, .1))
   }
   /** Draws everything there is once, in view or not, so that no texture or program is first prepared halfway round. */
   function warm() { // from here on the places of things are worked out once a picture, and not once for each pass

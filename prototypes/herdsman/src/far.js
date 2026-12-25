@@ -68,7 +68,7 @@ const landMaterial = () => material({
   lit: true, uniforms: {tNear: {value: tones.near}, tWide: {value: tones.far}, tLaid: {value: tones.laid}},
   // Where the near ground gives way speck by speck this land already lies whole behind it, a little lower, so that no speck looks through to nothing.
   vertex: `in float bed;out vec3 vP,vN;out float vR;void main(){vP=position;float in_=smoothstep(${NEAR[1] + 6}.,${NEAR[0] - 8}.,distance(vP.xz,cameraPosition.xz));vP.y=max(vP.y-in_*(.3+bed*.8),min(vP.y,.16));vN=normal;vR=bed;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-  fragment: `in vec3 vP,vN;in float vR;uniform sampler2D tNear,tWide,tLaid;${TONE}${PIXEL_ALONE}void main(){vec2 g=vP.xz;if(vP.y<clipY||distance(g,cameraPosition.xz)<${NEAR[0] - 10}.)discard;corner(vP);float l=length(vP-cameraPosition),near=smoothstep(420.,120.,l);vec4 M=texture(tNoise,g*.013),N=texture(tNoise,g*.21);
+  fragment: `in vec3 vP,vN;in float vR;uniform sampler2D tNear,tWide,tLaid;${TONE}${PIXEL_ALONE}void main(){vec2 g=vP.xz;if(distance(g,cameraPosition.xz)<${NEAR[0] - 10}.)discard;corner(vP);float l=length(vP-cameraPosition),near=smoothstep(420.,120.,l);vec4 M=texture(tNoise,g*.013),N=texture(tNoise,g*.21);
     vec2 q=(g-vec2(${B.lake[0]}.,${B.lake[1]}.))/vec2(${B.lake[2] * 5}.,${B.lake[3] * 5}.),e=min(q,1.-q);vec3 t=texture(tWide,(g+${B.r}.)/${B.r * 2}.).rgb;t=mix(t,texture(tNear,q).rgb,smoothstep(0.,.05,min(e.x,e.y)));t*=t*.5;
     // Up close the beds match the reeds that stand there. From above they look mauve-brown where the bulrush is dry and green where the sedge grows. Farther off the picture says how pale.
     vec4 F=farMap(g);float r=smoothstep(.35,.65,max(F.r,vR*.5)),dry=smoothstep(-.03,.06,(t.r-t.g)/(t.r+t.g)),tuft=mix(.5,N.b*.6+N.r*.4,near),away=smoothstep(230.,700.,l);vec3 s=reedTone(M.a+(dry-.5)*.6*away)*mix(.62,.30+.95*tuft,near)*mix(1.,.6+7.*dot(t,vec3(.33)),away)*mix(.3,1.,smoothstep(.2,1.2,vP.y));
@@ -95,7 +95,7 @@ function crowns(forest) {
     vertex: `in vec4 iA;in vec3 iB;out vec3 vP;out vec2 vUv;out vec4 vH;flat out vec3 vTo,vC;void main(){vec2 to=normalize(cameraPosition.xz-iA.xz);float k=floor(iB.z*7.999),r=iB.z*31.;
       vP=iA.xyz+vec3(to.y*position.x*iB.x*.62,position.y*iA.w*1.08,-to.x*position.x*iB.x*.62);vUv=vec2((k+.5+position.x*(fract(r)<.5?-.46:.46))/8.,position.y);vTo=vec3(to.x,0.,to.y);
       vC=mix(vec3(.030,.033,.019),vec3(.029,.043,.019),iB.y)*(.7+.6*fract(r*3.7));vH=hazeAt(vec3(vP.x,max(vP.y,4.),vP.z));gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-    fragment: `in vec3 vP;in vec2 vUv;in vec4 vH;flat in vec3 vTo,vC;uniform sampler2D map;void main(){if(vP.y<clipY)discard;vec4 t=texture(map,vUv);if(t.a<.1)discard;t.rgb/=t.a;vec2 e=t.rg*2.-1.;vec3 n=normalize(vec3(vTo.z,0.,-vTo.x)*e.x+vec3(0.,e.y,0.)+vTo*sqrt(max(0.,1.-dot(e,e))));
+    fragment: `in vec3 vP;in vec2 vUv;in vec4 vH;flat in vec3 vTo,vC;uniform sampler2D map;void main(){vec4 t=texture(map,vUv);if(t.a<.1)discard;t.rgb/=t.a;vec2 e=t.rg*2.-1.;vec3 n=normalize(vec3(vTo.z,0.,-vTo.x)*e.x+vec3(0.,e.y,0.)+vTo*sqrt(max(0.,1.-dot(e,e))));
       vec3 col=vC*(.45+1.1*t.b)*lightOn(n,vTo,mix(.35,1.,t.b),t.b,smoothstep(.12,.7,vUv.y)*.7,.25);outColor=vec4(film(mix(col,vH.rgb,vH.a)),t.a);}`
   })
   return cells.filter(c => c.length).map(c => {
@@ -127,7 +127,7 @@ class Walls {
   build() {
     const m = material({
       side: THREE.DoubleSide, vertex: 'in vec4 tone,turn;in vec2 wall;out vec3 vP,vN,vC,vW;void main(){vP=position;vN=turn.xyz;vC=tone.rgb*tone.rgb;vW=vec3(wall,turn.w*127.);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
-      fragment: `in vec3 vP,vN,vC,vW;void main(){if(vP.y<clipY)discard;vec3 v=normalize(cameraPosition-vP),n=normalize(vN);if(dot(n,v)<0.)n=-n;float px=pix*distance(vP,cameraPosition),k=floor(vW.z+.5);vec3 a=vC,col;float g=.04;
+      fragment: `in vec3 vP,vN,vC,vW;void main(){vec3 v=normalize(cameraPosition-vP),n=normalize(vN);if(dot(n,v)<0.)n=-n;float px=pix*distance(vP,cameraPosition),k=floor(vW.z+.5);vec3 a=vC,col;float g=.04;
         // The sun is so low that the next house and its trees keep it off all but the tops of ordinary houses.
         float s=farLit(vP)*(vW.y<0.?.3:mix(.3,1.,smoothstep(1.5,mix(9.,6.,smoothstep(.02,.11,sun.y)),vW.y)));
         // Windows are drawn where they can be seen, and thin out to the right shade of grey where they cannot.
@@ -185,6 +185,6 @@ function poles() {
   for (const [x, z, foot, long] of B.masts) { const y = lie(x, z) - drop(x, z) + foot; line(x, y, z, x, y + long, z, 3, 1) }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('wide', new THREE.Float32BufferAttribute(e, 3)); g.setIndex(idx); const m = new THREE.Mesh(g, material({
     lit: true, side: THREE.DoubleSide, alphaToCoverage: true, vertex: `in vec3 wide;out vec3 vP;out vec4 vH;out float vA;void main(){vP=position;vec3 to=cameraPosition-vP;float d=length(to),w=max(wide.y,d*pix*.55);vec3 r=normalize(vec3(to.z,0.,-to.x));vP+=(wide.z>.5?r:vec3(0.,1.,0.))*wide.x*w;vA=clamp(wide.y/w,0.,1.);vH=hazeAt(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-    fragment: `in vec3 vP;in vec4 vH;in float vA;void main(){if(vP.y<clipY||vA<.08)discard;vec3 col=vec3(.17,.165,.155)*(horizon*.6+zenith*.4+sunCol*.10);outColor=vec4(film(mix(col,vH.rgb,vH.a)),vA);}`
+    fragment: `in vec3 vP;in vec4 vH;in float vA;void main(){if(vA<.08)discard;vec3 col=vec3(.17,.165,.155)*(horizon*.6+zenith*.4+sunCol*.10);outColor=vec4(film(mix(col,vH.rgb,vH.a)),vA);}`
   })); m.frustumCulled = false; return m
 }

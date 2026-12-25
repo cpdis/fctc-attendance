@@ -114,7 +114,7 @@ export const kitMaterial = (more = {}) => material({
   side: THREE.DoubleSide, alphaToCoverage: true, vertex: VERTEX, uniforms: {bulbs},
   fragment: /* glsl */`in vec3 vP,vR,vN,vC;uniform float bulbs;in vec2 vU;in float vA;flat in float vK;
   float fine(float x,float pitch){return smoothstep(.45,.18,fwidth(x)/pitch);}
-  void main(){if(vP.y<clipY||vA<.08)discard;
+  void main(){if(vA<.08)discard;
     vec3 X=dFdx(vR),Y=dFdy(vR),g=normalize(cross(X,Y)),v=normalize(-vR);if(dot(g,v)<0.)g=-g;vec3 n=normalize(vN);if(dot(n,g)<0.)n=-n;
     float d=distance(vP,cameraPosition),near=smoothstep(22.,5.,d),k=vK,gloss=.05,ao=1.,thru=0.,cover=1.;vec3 a=vC;
     // Which way u and v run across the surface.

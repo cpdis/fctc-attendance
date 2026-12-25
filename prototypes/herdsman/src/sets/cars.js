@@ -131,7 +131,7 @@ let paints = null, panes = null
 const paintwork = () => paints ??= material({
   side: THREE.DoubleSide, alphaToCoverage: true, uniforms: {tSkin: {value: null}}, vertex: VERTEX,
   fragment: AROUND + /* glsl */`
-  void main(){if(vP.y<clipY)discard;
+  void main(){
     vec3 X=dFdx(vP),Y=dFdy(vP),g=normalize(cross(X,Y)),v=normalize(cameraPosition-vP);if(dot(g,v)<0.)g=-g;float len=length(vN),ao=clamp(len,.3,1.);vec3 n=vN/max(len,1e-4);
     float k=vK,cover=1.,coat=0.,shine=0.;vec3 a=vC,col;bool skinned=k>.5&&k<2.5;
     if(skinned){
@@ -157,7 +157,7 @@ const paintwork = () => paints ??= material({
 const windows = () => panes ??= material({
   side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: {tSkin: {value: null}}, vertex: VERTEX,
   fragment: AROUND + /* glsl */`
-  void main(){if(vP.y<clipY)discard;vec3 s=texture(tSkin,vU).rgb;float pane=clamp((s.r-s.g-.2)/(max(fwidth(s.r)+fwidth(s.g),.05)*.6)+1.,0.,1.);if(pane<.02)discard;
+  void main(){vec3 s=texture(tSkin,vU).rgb;float pane=clamp((s.r-s.g-.2)/(max(fwidth(s.r)+fwidth(s.g),.05)*.6)+1.,0.,1.);if(pane<.02)discard;
     vec3 v=normalize(cameraPosition-vP),n=normalize(vN);float side=dot(n,v);if(side<0.)n=-n;float nv=abs(side),f=side<0.?.04:(vK<1.5&&abs(n.y)>.42?.15:.24)+.76*pow(max(1.-nv,0.),3.);vec3 r=reflect(-v,n);
     vec3 col=around(r)*f*(.35+.65*skyVis(vP+vec3(0.,1.,0.)));float tint=side<0.?.25:vK<1.5&&abs(n.y)>.42?.45:.70;vec4 h=hazeAt(vP);col=mix(col,h.rgb,h.a*.6);
     outColor=vec4(film(col)*pane,min(1.,tint+f*.8)*pane);}`

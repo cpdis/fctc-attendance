@@ -14,6 +14,7 @@ const stamp = () => { const h = createHash('sha1'); for (const f of [...files('s
 const ENTRY = `export * as W from './src/world.js'
 export * as F from './src/free.js'
 export * as D from './src/director.js'
+export * as SWIM from './src/swim.js'
 export * as L from './src/lap.js'
 export * as BIRDS from './src/creatures.js'
 export {Solids} from './src/sets/solids.js'

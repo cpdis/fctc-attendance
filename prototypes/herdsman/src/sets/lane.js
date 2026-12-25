@@ -36,7 +36,7 @@ export default function lane({here}) {
   const g = new THREE.BufferGeometry(), map = plan(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(idx)
   const m = new THREE.Mesh(g, material({uniforms: {hall: {value: new THREE.Vector2(-943.12, -744.45)}, plan: {value: map}, box: {value: new THREE.Vector4(X0, Z0, X1 - X0, Z1 - Z0)}}, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3,
     vertex: 'out vec3 vP;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
-    fragment: /* glsl */`in vec3 vP;uniform sampler2D plan;uniform vec4 box;uniform vec2 hall;void main(){if(vP.y<clipY)discard;
+    fragment: /* glsl */`in vec3 vP;uniform sampler2D plan;uniform vec4 box;uniform vec2 hall;void main(){
       vec2 p=vP.xz,uv=(p-box.xy)/box.zw;float l=distance(vP,cameraPosition),near=smoothstep(12.,2.,l),mid=smoothstep(30.,8.,l);
       // The drawing is a few centimetres to the dot, so its edges are roughened by a finer noise as you come near.
       vec4 F=texture(tNoise,p*1.9),G=texture(tNoise,p*6.7+.3),C=texture(tNoise,p*.23);vec2 off=(vec2(F.r,F.g)-.5)*.05*mid;vec3 m=texture(plan,uv+off/box.zw).rgb;

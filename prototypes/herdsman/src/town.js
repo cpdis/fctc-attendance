@@ -265,7 +265,7 @@ const surface = more => material({
   // How much of a pixel is covered by stripes that come once per unit and are w wide. It stays right however small they get, so a far wall of windows is one calm tone.
   float stripes(float t,float w,float f){vec2 e=vec2(t-f*.5,t+f*.5),i=floor(e)*w+clamp(fract(e)-.5+w*.5,0.,w);return clamp((i.y-i.x)/f,0.,1.);}
   float speck(){return fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));}
-  void main(){if(vP.y<clipY||speck()>=vThere)discard;
+  void main(){if(speck()>=vThere)discard;
     vec3 n=normalize(vN),to=cameraPosition-vP,v=normalize(to);if(dot(n,v)<0.)n=-n;float K=vG.w,seed=vS.z,line=vLine,of=step(31.5,K);K-=of*32.;
     vec2 P=max(vS.xy,.02),f=max(fwidth(vU),1e-4);vec3 a=vW;float gloss=.04,calm=.45,ao=mix(.52,1.,smoothstep(0.,1.15,vE)),alpha=1.,glass=0.,small=max(f.x/P.x,f.y/P.y);vec2 cell=vec2(0.);
     if(of>.5||K>7.5&&K<8.5){ // face brick, each one a little different, in pale mortar
@@ -329,7 +329,7 @@ const surface = more => material({
 /** Poles and lamp arms: ribbons that face the eye. One thinner than a pixel is drawn a pixel wide and fades instead. */
 const pole = () => material({
   side: THREE.DoubleSide, alphaToCoverage: true, vertex: 'in vec3 far,tone;in float rad,side;out vec3 vP,vN,vC;out float vA;void main(){float d=distance(position,cameraPosition),w=max(rad,d*pix*.6);vec3 t=normalize(far-position),v=normalize(cameraPosition-position),b=normalize(cross(t,v));vP=position+b*side*w;vN=normalize(v+b*side*1.2);vC=tone;vA=rad/w;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
-  fragment: `in vec3 vP,vN,vC;in float vA;void main(){if(vP.y<clipY||vA<.05)discard;vec3 n=normalize(vN),col=vC*lightOn(n,normalize(cameraPosition-vP),pow(skyVis(vP),.72),1.,sunlight(vP,n),0.);${OUT}outColor.a=clamp(vA*1.1,0.,1.);}`
+  fragment: `in vec3 vP,vN,vC;in float vA;void main(){if(vA<.05)discard;vec3 n=normalize(vN),col=vC*lightOn(n,normalize(cameraPosition-vP),pow(skyVis(vP),.72),1.,sunlight(vP,n),0.);${OUT}outColor.a=clamp(vA*1.1,0.,1.);}`
 })
 function poles(sticks) {
   const p = [], q = [], r = [], s = [], c = [], idx = []; for (const [a, b, ra, rb, col] of sticks) { const o = p.length / 3, end = b.map((v, i) => v * 2 - a[i]); p.push(...a, ...a, ...b, ...b); q.push(...b, ...b, ...end, ...end); r.push(ra, ra, rb, rb); s.push(-1, 1, -1, 1); for (let k = 0; k < 4; k++) c.push(...col); idx.push(o, o + 1, o + 2, o + 2, o + 1, o + 3) }

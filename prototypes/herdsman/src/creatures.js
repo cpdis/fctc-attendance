@@ -111,7 +111,7 @@ const birdMaterial = ({neck: [ny, nz], hip: [hy, hz] = [0, 0]}) => material({
     if(bone>1.5){p.xz+=n.xz*max(0.,d*pix*.55-.006);float a=iB.z*(bone>2.5?1.:-1.);p.yz=turn(p.yz-vec2(${hy},${hz}),a)+vec2(${hy},${hz});n.yz=turn(n.yz,a);}
     else if(bone>.5){float k=iB.y*smoothstep(0.,.07,length(p.yz-vec2(${ny},${nz})));p.yz=turn(p.yz-vec2(${ny},${nz}),k)+vec2(${ny},${nz});n.yz=turn(n.yz,k);}
     float c=cos(iA.w),s=sin(iA.w);p*=iB.x;vP=vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c)+iA.xyz;vN=vec3(n.x*c+n.z*s,n.y,-n.x*s+n.z*c);vC=tone;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-  fragment: `in vec3 vP,vN,vC;void main(){if(vP.y<clipY)discard;vec3 col=shade(vC*(.86+.28*vnoise(vP.xz*70.+vP.y*53.)),normalize(vN),vP,1.,.08,.10);${OUT}}`
+  fragment: `in vec3 vP,vN,vC;void main(){vec3 col=shade(vC*(.86+.28*vnoise(vP.xz*70.+vP.y*53.)),normalize(vN),vP,1.,.08,.10);${OUT}}`
 })
 // A bird on the wing, any bird: `iC` paints its body, `iD` its wing tips, and a long neck is a matter of pulling the front out.
 function flyerShape() {
@@ -126,7 +126,7 @@ const flyerMaterial = () => material({
     if(bone>3.5){float x=abs(p.x),a=iB.w*sin(iB.y-x*1.3)+.06;p.y+=sin(a)*x;p.x*=cos(a);p.z+=.10*sin(iB.y+1.4)*iB.w*x;n=normalize(vec3(-sign(p.x)*sin(a),cos(a),0.));}
     float r=iD.w,cr=cos(r),sr=sin(r);p.xy=vec2(p.x*cr-p.y*sr,p.x*sr+p.y*cr);n.xy=vec2(n.x*cr-n.y*sr,n.x*sr+n.y*cr);float cp=cos(iB.z),sp=sin(iB.z);p.yz=vec2(p.y*cp+p.z*sp,p.z*cp-p.y*sp);
     float c=cos(iA.w),s=sin(iA.w);p*=iB.x;vP=vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c)+iA.xyz;vN=vec3(n.x*c+n.z*s,n.y,-n.x*s+n.z*c);vC=iC.rgb*tone.x+iD.rgb*tone.y;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-  fragment: `in vec3 vP,vN,vC;void main(){if(vP.y<clipY)discard;vec3 col=shade(vC,normalize(vN)*(gl_FrontFacing?1.:-1.),vP,1.,.10,.06);${OUT}}`
+  fragment: `in vec3 vP,vN,vC;void main(){vec3 col=shade(vC,normalize(vN)*(gl_FrontFacing?1.:-1.),vP,1.,.10,.06);${OUT}}`
 })
 /** Many of one thing in a single draw. `sizes` says how many numbers each figure brings under which name. */
 function crowd(shape, mat, n, sizes, scene, mirror) {
