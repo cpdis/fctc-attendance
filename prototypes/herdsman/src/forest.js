@@ -209,11 +209,11 @@ function crowds(list) {
   return (x0, z0, x1, z1) => { const a = cell(x0, X0, w) - 1, b = cell(z0, Z0, h) - 1, c = cell(x1, X0, w), d = cell(z1, Z0, h), at = (i, j) => i < 0 || j < 0 ? 0 : sum[j * w + i]; return at(c, d) - at(a, d) - at(c, b) + at(a, b) }
 }
 /** How much of a view one metre of wood takes away, in squares of 8 m: near the ground, where there is little but trunks, and up among the leaves. */
-const SQUARE = 8, SW = COLS * T / SQUARE, SH = ROWS * T / SQUARE, WAYS = 96, STEPS = 40, SHUT = 4.6 // directions, squares outward, and what lets one part in a hundred through
-const veil = (low, high, h) => h < 0 ? SHUT : h < 3.5 ? low * SQUARE : h < 8 ? high * SQUARE : 0 // for a look that passes h metres above the ground
+const SQUARE = 8, SW = COLS * T / SQUARE, SH = ROWS * T / SQUARE, WAYS = 96, STEPS = 40, STEEP = [.07, .115], SHUT = 4.6 // directions, squares outward, how steeply a look may climb, and what lets one part in a hundred through
+const veil = (low, high, top, h) => h < 0 ? SHUT : h < 3.5 ? low * SQUARE : h < top ? high * SQUARE : 0 // for a look that passes h metres above the ground
 function thickets(list) {
-  const low = new Float32Array(SW * SH), high = new Float32Array(SW * SH), ground = new Float32Array(SW * SH); for (let j = 0, k = 0; j < SH; j++) for (let i = 0; i < SW; i++, k++) ground[k] = W.lay(X0 + (i + .5) * SQUARE, Z0 + (j + .5) * SQUARE)
-  for (const t of list) { const k = square(t.x, t.z), s = t.s / (SQUARE * SQUARE); low[k] += [.45, .3, 7, .5][t.kind] * s; high[k] += [2.4, 1.8, 7, 7.5][t.kind] * s } return {low, high, ground}
+  const low = new Float32Array(SW * SH), high = new Float32Array(SW * SH), ground = new Float32Array(SW * SH), top = new Float32Array(SW * SH), many = new Uint8Array(SW * SH); for (let j = 0, k = 0; j < SH; j++) for (let i = 0; i < SW; i++, k++) ground[k] = W.lay(X0 + (i + .5) * SQUARE, Z0 + (j + .5) * SQUARE)
+  for (const t of list) { const k = square(t.x, t.z), s = t.s / (SQUARE * SQUARE); low[k] += [.45, .3, 7, .5][t.kind] * s; high[k] += [2.4, 1.8, 7, 7.5][t.kind] * s; top[k] += (t.h * .8 - top[k]) / ++many[k] } return {low, high, ground, top}
 }
 const square = (x, z) => clamp((z - Z0) / SQUARE | 0, 0, SH - 1) * SW + clamp((x - X0) / SQUARE | 0, 0, SW - 1)
 /**
@@ -269,7 +269,7 @@ export class Forest {
       S[i] = t.kind === 2 ? Math.min(t.s * 1.9, Math.max(.3, t.path - 1.7)) : t.kind === 1 ? .1 + t.s * .26 : t.kind === 3 ? t.s * .42 : t.s * .36
     })
     const tiles = []; for (let t = 0; t < COLS * ROWS; t++) if (from[t + 1] > from[t]) { let y = 0, tall = 0, low = 1e9; for (let i = from[t]; i < from[t + 1]; i++) { low = Math.min(low, A[i * 4 + 1]); tall = Math.max(tall, A[i * 4 + 1] + H[i]) } y = (low + tall) / 2; const x = X0 + (t % COLS + .5) * T, z = Z0 + ((t / COLS | 0) + .5) * T; tiles.push({t, x, y, z, low, tall, r: Math.hypot(HALF_TILE + 6, tall - y), u: across(x, z), w: toward(x, z), from: from[t], to: from[t + 1], A: A.subarray(from[t] * 4, from[t + 1] * 4), P: P.subarray(from[t] * 3, from[t + 1] * 3)}) }
-    this.thick = thickets(list); this.shut = new Float32Array(WAYS); this.wet = new Uint8Array(WAYS); this.gaze = {x: 1e6, z: 1e6, y: 0}; this.tiles = tiles; const m = tiles.length; this.farTiles = new Int32Array(m); this.farKey = new Int32Array(m); this.shown = new Int32Array(m + 1).fill(-1); this.idx = new Int32Array(MOST); this.sorted = new Int32Array(MOST); this.dist = new Float32Array(MOST); this.count = new Int32Array(BINS + 1)
+    this.thick = thickets(list); this.shut = [new Float32Array(WAYS), new Float32Array(WAYS)]; this.wet = new Uint8Array(WAYS); this.gaze = {x: 1e6, z: 1e6, y: 0}; this.tiles = tiles; const m = tiles.length; this.farTiles = new Int32Array(m); this.farKey = new Int32Array(m); this.shown = new Int32Array(m + 1).fill(-1); this.idx = new Int32Array(MOST); this.sorted = new Int32Array(MOST); this.dist = new Float32Array(MOST); this.count = new Int32Array(BINS + 1)
     if (!this.far || this.far.max < n) { if (this.far) this.far.mesh.removeFromParent(); const b = this.far = new Batch(this.card(FEW, this.geos.length * (BANDS + 1)), this.flat.mesh.material, n); b.mesh.layers.enable(this.mirror); b.mesh.renderOrder = 2; this.scene.add(b.mesh) }
   }
   /** What this view can see, nearest first, so that the far wood is mostly hidden before it is painted. */
@@ -312,22 +312,22 @@ export class Forest {
   }
   /** Looks out in all directions, now and then as you move: how far off the wood shuts, and where water shows through it. */
   peer({x, y, z}) {
-    const g = this.gaze; if (Math.hypot(x - g.x, z - g.z) < 4 && Math.abs(y - g.y) < 1) return; g.x = x; g.z = z; g.y = y; const {low, high, ground} = this.thick
+    const g = this.gaze; if (Math.hypot(x - g.x, z - g.z) < 4 && Math.abs(y - g.y) < 1) return; g.x = x; g.z = z; g.y = y; const {low, high, ground, top} = this.thick
     for (let w = 0; w < WAYS; w++) {
-      const a = w / WAYS * Math.PI * 2, dx = Math.sin(a) * SQUARE, dz = -Math.cos(a) * SQUARE; let p = 0, q = 0, r = 0, end = 1e9
+      const a = w / WAYS * Math.PI * 2, dx = Math.sin(a) * SQUARE, dz = -Math.cos(a) * SQUARE; let p = 0, q = 0, r = 0, s = 0, end = 1e9, over = 1e9
       for (let i = 1; i <= STEPS; i++) {
-        const k = square(x + dx * i, z + dz * i), up = y - ground[k], d = i * SQUARE
-        p += veil(low[k], high[k], up); q += veil(low[k], high[k], up + .03 * d); r += veil(low[k], high[k], up + .07 * d); if (p > SHUT && q > SHUT && r > SHUT) { end = d; break }
+        const k = square(x + dx * i, z + dz * i), up = y - ground[k], d = i * SQUARE, l = low[k], h = high[k], m = top[k]
+        p += veil(l, h, m, up); q += veil(l, h, m, up + .03 * d); r += veil(l, h, m, up + STEEP[0] * d); s += veil(l, h, m, up + STEEP[1] * d); if (p > SHUT && q > SHUT && r > SHUT) { end = Math.min(end, d); if (s > SHUT) { over = d; break } }
       }
-      this.shut[w] = end
+      this.shut[0][w] = end; this.shut[1][w] = over
       // Water counts as far as it can mirror anything worth seeing. Reeds hide it, unless you stand above them.
       let t = 0; this.wet[w] = 0; for (let d = 2; d < 92 && t < 3; d += 5) { const px = x + Math.sin(a) * d, pz = z - Math.cos(a) * d; if (W.wet(px, pz) < 0 && W.reeds(px, pz) < .5) { this.wet[w] = 1; break } t += low[square(px, pz)] * 5 + (y < 3.2 && W.reeds(px, pz) > .5 ? 1.5 : 0) }
     }
   }
   /** Whether a tile at some distance lies wholly behind closed wood. */
   hidden(t, d) {
-    const g = this.gaze, a = Math.atan2(t.x - g.x, g.z - t.z) / (Math.PI * 2) * WAYS, half = Math.asin(Math.min(1, (HALF_TILE + 6) / d)) / (Math.PI * 2) * WAYS, reach = d - HALF_TILE - 8
-    for (let i = Math.floor(a - half); i <= Math.ceil(a + half); i++) if (this.shut[(i % WAYS + WAYS) % WAYS] > reach) return false; return true
+    const g = this.gaze, a = Math.atan2(t.x - g.x, g.z - t.z) / (Math.PI * 2) * WAYS, half = Math.asin(Math.min(1, (HALF_TILE + 6) / d)) / (Math.PI * 2) * WAYS, reach = d - HALF_TILE - 8, climb = (t.tall - g.y) / reach, shut = this.shut[climb < STEEP[0] ? 0 : 1]; if (climb > STEEP[1]) return false
+    for (let i = Math.floor(a - half); i <= Math.ceil(a + half); i++) if (shut[(i % WAYS + WAYS) % WAYS] > reach) return false; return true
   }
   /** Whether water shows anywhere between two headings, or null where nobody has looked yet. */
   water(x, z, from, to) {
@@ -363,4 +363,4 @@ export class Forest {
 }
 const BINS = 512
 /** The part itself: see src/parts.js. */
-export async function forest({renderer, tex, scene, shadow, mirror, step}) { await step(.42, 'Growing the paperbarks'); const f = new Forest(renderer, tex, scene, shadow, mirror); f.plant(W.trees()); return f }
+export async function forest({renderer, tex, scene, shadow, mirror, step}) { await step(.42, 'Growing the paperbarks'); const t = performance.now(), f = new Forest(renderer, tex, scene, shadow, mirror); f.plant(W.trees()); f.made = performance.now() - t; return f }
