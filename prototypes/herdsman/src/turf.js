@@ -2,7 +2,8 @@
 // The pictures hold no colour. R is light and dark (its square root), G how far each blade has gone to straw, and B how high it lies.
 // The colour is worked out from the place, in the same way for the ground and for what stands on it, so one runs into the other.
 import * as THREE from 'three'
-import {HALF, clamp, lerp, random, smooth} from './world.js'
+import {SIZE, clamp, lerp, random} from './place.js'
+import {rank} from './sow.js'
 import {material} from './light.js'
 
 export const TONE = /* glsl */`
@@ -64,7 +65,7 @@ export const strips = () => ({
 const CARD = /* glsl */`in vec4 iA,iB;out vec3 vP,vL;out vec4 vH;out vec3 vUv;flat out float vDry,vK;
 ${TONE}`
 /** Grass standing on edge. Each card has its turn (its rank) to sink into the ground as it gets farther off, so nothing is there one moment and gone the next. */
-const cardMaterial = (map, [long, high], {from, reach, wind, wide, lawn, foot = .5, thru = null, round = 'sqrt(1.-e)'}) => material({
+const cardMaterial = (map, [long, high], {from, reach, wind, wide, lawn, foot = .5, thru = null, round = 'sqrt(1.-e)'}) => here(material({
   lit: true, side: THREE.DoubleSide, alphaToCoverage: true, uniforms: {map: {value: map}},
   vertex: `${CARD}void main(){float c=cos(iA.w),s=sin(iA.w),d=distance(iA.xz,cameraPosition.xz),rank=fract(iB.y*7.77),keep=from_/max(from_,d)*1.12*smoothstep(reach_,reach_*.55,d);
     float k=smoothstep(rank,rank+.12,keep),w=iB.x*${wide.toFixed(2)},x=position.x*w;if(k<=.002){gl_Position=vec4(2.,2.,2.,1.);return;}
@@ -78,32 +79,53 @@ const cardMaterial = (map, [long, high], {from, reach, wind, wide, lawn, foot = 
     // A card is a tuft: its blades are shorter toward both ends, so no straight side shows.
     float e=vUv.z*vUv.z,up=vUv.y/max(.02,${round});vec4 t=texture(map,vec2(vUv.x,1.-up));float a=clamp((t.a-.42)/max(fwidth(t.a),.16)+.5,0.,1.);a=max(a,t.a*.9*smoothstep(.02,.2,fwidth(vUv.x)*8.)*step(up,1.))*smoothstep(.0,.05,up-.13*t.g*t.g);if(a<.10)discard;
     vec3 alb=turfTone(vDry,t.g,vK)*t.r*t.r*2.;outColor=vec4(film(mix(alb*vL,vH.rgb,vH.a)),a);}`
-})
+}))
+/** Where you are. Plants know their place only within the square that the maps repeat over, so each looks for the spot that is nearest to you. */
+export const eye = {value: new THREE.Vector3()}
+const HERE = /* glsl */`in vec4 iP;in vec2 iQ;uniform vec3 eye;vec4 iA,iB;
+void here(){vec2 p=iP.xy/128.;p+=${SIZE}.*floor((eye.xz-p)/${SIZE}.+.5);iA=vec4(p.x,iP.z*.002-4.,p.y,floor(iQ.x/256.)*.0245437);iB=vec4(mod(iQ.x,256.)*.01,iP.w/65535.,floor(iQ.y/256.)/255.,(mod(iQ.y,256.)-128.)/96.);}`
+/** Makes a material that expects iA (place and turn) and iB (size, own number, tone, slope) read them from the six small numbers that src/sow.js writes. */
+export const here = m => { m.vertexShader = m.vertexShader.replace('in vec4 iA,iB;', HERE).replace('void main(){', 'void main(){here();'); m.uniforms.eye = eye; return m }
+/** A shape with room for `max` plants. `words` is where they are written, three to a plant. */
+export function many(geo, mat, max) {
+  const g = new THREE.InstancedBufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(geo.index); g.instanceCount = 0
+  const a = new Uint16Array(max * 6), b = new THREE.InstancedInterleavedBuffer(a, 6); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iP', new THREE.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('iQ', new THREE.InterleavedBufferAttribute(b, 2, 4))
+  const mesh = new THREE.Mesh(g, mat), range = {start: 0, count: 0}; mesh.matrixAutoUpdate = false
+  return {g, mesh, max, words: new Uint32Array(a.buffer), n: 0, sent() { g.instanceCount = this.n; mesh.visible = this.n > 0; if (!this.n) return; range.count = this.n * 6; b.updateRanges.length = 0; b.updateRanges.push(range); b.needsUpdate = true }}
+}
+const MOST = 8192, STEPS = 128, far = new Float32Array(MOST), square = new Int32Array(MOST), whose = new Uint8Array(MOST), order = new Uint16Array(MOST), first = new Uint16Array(STEPS + 1)
 /**
- * A great many small things of one sort, in one draw for each level of detail. They are kept sorted by squares of ground, and whenever the list is made
- * afresh the squares in view are copied across whole, nearest first. Each kind sees to it that a thing is already gone, or looks the same, where its list ends.
+ * A great many small things of one sort, in one draw for each level of detail. The worker has sorted them by squares of ground, and whenever the list is
+ * made afresh the squares in view are copied across whole, nearest first. Each kind sees to it that a thing is already gone, or looks the same, where its list ends.
  */
 export class Swarm {
-  constructor(points, levels, scene, {square = 6, tall = 1, layer = 0, keep = null, slack = 0} = {}) {
-    this.keep = keep; this.slack = slack; const rank = p => p[5] * 7.77 % 1, N = this.n = points.length, sort = new Map(); for (const p of points) { const k = Math.floor((p[0] + HALF) / square) * 1000 + Math.floor((p[2] + HALF) / square); sort.get(k)?.push(p) ?? sort.set(k, [p]) }
-    this.a = new Float32Array(N * 4); this.b = new Float32Array(N * 4); this.rank = new Float32Array(N); this.squares = []; let n = 0
-    for (const ps of sort.values()) { let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; const from = n; if (keep) ps.sort((a, b) => rank(a) - rank(b)); for (const p of ps) { this.rank[n] = rank(p); this.a.set(p.slice(0, 4), n * 4); this.b.set([p[4], p[5], p[6] ?? 0, p[7] ?? 0], n * 4); n++; for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], p[i]); hi[i] = Math.max(hi[i], p[i]) } } const x = (lo[0] + hi[0]) / 2, z = (lo[2] + hi[2]) / 2; this.squares.push({from, n: n - from, x, y: (lo[1] + hi[1]) / 2, z, r: Math.hypot(hi[0] - lo[0], hi[2] - lo[2]) / 2, R: Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 + tall, d: 0}) }
-    this.reach = levels.at(-1).to; this.levels = levels.map(({geo, mat, to, max = N}) => {
-      max = Math.min(max, N); const g = new THREE.InstancedBufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(geo.index); const a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4)
-      for (const t of [a, b]) t.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', a); g.setAttribute('iB', b); g.instanceCount = 0; const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; if (layer) mesh.layers.enable(layer); if (N) scene.add(mesh); return {to, max, a, b, g, mesh, n: 0}
-    })
+  /** `mirror` is 0, or the layer the lake reflects; `only` leaves it out of the plain view. `keep` says how many of a square still stand at some distance. */
+  constructor(kind, levels, scene, {tall = 1, mirror = 0, only = false, keep = null, slack = 0} = {}) {
+    this.kind = kind; this.keep = keep; this.slack = slack; this.tall = tall; this.only = only; this.reach = levels.at(-1).to; this.was = new Float64Array(4).fill(1e9)
+    this.levels = levels.map(({geo, mat, to, max}) => { const l = many(geo, mat, max); l.to = to; l.mesh.frustumCulled = false; if (mirror) only ? l.mesh.layers.set(mirror) : l.mesh.layers.enable(mirror); scene.add(l.mesh); return l })
   }
-  update(cam, planes) {
+  /** `view` is {x, z, yaw, wide, planes, tiles, away, n}: see `lists` in src/plants.js. */
+  update(view, fresh) {
     // What stands far off is asked for less often, and from a wider view, so that most steps send nothing.
-    const {x, z} = cam.position, k = this.slack, yaw = Math.atan2(cam.matrixWorldInverse.elements[2], cam.matrixWorldInverse.elements[10]), w = cam.projectionMatrix.elements[0], was = this.was
-    if (k && was && Math.hypot(was[0] - x, was[1] - z) < k && Math.abs(Math.atan2(Math.sin(was[2] - yaw), Math.cos(was[2] - yaw))) < k * .05 && Math.abs(was[3] - w) < .01) return; this.was = [x, z, yaw, w]
-    const list = this.list ??= []; list.length = 0; for (const l of this.levels) { l.n = 0; l.end = typeof l.to === 'function' ? l.to() : l.to }
-    for (const s of this.squares) { s.d = Math.max(0, Math.hypot(s.x - x, s.z - z) - s.r - 1.2 - k); if (s.d < this.reach && planes.every(p => p.normal.x * s.x + p.normal.y * s.y + p.normal.z * s.z + p.constant > -s.R - k * (1 + s.d * .055))) list.push(s) }
-    list.sort((a, b) => a.d - b.d)
-    for (const s of list) {
-      const l = this.levels.find(l => s.d < l.end); let n = s.n; if (this.keep) { const k = this.keep(s.d) + .02; let lo = 0; while (lo < n) { const m = lo + n >> 1; if (this.rank[s.from + m] < k) lo = m + 1; else n = m } } n = Math.min(n, l.max - l.n); if (n <= 0) continue
-      l.a.array.set(this.a.subarray(s.from * 4, (s.from + n) * 4), l.n * 4); l.b.array.set(this.b.subarray(s.from * 4, (s.from + n) * 4), l.n * 4); l.n += n }
-    for (const l of this.levels) { l.g.instanceCount = l.n; l.mesh.visible = l.n > 0; if (l.n) for (const t of [l.a, l.b]) { t.clearUpdateRanges(); t.addUpdateRange(0, l.n * 4); t.needsUpdate = true } }
+    const {x, z, yaw, wide, planes: p, tiles, away} = view, k = this.slack, was = this.was, turn = Math.abs(was[2] - yaw) % 6.28319
+    if (k && !fresh && Math.hypot(was[0] - x, was[1] - z) < k && Math.min(turn, 6.28319 - turn) < k * .05 && Math.abs(was[3] - wide) < .01) return; was[0] = x; was[1] = z; was[2] = yaw; was[3] = wide
+    const reach = this.reach, up = this.only ? -1 : 1, tall = this.tall, keep = this.keep, levels = this.levels, scale = (STEPS - 1) / reach; let n = 0
+    for (const l of levels) { l.n = 0; l.end = typeof l.to === 'function' ? l.to() : l.to } first.fill(0)
+    for (let i = 0; i < view.n; i++) {
+      if (away[i] > reach + k + 1.2) continue; const own = tiles[i].sown?.[this.kind]; if (!own) continue; const q = own.squares
+      for (let o = 0; o < q.length && n < MOST; o += 7) {
+        const sx = q[o + 2], sy = q[o + 3] * up, sz = q[o + 4], d = Math.max(0, Math.hypot(sx - x, sz - z) - q[o + 5] - 1.2 - k); if (d >= reach) continue; const r = -q[o + 6] - tall - k * (1 + d * .055)
+        if (p[0] * sx + p[1] * sy + p[2] * sz + p[3] <= r || p[4] * sx + p[5] * sy + p[6] * sz + p[7] <= r || p[8] * sx + p[9] * sy + p[10] * sz + p[11] <= r) continue
+        far[n] = d; square[n] = o; whose[n] = i; first[(d * scale | 0) + 1]++; n++
+      }
+    }
+    for (let i = 0; i < STEPS; i++) first[i + 1] += first[i]; for (let i = 0; i < n; i++) order[first[far[i] * scale | 0]++] = i // nearest first, near enough
+    for (let j = 0; j < n; j++) {
+      const i = order[j], d = far[i], own = tiles[whose[i]].sown[this.kind], from = own.squares[square[i]]; let m = own.squares[square[i] + 1], l = null; for (const v of levels) if (d < v.end) { l = v; break } if (!l) continue
+      if (keep) { const most = keep(d) + .02, a = own.a; let lo = 0; while (lo < m) { const c = lo + m >> 1; if (rank(a[(from + c) * 6 + 3]) < most) lo = c + 1; else m = c } }
+      if (m > l.max - l.n) m = l.max - l.n; if (m <= 0) continue; const to = l.words, src = own.words; for (let c = from * 3, o = l.n * 3, e = c + m * 3; c < e;) to[o++] = src[c++]; l.n += m
+    }
+    for (const l of levels) l.sent()
   }
 }
 export function cardShape() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); return g }
