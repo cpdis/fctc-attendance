@@ -2,7 +2,7 @@
 
 Kerbs, verges and trees were read off the satellite view, street furniture off Street View and the club's own photos of the lane.
 """
-from .common import BARK, GUM, RED, ROUND, SAND
+from .common import BARK, RED, SAND
 
 # The two halves of Jon Sanders Drive, each a pair of lanes. Traffic keeps left: the northern half runs east, the southern half west.
 NORTH = [(-1083.4, -650.1), (-1056.7, -660.2), (-1037, -667.3), (-1017.2, -674.4), (-980.5, -683.8), (-954.7, -688.3), (-931.4, -689.9),
@@ -46,7 +46,6 @@ WEST = soft([(-950, -712.6), (-944.5, -715.3), (-940, -716), (-937, -713.4), (-9
 EAST = soft([(-906, -693.4), (-914, -693.6), (-919.4, -695.8), (-921.8, -700.6), (-923.4, -706), (-926, -711.6), (-926.4, -717), (-923.8, -722.2), (-918, -725.2), (-910, -725.8)])
 MEDIAN = beside(NORTH, LANES / 2 + .15)[1:-1] + beside(SOUTH, -LANES / 2 - .15)[1:-1][::-1]
 
-LIGHTS = [(-1024, -667.8), (-980, -678), (-935.9, -683.4), (-889, -682.6), (-843, -675.4), (-797, -662.6)]
 SANDPIT = [(-973, -583.4), (-972, -587.6), (-963.4, -594), (-954.8, -602.6), (-949.5, -606.9), (-943.1, -605.8), (-941, -601.5), (-944.2, -596.2),
            (-951.6, -590.8), (-959.1, -584.5), (-966.6, -580.8)]
 VERGES = [soft(q, True) for q in ([(-957.6, -724), (-945.6, -730.4), (-944.6, -726.6), (-955.4, -720.6)], [(-938.4, -733), (-935.2, -737.4), (-928.3, -737.8), (-927.6, -734), (-935, -731.4)])]
@@ -62,13 +61,8 @@ BED = soft([(-961.4, -738), (-954.6, -735.6), (-955.4, -731.8), (-961.8, -733.6)
 SPLIT = [(-928.3, -706.6), (-927.5, -707.5), (-926.7, -706.6), (-926.5, -693.6), (-927.4, -692.6), (-928.5, -693.6)]
 
 PLACE = dict(
-    centre=(-950, -575), run=(None, 262), wide=1.4, green=.34, bumps=.5, rise=(4.5, 3, 70), mix=(.12, .62),
-    straw=.35, mist=.35, sun=(103.3, -2.35), drawn_roads=True, kerb=.1, props=dict(north=NORTH, south=SOUTH, pearson=PEARSON, lights=LIGHTS, sand=SANDPIT, verges=VERGES, west=WEST, east=EAST, split=SPLIT, bed=BED),
-    # Between the trail and the water it is never bare: waist-high shrubs right up to the path, with sedge and long grass at the waterline. It is
-    # thin in three places only, where you can see over it to the lake.
-    treeless=[[(-974, -566), (-966, -569), (-957, -558), (-966, -551)]],  # where the information boards stand
-    long=(0, 1.7), gold=.3, edge=.45, shrub=[(.92, BANK)] + [(.30, SHORE[a:b], w) for a, b, w in ((1, 3, 9), (11, 13, 8), (19, 21, 8))], cover=[(.55, BANK)],
-    signs=[(128, 1), (262, 1), (318, 1), (385, 1)],
+    wide=1.4, green=.34, mix=(.12, .62), straw=.35, mist=.35, long=(0, 1.7), gold=.3, edge=.45,
+    shrub=[(.92, BANK)] + [(.30, SHORE[a:b], w) for a, b, w in ((1, 3, 9), (11, 13, 8), (19, 21, 8))], cover=[(.55, BANK)],
     # The shed and its neighbour across the lane are modelled one by one in src/sets/filament.js: wall height, then outline.
     own=[(4.2, [(-929.9, -801.5), (-929.9, -849.4), (-955.3, -848.9), (-954.2, -744.4), (-943.1, -744.4), (-943.1, -801)]),
          (5.7, [(-887.8, -818.1), (-911.7, -817.6), (-911.7, -800.5), (-939, -800), (-938.5, -755), (-925.3, -755), (-925.8, -772.2), (-921.8, -772.2),
@@ -87,24 +81,6 @@ PLACE = dict(
                    (-833.2, -664), (-839.8, -664), (-842.4, -640), (-849, -628), (-861.4, -625.6)]),
         (SAND, SANDPIT),
     ],
-    # Nothing is sown in the shed, on the lane or on the roads. The islands in them keep their grass.
-    grass=[(0, [beside(PEARSON, 4.1) + beside(PEARSON, -4.1)[::-1], WEST + EAST + [(-925, -728), (-937, -724), (-951, -717)],
-                [(-966, -755), (-920.6, -755), (-920.6, -731), (-937, -726.4), (-954, -717), (-966, -710)]]), (1, VERGES + [BED, SPLIT]), (0, [[(-955.4, -850), (-887, -850), (-887, -755), (-938.6, -755), (-939.2, -736.5), (-955.4, -738)]])],
     islands=VERGES + [BED, SPLIT, [(-938.3, -749.6), (-936.2, -749.6), (-936.2, -738.4), (-938.3, -737.2)]],
-    plant=[(-921.3, -713.5, 7.6, ROUND)]
-          # The gums down the middle of the drive.
-          + [(-901.3, -682.7, 9.2, GUM), (-941.6, -688 + 4.4, 8.4, GUM), (-932.4, -684.6, 7.6, GUM), (-917.3, -684.4, 9.6, GUM), (-910.4, -682, 8.8, GUM),
-             (-889.8, -683.6, 6.2, GUM), (-960.6, -681, 8, GUM), (-947.6, -682.4, 7.2, GUM), (-973.6, -678.6, 7.6, GUM), (-866, -680.6, 5.4, GUM)]
-          # Between the drive and Pearson Way.
-          + [(-940.9, -703.8, 7.4, GUM), (-950, -699, 6.6, GUM), (-957.8, -697, 5.6, GUM), (-895, -702 + 5.6, 8.8, GUM), (-902, -698.6, 7.4, GUM), (-884, -698, 7.8, GUM),
-             (-871, -697, 7.8, GUM), (-860, -695.4, 7, GUM)]
-          # The car park's road goes in under trees on both sides.
-          + [(-847.6, -650.4, 6.8, GUM), (-849.4, -643, 7.4, ROUND), (-852, -635.4, 7, GUM), (-829.4, -651, 6.6, ROUND), (-829, -643.6, 7.6, GUM), (-830.6, -636, 7, ROUND), (-833, -628, 6.4, GUM), (-833.6, -619, 5.4, ROUND)]
-          # Wattles and young paperbarks on the lake side of the trail, and the gums that lean over it from the information boards on.
-          + [(-872, -594.4, 3.0, ROUND), (-861, -593.4, 2.5, ROUND), (-893.6, -592.2, 2.3, ROUND), (-931.4, -583.2, 2.9, ROUND), (-935.6, -580.2, 3.7, ROUND), (-941.4, -575.6, 4.6, ROUND), (-946.6, -571.2, 6.8, GUM),
-             (-952.6, -564, 7.6, GUM), (-957.6, -556.4, 2.6, ROUND), (-963.6, -549.6, 7.2, GUM), (-972.4, -537.6, 3.2, ROUND), (-979, -531, 6.6, GUM), (-990.6, -517, 3, ROUND), (-1003, -503, 6.4, GUM), (-1015.6, -488.8, 2.8, ROUND)],
-    # Mown verges that nobody has worn a path across.
-    unworn=[[(-946, -735), (-946, -690), (-900, -690), (-900, -735)], [(-918, -672), (-918, -655), (-841.4, -650), (-840.6, -660.6), (-868, -667)]],
     # Roofs read as trees in the height survey.
-    clear=[[(-990, -860), (-990, -712), (-960, -698), (-850, -690), (-690, -690), (-690, -860)]],
-)
+    clear=[[(-990, -860), (-990, -712), (-960, -698), (-850, -690), (-690, -690), (-690, -860)]])

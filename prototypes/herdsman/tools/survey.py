@@ -3,8 +3,7 @@ round. Plain data to build from, for tools/world.py and src/sets/along.js.
 
 WHICH METRES: every s, and every place in THINGS, is on the first draft of the lap (8075 m; stops at 0, 1130, 1715, 3581, 6056 and 7301), which is
 what draft() in tools/world.py gives. The path in data/lap.json has been laid anew since and is some 50 m longer: +7 at 1130, +13 at 2500, +16 at
-3581, +24 at 5000, +38 at 5450, +52 at 6056, +49 at 7301. The class Survey in tools/world.py moves all of this onto the new line. Anybody else can do
-it with MARKS, or with now(path) at the end of this file.
+3581, +24 at 5000, +38 at 5450, +52 at 6056, +49 at 7301. The class Survey in tools/world.py moves all of this onto the new line.
 
 Where it comes from: Google Street View (the path in July 2019, Jon Sanders Drive in March 2022 and January 2024), which was only looked at and written down in
 our own words, with no picture kept or used; 155 photographs of the route, also only looked at; the map (OpenStreetMap, by way of Overture) and
@@ -49,20 +48,6 @@ WAY = [
     (6913, 7109, dict(surface='red asphalt', width=3.4, line=True, edge='sand and leaves on the left, white edge line and a pale kerb on the right', state='shared path beside Jon Sanders Drive, faded red and cracked, dashed white line')),
     (7109, 7371, dict(surface='limestone', width=1.9, line=False, edge='leaves', state='brown dirt path, firm, under leaning gums')),
 ]
-
-# ---------------------------------------------------------------- where other ways meet it. go: the compass bearing it leaves on
-JOINS = [
-    dict(s=606, side='right', surface='red asphalt', width=3.2, go=335, note='the red path of the park comes in; the lap goes on along it'),
-    dict(s=690, side='right', surface='red asphalt', width=3.0, go=265, note='the red path goes straight on over the drain by a short low bridge, to the houses; the lap forks left as limestone'),
-    dict(s=2256, side='right', surface='red asphalt', width=2.8, go=125, note='the red path goes straight on up a gentle rise to the houses; the lap forks left as limestone; a gravel track crosses the lawn on the right'),
-    dict(s=5079, side='right', surface='concrete', width=1.8, go=82, note='pale concrete path, splayed to 6 m where it joins, across lawn to a small shelter 65 m away'),
-    dict(s=5224, side='right', surface='red asphalt', width=3.4, go=100, note='shared path along Jon Sanders Drive, from the east'),
-    dict(s=5278, side='right', surface='red asphalt', width=3.4, go=290, note='the shared path goes on beside the road; the lap drops off it to the left, into the trees'),
-    dict(s=6745, side='right', surface='red asphalt', width=3.4, go=300, note='the shared path goes on beside the road; the lap drops left into the trees'),
-    dict(s=6913, side='right', surface='red asphalt', width=3.4, go=120, note='and comes back up to it'),
-    dict(s=7109, side='right', surface='red asphalt', width=3.4, go=305, note='the shared path goes on beside the road; the lap turns left, along the paddock'),
-]
-
 
 # ---------------------------------------------------------------- both sides of it
 # verge: what is beside the path at once, and how wide. near: what follows. then: what closes the view. lawn: how much of the open ground is mown.
@@ -303,112 +288,3 @@ NATURE = [
     (5980, look(.35, 1, .5, .1, 0, 0, .3)), (6056, look(.1, 1, .5, .1, 0, 0, .55)),
     (6675, look(.25, .9, .5, .3, 0, .1, 0)), (6800, look(.45, 1, .5, .35, 0, 0, .1)), (6913, look(.3, 1, .5, .4, .1, .2, 0)), (7070, look(.25, 1, .5, .45, .3, .5, 0)), (7160, look(.55, 1, .5, .2, 0, .2, .1)), (7301, look(.5, 1, .5, .15, 0, .1, .3)),
 ]
-
-# ---------------------------------------------------------------- what you see beyond, by compass
-VIEWS = [
-    (575, 'left', 'open water of Popeye Lake to the east and south-east, a low dark line of trees on the far shore'),
-    (940, 'left', 'the widest reed view of the lap: flat straw reeds from east to south, the towers of the city small on the skyline, 125 to 135 degrees'),
-    (1100, 'right', 'Floreat Lake, houses behind it to the west'),
-    (1640, 'right', 'the dirt mound, long and dark green, over the reeds to the north-west and west'),
-    (2640, 'left', 'reeds and lake to the east; nothing built shows over them'),
-    (2850, 'left', 'open lake from north-east to south-east, trees on the horizon, no houses; behind you to the right, roofs along Lakeside Road'),
-    (3060, 'left', 'a bay of still water with dead trees in it, east and north-east'),
-    (4070, 'left', 'reeds to the north, a far line of trees; on the right flats and a long cream block'),
-    (4700, 'left', 'no lake at all: a dark line of trees along the drain, north-west'),
-    (5230, 'right', 'Jon Sanders Drive and open parkland to the north'),
-    (5430, 'left', 'the lake to the west, bright between black trunks: the low sun comes from the right, through the trees'),
-    (5870, 'right', 'the sun comes in low from the east across the meadow and the road; a white office block beyond'),
-    (6890, 'right', 'six-storey glass office block with blue and white bands across the road, to the north'),
-    (7150, 'right', 'the flat paddock, bright green, trees round it, north-west'),
-]
-
-# ---------------------------------------------------------------- the places worth slowing down for, in the order you reach them
-SIGHTS = [
-    (730, 'Paperbark corner', 'the path leaves the red asphalt and bends between old paperbarks lying on their elbows and a still drain'),
-    (948, 'The weeping gum', 'one great gum hangs over path and water on the right; on the left nothing but reeds, sky and the towers of the city'),
-    (1610, 'The willow bend', 'bare willows and a big dead tree on the left, a wide right turn round the end of Floreat Lake, the mound ahead'),
-    (2326, 'The leaning gum', 'you run under a trunk that leans across the whole path, out of the wood and into the park, with the lake opening ahead'),
-    (2850, 'Swan lawn', 'the grass runs straight into the open lake: birds on it, no reeds, the widest water of the west shore'),
-    (3174, 'The picnic shelter', 'green shelter, tables and a row of huge dark she-oaks with trunks like old ropes'),
-    (3380, 'The flooded paperbarks', 'brown water on the left at the level of the path, puddles right across it, trunks mirrored'),
-    (4290, 'Moondine gums', 'broad old gums with their limbs almost on the ground beside the little car park'),
-    (4757, 'The lone gum', 'a wide-open field, and one enormous spreading tree beside the road'),
-    (5040, 'The mirror pond', 'black water close on the right with pale trunks standing in it'),
-    (5120, 'The paperbark gate', 'the red path squeezes between the biggest paperbarks of the lap, bark hanging off in sheets'),
-    (5440, 'The causeway', 'a muddy track with black swamp on the right and the lake on the left, under a low roof of branches'),
-]
-
-# ---------------------------------------------------------------- what each part rests on
-# Every place in `views` was seen in Street View, from the path unless it says otherwise, and set against the map and the tree heights. `photos` are the
-# numbers of the photographs that show the same kind of ground. Only one of them (at the bridge) says where it was taken: the rest were placed by eye.
-CHECKED = {
-    '538-1130': dict(sure='good', views=[538, 598, 655, 674, 700, 722, 750, 845, 940, 1035, 1093], photos=[26, 54, 56, 60, 71, 75, 94, 112, 115, 117, 124, 126, 128, 131, 138, 142, 143], open='how long the bridge at 686 is and how it meets the far bank'),
-    '1500-1715': dict(sure='good', views=[1500, 1600, 1700], photos=[], open='1530-1580 only from the ends'),
-    '2197-3581': dict(sure='good', views=[2215, 2244, 2320, 2406, 2425, 2530, 2635, 2740, 2845, 2950, 3055, 3160, 3178, 3225, 3265, 3370, 3384, 3439, 3475, 3524], photos=[5, 6, 20, 53, 62, 76, 81, 89, 90, 97, 98, 99, 114, 130, 133, 134, 137, 139, 144, 150, 153, 154], open='the north end of the playground; a small timber jetty with dark rails, in photograph 108, whose place is not known and which is therefore not in THINGS'),
-    '3952-6056': dict(sure='good to 5273, fair to good after it', views=[3965, 4013, 4070, 4175, 4280, 4385, 4490, 4517, 4595, 4700, 4805, 4910, 5015, 5079, 5092, 5120, 5225, 5258, 5330, 5435, 5540, 5645, 5690, 5750, 5855, 5960, 6004], photos=[25, 36, 39, 41, 46, 65, 96, 140, 141], open='5258 and 5750 from the road only; the shelter off the path at 5085 only from 65 m'),
-    '6675-7301': dict(sure='good, fair from 6745 to 6913', views=[6690, 6730, 6790, 6890, 6990, 7090, 7115, 7167, 7190, 7244, 7281], photos=[], open='6730, 6990 and 7090 from the road (2022 and 2024); the points where the track leaves the shared path and comes back to it'),
-}
-
-# ---------------------------------------------------------------- the draft line itself: metres round, x, z
-MARKS = [
-    (0, -953.4, -759.5), (25, -941.3, -743.9), (50, -932.5, -721.2), (75, -919.3, -700.0), (100, -904.9, -679.6), (125, -883.2, -668.8), (150, -858.5, -665.6),
-    (175, -840.2, -650.6), (200, -844.6, -626.3), (225, -857.8, -605.5), (250, -882.0, -600.5), (275, -906.6, -596.1), (300, -930.8, -589.8), (325, -949.8, -574.2),
-    (350, -964.7, -554.1), (375, -981.8, -535.8), (400, -997.9, -516.7), (425, -1014.9, -498.4), (450, -1029.8, -478.4), (475, -1044.7, -458.5), (500, -1063.2, -442.3),
-    (525, -1065.1, -417.5), (550, -1065.1, -392.5), (575, -1065.0, -367.5), (600, -1064.0, -342.6), (625, -1066.0, -317.9), (650, -1082.9, -300.0), (675, -1103.3, -285.6),
-    (700, -1112.5, -263.2), (725, -1106.5, -239.3), (750, -1092.6, -218.6), (775, -1072.3, -204.4), (800, -1049.2, -195.0), (825, -1026.9, -183.8), (850, -1005.2, -171.4),
-    (875, -984.2, -157.9), (900, -964.2, -142.9), (925, -948.6, -123.5), (950, -941.2, -99.9), (975, -944.7, -75.3), (1000, -953.6, -52.0), (1025, -966.0, -30.3),
-    (1050, -982.4, -11.6), (1075, -1002.7, 3.0), (1100, -1023.6, 16.7), (1125, -1039.1, 36.1), (1150, -1060.4, 47.6), (1175, -1065.5, 70.6), (1200, -1063.4, 95.5),
-    (1225, -1063.6, 120.5), (1250, -1065.2, 145.5), (1275, -1068.5, 170.2), (1300, -1073.5, 194.7), (1325, -1078.7, 219.2), (1350, -1081.5, 244.0), (1375, -1079.0, 268.8),
-    (1400, -1074.1, 293.3), (1425, -1074.6, 318.2), (1450, -1081.0, 342.3), (1475, -1088.5, 366.2), (1500, -1099.1, 388.7), (1525, -1109.1, 411.7), (1550, -1118.4, 434.9),
-    (1575, -1126.7, 458.6), (1600, -1140.4, 478.8), (1625, -1164.3, 479.8), (1650, -1185.7, 466.9), (1675, -1205.0, 451.0), (1700, -1222.8, 433.3), (1725, -1240.3, 415.4),
-    (1750, -1260.8, 402.3), (1775, -1285.6, 399.2), (1800, -1307.2, 408.9), (1825, -1325.5, 425.7), (1850, -1350.0, 429.2), (1875, -1375.0, 429.7), (1900, -1399.7, 432.9),
-    (1925, -1420.7, 446.2), (1950, -1439.9, 462.3), (1975, -1462.6, 471.7), (2000, -1480.1, 485.2), (2025, -1480.6, 510.0), (2050, -1497.3, 528.3), (2075, -1517.2, 543.5),
-    (2100, -1533.1, 562.6), (2125, -1537.6, 586.7), (2150, -1529.7, 610.3), (2175, -1517.9, 632.4), (2200, -1513.4, 656.7), (2225, -1508.6, 681.1), (2250, -1496.4, 702.6),
-    (2275, -1475.2, 715.4), (2300, -1453.7, 728.1), (2325, -1432.0, 740.5), (2350, -1409.9, 752.0), (2375, -1395.9, 772.2), (2400, -1384.9, 794.6), (2425, -1376.0, 817.9),
-    (2450, -1375.6, 842.8), (2475, -1379.1, 867.5), (2500, -1379.4, 892.5), (2525, -1375.9, 917.2), (2550, -1374.4, 942.1), (2575, -1371.7, 966.8), (2600, -1362.3, 990.0),
-    (2625, -1351.4, 1012.4), (2650, -1341.2, 1035.2), (2675, -1332.5, 1058.6), (2700, -1326.6, 1082.9), (2725, -1323.7, 1107.7), (2750, -1317.9, 1132.0), (2775, -1310.8, 1155.9),
-    (2800, -1308.3, 1180.8), (2825, -1309.0, 1205.7), (2850, -1309.7, 1230.7), (2875, -1309.7, 1255.6), (2900, -1306.5, 1280.4), (2925, -1299.1, 1304.1), (2950, -1287.2, 1326.1),
-    (2975, -1273.7, 1347.0), (3000, -1259.7, 1367.7), (3025, -1245.1, 1387.9), (3050, -1227.4, 1405.6), (3075, -1209.7, 1423.1), (3100, -1196.9, 1444.6), (3125, -1181.6, 1464.1),
-    (3150, -1161.1, 1478.3), (3175, -1139.5, 1490.9), (3200, -1120.8, 1507.2), (3225, -1102.8, 1524.4), (3250, -1080.3, 1534.9), (3275, -1055.6, 1536.5), (3300, -1030.7, 1534.0),
-    (3325, -1006.1, 1531.2), (3350, -983.8, 1520.0), (3375, -959.7, 1517.8), (3400, -938.4, 1530.7), (3425, -917.9, 1545.0), (3450, -895.5, 1556.0), (3475, -871.2, 1561.0),
-    (3500, -846.2, 1562.0), (3525, -821.3, 1563.0), (3550, -796.5, 1565.9), (3575, -772.0, 1570.9), (3600, -747.3, 1571.4), (3625, -727.5, 1584.5), (3650, -724.8, 1609.1),
-    (3675, -724.8, 1634.1), (3700, -716.0, 1653.9), (3725, -691.3, 1656.6), (3750, -666.3, 1657.0), (3775, -641.8, 1652.3), (3800, -620.2, 1640.2), (3825, -597.2, 1631.4),
-    (3850, -572.4, 1628.7), (3875, -547.4, 1627.6), (3900, -522.4, 1626.6), (3925, -497.5, 1624.5), (3950, -472.5, 1624.4), (3975, -447.6, 1624.0), (4000, -422.6, 1623.6),
-    (4025, -397.6, 1623.0), (4050, -372.6, 1623.0), (4075, -347.6, 1623.0), (4100, -322.7, 1621.6), (4125, -298.4, 1616.1), (4150, -276.2, 1604.6), (4175, -257.4, 1588.3),
-    (4200, -240.2, 1570.2), (4225, -219.3, 1556.7), (4250, -196.4, 1546.7), (4275, -173.4, 1536.8), (4300, -150.6, 1526.6), (4325, -127.7, 1516.9), (4350, -112.1, 1497.7),
-    (4375, -94.0, 1481.2), (4400, -69.6, 1477.0), (4425, -45.0, 1472.9), (4450, -20.2, 1471.2), (4475, 4.5, 1471.6), (4500, 26.2, 1459.6), (4525, 46.6, 1445.2),
-    (4550, 60.8, 1424.9), (4575, 68.9, 1401.3), (4600, 82.1, 1380.5), (4625, 102.8, 1366.5), (4650, 123.3, 1352.3), (4675, 140.6, 1334.4), (4700, 156.6, 1315.2),
-    (4725, 170.9, 1294.7), (4750, 185.7, 1274.5), (4775, 198.5, 1253.1), (4800, 214.3, 1234.0), (4825, 237.0, 1224.0), (4850, 256.8, 1209.2), (4875, 270.6, 1188.4),
-    (4900, 281.5, 1165.9), (4925, 292.5, 1143.5), (4950, 301.6, 1120.3), (4975, 310.6, 1097.0), (5000, 323.5, 1075.7), (5025, 339.7, 1056.8), (5050, 355.0, 1037.0),
-    (5075, 362.6, 1013.6), (5100, 359.8, 988.8), (5125, 356.0, 964.2), (5150, 357.0, 939.3), (5175, 358.7, 914.4), (5200, 360.2, 889.4), (5225, 357.4, 865.0),
-    (5250, 339.0, 848.5), (5275, 316.4, 839.4), (5300, 292.9, 847.5), (5325, 269.0, 854.0), (5350, 244.2, 852.2), (5375, 221.1, 842.8), (5400, 202.0, 827.0),
-    (5425, 189.1, 805.7), (5450, 181.9, 781.8), (5475, 175.9, 757.6), (5500, 171.0, 733.1), (5525, 168.5, 708.2), (5550, 165.9, 683.3), (5575, 161.5, 658.7),
-    (5600, 158.0, 634.0), (5625, 155.0, 609.2), (5650, 151.9, 584.4), (5675, 152.2, 559.6), (5700, 164.0, 537.9), (5725, 181.7, 520.3), (5750, 195.5, 499.8),
-    (5775, 198.0, 475.1), (5800, 192.5, 451.1), (5825, 172.5, 436.9), (5850, 157.6, 417.8), (5875, 155.3, 393.1), (5900, 159.5, 368.6), (5925, 167.1, 344.7),
-    (5950, 174.8, 321.0), (5975, 174.0, 296.2), (6000, 168.0, 272.0), (6025, 161.6, 247.9), (6050, 157.4, 223.3), (6075, 151.9, 198.9), (6100, 141.6, 176.3),
-    (6125, 119.2, 165.8), (6150, 97.3, 153.8), (6175, 80.3, 136.0), (6200, 83.0, 112.0), (6225, 92.5, 89.2), (6250, 77.3, 71.2), (6275, 56.7, 57.2),
-    (6300, 43.1, 36.3), (6325, 32.2, 13.9), (6350, 10.7, 3.9), (6375, -11.9, -1.3), (6400, -21.6, -24.3), (6425, -31.8, -47.1), (6450, -43.8, -69.0),
-    (6475, -57.6, -89.9), (6500, -74.9, -107.9), (6525, -90.7, -127.0), (6550, -97.0, -151.0), (6575, -92.1, -175.3), (6600, -87.7, -199.6), (6625, -100.8, -220.6),
-    (6650, -118.5, -238.3), (6675, -135.6, -256.5), (6700, -152.2, -275.2), (6725, -172.0, -290.3), (6750, -195.1, -299.4), (6775, -219.4, -305.0), (6800, -242.6, -314.4),
-    (6825, -264.4, -326.5), (6850, -286.0, -338.9), (6875, -306.3, -353.3), (6900, -322.5, -372.3), (6925, -338.7, -391.3), (6950, -359.2, -405.5), (6975, -380.4, -418.6),
-    (7000, -401.2, -432.5), (7025, -422.2, -446.0), (7050, -444.3, -457.6), (7075, -465.9, -470.1), (7100, -489.0, -479.0), (7125, -513.0, -472.8), (7150, -533.9, -459.3),
-    (7175, -553.9, -444.3), (7200, -573.8, -429.2), (7225, -585.4, -407.9), (7250, -583.4, -383.2), (7275, -577.6, -358.9), (7300, -571.3, -334.7), (7325, -588.0, -317.4),
-    (7350, -607.8, -302.2), (7375, -631.1, -293.9), (7400, -655.9, -295.4), (7425, -680.4, -300.2), (7450, -705.3, -299.8), (7475, -725.2, -313.9), (7500, -728.3, -338.1),
-    (7525, -728.9, -362.8), (7550, -727.0, -387.5), (7575, -725.6, -412.4), (7600, -725.2, -437.4), (7625, -726.2, -462.3), (7650, -735.6, -485.4), (7675, -737.7, -510.0),
-    (7700, -733.9, -534.7), (7725, -735.7, -559.5), (7750, -748.6, -580.6), (7775, -770.0, -593.0), (7800, -794.9, -594.3), (7825, -819.3, -599.1), (7850, -842.9, -604.4),
-    (7875, -845.4, -626.6), (7900, -840.2, -650.2), (7925, -858.1, -666.1), (7950, -882.9, -669.0), (7975, -905.0, -679.3), (8000, -919.0, -699.9), (8025, -932.5, -720.9),
-    (8050, -940.7, -743.1), (8075, -952.6, -759.6),
-]
-
-
-def now(path):
-    """A function from the metres used here to the index of the nearest point of `path`, a list of [x, z] a metre apart, as in data/lap.json."""
-    out, last = [], 0
-    for s, x, z in MARKS:
-        guess = round(s * (len(path) - 1) / 8075); near = range(max(last, guess - 90), min(len(path), guess + 91))
-        last = min(near, key=lambda i: (path[i][0] - x) ** 2 + (path[i][1] - z) ** 2); out.append(last)
-
-    def to(s):
-        k = min(int(s // 25), len(MARKS) - 2); a, b = MARKS[k][0], MARKS[k + 1][0]
-        return round(out[k] + (out[k + 1] - out[k]) * (s - a) / (b - a))
-    return to

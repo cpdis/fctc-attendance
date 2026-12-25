@@ -1,8 +1,9 @@
 """Bake the whole lake into one world: ground, water, reeds, trees, light and the line of the run, in the tiles of tools/tiles.py.
 
-Six places round the lap were baked first, each on its own and with great care (tools/bake.py, woods.py, stretches/): they are the measure of quality.
-Here the whole lake is worked out in one go, on one grid of 1 m cells, by the same rules, and those six are laid into it: whole where only their own
-paths run, and growing into the new ground over 50 m round that, so there is no edge to find. What stands and lies along the rest of the way comes from
+Six places round the lap were baked before the rest, each on its own and with great care: they are the measure of quality, and lie in data/<name>.json. No tool
+here makes them any more, so those six files are a source. What the map cannot say about them is in stretches/. The whole lake is worked out in one go, on one
+grid of 1 m cells, by the same rules, and the six are laid into it: whole where only their own paths run, and growing into the new ground over 50 m round that,
+so there is no edge to find. What stands and lies along the rest of the way comes from
 survey.py, the maps, tree heights and the satellite pictures. Light is worked out last, for everything at once, from the one direction in place.js.
 
 Usage: python3 tools/world.py <references dir> <cup gpx> [land] [light] [trees] [write]    (all four stages if none is named; each keeps its result in data/cache)
@@ -18,19 +19,14 @@ from scipy.spatial import cKDTree
 import looks, tiles as Q
 from beyond import lie
 from lake import DATA, cup, features, heights, satellite, smooth
-from stretches import ASPHALT, CONCRETE, JOIN, RED, SAND, STRETCHES, WALK
-from stretches.woods import PLACE as WOODS
-try:
-    import survey
-except ImportError:
-    survey = None
+import survey
+from stretches import ASPHALT, CONCRETE, PLACES, RED
 
 ORDER = ['door', 'drain', 'hill', 'centre', 'woods', 'home']
 W, H, X0, Z0, T = Q.COLS * Q.T + 1, Q.ROWS * Q.T + 1, Q.X0, Q.Z0, Q.T
 SHADOWS = 96, 6.5  # compass bearing and height of the sun for everything that is baked: the same numbers as in src/place.js
 CACHE = DATA / 'cache'
 gx, gz = np.meshgrid((X0 + .5 + np.arange(W)).astype('float32'), (Z0 + .5 + np.arange(H)).astype('float32'))
-PLACES = {**STRETCHES, 'woods': WOODS}
 WIDTH = dict(primary=7.6, secondary=7.4, tertiary=7, residential=6.6, unclassified=6.8, service=5, cycleway=2.6, unknown=5)
 
 
@@ -165,9 +161,8 @@ def lap(refs, gpx):
             for k, q in enumerate(line):
                 t = np.clip(((q - A[:, :2]) * D).sum(1) / L ** 2, 0, 1); off = A[:, :2] + D * t[:, None] - q; d = np.hypot(*off.T)
                 d = np.where(abs((D * go[k]).sum(1)) / L > .82, d, 99)
-                if survey:
-                    i = count.query(q)[1]; what = next((w['surface'] for a_, b_, w in survey.WAY if a_ <= i <= b_), None)
-                    d = np.where(sealed == ('asphalt' in what), d, 99) if what else d
+                i = count.query(q)[1]; what = next((w['surface'] for a_, b_, w in survey.WAY if a_ <= i <= b_), None)
+                d = np.where(sealed == ('asphalt' in what), d, 99) if what else d
                 m = d.argmin()
                 if d[m] < 9:
                     move[k], sure[k] = off[m], smooth(9, 6, d[m])
@@ -186,7 +181,7 @@ def lap(refs, gpx):
 
 # ---------------------------------------------------------------- how the country is along the lap
 NATURE = dict(straw=.35, mist=.6, haze=.0011, bare=0, turf=1, gold=0, green=.3, rough=1, puddles=0, limbs=.2, edge=0, mix=(.7, .2), wide=1.25)
-# What bake.py also asks for, by place: long grass by a drain and by a lake, metres between trunks near the path, further off and beyond, creeper under the trees.
+# More that is asked for by place: long grass by a drain and by a lake, metres between trunks near the path, further off and beyond, creeper under the trees.
 MORE = dict(long=(0, 0), apart=(2.3, 3.1, 4.6), domes=45, creep=0, main=5.9)
 
 
@@ -202,15 +197,14 @@ def table(stops, total, seen):
             rows += [(st['lap'] + 40, row), (st['lap'] + 420, row), (st['lap'] + 560, rows[0][1]), (total, rows[0][1])]; held.append((st['lap'] - 10, total))
         else:
             rows += [(st['lap'] + max(0, st['start'] - 40) * (st['id'] != 'door'), row), (st['lap'] + st['end'] + 30, row)]; held.append((rows[-2][0] - 40, rows[-1][0] + 40))
-    if seen:
-        between = [r for r in seen.nature if not any(a < r[0] < b for a, b in held)]
-        for s, n in between:
-            near = min(rows[:0] or rows, key=lambda r: abs(r[0] - s))[1]; here = [w for a, b, _, w in seen.sides if a - 1 <= s <= b + 1]; row = {**near, **n}
-            kinds = [w['trees']['kinds'] for w in here if w['trees']['kinds']] or [dict(paperbark=.5, gum=.3, round=.2)]
-            row['mix'] = tuple(np.mean([k.get(q, 0) for k in kinds]) for q in ('paperbark', 'gum')); way = [w for a, b, w in seen.way if a - 1 <= s <= b + 1]
-            row['wide'] = way[0]['width'] / 2 if way and way[0]['surface'] == 'limestone' else 1.25
-            row['limbs'] = max([.1] + [{'closed': .9, 'loose': .45}.get(w['trees']['density'], .1) * (1 if w['under'] in ('litter', 'weeds') else .5) for w in here])
-            row['edge'] = .55; row['creep'] = .8 * any(w['under'] == 'weeds' for w in here); row['long'] = (1.6, .5); row['domes'] = 45; row['apart'] = (2.6, 3.3, 4.6); rows.append((s, row))
+    between = [r for r in seen.nature if not any(a < r[0] < b for a, b in held)]
+    for s, n in between:
+        near = min(rows[:0] or rows, key=lambda r: abs(r[0] - s))[1]; here = [w for a, b, _, w in seen.sides if a - 1 <= s <= b + 1]; row = {**near, **n}
+        kinds = [w['trees']['kinds'] for w in here if w['trees']['kinds']] or [dict(paperbark=.5, gum=.3, round=.2)]
+        row['mix'] = tuple(np.mean([k.get(q, 0) for k in kinds]) for q in ('paperbark', 'gum')); way = [w for a, b, w in seen.way if a - 1 <= s <= b + 1]
+        row['wide'] = way[0]['width'] / 2 if way and way[0]['surface'] == 'limestone' else 1.25
+        row['limbs'] = max([.1] + [{'closed': .9, 'loose': .45}.get(w['trees']['density'], .1) * (1 if w['under'] in ('litter', 'weeds') else .5) for w in here])
+        row['edge'] = .55; row['creep'] = .8 * any(w['under'] == 'weeds' for w in here); row['long'] = (1.6, .5); row['domes'] = 45; row['apart'] = (2.6, 3.3, 4.6); rows.append((s, row))
     return sorted(rows, key=lambda r: r[0])
 
 
@@ -221,12 +215,12 @@ def along(rows, key, s, part=None):
 
 # ---------------------------------------------------------------- the land
 def land(refs, gpx):
-    path, stops = lap(refs, gpx); total = len(path) - 1; seen = Survey(path) if survey else None
+    path, stops = lap(refs, gpx); total = len(path) - 1; seen = Survey(path)
     print(total, 'm,', [(s['id'], s['lap']) for s in stops], 'steps', np.hypot(*np.diff(path, axis=0).T).min().round(3), np.hypot(*np.diff(path, axis=0).T).max().round(3))
     rows = table(stops, total, seen)
     maps = refs / 'maps'; inside = lambda e, r=60: (e[:, 0].max() > X0 - r) & (e[:, 0].min() < X0 + W + r) & (e[:, 1].max() > Z0 - r) & (e[:, 1].min() < Z0 + H + r)
     sides = [np.array(OLD[n]['side']['path']) + OLD[n]['centre'] for n in ORDER if 'side' in OLD[n]]
-    narrow = [C.get('side_narrow', .45) for C in (PLACES['hill'], PLACES['centre'], WOODS)]
+    narrow = [C.get('side_narrow', .45) for C in (PLACES['hill'], PLACES['centre'], PLACES['woods'])]
     # Which part of the lap each place belongs to, softened so that nothing changes along a line.
     cell = 8; cw, ch = W // cell + 2, H // cell + 2; u, v = np.meshgrid(X0 + (np.arange(cw) + .5) * cell, Z0 + (np.arange(ch) + .5) * cell)
     whose = cKDTree(path[::4]).query(np.c_[u.ravel(), v.ravel()])[1].reshape(ch, cw) * 4
@@ -239,7 +233,7 @@ def land(refs, gpx):
         dline = np.minimum(dline, distance([way]) + 1.35 + PLACES['hill']['wide'] - 1.25)
     beside = dmain < 39.5; bj, bi = np.nonzero(beside); bx, bz = gx[bj, bi], gz[bj, bi]; k = cKDTree(path).query(np.c_[bx, bz])[1]; go = np.gradient(path, axis=0)
     bs, bside = k, np.sign((bz - path[k, 1]) * go[k, 0] - (bx - path[k, 0]) * go[k, 1])  # metres round, and 1 on the right or -1 on the left
-    names = seen.sides if seen else []
+    names = seen.sides
     glide = lambda v: cv2.GaussianBlur(f32(v), (0, 0), sigmaX=7, sigmaY=.01, borderType=cv2.BORDER_REPLICATE)
     lay_ = lambda v: (lambda g: (g.__setitem__((bj, bi), v[(bside > 0).astype(int), bs]), g)[1])(np.zeros((H, W), 'float32'))
 
@@ -284,7 +278,7 @@ def land(refs, gpx):
     far = to(140, 320, cv2.resize(f32(cKDTree(path[::4]).query(np.c_[u.ravel(), v.ravel()])[0].reshape(ch, cw)), None, fx=cell, fy=cell)[:H, :W])
     open_ = lake | wild & (np.clip(older, -2, 2) * (1 - far) + np.clip(newer, -2, 2) * far > 0) | fill(allof('flood'))
     wob, fine = noise(11, 3.5), noise(12, 1.6); swamp = np.zeros((H, W), bool)
-    for s0, s1, side, n0, n1 in seen.flood if seen else []:
+    for s0, s1, side, n0, n1 in seen.flood:
         ends = np.minimum(bs - s0, s1 - bs); d = dmain[bj, bi] + wob[bj, bi] * .8; m = (bside == side) & (d > n0 + 1.2 + 4 * to(9, 0, ends)) & (d < n1 * to(-2, 14, ends)); swamp[bj[m], bi[m]] = True
     swamp &= ~lake; open_ |= swamp
     wet = soft(inout(open_), 2) + wob * .22
@@ -366,7 +360,7 @@ def land(refs, gpx):
                     continue
             if k == 'cycleway' and (abs(e.mean(0) - [-1420, 490]) < 260).all():
                 continue
-            if k == 'cycleway' and seen and len(e) > 1:  # where this is the way itself, it is laid below as the survey saw it
+            if k == 'cycleway' and len(e) > 1:  # where this is the way itself, it is laid below as the survey saw it
                 q = even(e); d, k_ = cKDTree(path).query(q); own_ = (d < 6.5) & np.any([(k_ >= a) & (k_ <= b_) for a, b_, w in seen.way if 'asphalt' in w['surface']], 0); cut = np.flatnonzero(np.diff(np.r_[0, own_.astype(int), 0])).reshape(-1, 2); keep_ = np.ones(len(q), bool)
                 for a, b_ in cut:
                     if b_ - a > 14:
@@ -377,13 +371,13 @@ def land(refs, gpx):
                 roads.setdefault((k, True), []).append(e)
             else:
                 roads.setdefault((k, False), []).append(e)
-    paved = [(path[int(s0):int(s1) + 1], w) for s0, s1, w in seen.way if 'asphalt' in w['surface'] and w['line']] if seen else []
+    paved = [(path[int(s0):int(s1) + 1], w) for s0, s1, w in seen.way if 'asphalt' in w['surface'] and w['line']]
     sealed = np.min([distance([q]) - w['width'] / 2 for q, w in paved] or [np.full((H, W), 99.)], 0)
     for k in ('cycleway', 'unknown', 'service', 'unclassified', 'residential', 'tertiary', 'secondary', 'primary'):
         d = np.minimum(np.where(drawn & (byhand < 8), 99, distance(roads.get((k, True), []), 14)), distance(roads.get((k, False), []), 14)) - WIDTH[k] / 2
         d = d if k == 'cycleway' else np.maximum(d, 1.7 - sealed)  # there is always a strip of verge between a road and the way
         lay(d, RED if k == 'cycleway' else ASPHALT if k in ('primary', 'secondary', 'service') else 12)
-    for s0, s1, w in seen.way if seen else []:
+    for s0, s1, w in seen.way:
         if 'asphalt' in w['surface'] and not any(a + 30 < (s0 + s1) / 2 < b for a, b in [(stops[2]['lap'] + 400, stops[2]['lap'] + 420)]):
             lay(distance([path[int(s0):int(s1) + 1]]) - w['width'] / 2, RED if 'red' in w['surface'] else 20)
     for q in ([(-1096, -645.3), (-1083.4, -650.1)], [(-1094, -632.4), (-1081.8, -637.4)]):  # where the hand-drawn drive joins the map's
@@ -435,15 +429,14 @@ def land(refs, gpx):
     sure = to(14, 34, np.minimum(away(open_), away(pave < 0)))  # a square of the picture is 10 m wide: beside water and roads it cannot tell
     lawn = np.maximum(soft(lush, 3), np.where(reserve & ~parks, 0, np.where(parks, .88, 1.) * np.where(reserve, 1 - sure, 1)))
     # Beside the way the survey knows better than the picture: how much is mown, where grass is let grow, shrubs, and what lies right along the edge.
-    if seen:
-        g1, g2 = noise(21, 5), noise(22, 3); dirt = told(lambda w: 0. if any(k in w['verge'][0] for k in ('mown', 'grass', 'green')) and 'dirt' not in w['verge'][0] else 1.)
-        verge = told(lambda w: w['verge'][1]); in_verge = to(.6, -.4, dmain - wide - verge); mown = told(lambda w: 1. if 'mown' in w['verge'][0] else 0)
-        tall = patches(told('long'), g1 + .35 * g2) * (1 - in_verge * np.maximum(mown, dirt)); bushes = patches(told('shrubs'), g2 + .5 * noise(23, 9)) * (1 - in_verge)
-        free = to(1.45, 2.1, dpath) * to(.1, .6, pave) * to(-.6, -.1, wet) * to(.4, -.6, bed)
-        long = long + (np.maximum(long, tall * free * (1 - .8 * bushes)) - long) * said
-        shrub = np.maximum(shrub, bushes * free * .8 * said * to(2.2, 3.4, dmain)); cover = np.maximum(cover, patches(.62 * told(lambda w: float(w['under'] == 'weeds')), g1) * free * said * .85)
-        cut_ = patches(told('lawn'), noise(24, 7)) * (1 - told(lambda w: float(w['under'] in ('litter', 'weeds', 'shrubs', 'bare sand'))) * to(1, 4, soft(chm, 2)))
-        lawn = lawn + (cut_ * (1 - in_verge) + in_verge * np.maximum(cut_ * (1 - .6 * dirt), mown) - lawn) * said
+    g1, g2 = noise(21, 5), noise(22, 3); dirt = told(lambda w: 0. if any(k in w['verge'][0] for k in ('mown', 'grass', 'green')) and 'dirt' not in w['verge'][0] else 1.)
+    verge = told(lambda w: w['verge'][1]); in_verge = to(.6, -.4, dmain - wide - verge); mown = told(lambda w: 1. if 'mown' in w['verge'][0] else 0)
+    tall = patches(told('long'), g1 + .35 * g2) * (1 - in_verge * np.maximum(mown, dirt)); bushes = patches(told('shrubs'), g2 + .5 * noise(23, 9)) * (1 - in_verge)
+    free = to(1.45, 2.1, dpath) * to(.1, .6, pave) * to(-.6, -.1, wet) * to(.4, -.6, bed)
+    long = long + (np.maximum(long, tall * free * (1 - .8 * bushes)) - long) * said
+    shrub = np.maximum(shrub, bushes * free * .8 * said * to(2.2, 3.4, dmain)); cover = np.maximum(cover, patches(.62 * told(lambda w: float(w['under'] == 'weeds')), g1) * free * said * .85)
+    cut_ = patches(told('lawn'), noise(24, 7)) * (1 - told(lambda w: float(w['under'] in ('litter', 'weeds', 'shrubs', 'bare sand'))) * to(1, 4, soft(chm, 2)))
+    lawn = lawn + (cut_ * (1 - in_verge) + in_verge * np.maximum(cut_ * (1 - .6 * dirt), mown) - lawn) * said
     lawn = lawn * (1 - long) * (1 - .7 * to(.3, .7, shrub)) * to(.6, -.6, bed) * np.maximum(to(3.4, 1.4, soft(chm, 1.5)), said * told(lambda w: float(w['under'] == 'mown grass')) * .75) * to(.2, 1, wet) * to(1.2, 1.7, dpath)
     lawn = soft(lawn, 1)
 
@@ -506,7 +499,7 @@ def land(refs, gpx):
 
 # ---------------------------------------------------------------- light
 def march(g0, scene, y0, v, steps, dt, at=None, cell=1.):
-    """How much light comes from one direction, through leaves and past walls and hills: as in bake.py. For the whole picture, or only for the cells `at`."""
+    """How much light comes from one direction, through leaves and past walls and hills. For the whole picture, or only for the cells `at`."""
     ground, top, solid = scene; tr, hit = np.zeros_like(g0), np.zeros(g0.shape, bool); h, w = ground.shape
 
     def see(a, x, z, how=cv2.INTER_LINEAR, edge=cv2.BORDER_CONSTANT):
@@ -612,8 +605,8 @@ def trees(refs):
             if q is None or at(D['solid'], *q) > 0 or at(D['pave'], *q) < .1 or not free(*q, .8):
                 lost += 1; continue
             add(*q, h, int(k), 2.3)
-    kept = len(out); seen_ = Survey(path) if survey else None
-    for t in seen_.things() if seen_ else []:  # the single trees that people know
+    kept = len(out); seen_ = Survey(path)
+    for t in seen_.things():  # the single trees that people know
         if t['kind'] == 'tree' and not t.get('dead') and whole_at(whole, t['at']) == 0:
             tall = re.findall(r'([\d.]+) m\b', t['note']); h = min(17, max(float(v) for v in tall)) if tall else 7
             kind = 1 if 'gum' in t['note'] else 0 if 'paperbark' in t['note'] else 3 if h > 6 else 2; q = clear(*t['at'])
@@ -625,14 +618,12 @@ def trees(refs):
     j, i = np.nonzero(ok); pick = rng.random(len(j)) < .8; j, i = j[pick], i[pick]; order = rng.permutation(len(j)); j, i = j[order], i[order]
     x, z = X0 + i + rng.random(len(i)), Z0 + j + rng.random(len(j)); odds = rng.random((len(i), 4)); away_, near = lapof.query(np.c_[x, z]); s = near * 4
     gum, paper, domes = along(rows, 'mix', s, 1), along(rows, 'mix', s, 0), along(rows, 'domes', s); ap = [along(rows, 'apart', s, k) for k in range(3)]
-    if seen_:  # beside the way the survey says what they are, and how far off the first of them stand
-        k = cKDTree(path).query(np.c_[x, z])[1]; go = np.gradient(path, axis=0); right = ((z - path[k, 1]) * go[k, 0] - (x - path[k, 0]) * go[k, 1] > 0).astype(int); A = np.zeros((5, 2, len(path)))
-        for s0, s1, side, w in seen_.sides:
-            c = np.s_[:, int(side > 0), int(s0):int(s1) + 1]; t = w['trees']; kinds = t['kinds']; A[c] = np.array([1, kinds.get('gum', 0), kinds.get('paperbark', 0), t['from_'] or 0, t['density'] == 'none'])[:, None]
-        A = np.array([[np.convolve(np.pad(q, 6, mode='edge'), np.ones(13) / 13, 'valid') for q in a] for a in A]); have_, g_, p_, from_, none_ = A[:, right, k]; f = have_ * smooth(75, 45, dline[j, i])
-        gum, paper, domes = gum + (g_ - gum) * f, paper + (p_ - paper) * f, np.where(f > .5, 70, domes); ban = (f > .5) & ((dline[j, i] < from_ - .4) | (none_ > .5) & (dline[j, i] < 14))
-    else:
-        ban = np.zeros(len(j), bool)
+    # Beside the way the survey says what they are, and how far off the first of them stand.
+    k = cKDTree(path).query(np.c_[x, z])[1]; go = np.gradient(path, axis=0); right = ((z - path[k, 1]) * go[k, 0] - (x - path[k, 0]) * go[k, 1] > 0).astype(int); A = np.zeros((5, 2, len(path)))
+    for s0, s1, side, w in seen_.sides:
+        c = np.s_[:, int(side > 0), int(s0):int(s1) + 1]; t = w['trees']; kinds = t['kinds']; A[c] = np.array([1, kinds.get('gum', 0), kinds.get('paperbark', 0), t['from_'] or 0, t['density'] == 'none'])[:, None]
+    A = np.array([[np.convolve(np.pad(q, 6, mode='edge'), np.ones(13) / 13, 'valid') for q in a] for a in A]); have_, g_, p_, from_, none_ = A[:, right, k]; f = have_ * smooth(75, 45, dline[j, i])
+    gum, paper, domes = gum + (g_ - gum) * f, paper + (p_ - paper) * f, np.where(f > .5, 70, domes); ban = (f > .5) & ((dline[j, i] < from_ - .4) | (none_ > .5) & (dline[j, i] < 14))
     p, h = dline[j, i], chm[j, i]; inside = D['reserve'][j, i]; W_, B_, L_ = wet[j, i], bed[j, i], wood[j, i]
     # The survey blurs crowns together. The highest leaf near by is about where the trunk is, so those come first in thin stands.
     peak = chm >= cv2.dilate(chm, np.ones((5, 5), 'uint8')) - .15
@@ -782,7 +773,7 @@ def write(refs):
 
 def made(path):
     """The real things beside the way that the survey found. Its living trees are in the list of trees."""
-    return [t for t in Survey(path).things() if t['kind'] != 'tree' or t.get('dead')] if survey else []
+    return [t for t in Survey(path).things() if t['kind'] != 'tree' or t.get('dead')]
 
 
 def check(D, L, trees, stops, path, lap_, have):

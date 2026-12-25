@@ -3,7 +3,7 @@
 A strip is a line of points with a width. src/people.js turns it into a ribbon when the page loads, so the file only holds the lines.
 """
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 from scipy.spatial import cKDTree
 from body import unit
 

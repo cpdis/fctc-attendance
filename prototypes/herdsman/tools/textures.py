@@ -2,7 +2,7 @@
 
 Usage: python3 tools/textures.py <folder of source .webp files>   (see README for the source names)
 """
-from PIL import Image,ImageFilter
+from PIL import Image
 import sys
 from pathlib import Path
 import numpy as np

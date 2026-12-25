@@ -1,8 +1,8 @@
-"""What every stretch of the lap is baked from: the map, the recorded Cup track, tree heights, the satellite picture and the sun.
+"""What the lake is baked from: the map, the recorded Cup track, tree heights and the satellite picture.
 
 Places are metres east (x) and south (z) of the timber bridge on the eastern trail (-31.914825, 115.811812).
 """
-import base64, datetime, io, json, math, re
+import base64, io, json, math, re
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
@@ -70,25 +70,6 @@ def satellite(refs, x, z):
     s = np.load(refs / 'terrain' / 'sat.npz')
     at = [(z - SAT[2]) / SAT[3], (x - SAT[0]) / SAT[1]]
     return [nd.map_coordinates(s[k].astype(float), at, order=1, mode='nearest') for k in ('nir', 'red')]
-
-
-def sun(minute):
-    """Where the sun stands on 14 October 2026, some minutes past midnight in Perth: azimuth and true altitude in degrees."""
-    t = datetime.datetime(2026, 10, 14) + datetime.timedelta(hours=-8, minutes=minute)
-    d = (t - datetime.datetime(2000, 1, 1, 12)).total_seconds() / 86400
-    g = math.radians(357.529 + .98560028 * d)
-    l = math.radians(280.459 + .98564736 * d + 1.915 * math.sin(g) + .02 * math.sin(2 * g))
-    e = math.radians(23.439)
-    ra, dec = math.atan2(math.cos(e) * math.sin(l), math.cos(l)), math.asin(math.sin(e) * math.sin(l))
-    h = math.radians((280.46062 + 360.98564737 * d + LON) % 360) - ra
-    a = math.radians(LAT)
-    alt = math.asin(math.sin(a) * math.sin(dec) + math.cos(a) * math.cos(dec) * math.cos(h))
-    return math.degrees(math.atan2(-math.sin(h), math.tan(dec) * math.cos(a) - math.sin(a) * math.cos(h))) % 360, math.degrees(alt)
-
-
-def lifted(alt):
-    """Air bends light near the horizon, so the sun looks a little higher than it is."""
-    return alt + 1.02 / 60 / math.tan(math.radians(alt + 10.3 / (alt + 5.11))) if alt > -2 else alt
 
 
 def png(*ch):
