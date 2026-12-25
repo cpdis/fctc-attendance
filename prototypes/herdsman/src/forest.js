@@ -1,11 +1,10 @@
-// Draws every tree on the stretch. How much of each is drawn depends only on how far away it is, worked out
-// afresh for each frame in the vertex programs, so nothing pops in, blinks or swaps as you run.
+// Draws every tree of the lake. They are all there from the start, so none ever loads. How much of each is drawn depends only on how far away it is, worked
+// out afresh for each frame in the vertex programs, so nothing pops in, blinks or swaps as you run.
 import * as THREE from 'three'
 import * as W from './world.js'
-import {height, pathDistance, random} from './world.js'
-import {CORNER, FINISH, PIXEL, U, material} from './light.js'
+import {COLS, ROWS, T, X0, Z0, clamp, lerp, random, smooth} from './world.js'
+import {CORNER, FINISH, PIXEL, U, across, around, material, toward, upLight} from './light.js'
 import {meshes, skeleton} from './grow.js'
-import seen from '../data/seen.bin'
 
 // Metres from the eye. Near limbs have turned into far limbs by SIMPLE. Between FLAT[0] and FLAT[3] a tree hands over to a picture of itself.
 const SIMPLE = 14, SPARSE = 27, FLAT = [34, 40, 41, 47]
@@ -19,7 +18,7 @@ const WIND = /* glsl */`vec3 breeze(vec3 p,float out_){
 const PLACE = /* glsl */`
 in vec4 iA;in vec3 iB,iC;in float tone,rad;in vec3 far;out vec3 vP,vN;out vec2 vUv;out float vS,vT,vUp;
 ${HOLD}
-// A tree placed by hand never hands over to a picture. At the bridge they are single meshes, so their distance is taken from the bridge; the rest (iB.z of 2) stand on their own spot.
+// A tree placed by hand never hands over to a picture. At the bridge they are single meshes (iB.z of 1), so their distance is taken from the bridge; the rest (iB.z of 2) stand on their own spot.
 float away(){return iB.z>1.5?min(distance(iA.xz,cameraPosition.xz),30.):iB.z>.5?clamp(length(cameraPosition.xz-vec2(7.,2.))-14.,0.,30.):distance(iA.xz,cameraPosition.xz);}
 vec3 spin(vec3 p){float c=cos(iA.w),s=sin(iA.w);return vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c);}
 // A dome beside the trail is kept clipped like a hedge: what would hang over it is pressed back to a leafy face, up to head height. iC is the way to the trail and how far off it is.
@@ -49,15 +48,16 @@ export const barkMaterial = (map, normal, tint, sat = 1, gloss = .05, distant = 
     alb=mix(alb*vec3(.42,.38,.33),alb,smoothstep(-.05,.9,vP.y));
     vec3 col=shadeFast(alb,n,vP,min(vS,1.),${distant ? 'sunlight1(vP)' : 'vNear>=1.?sunlight4(vP,normalize(vN),vBase,1.):vNear>0.?mix(sunlight1(vP),sunlight4(vP,normalize(vN),vBase,1.),vNear):sunlight1(vP)'},${gloss.toFixed(2)});col=mix(col,dot(col,vec3(.25,.6,.15))*vec3(1.05,1.,.92),.38);${FINISH}outColor.a=vA;}`
 })
-// How fast leaves thin out with distance. A wood hides it, a tree on its own does not, so it depends on how many trees there are.
-const THIN = {value: .085}, share = d => Math.min(1, 1.14 / Math.pow(1 + (d - 10) * THIN.value, 1.1) + .02)
+// How fast leaves thin out with distance. A wood hides it, a tree on its own does not, so every tree knows how many stand round it.
+const THIN = [.02, .085], CROWD = .45 // iB.z runs from 0 for a tree on its own to CROWD in a wood
+const share = (d, crowd) => Math.min(1, 1.14 / Math.pow(1 + Math.max(0, d - 10) * lerp(...THIN, crowd / CROWD), 1.1) + .02)
 // Leaves: a card shrinks to nothing as its turn comes, and the ones that stay grow to fill the gap.
 export const leafMaterial = map => material({
-  lit: true, uniforms: {map: {value: map}, thin: THIN}, side: THREE.DoubleSide, alphaToCoverage: true,
-  vertex: `${PLACE}uniform float thin;
+  lit: true, uniforms: {map: {value: map}}, side: THREE.DoubleSide, alphaToCoverage: true,
+  vertex: `${PLACE}
   out vec3 vL;out vec4 vH;out float vF;flat out float vIn;
-  void main(){float d=away(),gone=iB.z>.5?0.:smoothstep(FLAT.z,FLAT.w,d),keep=1./pow(1.+max(0.,d-10.)*thin,1.1),k=smoothstep(rad,rad+.12,keep*1.12*(1.-gone));vIn=dot(far,far)<1e-6?1.:0.;vF=1.;
-    vec3 c=spin(position*iB.x);c+=clipped(c)+iA.xyz;float eye=distance(c,cameraPosition),path=texture(tPlace,mapUV(c)).r*12.75;
+  void main(){float d=away(),gone=iB.z>.5?0.:smoothstep(FLAT.z,FLAT.w,d),thin=iB.z>.5?.06:mix(${THIN[0]},${THIN[1]},iB.z*${(1 / CROWD).toFixed(4)}),keep=1./pow(1.+max(0.,d-10.)*thin,1.1),k=smoothstep(rad,rad+.12,keep*1.12*(1.-gone));vIn=dot(far,far)<1e-6?1.:0.;vF=1.;
+    vec3 c=spin(position*iB.x);c+=clipped(c)+iA.xyz;float eye=distance(c,cameraPosition),path=eye>150.?12.75:texture(tPlace,mapUV(c)).r*12.75;
     // Nothing hangs in the runner's face: a spray that comes too near, or that hangs low over the trail, draws back into its twig. It never turns to glass.
     k*=smoothstep(.75,1.8,eye)*(iC.z>0.?1.:mix(1.,smoothstep(1.,2.1,path),smoothstep(3.7,2.8,c.y)));
     if(k<=.004&&vIn<.5){gl_Position=vec4(2.,2.,2.,1.);return;}
@@ -93,36 +93,48 @@ export function geometry(m) {
 }
 /** An instanced batch whose list of instances is rewritten as the view moves. */
 export class Batch {
-  constructor(geo, mat, max, share = 1, clip = false) {
-    this.max = max; this.a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.b = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3); this.c = clip ? new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3) : null; this.c?.setUsage(THREE.DynamicDrawUsage)
-    this.a.setUsage(THREE.DynamicDrawUsage); this.b.setUsage(THREE.DynamicDrawUsage)
+  constructor(geo, mat, max, share = 1, clip = false, like = null) {
+    this.max = max; if (like) { this.a = like.a; this.b = like.b; this.c = like.c; this.like = like } else this.lists(max, clip)
     this.geo = new THREE.InstancedBufferGeometry(); for (const k in geo.attributes) this.geo.setAttribute(k, geo.attributes[k]); this.geo.setIndex(geo.index); this.first = geo.userData.first ?? 0; if (share < 1) this.share(share)
-    this.geo.setAttribute('iA', this.a); this.geo.setAttribute('iB', this.b); if (clip) this.geo.setAttribute('iC', this.c); this.geo.instanceCount = 0
+    this.geo.setAttribute('iA', this.a); this.geo.setAttribute('iB', this.b); if (this.c) this.geo.setAttribute('iC', this.c); this.geo.instanceCount = 0
     this.mesh = new THREE.Mesh(this.geo, mat); this.mesh.frustumCulled = false; this.n = 0
   }
-  /** Draws only the first part of the leaves, and always all of what stands before them in the list. */
-  share(k) { const n = this.geo.index.count - this.first; this.geo.setDrawRange(0, this.first + Math.ceil(n / 3 * k) * 3) }
-  reset() { this.n = 0 }
-  push(x, y, z, rot, scale, tint, extra = 0, clip = null) { if (this.n >= this.max) return; const i = this.n++, a = this.a.array, b = this.b.array; a[i * 4] = x; a[i * 4 + 1] = y; a[i * 4 + 2] = z; a[i * 4 + 3] = rot; b[i * 3] = scale; b[i * 3 + 1] = tint; b[i * 3 + 2] = extra; if (this.c) this.c.array.set(clip ?? [0, 0, 0], i * 3) }
-  flush() {
-    this.geo.instanceCount = this.n; this.mesh.visible = this.n > 0; if (!this.n) return
-    for (const t of this.c ? [this.a, this.b, this.c] : [this.a, this.b]) { t.clearUpdateRanges(); t.addUpdateRange(0, this.n * t.itemSize); t.needsUpdate = true }
+  lists(max, clip) {
+    this.a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.b = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3); this.c = clip ? new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3) : null; this.c?.setUsage(THREE.DynamicDrawUsage)
+    this.a.setUsage(THREE.DynamicDrawUsage); this.b.setUsage(THREE.DynamicDrawUsage)
   }
+  /** Draws only the first part of the leaves, and always all of what stands before them in the list. */
+  share(k) { const n = this.geo.index.count - this.first; this.geo.drawRange.start = 0; this.geo.drawRange.count = this.first + Math.ceil(n / 3 * Math.min(1, k)) * 3 }
+  reset() { this.n = 0 }
+  push(x, y, z, rot, scale, tint, extra = 0, cx = 0, cz = 0, off = 0) {
+    if (this.n >= this.max) return; const i = this.n++, a = this.a.array, b = this.b.array, j = i * 3; a[i * 4] = x; a[i * 4 + 1] = y; a[i * 4 + 2] = z; a[i * 4 + 3] = rot; b[j] = scale; b[j + 1] = tint; b[j + 2] = extra
+    if (this.c) { const c = this.c.array; c[j] = cx; c[j + 1] = cz; c[j + 2] = off }
+  }
+  flush() {
+    if (this.like) this.n = this.like.n; this.geo.instanceCount = this.n; this.mesh.visible = this.n > 0; if (!this.n || this.like) return
+    fresh(this.a, this.n); fresh(this.b, this.n); if (this.c) fresh(this.c, this.n)
+  }
+  /** For a batch that never changes again: it is only drawn when some of it is in view. */
+  fix() { this.flush(); around(this.geo); this.mesh.frustumCulled = true; return this }
 }
+const fresh = (t, n) => { if (!t.updateRanges.length) t.addUpdateRange(0, 0); t.updateRanges[0].start = 0; t.updateRanges[0].count = n * t.itemSize; t.needsUpdate = true }
 
 // ---------------------------------------------------------------- pictures of whole trees, for the distance
-const VIEWS = 8, CELL = [176, 224], BOX = {r: 5.6, y0: -.45, y1: 10.2}, ROWS = 8
-const KEEP = 1 / Math.pow(1 + (FLAT[2] - 10) * .02, 1.1), GROW = Math.min(2.15, 1 / Math.sqrt(KEEP))
-/** How far each tree reaches to either side, height by height and view by view, so its picture is cut close and little empty air is painted. */
+const VIEWS = 8, CELL = [176, 224], BOX = {r: 5.6, y0: -.45, y1: 10.2}, BANDS = 8, FEW = 2 // bands from the foot to the top of a picture, and of one far away
+const KEEP = 1 / Math.pow(1 + (FLAT[2] - 10) * THIN[0], 1.1), GROW = Math.min(2.15, 1 / Math.sqrt(KEEP))
+/** How far each tree reaches to either side, height by height and view by view, so its picture is cut close and little empty air is painted. The rows for near pictures come first, then those for far ones. */
 function outlines(geos) {
-  const K = geos.length, px = new Uint8Array(VIEWS * K * (ROWS + 1) * 4), step = (BOX.y1 - BOX.y0) / ROWS
+  const K = geos.length, px = new Uint8Array(VIEWS * K * (BANDS + FEW + 2) * 4), step = (BOX.y1 - BOX.y0) / BANDS
   geos.forEach((g, k) => {
-    const lo = Array.from({length: VIEWS}, () => new Float32Array(ROWS).fill(9)), hi = Array.from({length: VIEWS}, () => new Float32Array(ROWS).fill(-9))
-    const add = (g, move) => { const p = g.attributes.position.array, q = g.attributes.far.array, r = g.attributes.rad.array, ix = g.index.array; for (let i = 0; i < ix.length; i += 3) for (let v = 0; v < VIEWS; v++) { const a = v / VIEWS * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); let x0 = 9, x1 = -9, y0 = 99, y1 = -99; for (let j = 0; j < 3; j++) { const n = ix[i + j], m = move ? GROW * W.smooth(r[n], r[n] + .12, KEEP * 1.12) : 0, x = (p[n * 3] + q[n * 3] * m) * c + (p[n * 3 + 2] + q[n * 3 + 2] * m) * s, y = p[n * 3 + 1] + q[n * 3 + 1] * m; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) } if (x1 - x0 < 1e-4 && y1 - y0 < 1e-4) continue; for (let b = Math.max(0, Math.floor((y0 - BOX.y0) / step - .05)); b <= Math.min(ROWS - 1, Math.floor((y1 - BOX.y0) / step + .05)); b++) { lo[v][b] = Math.min(lo[v][b], x0); hi[v][b] = Math.max(hi[v][b], x1) } } }
+    const lo = Array.from({length: VIEWS}, () => new Float32Array(BANDS).fill(9)), hi = Array.from({length: VIEWS}, () => new Float32Array(BANDS).fill(-9))
+    const add = (g, move) => { const p = g.attributes.position.array, q = g.attributes.far.array, r = g.attributes.rad.array, ix = g.index.array; for (let i = 0; i < ix.length; i += 3) for (let v = 0; v < VIEWS; v++) { const a = v / VIEWS * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); let x0 = 9, x1 = -9, y0 = 99, y1 = -99; for (let j = 0; j < 3; j++) { const n = ix[i + j], m = move ? GROW * smooth(r[n], r[n] + .12, KEEP * 1.12) : 0, x = (p[n * 3] + q[n * 3] * m) * c + (p[n * 3 + 2] + q[n * 3 + 2] * m) * s, y = p[n * 3 + 1] + q[n * 3 + 1] * m; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) } if (x1 - x0 < 1e-4 && y1 - y0 < 1e-4) continue; for (let b = Math.max(0, Math.floor((y0 - BOX.y0) / step - .05)); b <= Math.min(BANDS - 1, Math.floor((y1 - BOX.y0) / step + .05)); b++) { lo[v][b] = Math.min(lo[v][b], x0); hi[v][b] = Math.max(hi[v][b], x1) } } }
     add(g.far, false); add(g.leaf, true)
-    for (let v = 0; v < VIEWS; v++) for (let j = 0; j <= ROWS; j++) { let a = 9, b = -9; for (const u of [v, (v + 1) % VIEWS]) for (const n of [j - 1, j]) if (n >= 0 && n < ROWS) { a = Math.min(a, lo[u][n]); b = Math.max(b, hi[u][n]) } if (a > b) a = b = 0; else { a -= .1; b += .1 } const o = ((k * (ROWS + 1) + j) * VIEWS + v) * 4; px[o] = Math.floor(W.clamp(a / BOX.r * .5 + .5, 0, 1) * 255); px[o + 1] = Math.ceil(W.clamp(b / BOX.r * .5 + .5, 0, 1) * 255) }
+    for (const [first, count] of [[k * (BANDS + 1), BANDS], [K * (BANDS + 1) + k * (FEW + 1), FEW]]) for (let v = 0; v < VIEWS; v++) for (let j = 0; j <= count; j++) {
+      let a = 9, b = -9; const m = BANDS / count; for (const u of [v, (v + 1) % VIEWS]) for (let n = Math.max(0, (j - 1) * m); n < Math.min(BANDS, (j + 1) * m); n++) { a = Math.min(a, lo[u][n]); b = Math.max(b, hi[u][n]) } if (a > b) a = b = 0; else { a -= .1; b += .1 }
+      const o = ((first + j) * VIEWS + v) * 4; px[o] = Math.floor(clamp(a / BOX.r * .5 + .5) * 255); px[o + 1] = Math.ceil(clamp(b / BOX.r * .5 + .5) * 255)
+    }
   })
-  const t = new THREE.DataTexture(px, VIEWS, K * (ROWS + 1), THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t
+  const t = new THREE.DataTexture(px, VIEWS, K * (BANDS + FEW + 2), THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t
 }
 function portraits(renderer, geos, tex, barks) {
   // One row at a time is drawn at twice the size with soft edges, and then copied across, so single sprays still show and the big sheet never needs four samples a pixel.
@@ -156,11 +168,14 @@ const flatMaterial = ([A, B], edge, K) => material({
     // The mirror in the lake only ever sees pictures. Up close, the real tree stands here instead.
     float see=reflecting>.5?1.:smoothstep(FLAT.x,FLAT.y,d);
     float a=atan(to.x,to.y)-iA.w,i=a/6.2831853*${VIEWS}.+${VIEWS}.,k=floor(i),f=i-k;
-    vec2 e2=texelFetch(edge,ivec2(int(mod(k,${VIEWS}.)),int(iB.z)*${ROWS + 1}+int(position.z)),0).rg*2.-1.;float x=mix(e2.x,e2.y,position.x);
+    // The whole part of iB.z is which tree this is, and the rest is how closed the wood is round it.
+    float kind=floor(iB.z),crowd=iB.z-kind;vec2 e2=texelFetch(edge,ivec2(int(mod(k,${VIEWS}.)),int(normal.x+kind*normal.y+position.z)),0).rg*2.-1.;float x=mix(e2.x,e2.y,position.x);
     vec3 p=vec3(to.y*x,0.,-to.x*x)*${BOX.r.toFixed(2)};p.y=position.y;vP=iA.xyz+p*iB.x+breeze(vec3(0.,p.y,0.),abs(x)*3.);
-    vec2 c=vec2(clamp(x*.5+.5,.004,.996),(iB.z+uv.y)/${K}.);vUv=vec4((mod(k,${VIEWS}.)+c.x)/${VIEWS}.,(mod(k+1.,${VIEWS}.)+c.x)/${VIEWS}.,c.y,smoothstep(.32,.68,f));
+    vec2 c=vec2(clamp(x*.5+.5,.004,.996),(kind+uv.y)/${K}.);vUv=vec4((mod(k,${VIEWS}.)+c.x)/${VIEWS}.,(mod(k+1.,${VIEWS}.)+c.x)/${VIEWS}.,c.y,smoothstep(.32,.68,f));
     float q=cos(iA.w),s=sin(iA.w);vSun=vec3(sun.x*q-sun.z*s,sun.y,sun.x*s+sun.z*q);vec3 e=normalize(vec3(sun.x,0.,sun.z));vE=vec3(e.x*q-e.z*s,0.,e.x*s+e.z*q);
-    vW=normalize(cameraPosition-vP);vec3 out_=normalize(vec3(p.x,1.2,p.z));vSv=pow(skyVis(vP),.72)*openSide(vP,out_);vSl=sunlight1(vP);vH=hazeAt(vP);vLm=lamps(vP,out_,.6);vT=iB.y;vSee=see;
+    vW=normalize(cameraPosition-vP);vec3 out_=normalize(vec3(p.x,1.2,p.z));
+    // The maps end some 200 m from you. Past that a wood is dark low down and light on top, by how close its trees stand.
+    float b=beyond(vP),up=p.y/9.6;vSv=mix(skyVis(vP),mix(1.-crowd*.85,1.,smoothstep(.25,1.,up)),b);vSv=pow(vSv,.72)*(b<1.?mix(openSide(vP,out_),1.,b):1.);vSl=mix(sunlight1(vP),mix(1.-crowd*1.05,1.,smoothstep(.55,1.,up)),b);vH=hazeAt(vP);vLm=lamps(vP,out_,.6);vT=iB.y;vSee=see;
     gl_Position=see<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vP,1.);}`,
   fragment: /* glsl */`in vec3 vP;in vec4 vUv,vH;flat in vec3 vSun,vE;in vec3 vW,vLm;in float vSv,vSl;flat in float vT,vSee;uniform sampler2D A,B;
   void main(){if(vP.y<clipY)discard;
@@ -174,75 +189,180 @@ const flatMaterial = ([A, B], edge, K) => material({
     col=mix(col,dot(col,vec3(.25,.6,.15))*vec3(1.05,1.,.92),.38*smoothstep(.4,.1,b.z));outColor=vec4(film(mix(col,vH.rgb,vH.a)),al);}`
 })
 
-/** Which distant trees show from each post along the way, worked out beforehand by tools/seen.mjs. */
-function sightings(n, sum) {
-  const d = new DataView(seen.buffer, seen.byteOffset), posts = [], count = seen.length > 12 ? d.getUint32(8, true) : 0, row = Math.ceil(n / 8)
-  if (!count || d.getUint32(0, true) !== n || d.getUint32(4, true) !== sum) { console.info('Trees have moved since data/seen.bin was made, so every tree is drawn.'); return null }
-  for (let i = 0; i < count; i++) posts.push({x: d.getFloat32(12 + i * 8, true), z: d.getFloat32(16 + i * 8, true), water: d.getUint16(12 + count * 8 + i * 2, true), bits: [0, 1].map(k => seen.subarray(12 + count * 10 + (i * 2 + k) * row, 12 + count * 10 + (i * 2 + k + 1) * row))})
-  return posts
+
+const PAPER = 8, GUM = 3, ROUND = 2, CLEAR = 2, FIRST = [0, PAPER, PAPER + GUM, PAPER + GUM + ROUND], MANY = [PAPER, GUM, ROUND, CLEAR] // paperbarks, gums, domes down to the grass, and domes on a trunk
+const NEAR = 150, MOST = 7000 // every tree in a tile that comes nearer than NEAR metres is weighed by itself. The rest go tile by tile, in fewer strokes.
+const REACH = 9, HALF_TILE = T * Math.SQRT1_2 // a tree this near to the way always throws its shadow on it
+const own = (x, z) => random(Math.imul(Math.round(x * 16), 73856093) ^ Math.imul(Math.round(z * 16), 19349663)) // a dice for each tree, so that it looks the same whatever stands or falls beside it
+
+/** How near the way every tree stands, which way it lies, and how far along: from the lines themselves, because the maps are only there near you. */
+function ways() {
+  const C = 10, cells = new Map(), key = (i, j) => i * 4096 + j, put = (x, z, s) => { const k = key(Math.floor(x / C), Math.floor(z / C)), c = cells.get(k); c ? c.push(x, z, s) : cells.set(k, [x, z, s]) }
+  for (let s = 0; s <= W.trail.length; s++) put(...W.trail.at(s), s); for (const w of W.sides) for (let i = 0; i <= w.length; i++) { const p = w.at(i); put(...p, W.lapNear(...p)) }
+  const out = {d: 0, x: 0, z: 0, s: 0}
+  return (x, z) => { let best = 1e9; const i = Math.floor(x / C), j = Math.floor(z / C); for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) { const c = cells.get(key(a, b)); if (c) for (let k = 0; k < c.length; k += 3) { const d = (c[k] - x) ** 2 + (c[k + 1] - z) ** 2; if (d < best) { best = d; out.x = c[k]; out.z = c[k + 1]; out.s = c[k + 2] } } } out.d = Math.min(12.75, Math.sqrt(best)); if (out.d) { out.x = (out.x - x) / out.d; out.z = (out.z - z) / out.d } return out }
 }
-const PAPER = 8, GUM = 3, ROUND = 2, CLEAR = 2, MOST = 9000 // paperbarks, gums, domes down to the grass, and domes on a trunk
+/** How many trees stand in a square round a place, from squares of 8 m that are added up once. */
+function crowds(list) {
+  const C = 8, w = COLS * T / C + 1, h = ROWS * T / C + 1, sum = new Int32Array(w * h), cell = (v, o, n) => clamp(Math.floor((v - o) / C) + 1, 0, n - 1)
+  for (const t of list) sum[cell(t.z, Z0, h) * w + cell(t.x, X0, w)]++; for (let j = 0; j < h; j++) for (let i = 1; i < w; i++) sum[j * w + i] += sum[j * w + i - 1]; for (let j = 1; j < h; j++) for (let i = 0; i < w; i++) sum[j * w + i] += sum[(j - 1) * w + i]
+  return (x0, z0, x1, z1) => { const a = cell(x0, X0, w) - 1, b = cell(z0, Z0, h) - 1, c = cell(x1, X0, w), d = cell(z1, Z0, h), at = (i, j) => i < 0 || j < 0 ? 0 : sum[j * w + i]; return at(c, d) - at(a, d) - at(c, b) + at(a, b) }
+}
+/** How much of a view one metre of wood takes away, in squares of 8 m: near the ground, where there is little but trunks, and up among the leaves. */
+const SQUARE = 8, SW = COLS * T / SQUARE, SH = ROWS * T / SQUARE, WAYS = 96, STEPS = 40, STEEP = [.07, .115], SHUT = 4.6 // directions, squares outward, how steeply a look may climb, and what lets one part in a hundred through
+const veil = (low, high, top, h) => h < 0 ? SHUT : h < 3.5 ? low * SQUARE : h < top ? high * SQUARE : 0 // for a look that passes h metres above the ground
+function thickets(list) {
+  const low = new Float32Array(SW * SH), high = new Float32Array(SW * SH), ground = new Float32Array(SW * SH), top = new Float32Array(SW * SH), many = new Uint8Array(SW * SH); for (let j = 0, k = 0; j < SH; j++) for (let i = 0; i < SW; i++, k++) ground[k] = W.lay(X0 + (i + .5) * SQUARE, Z0 + (j + .5) * SQUARE)
+  for (const t of list) { const k = square(t.x, t.z), s = t.s / (SQUARE * SQUARE); low[k] += [.45, .3, 7, .5][t.kind] * s; high[k] += [2.4, 1.8, 7, 7.5][t.kind] * s; top[k] += (t.h * .8 - top[k]) / ++many[k] } return {low, high, ground, top}
+}
+const square = (x, z) => clamp((z - Z0) / SQUARE | 0, 0, SH - 1) * SW + clamp((x - X0) / SQUARE | 0, 0, SW - 1)
+/**
+ * All trees of the lake. `trees` holds them one by one: {x, z, y, h, kind, k, rot, s, tint, path, clip, ...}. While the world is being built other parts may still
+ * change them: `clear` ground, `add` trees, or turn one (t.rot) and then call `changed()`. The first look at the forest puts them all into plain lists of numbers.
+ */
 export class Forest {
   constructor(renderer, tex, scene, shadow, mirror) {
-    this.shadow = shadow; this.reach = 9; this.trees = []; this.extra = []; this.beyond = []
+    this.shadow = shadow; this.trees = []; this.extra = []; this.close = NEAR; shadow.casters.push(this)
     const look = [{map: tex.paperbark, tint: [1.30, 1.27, 1.17], sat: .12}, {map: tex.gumbark, tint: [6.35, 6.3, 5.85], sat: .08, pale: 1}, {map: tex.paperbark, tint: [.86, .82, .74], sat: .18}]; look.push(look[2])
     const bark = look.map(b => barkMaterial(b.map, tex.bark_n, b.tint, b.sat, .05, false, b.pale)), thin = look.map(b => barkMaterial(b.map, tex.bark_n, b.tint, b.sat, .05, true, b.pale)), leaves = leafMaterial(tex.atlas), dw = depthMaterial(), dl = depthMaterial(tex.atlas)
     const geos = this.geos = Array.from({length: PAPER + GUM + ROUND + CLEAR}, (_, k) => { const kind = k < PAPER ? 0 : k < PAPER + GUM ? 1 : k < PAPER + GUM + ROUND ? 2 : 3, sk = skeleton(kind, k + 1, k === PAPER + GUM - 1 ? {stems: 4, tilt: .26, r: .15} : {}), m = meshes(sk, tex.atlas.userData.cut, tex.atlas.userData.solid); return {kind, wood: sk.wood, near: geometry(m.near), far: geometry(m.far), leaf: geometry(m.leaf), thin: geometry(m.thin)} })
     this.kinds = geos.map(g => {
-      const k = g.kind > 1, o = {near: new Batch(g.near, bark[g.kind], 80, 1, k), full: new Batch(g.leaf, leaves, 80, 1, k), far: new Batch(g.far, thin[g.kind], 160, 1, k), some: new Batch(g.thin, leaves, 90, 1, k), few: new Batch(g.thin, leaves, 120, 1, k), sw: new Batch(g.far, dw, 700), sl: new Batch(g.thin, dl, 700, .35)}
-      scene.add(o.near.mesh, o.far.mesh, o.full.mesh, o.some.mesh, o.few.mesh); shadow.scene.add(o.sw.mesh, o.sl.mesh); return o
+      const k = g.kind > 1, near = new Batch(g.near, bark[g.kind], 80, 1, k), sw = new Batch(g.far, dw, 320, 1, k), o = {near, full: new Batch(g.leaf, leaves, 80, 1, k, near), far: new Batch(g.far, thin[g.kind], 160, 1, k), some: new Batch(g.thin, leaves, 90, 1, k), few: new Batch(g.thin, leaves, 120, 1, k), sw, sl: new Batch(g.thin, dl, 320, .35, k, sw)}
+      scene.add(o.near.mesh, o.far.mesh, o.full.mesh, o.some.mesh, o.few.mesh); for (const b of [o.sw, o.sl]) { b.mesh.userData.roams = true; shadow.scene.add(b.mesh) } return o
     })
-    // Every tree also has a picture, cut to its outline in eight bands, so light and haze can change with height.
-    const p = [], n = [], uv = [], idx = []; for (let j = 0; j <= ROWS; j++) for (const x of [0, 1]) { p.push(x, BOX.y0 + (BOX.y1 - BOX.y0) * j / ROWS, j); n.push(0, 1, 0); uv.push(x, .003 + j / ROWS * .994) } for (let j = 0; j < ROWS; j++) idx.push(j * 2, j * 2 + 1, j * 2 + 3, j * 2, j * 2 + 3, j * 2 + 2)
-    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx)
-    this.flat = new Batch(g, flatMaterial(portraits(renderer, geos, tex, look), outlines(geos), geos.length), MOST); scene.add(this.flat.mesh)
-    // The lake mirrors pictures only, near trees included, so it has a list of its own.
-    this.still = new Batch(g, this.flat.mesh.material, MOST); this.still.mesh.layers.set(mirror); scene.add(this.still.mesh)
+    // Every tree also has a picture, cut to its outline in bands, so light and haze can change with height. The lake mirrors nothing but pictures, near trees included.
+    const card = (bands, first) => { const p = [], n = [], uv = [], idx = [], g = new THREE.InstancedBufferGeometry(); for (let j = 0; j <= bands; j++) for (const x of [0, 1]) { p.push(x, BOX.y0 + (BOX.y1 - BOX.y0) * j / bands, j); n.push(first, bands + 1, 0); uv.push(x, .003 + j / bands * .994) } for (let j = 0; j < bands; j++) idx.push(j * 2, j * 2 + 1, j * 2 + 3, j * 2, j * 2 + 3, j * 2 + 2); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g }
+    const flat = flatMaterial(portraits(renderer, geos, tex, look), outlines(geos), geos.length); this.flat = new Batch(card(BANDS, 0), flat, MOST); this.mirror = mirror; this.scene = scene; this.card = card
+    this.flat.mesh.layers.enable(mirror); this.flat.mesh.renderOrder = 1; scene.add(this.flat.mesh)
     this.materials = {bark, leaves, dw, dl}; this.pale = barkMaterial(tex.sand, tex.sand_n, [.74, .72, .70], .8, .1)
   }
-  /** Puts the trees of one stretch in the ground. */
-  plant(list, far = []) {
-    const R = random(5); this.extra = []; this.beyond = far; THIN.value = W.lerp(.02, .085, W.smooth(500, 1500, list.length))
-    for (const o of this.kinds) for (const [b, d] of [[o.some, SIMPLE], [o.few, SPARSE]]) b.share(share(d))
-    this.trees = list.map((t, i) => {
-      const k = t.kind === 3 ? PAPER + GUM + ROUND + Math.floor(R() * CLEAR) : t.kind === 2 ? PAPER + GUM + Math.floor(R() * ROUND) : t.kind ? PAPER + Math.floor(R() * GUM) : Math.floor(R() * PAPER)
+  get trees() { return this.all }
+  set trees(list) { this.all = list; this.packed = false }
+  /** Makes up its mind about every tree: which one it is, how it is turned, and whether it leans over the way. */
+  plant(list) {
+    this.way = ways(); this.trees = []; this.add(list)
+  }
+  /** Whole extra trees, such as those in gardens: [{x, z, y, h, kind}]. y is the height of the ground. `rot`, in radians, turns one by hand. */
+  add(list) {
+    for (const t of list) {
+      const R = own(t.x, t.z), k = FIRST[t.kind] + Math.floor(R() * MANY[t.kind]), w = this.way(t.x, t.z), path = w.d; let rot = R() * 6.283, clip = null; const more = (R() - .5) * 1.1, tint = R() * (t.kind > 1 ? .5 : 1); if (path < 1.95) continue
       // Trees a few metres back lean over the trail and close above it. The nearest ones lean away, clear of runners.
-      let rot = R() * 6.283
-      const d = pathDistance(t.x, t.z)
-      if (d < 7) { const e = .8, gx = pathDistance(t.x + e, t.z) - pathDistance(t.x - e, t.z), gz = pathDistance(t.x, t.z + e) - pathDistance(t.x, t.z - e); if (Math.hypot(gx, gz) > .1) rot = (d < 3.6 ? Math.atan2(-gz, gx) : Math.atan2(gz, -gx)) + (R() - .5) * 1.1 }
-      let clip = null; if (t.kind > 1 && d < 7.5) { const e = .8, gx = pathDistance(t.x - e, t.z) - pathDistance(t.x + e, t.z), gz = pathDistance(t.x, t.z - e) - pathDistance(t.x, t.z + e), l = Math.hypot(gx, gz); if (l > .3) clip = [gx / l, gz / l, d] }
-      return {...t, clip, y: height(t.x, t.z) - .04, k, rot, s: t.h / 9.6, tint: R() * (t.kind > 1 ? .5 : 1), r: t.h * .6, across: this.shadow.across(t.x, t.z), path: d, i, d: 0}
-    })
-    this.sum = this.trees.reduce((s, t) => (s * 31 + Math.round(t.x * 100) * 7 + Math.round(t.z * 100)) >>> 0, 7); this.known = sightings(this.trees.length, this.sum); if (list.length > MOST) console.warn('More trees than the sheet holds', list.length)
-  }
-  /** Every limb of the trees near the trail, as points in the world. The bridge adds its own trees to `extra`. */
-  limbs() {
-    return this.trees.filter(t => t.path < 9).flatMap(t => { const c = Math.cos(t.rot), z = Math.sin(t.rot), k = t.s; return this.geos[t.k].wood.map(w => w.pts.map(({p, r}) => { let x = (p[0] * c + p[2] * z) * k, y = p[1] * k, q = (-p[0] * z + p[2] * c) * k; if (t.clip) { const [a, b, d] = t.clip, over = Math.min(2.3, d - .35) - d + x * a + q * b; if (over > 0) { const f = over * .93 * W.smooth(3.7, 2.7, y); x -= a * f; q -= b * f } } return [x + t.x, y + t.y, q + t.z, r * k] })) }).concat(this.extra)
-  }
-  here(x, z) { return this.known?.filter(p => Math.hypot(p.x - x, p.z - z) < 7) ?? [] }
-  /** Whether water shows in some direction between two headings, or null where that was not worked out. */
-  water(x, z, from, to) { const near = this.here(x, z); if (!near.length) return null; const w = near.reduce((s, p) => s | p.water, 0), k = Math.PI / 8; for (let i = Math.floor(from / k); i <= Math.floor(to / k); i++) if (w >> (i % 16 + 16) % 16 & 1) return true; return false }
-  /** Sorts what this view can see, nearest first, so the far wood is mostly hidden before it is painted. None of this changes the picture. */
-  update(cam, mirrored = true) {
-    const f = this.frustum ??= new THREE.Frustum(), m = this.m ??= new THREE.Matrix4(), s = this.sphere ??= new THREE.Sphere(); f.setFromProjectionMatrix(m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
-    for (const o of this.kinds) { o.near.reset(); o.full.reset(); o.far.reset(); o.some.reset(); o.few.reset() } this.flat.reset(); this.still.reset()
-    const {x, z} = cam.position, seen = this.seen ??= [], near = this.here(x, z), shows = (t, k) => t.d < FLAT[3] || !near.length || near.some(p => p.bits[k][t.i >> 3] >> (t.i & 7) & 1), ahead = [0, 1, 5]; seen.length = 0 // left, right and behind: the lake needs the tops of trees that the view does not
-    for (const t of this.trees) { t.d = Math.hypot(t.x - x, t.z - z); s.center.set(t.x, t.h * .5, t.z); s.radius = t.r + 1; if (ahead.every(i => f.planes[i].distanceToPoint(s.center) > -s.radius)) seen.push(t) }
-    seen.sort((a, b) => a.d - b.d)
-    for (const t of seen) {
-      const o = this.kinds[t.k], put = b => b.push(t.x, t.y, t.z, t.rot, t.s, t.tint, 0, t.clip)
-      if (t.d < SIMPLE + 1.2) { put(o.near); put(o.full) } else if (t.d < FLAT[3] + 1) { put(o.far); put(t.d < SPARSE + 1.2 ? o.some : o.few) }
-      if (t.d > FLAT[0] - 1.2 && shows(t, 0)) this.flat.push(t.x, t.y, t.z, t.rot, t.s, t.tint, t.k)
-      if (mirrored && shows(t, 1)) this.still.push(t.x, t.y, t.z, t.rot, t.s, t.tint, t.k)
+      if (path < 7) rot = (path < 3.6 ? Math.atan2(w.z, -w.x) : Math.atan2(-w.z, w.x)) + more
+      if (t.kind > 1 && path < 7.5) clip = [w.x, w.z, path]
+      this.trees.push({x: t.x, z: t.z, y: t.y - .04, h: t.h, kind: t.kind, k, rot: t.rot ?? rot, s: t.h / 9.6, tint, path, along: path < 12 ? w.s : -1, clip, r: t.h * .6})
     }
-    // Past the edge of the maps every tree is only a picture. They stay in the order they came, nearest to the trail first.
-    for (const t of this.beyond) { s.center.set(t.x, t.h * .5, t.z); s.radius = t.h * .7; if (ahead.every(i => f.planes[i].distanceToPoint(s.center) > -s.radius)) { this.flat.push(t.x, t.y, t.z, t.rot, t.s, t.tint, t.k); if (mirrored && t.near) this.still.push(t.x, t.y, t.z, t.rot, t.s, t.tint, t.k) } }
-    for (const o of this.kinds) { o.near.flush(); o.full.flush(); o.far.flush(); o.some.flush(); o.few.flush() } this.flat.flush(); this.still.flush()
+    this.changed()
   }
-  /** Trees that can throw a shadow into one strip of the shadow sheet. */
-  cast(a, b) {
-    for (const o of this.kinds) { o.sw.reset(); o.sl.reset() }
-    for (const t of this.trees) if (t.path < this.reach && t.across > a - 5 && t.across < b + 5) { const o = this.kinds[t.k]; o.sw.push(t.x, t.y, t.z, t.rot, t.s, t.tint); o.sl.push(t.x, t.y, t.z, t.rot, t.s, t.tint) }
-    for (const o of this.kinds) { o.sw.flush(); o.sl.flush() }
+  /** Takes away the trees whose trunks stand within r metres of a place, or those for which a function `gone(tree)` says so. */
+  clear(x, z, r) { const gone = typeof x === 'function' ? x : t => (t.x - x) ** 2 + (t.z - z) ** 2 < r * r; this.trees = this.trees.filter(t => !gone(t)); this.changed() }
+  /** Call this after you have changed a tree in `trees`. The list itself may simply be replaced. */
+  changed() { this.packed = false }
+  /** Puts all trees into plain lists of numbers, tile by tile. */
+  pack() {
+    const list = this.trees, n = list.length, from = this.from = new Int32Array(COLS * ROWS + 1), at = new Int32Array(n), many = crowds(list), f = k => new Float32Array(n * k); this.packed = true
+    list.forEach((t, i) => { from[(at[i] = W.tileOf(t.x, t.z)) + 1]++ }); for (let i = 0; i < COLS * ROWS; i++) from[i + 1] += from[i]; const next = from.slice()
+    // A: place and turn. B: size, tint and how closed the wood is, for limbs and leaves. P: the same for pictures. C: how it is clipped. U: across the light, up it and toward the sun.
+    const A = this.A = f(4), B = this.B = f(3), P = this.P = f(3), C = this.C = f(3), L = this.L = f(3), H = this.H = f(1), V = this.V = new Uint8Array(n), D = this.casts = new Uint8Array(n), S = this.S = f(1), order = this.order = new Array(n)
+    list.forEach((t, k) => {
+      const i = next[at[k]]++, c = CROWD * smooth(4, 34, many(t.x - 20, t.z - 20, t.x + 20, t.z + 20)); order[i] = t; t.i = i; A[i * 4] = t.x; A[i * 4 + 1] = t.y; A[i * 4 + 2] = t.z; A[i * 4 + 3] = t.rot; B[i * 3] = P[i * 3] = t.s; B[i * 3 + 1] = P[i * 3 + 1] = t.tint; B[i * 3 + 2] = c; P[i * 3 + 2] = t.k + c * 2; if (t.clip) C.set(t.clip, i * 3)
+      L[i * 3] = across(t.x, t.z); L[i * 3 + 1] = upLight(t.x, t.y, t.z); L[i * 3 + 2] = toward(t.x, t.z); H[i] = t.h; V[i] = t.k
+      // Near the way every tree throws a shadow. In a wood farther off only some do, for the maps of sunlight already know that it is dark in there, and patches of light on the floor are what makes it a wood.
+      D[i] = t.path < REACH || own(t.z, t.x)() < 5 / (1 + many(t.x, t.z - 12, t.x + 60, t.z + 12)) ? 1 : 0
+      S[i] = t.kind === 2 ? Math.min(t.s * 1.9, Math.max(.3, t.path - 1.7)) : t.kind === 1 ? .1 + t.s * .26 : t.kind === 3 ? t.s * .42 : t.s * .36
+    })
+    const tiles = []; for (let t = 0; t < COLS * ROWS; t++) if (from[t + 1] > from[t]) { let y = 0, tall = 0, low = 1e9; for (let i = from[t]; i < from[t + 1]; i++) { low = Math.min(low, A[i * 4 + 1]); tall = Math.max(tall, A[i * 4 + 1] + H[i]) } y = (low + tall) / 2; const x = X0 + (t % COLS + .5) * T, z = Z0 + ((t / COLS | 0) + .5) * T; tiles.push({t, x, y, z, low, tall, r: Math.hypot(HALF_TILE + 6, tall - y), u: across(x, z), w: toward(x, z), from: from[t], to: from[t + 1], A: A.subarray(from[t] * 4, from[t + 1] * 4), P: P.subarray(from[t] * 3, from[t + 1] * 3)}) }
+    this.thick = thickets(list); this.shut = [new Float32Array(WAYS), new Float32Array(WAYS)]; this.wet = new Uint8Array(WAYS); this.gaze = {x: 1e6, z: 1e6, y: 0}; this.tiles = tiles; const m = tiles.length; this.farTiles = new Int32Array(m); this.farKey = new Int32Array(m); this.shown = new Int32Array(m + 1).fill(-1); this.idx = new Int32Array(MOST); this.sorted = new Int32Array(MOST); this.dist = new Float32Array(MOST); this.count = new Int32Array(BINS + 1)
+    if (!this.far || this.far.max < n) { if (this.far) this.far.mesh.removeFromParent(); const b = this.far = new Batch(this.card(FEW, this.geos.length * (BANDS + 1)), this.flat.mesh.material, n); b.mesh.layers.enable(this.mirror); b.mesh.renderOrder = 2; this.scene.add(b.mesh) }
+  }
+  /** What this view can see, nearest first, so that the far wood is mostly hidden before it is painted. */
+  lists(cam) {
+    if (!this.packed) this.pack()
+    const f = this.frustum ??= new THREE.Frustum(), m = this.m ??= new THREE.Matrix4(); f.setFromProjectionMatrix(m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse))
+    // Left, right and behind only: the lake needs the tops of trees that the view does not.
+    this.peer(cam.position)
+    const F = f.planes, a = F[0].normal, b = F[1].normal, c = F[5].normal, ad = F[0].constant, bd = F[1].constant, cd = F[5].constant, {x, z} = cam.position, {tiles, A, H, dist, idx, sorted, count, farTiles, farKey} = this; let n = 0, m2 = 0; count.fill(0)
+    for (let k = 0; k < tiles.length; k++) {
+      const t = tiles[k], r = -t.r; if (a.x * t.x + a.y * t.y + a.z * t.z + ad < r || b.x * t.x + b.y * t.y + b.z * t.z + bd < r || c.x * t.x + c.y * t.y + c.z * t.z + cd < r) continue
+      const d = Math.sqrt((t.x - x) * (t.x - x) + (t.z - z) * (t.z - z)); if (d - HALF_TILE > this.close) { if (!this.hidden(t, d)) { farTiles[m2] = k; farKey[m2++] = d / 24 | 0 } continue }
+      for (let i = t.from; i < t.to; i++) {
+        const h = H[i], X = A[i * 4], Y = A[i * 4 + 1] + h * .5, Z = A[i * 4 + 2], q = -h * .6 - 1; if (a.x * X + a.y * Y + a.z * Z + ad < q || b.x * X + b.y * Y + b.z * Z + bd < q || c.x * X + c.y * Y + c.z * Z + cd < q || n >= MOST) continue
+        const e = Math.sqrt((X - x) * (X - x) + (Z - z) * (Z - z)); idx[n] = i; dist[n++] = e; count[Math.min(BINS - 1, e * 2 | 0) + 1]++
+      }
+    }
+    for (let i = 0; i < BINS; i++) count[i + 1] += count[i]; for (let i = 0; i < n; i++) sorted[count[Math.min(BINS - 1, dist[i] * 2 | 0)]++] = i
+    this.near(sorted, n); this.distant(m2)
+  }
+  near(sorted, n) {
+    const {A, B, C, P, V, idx, dist, kinds, flat} = this; flat.reset(); for (let k = 0; k < kinds.length; k++) { const o = kinds[k]; o.near.reset(); o.far.reset(); o.some.reset(); o.few.reset(); o.most = o.more = o.less = 0 }
+    for (let j = 0; j < n; j++) {
+      const i = idx[sorted[j]], d = dist[sorted[j]], a = i * 4, b = i * 3
+      if (d < FLAT[3] + 1) {
+        const o = kinds[V[i]], crowd = B[b + 2]; let q = null
+        if (d < SIMPLE + 1.2) { q = o.near; o.most = Math.max(o.most, share(d - 2, crowd)) } else { o.far.push(A[a], A[a + 1], A[a + 2], A[a + 3], B[b], B[b + 1], crowd, C[b], C[b + 1], C[b + 2]); if (d < SPARSE + 1.2) { q = o.some; o.more = Math.max(o.more, share(d - 2, crowd)) } else { q = o.few; o.less = Math.max(o.less, share(d - 2, crowd)) } }
+        q.push(A[a], A[a + 1], A[a + 2], A[a + 3], B[b], B[b + 1], crowd, C[b], C[b + 1], C[b + 2])
+      }
+      flat.push(A[a], A[a + 1], A[a + 2], A[a + 3], P[b], P[b + 1], P[b + 2])
+    }
+    for (let k = 0; k < kinds.length; k++) { const o = kinds[k]; o.full.share(o.most); o.some.share(o.more); o.few.share(o.less); o.near.flush(); o.full.flush(); o.far.flush(); o.some.flush(); o.few.flush() } flat.flush()
+  }
+  /** The tiles far away, whole, nearest first. The list goes to the graphics chip again only when it has changed. */
+  distant(m) {
+    const {farTiles: q, farKey: key, shown, tiles, far} = this
+    for (let i = 1; i < m; i++) { const t = q[i], d = key[i]; let j = i - 1; for (; j >= 0 && (key[j] > d || key[j] === d && q[j] > t); j--) { q[j + 1] = q[j]; key[j + 1] = key[j] } q[j + 1] = t; key[j + 1] = d }
+    let same = shown[m] === -1; for (let i = 0; i < m && same; i++) same = shown[i] === q[i]; if (same) return; for (let i = 0; i < m; i++) shown[i] = q[i]; shown[m] = -1
+    let n = 0; for (let i = 0; i < m; i++) { const t = tiles[q[i]]; far.a.array.set(t.A, n * 4); far.b.array.set(t.P, n * 3); n += t.to - t.from } far.n = n; far.flush()
+  }
+  /** Looks out in all directions, now and then as you move: how far off the wood shuts, and where water shows through it. */
+  peer({x, y, z}) {
+    const g = this.gaze; if (Math.hypot(x - g.x, z - g.z) < 4 && Math.abs(y - g.y) < 1) return; g.x = x; g.z = z; g.y = y; const {low, high, ground, top} = this.thick
+    for (let w = 0; w < WAYS; w++) {
+      const a = w / WAYS * Math.PI * 2, dx = Math.sin(a) * SQUARE, dz = -Math.cos(a) * SQUARE; let p = 0, q = 0, r = 0, s = 0, end = 1e9, over = 1e9
+      for (let i = 1; i <= STEPS; i++) {
+        const k = square(x + dx * i, z + dz * i), up = y - ground[k], d = i * SQUARE, l = low[k], h = high[k], m = top[k]
+        p += veil(l, h, m, up); q += veil(l, h, m, up + .03 * d); r += veil(l, h, m, up + STEEP[0] * d); s += veil(l, h, m, up + STEEP[1] * d); if (p > SHUT && q > SHUT && r > SHUT) { end = Math.min(end, d); if (s > SHUT) { over = d; break } }
+      }
+      this.shut[0][w] = end; this.shut[1][w] = over
+      // Water counts as far as it can mirror anything worth seeing. Reeds hide it, unless you stand above them.
+      let t = 0; this.wet[w] = 0; for (let d = 2; d < 92 && t < 3; d += 5) { const px = x + Math.sin(a) * d, pz = z - Math.cos(a) * d; if (W.wet(px, pz) < 0 && W.reeds(px, pz) < .5) { this.wet[w] = 1; break } t += low[square(px, pz)] * 5 + (y < 3.2 && W.reeds(px, pz) > .5 ? 1.5 : 0) }
+    }
+  }
+  /** Whether a tile at some distance lies wholly behind closed wood. */
+  hidden(t, d) {
+    const g = this.gaze, a = Math.atan2(t.x - g.x, g.z - t.z) / (Math.PI * 2) * WAYS, half = Math.asin(Math.min(1, (HALF_TILE + 6) / d)) / (Math.PI * 2) * WAYS, reach = d - HALF_TILE - 8, climb = (t.tall - g.y) / reach, shut = this.shut[climb < STEEP[0] ? 0 : 1]; if (climb > STEEP[1]) return false
+    for (let i = Math.floor(a - half); i <= Math.ceil(a + half); i++) if (shut[(i % WAYS + WAYS) % WAYS] > reach) return false; return true
+  }
+  /** Whether water shows anywhere between two headings, or null where nobody has looked yet. */
+  water(x, z, from, to) {
+    const g = this.gaze; if (!g || Math.hypot(x - g.x, z - g.z) > 9) return null; const k = Math.PI * 2 / WAYS; for (let i = Math.floor(from / k); i <= Math.ceil(to / k); i++) if (this.wet[(i % WAYS + WAYS) % WAYS]) return true; return false
+  }
+  /** Every limb near the trail between two places on it, in metres round the lap, as lists of [x, y, z, radius]. Other parts add those of their own trees to `extra`. */
+  limbs(s0 = -1e9, s1 = 1e9) {
+    if (!this.packed) this.pack(); const out = [], here = s => s >= s0 && s <= s1
+    for (const t of this.order) if (t.path < 9 && here(t.along)) {
+      const c = Math.cos(t.rot), z = Math.sin(t.rot), k = t.s
+      for (const w of this.geos[t.k].wood) out.push(w.pts.map(({p, r}) => { let x = (p[0] * c + p[2] * z) * k, y = p[1] * k, q = (-p[0] * z + p[2] * c) * k; if (t.clip) { const [a, b, d] = t.clip, over = Math.min(2.3, d - .35) - d + x * a + q * b; if (over > 0) { const f = over * .93 * smooth(3.7, 2.7, y); x -= a * f; q -= b * f } } return [x + t.x, y + t.y, q + t.z, r * k] }))
+    }
+    for (const l of this.extra) if (s0 < -1e8 || here(W.lapNear(l[0][0], l[0][2]))) out.push(l); return out
+  }
+  /** Whether a trunk is in the way of somebody with this radius. */
+  solid(x, z, r = .3) {
+    if (!this.packed) this.pack(); const {A, S, from} = this, i0 = clamp(Math.floor((x - 2.5 - X0) / T), 0, COLS - 1), i1 = clamp(Math.floor((x + 2.5 - X0) / T), 0, COLS - 1), j0 = clamp(Math.floor((z - 2.5 - Z0) / T), 0, ROWS - 1), j1 = clamp(Math.floor((z + 2.5 - Z0) / T), 0, ROWS - 1)
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (let k = from[j * COLS + i]; k < from[j * COLS + i + 1]; k++) { const dx = A[k * 4] - x, dz = A[k * 4 + 2] - z, q = S[k] + r; if (dx * dx + dz * dz < q * q) return true }
+    return false
+  }
+  /** The trees that can throw a shadow into one column of the shadow sheet: between l and h metres across the light, lo and hi up it, and no farther from the sun than `back`. */
+  cast(l, h, lo, hi, back) {
+    if (!this.packed) this.pack(); const {tiles, A, B, C, L, H, V, casts, kinds} = this, half = HALF_TILE + 9, cos = .9936; for (let k = 0; k < kinds.length; k++) kinds[k].sw.reset()
+    for (let q = 0; q < tiles.length; q++) {
+      const t = tiles[q]; if (t.u + half < l || t.u - half > h || t.w + half < back) continue; if (upLight(t.x, t.tall, t.z) + 6 < lo || upLight(t.x, t.low, t.z) - 6 > hi) continue
+      for (let i = t.from; i < t.to; i++) { const a = i * 4, b = i * 3, r = H[i] * .5; if (!casts[i] || L[b] + r < l || L[b] - r > h || L[b + 1] > hi + .5 || L[b + 1] + H[i] * cos + .8 < lo || L[b + 2] + r < back) continue; kinds[V[i]].sw.push(A[a], A[a + 1], A[a + 2], A[a + 3], B[b], B[b + 1], 0, C[b], C[b + 1], C[b + 2]) }
+    }
+    for (let k = 0; k < kinds.length; k++) { kinds[k].sw.flush(); kinds[k].sl.flush() }
+  }
+  update(camera, dt) {
+    const p = camera.position, l = this.last ??= p.clone(), vx = dt > 0 && dt < 1 ? (p.x - l.x) / dt : 0, vz = dt > 0 && dt < 1 ? (p.z - l.z) / dt : 0; this.shadow.follow(p.x, p.z, vx, vz); l.copy(p)
   }
 }
+const BINS = 512
+/** The part itself: see src/parts.js. */
+export async function forest({renderer, tex, scene, shadow, mirror, step}) { await step(.42, 'Growing the paperbarks'); const t = performance.now(), f = new Forest(renderer, tex, scene, shadow, mirror); await step(.44, null); f.plant(W.trees()); f.made = performance.now() - t; return f }
