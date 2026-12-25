@@ -34,6 +34,7 @@ timber bridge (-31.914825, 115.811812), +x is east, +z is south, and y = 0 is th
 | `play.mjs` | Plays the page in fast time: the lap as a member, the narrator and a guest, on a phone and on a desk, and going where you like. Any warning in the console fails it |
 | `pace.mjs`, `feel.mjs`, `alone.mjs` | How long the lap takes and where each line is heard; how the running feels; how long you go without anything to notice |
 | `swarm.mjs`, `bots.mjs`, `still.mjs`, `rats.mjs` | Ten thousand bots that try to walk through walls, and a thousand laps by the worst players there are. What must always be so is in `tests/INVARIANTS.md` |
+| `moon.mjs` | Runs the lap in moon gravity, frame by frame: how long the bounds are, that no head gets into the branches, and that the view never jumps. `roof.mjs` measures how much room there is overhead; run it again after moving a tree or a beam |
 | `load.mjs views\|paint\|run\|start\|split\|look` | Strokes, triangles, how often each dot is painted, bytes and milliseconds. Fails past its budgets. `run --cars=200` puts two hundred cars on the roads round the start |
 | `parked.mjs` | Whether every parked car stands clear |
 
@@ -66,6 +67,15 @@ of an hour.
 `src/director.js` works that out before you set off, and `src/spotter.js` slows it down for an animal that nobody planned. `data/sights.json` says which animals show from the path.
 The watch gives your own time: metres times pace.
 
+## The settings, and the moon
+
+Everything there is to set is behind the gear beside the map pin: `#set` in `src/index.html`, opened by `openSet` in `src/main.js`. A new setting is one more switch there and one
+line for what it does. The map has only what belongs to the map.
+
+Spaceman turns gravity down to 1.62 m/s² for everybody on the lap. `src/hop.js` is one runner's bound: a push off one leg, a flight that obeys the law of falling, a landing on the
+other. How long somebody stays up depends on how fast the ground goes by, and on what hangs over the next few metres (`data/roof.json`). The last scene at the warehouse is in
+ordinary gravity.
+
 ## Drawing it
 
 Nothing may appear, vanish or change shape while you run. So:
@@ -75,7 +85,7 @@ Nothing may appear, vanish or change shape while you run. So:
 - Shadows of trees are drawn as you come near, well before you can see them. Far trees are pictures of the near ones, taken at load from eight sides.
 - `src/pacer.js` times the screen's own rate (60, 90, 120 or 144) and holds it: when frames come late the picture gives up sharpness, then plants far off, then
   every other picture in the lake's mirror, in twenty steps too small to see, and takes them back slowly. A phone that saves power shows 30 a second whatever we do; that is noticed too.
-- `src/meter.js` is the readout in the map panel (or `f`), and the speed test next to it: ten heavy places in half a minute, and a text to copy and send.
+- `src/meter.js` is the readout in the settings (or `f`), and the speed test next to it: ten heavy places in half a minute, and a text to copy and send.
 - What is dear to paint and mostly covered, the ground above all, is painted last (`LAST` in `src/light.js`).
 
 ## What is real and what is not

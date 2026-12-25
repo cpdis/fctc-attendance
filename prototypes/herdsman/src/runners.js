@@ -4,6 +4,8 @@ import {clamp, floor, lap, lapNear, lerp, noise, offDeck, smooth, trail} from '.
 import {material, OUT, U, sunAt} from './light.js'
 import {Face, NB, SHEET, voice, Rig, at as bone, geometry, marks, paint} from './people.js'
 import {Branches} from './branches.js'
+import {Hop, space} from './hop.js'
+import {above} from './lap.js'
 
 // Each has their own way of running (see STYLE in people.js), and `pace` is how quick their steps are.
 // Colours laid over the cloth and hair pictures: skin, top, trim, shorts, shoes, hair, socks.
@@ -151,11 +153,26 @@ class Torch {
   }
   see(on) { this.pool.visible = on; this.spark.visible = on && this.power.value > .01 }
 }
+/** A glass bowl on a white collar, for whoever goes about as a spaceman. It mirrors the sky at its edge and lets you see who is in it. */
+const BOWL = new THREE.Matrix4().makeTranslation(0, .068, .016)
+function bowl() {
+  const R = .20, down = 2.52, glass = new THREE.SphereGeometry(R, 30, 20, 0, Math.PI * 2, 0, down), ring = new THREE.TorusGeometry(R * Math.sin(down) + .010, .016, 8, 30).rotateX(Math.PI / 2).translate(0, R * Math.cos(down), 0), g = new THREE.BufferGeometry(), n = glass.attributes.position.count
+  for (const k of ['position', 'normal']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array([...glass.attributes[k].array, ...ring.attributes[k].array]), 3)); g.setAttribute('kind', new THREE.BufferAttribute(new Float32Array(n + ring.attributes.position.count).fill(1, n), 1)); g.setIndex([...glass.index.array, ...[...ring.index.array].map(i => i + n)]); return g
+}
+const pane = () => material({transparent: true, depthWrite: false, vertex: 'in float kind;out vec3 vP,vN;out float vK;void main(){vK=kind;vP=(modelMatrix*vec4(position,1.)).xyz;vN=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
+  fragment: `in vec3 vP,vN;in float vK;void main(){vec3 n=normalize(vN),v=normalize(cameraPosition-vP),col;float a=1.;if(vK>.5)col=shade(vec3(.62,.62,.60),n,vP,1.,0.,.2);
+  else{float f=pow(1.-clamp(dot(n,v),0.,1.),2.2);vec3 r=reflect(-v,n);float s=pow(max(dot(r,sun),0.),700.)*sunlight(vP,n);col=skyBase(normalize(vec3(r.x,abs(r.y)+.03,r.z)))+sunCol*s*2.;a=clamp(.06+.85*f+s*3.,0.,.95);}${OUT}outColor.a=a;}`})
 class Runner {
   constructor(look, tex, scene, phase, lane, gap) {
-    this.body = look.body; this.head = look.head; this.face = new Face(phase * 97 + gap); this.phase = this.phase0 = phase; this.lane = lane; this.gap = gap; this.v = 0; this.yaw = null; this.look = this.out = this.clap = 0; this.time = phase * 7; this.legs = 0; this.at = this.duck = null; this.yield = this.over = 0; this.root = new THREE.Matrix4(); this.up = null
+    this.body = look.body; this.head = look.head; this.face = new Face(phase * 97 + gap); this.phase = this.phase0 = phase; this.lane = lane; this.gap = gap; this.v = 0; this.yaw = null; this.look = this.out = this.clap = 0; this.time = phase * 7; this.legs = 0; this.at = this.duck = null; this.yield = this.over = 0; this.hop = new Hop(.86 + (phase * 7.3 + .4) % 1 * .3); this.root = new THREE.Matrix4(); this.up = null
     this.rig = new Rig(look.body, look.style, look.head); this.pace = look.pace; this.mesh = figure(this.rig.mats, look, tex); scene.add(this.mesh)
     this.blot = new THREE.Mesh(BLOT.geo ??= new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), BLOT.mat ??= blot('0.,0.,0.,.5*pow(max(0.,1.-length(vUv)*2.),1.5)')); this.blot.name = 'runner blot'; this.blot.renderOrder = 2; scene.add(this.blot)
+  }
+  /** Puts the bowl over their head, or takes it off. From afar nobody can see it. */
+  dome(eye) {
+    const on = space.on && this.mesh.visible && !!eye && Math.hypot(this.x - eye.x, this.z - eye.z) < 70; if (!on) { if (this.glass) this.glass.visible = false; return }
+    if (!this.glass) { this.glass = new THREE.Mesh(Runner.bowl ??= bowl(), Runner.pane ??= pane()); this.glass.matrixAutoUpdate = false; this.glass.frustumCulled = false; this.glass.renderOrder = 7; this.glass.name = 'bowl'; this.mesh.parent.add(this.glass) }
+    this.glass.visible = true; const {rig} = this, [x, y, z] = [rig.rest[bone.Head].x, rig.rest[bone.Head].y, rig.rest[bone.Head].z]; this.glass.matrix.copy(rig.mats[bone.Head]).multiply(AT.makeTranslation(x, y, z)).multiply(BOWL); this.glass.matrixWorldNeedsUpdate = true
   }
   pose(dt, s, eye) {
     const {x, z, h} = onWay(s), {way: line} = this, fast = smooth(4, 9, this.v), v = this.legs, on = s + this.v * .1 * fast; let to_ = line.side(on) + this.out, low = line.drop(s)
@@ -165,7 +182,8 @@ class Runner {
     const run = smooth(1.7, 2.5, v), walk = smooth(.08, .55, v) * (1 - run), {clips} = this.rig
     // Runners keep their turnover and shorten the stride to slow down.
     const beat = lerp(clamp(v / clips.walk.stride / .95, .55, 1.05), turnover(v), run) * this.pace, reach = clamp(v / beat / lerp(clips.walk.stride, clips.run.stride, run), .35, 1.05)
-    this.phase += dt * beat * smooth(0, .12, v)
+    const {hop} = this; let high = 0, lope = 0
+    if (space.on) { hop.step(dt, this.v, ground, t => above(s + this.v * t) - .1); const to = hop.n * .5 + .40 + (hop.air ? .325 + .175 * hop.k : .325 * hop.k); this.phase = Math.abs(to - this.phase) > 1 ? to : lerp(this.phase, to, 1 - Math.exp(-dt * 10)); high = Math.max(0, hop.h); low = Math.max(low, -hop.h * 1.3); lope = this.lope = lerp(this.lope ?? 0, hop.air ? Math.sin(Math.PI * hop.k) : 0, 1 - Math.exp(-dt * 7)); this.fall = hop.rise - hop.vy; this.high = high } else { this.phase += dt * beat * smooth(0, .12, v); if (this.high > 0) { this.fall += 9.8 * dt; high = this.high = Math.max(0, this.high - this.fall * dt); hop.rest() } }
     // They lean a little into a step to the side.
     this.tip = lerp(this.tip ?? 0, clamp((line.side(on + .6) - 2 * line.side(on) + line.side(on - .6)) / .36 * v * v * .06, -.12, .12), 1 - Math.exp(-dt * 6))
     // When you stop, they stop too and turn round: some to you, the others to whoever is next to them, and they look about as people do.
@@ -174,11 +192,11 @@ class Runner {
     this.yaw = this.yaw === null ? want : this.yaw + turn(want - this.yaw) * (1 - Math.exp(-dt * (3.2 + this.v * .5))); this.up = this.up === null ? ground : lerp(this.up, ground, 1 - Math.exp(-dt * (12 + this.v * 3)))
     const glad = pal && eye && noise(this.time * .23, this.phase0 * 17 + 5) > .6 ? Math.atan2(eye.x - X, eye.z - Z) : face; const chat = this.gap < 0 && this.pal?.x !== undefined && noise(this.time * .21, this.phase0 * 13 + 2) > .45 ? clamp(turn(Math.atan2(this.pal.x - X, this.pal.z - Z) - this.yaw), -.8, .8) : 0 // the two at the back are here to talk
     this.look = lerp(this.look, wait > .5 ? clamp(turn(glad - this.yaw), -.9, .9) : chat, 1 - Math.exp(-dt * 4))
-    this.rig.pose({t: this.phase, run, walk, reach: Math.min(1, reach), time: this.time, look: this.look, bend: this.rig.crouch(low * smooth(.05, .8, v)), tip: this.tip}); if (this.clap > .01) this.rig.clap(this.time * 1.9 + this.phase0, this.clap); this.rig.write(this.root.makeRotationY(this.yaw).setPosition(X, this.up, Z)); this.face.show(this.mesh, this.rig, dt, eye, {glad: wait * .7 + .12, puff: smooth(1.5, 3, v), beat: this.phase, talk: this.talks && voice.on ? 1 : 0})
-    this.blot.position.set(X, ground + .02, Z); this.blot.rotation.y = this.yaw; this.blot.scale.set(.75, 1, lerp(.7, 1.15, run))
+    this.rig.pose({t: this.phase, run, walk, reach: Math.min(1, reach), time: this.time, look: this.look, bend: this.rig.crouch(low * smooth(.05, .8, v)), tip: this.tip, lope, ahead: hop.n % 2 === 0, lean: lope * .10}); if (this.clap > .01) this.rig.clap(this.time * 1.9 + this.phase0, this.clap); this.rig.write(this.root.makeRotationY(this.yaw).setPosition(X, this.up + high, Z)); this.face.show(this.mesh, this.rig, dt, eye, {glad: wait * .7 + .12, puff: smooth(1.5, 3, v), beat: this.phase, talk: this.talks && voice.on ? 1 : 0})
+    this.dome(eye); this.blot.position.set(X, ground + .02, Z); this.blot.rotation.y = this.yaw; this.blot.scale.set(.75, 1, lerp(.7, 1.15, run)).multiplyScalar(1 - .45 * clamp(high))
   }
 }
-const LAMP = new THREE.Vector3(), AIM = new THREE.Vector3(), PACE = 2.7 // metres a second when they run on without you
+const AT = new THREE.Matrix4(), LAMP = new THREE.Vector3(), AIM = new THREE.Vector3(), PACE = 2.7 // metres a second when they run on without you
 const OVER = -.55, PASSED = 3 // where the one beside you runs while a sign comes up on the right, and how close you are when they can stop caring, both in metres
 /** The way of somebody who changes from line `a` to line `b` and back: `r.over` is how far across they are, 0 to 1. Halfway they duck for what hangs over either. */
 const between = (r, a, b) => ({side: s => lerp(a.side(s), b.side(s), smooth(0, 1, r.over)), drop: s => Math.max(a.drop(s) * clamp(2 - 2 * r.over), b.drop(s) * clamp(2 * r.over))})
@@ -215,7 +233,7 @@ export class Bunch {
     const dx = a.x - p.x, dz = a.z - p.z, D = Math.hypot(dx, dz) || 1
     return this.list.some(r => { if (!r.mesh.visible || r.x === undefined) return false; const u = ((r.x - p.x) * dx + (r.z - p.z) * dz) / D; if (u < .3 || u > D - .3) return false; const off = Math.abs((r.x - p.x) * dz - (r.z - p.z) * dx) / D, y = p.y + (a.y - p.y) * u / D; return off < .34 && y < r.up + 1.9 })
   }
-  see(r, on) { if (r.mesh.visible !== on) r.mesh.visible = r.blot.visible = on }
+  see(r, on) { if (r.mesh.visible !== on) r.mesh.visible = r.blot.visible = on; if (!on && r.glass) r.glass.visible = false }
   /** Lights the torches while the sun is below the horizon. You carry one too: `me` is where your eyes are and `yaw` where you run. */
   light(me, yaw) {
     const dark = sunAt.alt < -.4 && !this.off
@@ -274,7 +292,7 @@ export class Bunch {
   place(me, eye, speed = 0, huddle = false) {
     if (huddle && this.huddle === me && !speed) return; this.huddle = huddle ? me : null; this.me = me; this.last = speed; this.roam = false; for (const r of this.list) r.over = this.hides(me); if (!this.branches.ready(me) || !this.branches.ready(me + 60)) this.branches.finish(me)
     this.s = this.list.map(r => { let s = me + (huddle && r.gap > 6 ? 5 + (r.gap - 10) * .42 : r.gap); if (r.gap > 0) while (r.way.drop(s) > .01 && s < me + r.gap + 12) s += .5; return s })
-    for (const r of this.list) { r.v = speed; r.legs = legsAt(speed); r.yaw = r.up = r.at = r.duck = null; r.out = r.clap = r.yield = 0; r.stuck = false; r.x = undefined; r.gone = this.races(r, me) && me > this.home - RACE + 60; const on = !this.off && !r.gone; this.see(r, on); if (on) r.pose(.001, this.s[r.i], eye) }
+    for (const r of this.list) { r.v = speed; r.legs = legsAt(speed); r.yaw = r.up = r.at = r.duck = null; r.out = r.clap = r.yield = 0; r.hop.rest(); r.stuck = false; r.x = undefined; r.gone = this.races(r, me) && me > this.home - RACE + 60; const on = !this.off && !r.gone; this.see(r, on); if (on) r.pose(.001, this.s[r.i], eye) }
   }
   /** Standing about before the start, behind the title. */
   wait(dt, me, eye) { this.place(me, eye, 0, true); for (const r of this.list) if (r.mesh.visible) r.pose(dt, this.s[r.i], eye) }

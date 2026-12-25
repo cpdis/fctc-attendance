@@ -28,10 +28,11 @@ loaded.show = function (f, text) { var e = document.getElementById('load'); e.se
     <div class="ask"><h2 id="who">Who’s running?</h2><button id="guest" class="plain" aria-pressed="false" disabled>Not on the list</button></div>
     <p class="how">The whole lap in about a quarter of an hour, with a sign for every runner. Or go anywhere round the lake, at any pace.</p>
     <div id="names" role="radiogroup" aria-labelledby="who"><!-- names --></div>
-    <div class="go"><button id="start" class="main" disabled>Pick a name</button><button id="over" class="plain" hidden>Start again</button><button id="roam" class="plain" disabled>Explore the lake</button></div>
+    <div class="go"><button class="plain switch space" role="switch" aria-checked="false"><span>Spaceman<small>Moon gravity, for everybody</small></span><i></i></button><button id="start" class="main" disabled>Pick a name</button><button id="over" class="plain" hidden>Start again</button><button id="roam" class="plain" disabled>Explore the lake</button></div>
   </div>
 </section>
 
+<div id="visor" aria-hidden="true" hidden></div>
 <div id="hud" hidden>
   <button id="ring" hidden><i></i><span></span></button>
   <div id="lane" aria-hidden="true"><i></i></div>
@@ -46,8 +47,8 @@ loaded.show = function (f, text) { var e = document.getElementById('load'); e.se
     <button id="run" class="main"><span>Run</span></button><button id="pace" aria-label="Change pace"><b></b><span></span></button>
     <nav>
       <button id="b-log" class="tool" aria-label="Map and places"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.900-6.500 11-6.500 11z"/><circle cx="12" cy="10" r="2.300"/></svg></button>
+      <button id="b-set" class="tool" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M10.2 5.5L10.4 2.9L13.6 2.9L13.8 5.5L15.3 6.2L17.3 4.5L19.5 6.7L17.8 8.7L18.5 10.2L21.1 10.4L21.1 13.6L18.5 13.8L17.8 15.3L19.5 17.3L17.3 19.5L15.3 17.8L13.8 18.5L13.6 21.1L10.4 21.1L10.2 18.5L8.7 17.8L6.7 19.5L4.5 17.3L6.2 15.3L5.5 13.8L2.9 13.6L2.9 10.4L5.5 10.2L6.2 8.7L4.5 6.7L6.7 4.5L8.7 6.2z"/><circle cx="12" cy="12" r="2.700"/></svg></button>
       <button id="b-photo" class="tool" aria-label="Take a photo"><svg viewBox="0 0 24 24"><path d="M4 8h3.500l1.600-2.500h5.800L16.500 8H20v11H4z"/><circle cx="12" cy="13.200" r="3.400"/></svg></button>
-      <button id="b-sound" class="tool" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 10v4h3.500L12 18V6L7.500 10z"/><path class="wave" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/><path class="cross" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
       <button id="b-hour" class="tool" aria-label="Time of morning" hidden><svg viewBox="0 0 24 24"><path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 5v4M5 9.500l2 2M19 9.500l-2 2"/></svg></button>
       <button id="skip"><b>Skip</b><span></span></button>
     </nav>
@@ -57,11 +58,17 @@ loaded.show = function (f, text) { var e = document.getElementById('load'); e.se
 </div>
 
 <aside id="book" hidden role="dialog" aria-modal="false" aria-labelledby="book-name"><button class="close" aria-label="Close">Close</button><div id="page"></div></aside>
-<aside id="log" hidden role="dialog" aria-labelledby="log-name"><div class="top"><h2 id="log-name">The lake</h2><button id="anew" class="plain" hidden>Start again</button><button class="close" aria-label="Close">Close</button></div>
+<aside id="log" hidden role="dialog" aria-labelledby="log-name"><div class="top"><h2 id="log-name">The lake</h2><button class="close" aria-label="Close">Close</button></div>
   <div id="chart" class="chart"></div>
-  <p id="tally"></p><div class="row ways"><button id="other" class="main"></button><button id="hands" class="plain" hidden></button></div><div id="places"></div>
-  <h2 class="heard">What you’ve heard</h2><div id="said"></div>
-  <button id="change" class="plain">Change runner</button></aside>
+  <p id="tally"></p><div class="row ways"><button id="other" class="main"></button></div><div id="places"></div>
+  <h2 class="heard">What you’ve heard</h2><div id="said"></div></aside>
+
+<aside id="set" hidden role="dialog" aria-labelledby="set-name"><div class="top"><h2 id="set-name">Settings</h2><button class="close" aria-label="Close">Close</button></div>
+  <div class="row"><button id="anew" class="main">Start again</button><button id="change" class="plain">Change runner</button></div>
+  <div id="how"><h3 id="how-fast">Pace</h3><div id="paces" class="row" role="radiogroup" aria-labelledby="how-fast"></div></div>
+  <div class="switches"><button class="plain switch space" role="switch" aria-checked="false"><span>Spaceman<small>Moon gravity, for everybody</small></span><i></i></button>
+  <button id="b-sound" class="plain switch" role="switch" aria-checked="true"><span>Sound</span><i></i></button>
+  <button id="hands" class="plain switch" role="switch" aria-checked="false"><span>Speed lever on the right<small>When you explore the lake</small></span><i></i></button></div></aside>
 
 <div id="camera" hidden>
   <div class="frame" aria-hidden="true"></div>

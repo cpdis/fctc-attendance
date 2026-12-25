@@ -53,7 +53,7 @@ async function inside() {
   }
 
   // ---- hands
-  const sig = () => [trip().seen.length, trip().read.length, run.mode, run.go, run.pace, run.free, lap.ride.v.toFixed(1), $('hud').classList.contains('up'), radio.until <= 0 && radio.open, !!radio.asked, $('log').hidden, $('book').hidden, $('hour').hidden, $('end').hidden, run.shooting, lap.busy, !!run.later, run.seek?.t.id, run.hug?.on, $('watch').classList.contains('go')].join(), trip = () => lap.trip
+  const sig = () => [trip().seen.length, trip().read.length, run.mode, run.go, run.pace, run.free, lap.ride.v.toFixed(1), $('hud').classList.contains('up'), radio.until <= 0 && radio.open, !!radio.asked, $('log').hidden, $('set').hidden, $('set').querySelectorAll('[aria-checked=true]').length, $('book').hidden, $('hour').hidden, $('end').hidden, run.shooting, lap.busy, !!run.later, run.seek?.t.id, run.hug?.on, $('watch').classList.contains('go')].join(), trip = () => lap.trip
   let finger = 0
   const act = (what, f) => { N.log.push([N.k, ...what]); N.acts++; talk(); const old = sig(), lapped = trip(), seen = lapped.seen.length, cut = N.cut.mine.length; mine = true; f(); talk(); mine = false; if (trip() === lapped && lapped.seen.length > seen && N.cut.mine.length > cut) wrong('an animal cut a line', `“${N.cut.mine.at(-1).slice(0, 60)}”`); const now = sig(); if (N.log.length < 4000 && what[0] !== 'slide') { if (old === now) N.dead++; if (trip() === lapped && lapped.seen.length > seen) { const t = world.targets.find(q => q.id === trip().seen.at(-1)); N.found.push([t.id, !!t.told && run.time - t.told < 20]); tell('SPOTS', t.id, N.found.at(-1)[1] ? '' : 'that nobody pointed out') } } tell('  does', what.join(' '), old === now ? '(nothing)' : ''); return old !== now }
   const send = (e, type, x, y, id) => e.dispatchEvent(new PointerEvent(type, {pointerId: id, pointerType: touch ? 'touch' : 'mouse', clientX: x, clientY: y, bubbles: true, cancelable: true, isPrimary: true}))
@@ -69,10 +69,11 @@ async function inside() {
   /** What anybody does who wants to get on: starts, answers, closes what is open, goes on. `no` names what this one leaves alone. */
   function onward(no = {}) {
     const slow = (k, s) => { N.wait[k] ??= N.time; if (N.time - N.wait[k] < s) return false; return true }, off = k => { delete N.wait[k] }
-    if (lap.busy) return; if (run.mode === 'title') return
+    if (lap.busy) return; if (run.mode === 'title') { if (slow('title', 4)) { off('title'); N.jumped = true; H.press('start') } return } // changed runners by mistake: the lap is still there
     if ($('hud').classList.contains('first')) { if (slow('start', 2.2)) { off('start'); H.press('watch') } return }
     if (!$('print').hidden) { H.press('p-close'); return } if (!$('camera').hidden) { if (slow('camera', 2)) { off('camera'); H.press('c-close') } return }
     if (!$('book').hidden) { if (slow('book', 3)) { off('book'); H.press($('book').querySelector('.close')) } return } if (!$('log').hidden) { if (slow('log', 2)) { off('log'); if (run.free) H.press('other'); else H.press($('log').querySelector('.close')) } return }
+    if (!$('set').hidden) { if (slow('set', 2)) { off('set'); H.press($('set').querySelector('.close')) } return }
     if (run.free) { if (slow('free', no.free ?? 6)) { off('free'); H.deck('b-log') } return }
     if (radio.asked && !no.answer) { if (slow('asked', 1.5)) { off('asked'); H.press($('replies').children[Math.floor(N.R() * $('replies').children.length)]) } return }
     const q = prompt(/^Finish$/); if (q) { if (slow('finish', 3)) { off('finish'); H.press(q) } return }
@@ -86,7 +87,7 @@ async function inside() {
 
   // ---- everybody who plays
   const every = (s, f, o) => { let t = 0; return () => { if (N.time >= t) { t = N.time + s * (.7 + .6 * N.R()); f() } onward(o) } }, pick = l => l[Math.floor(N.R() * l.length)]
-  const shown = () => [...document.querySelectorAll('button,#lever,input[type=range]')].filter(e => can(e) && !['shutter', 'p-save', 'change'].includes(e.id) && !e.closest('#title,.meter'))
+  const shown = () => [...document.querySelectorAll('button,#lever,input[type=range]')].filter(e => can(e) && !['shutter', 'p-save', 'change', 'speed'].includes(e.id) && !e.closest('#title'))
   const sign = again => { const b = prompt(/sign$/); if (b && (again || b.textContent !== N.sign)) { N.sign = b.textContent; H.press(b); return true } }
   const PLAY = {
     'does as it is meant': () => kindly(),
@@ -96,6 +97,7 @@ async function inside() {
     'skips whenever it can': () => every(1.2, () => { if (run.mode === 'finale' && prompt(/speech/)) H.press(prompt(/speech/)); else if (!$('hud').classList.contains('first')) H.deck('skip') }),
     'jumps about by the map': () => { let n = 5 + N.R() * 8; return every(9, () => { if (n-- < 0 || run.mode === 'title') return; if ($('log').hidden) H.deck('b-log'); if (!$('log').hidden) H.press(pick([...$('places').querySelectorAll('button'), ...$('chart').querySelectorAll('button')])) }) },
     'reads every sign': () => { const k = kindly(); return () => { if (!sign()) k() } },
+    'turns every switch': () => { let n = 4 + N.R() * 8; return every(7, () => { if (n < 0 || run.mode === 'title') return; if ($('set').hidden) { H.deck('b-set'); return } n--; const all = [...$('set').querySelectorAll('button')].filter(e => can(e) && !['change', 'speed'].includes(e.id) && (e.id !== 'anew' || N.R() < .15)), was = run.go, b = pick(all), on = b.getAttribute('aria-checked'); H.press(b); if (b.className.includes('switch') && !lap.busy && b.getAttribute('aria-checked') === on) wrong('a switch that does nothing', b.textContent) }) },
     'looks backwards all lap': () => () => { if (run.mode === 'run' && run.go && Math.abs(run.look) < 2.6 && !lap.busy && $('log').hidden) { H.slide(X - 20, Y * .4, X - 20 - 330, true); H.slide(X - 20, Y * .4, X - 20 - 200, true) } onward() },
     'thumb hard left': () => () => { if (run.mode === 'run' && run.go && !lap.busy) { if (!H.held) H.slide(X / 2, Y - 30, 8); else if (N.k % 40 === 0) H.slide(X / 2, Y - 30, 8 + N.k % 80 / 40) } onward() },
     'thumb never still': () => () => { if (run.mode === 'run' && run.go && !lap.busy) H.slide(X / 2, Y - 30, X / 2 + Math.sin(N.time * 5) * 150, N.R() < .01); onward() },
@@ -143,7 +145,7 @@ async function inside() {
     for (const k of LISTS) { if (new Set(t[k]).size !== t[k].length) wrong(`${k} counts something twice`); if (N.had?.t === t && t[k].length < N.had[k]) wrong(`${k} got shorter`, `${N.had[k]} to ${t[k].length}`) } N.had = {t, ...Object.fromEntries(LISTS.map(k => [k, t[k].length]))}
     for (const n of t.read) if (!t.passed.includes(n)) wrong('read a sign but never passed it', n); if (!N.odd && t.seen.some(k => !world.targets.some(q => q.id === k))) wrong('saw what is not there')
     if (!run.free && run.mode !== 'title' && !lap.busy) { const c = minutesOf($('time').textContent), d = parseFloat($('km').textContent.replace(/[^\d.]/g, '')) * 1000, want = minutesOf(lap.clock(d)); if (Math.abs(c - want) > 1) wrong('the clock and the distance do not agree', `${$('time').textContent} at ${$('km').textContent}`) }
-    if (!['run', 'there', 'sign', 'finale', 'end', 'free', 'title'].includes(run.mode)) wrong('mode ' + run.mode); if (run.free !== (run.mode === 'free') && run.mode !== 'sign') wrong('free or not', `${run.free} in ${run.mode}`)
+    if (!['run', 'there', 'sign', 'finale', 'end', 'free', 'title'].includes(run.mode)) wrong('mode ' + run.mode); if (run.mode === 'sign' && !run.sign) wrong('at a sign that is not there'); if (run.free !== (run.mode === 'free') && run.mode !== 'sign') wrong('free or not', `${run.free} in ${run.mode}`)
     if (N.k % 50) return; if (!lap.busy && ![...document.querySelectorAll('button')].some(can) && !N.log.slice(-3).some(a => /./.test(a[1]))) wrong('nothing left to press')
     const kept = N.time > (N.leapt ?? 0) + 4 ? R.kept() : null; if (kept && lap.me && !run.free && kept.s < (N.kept ?? 0) - 2) wrong('a save is worse than the one before', `${kept.s} after ${N.kept}`); if (kept) N.kept = kept.s
   }
@@ -158,7 +160,7 @@ async function inside() {
       talk(dt); mine = false; look(dt)
       if (N.ground) { const p = world.camera.position; if (!(Math.hypot(p.x - N.gx, p.z - N.gz) < 25)) { N.gx = p.x; N.gz = p.z; V.on = false; await W.ground.settle(p.x, p.z); V.on = true } }
     },
-    async title() { for (const [box, b] of [['print', 'p-close'], ['camera', 'c-close']]) if (!$(box).hidden) $(b).click(); if (H.held) H.slide(H.held.x, Y / 2, H.held.x, true); if (!$('end').hidden) $('end-look').click(); if (!$('book').hidden) $('book').querySelector('.close').click(); await settle(); if (run.mode === 'title') return; if ($('log').hidden) $('b-log').click(); $('change').click(); await settle(); if (run.mode !== 'title') wrong('no title after changing runners') },
+    async title() { for (const [box, b] of [['print', 'p-close'], ['camera', 'c-close']]) if (!$(box).hidden) $(b).click(); if (H.held) H.slide(H.held.x, Y / 2, H.held.x, true); if (!$('end').hidden) $('end-look').click(); if (!$('book').hidden) $('book').querySelector('.close').click(); await settle(); if (run.mode === 'title') return; if ($('set').hidden) $('b-set').click(); $('change').click(); await settle(); if (run.mode !== 'title') wrong('no title after changing runners') },
     async start(who, again = false) { (who ? [...document.querySelectorAll('#names button')].find(b => b.dataset.name === who) : $('guest')).click(); const b = again && !$('over').hidden ? 'over' : 'start', text = $('start').textContent; $(b).click(); await settle(); return text },
     /** The phone goes away and comes back: with a word to the page beforehand, or without one, as when it is out of memory. */
     async down(word) {
@@ -187,7 +189,7 @@ async function inside() {
     /** Takes up a lap that nobody in their right mind would have kept, runs on, looks at the map and goes to the end. */
     async save(text) {
       await R.lap({seed: 1, kind: 'presses nothing but Go', person: 5, limit: 1}); await R.title(); for (const k of Object.keys(localStorage)) if (/^lap-progress/.test(k)) localStorage.removeItem(k); const who = club.people[3].name; localStorage.setItem('lap-progress', text.replaceAll('$WHO', who)); N.odd = true /* it may name animals that are not here: the page keeps the word but does not count it */; N.over = false; N.cards = 0; N.jumped = true; N.place = N.had = null; was = null
-      await R.start(who); for (let k = 0; k < 80; k++) { await R.step(); if (!run.go && k % 20 === 5) $('watch').click() } $('b-log').click(); $('log').querySelector('.close').click(); await R.end(); for (const d of document.querySelectorAll('#end-facts dd')) if (/undefined|NaN|null|Infinity/.test(d.textContent)) wrong('the end card says ' + d.textContent); return {bad: N.bad}
+      await R.start(who); for (let k = 0; k < 80; k++) { await R.step(); if (!run.go && k % 20 === 5) $('watch').click() } for (const [b, box] of [['b-log', 'log'], ['b-set', 'set']]) { $(b).click(); $(box).querySelector('.close').click() } await R.end(); for (const d of document.querySelectorAll('#end-facts dd')) if (/undefined|NaN|null|Infinity/.test(d.textContent)) wrong('the end card says ' + d.textContent); return {bad: N.bad}
     },
     /** Puts the phone down a hand's breadth before a sign, picks it up again and runs on: was the sign passed? */
     async brink(i) {
@@ -209,17 +211,17 @@ async function inside() {
 }
 
 /** The page, up and ready for them. `how`: phone, calm (a phone that asks for less motion) or desk. */
-export async function rats({how = 'phone', page = null} = {}) {
+export async function rats({how = 'phone', page = null, moon = false} = {}) {
   const {chromium} = createRequire(import.meta.url)('playwright'), site = await serve(0, page), browser = await chromium.launch({args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']}), desk = how === 'desk', errors = []
   const p = await (await browser.newContext({viewport: desk ? {width: 1280, height: 800} : {width: 390, height: 844}, hasTouch: !desk, isMobile: !desk, reducedMotion: how === 'calm' ? 'reduce' : 'no-preference'})).newPage(); p.setDefaultTimeout(120000); p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 200)) })
-  await p.addInitScript(early); await p.goto(site.url); await p.waitForFunction(() => window.lap); const {kinds, people} = await p.evaluate(inside); return {p, kinds, people, errors, lap: o => p.evaluate(o => R.lap(o), o), close: async () => { await browser.close(); site.close() }}
+  await p.addInitScript(early); if (moon) await p.addInitScript(() => localStorage.setItem('lap-space', '1')); await p.goto(site.url); await p.waitForFunction(() => window.lap); const {kinds, people} = await p.evaluate(inside); return {p, kinds, people, errors, lap: o => p.evaluate(o => R.lap(o), o), close: async () => { await browser.close(); site.close() }}
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const opt = Object.fromEntries(process.argv.slice(2).filter(a => a.startsWith('--')).map(a => a.slice(2).split('=')).map(([k, v]) => [k, v ?? true])), t0 = Date.now()
-  if (opt.one) { const [seed, kind, person, how] = opt.one.split(':'), g = await rats({how: how ?? 'phone', page: opt.page ?? null}), r = await g.lap({seed: +seed, kind: g.kinds.find(k => k.includes(kind)), person: +(person ?? 0), say: !!opt.say, ground: !!opt.ground}); if (r.story) console.log(r.story.join('\n')); delete r.story; if (opt.keep) writeFileSync(opt.keep, JSON.stringify({seed: +seed, kind: r.kind, person: r.person, how: how ?? 'phone', what: r.bad[0]?.[0], until: r.bad[0]?.[2], list: r.log})); delete r.log; console.log(r, g.errors); await g.close(); process.exit(r.bad.length ? 1 : 0) }
+  if (opt.one) { const [seed, kind, person, how] = opt.one.split(':'), g = await rats({how: how ?? 'phone', page: opt.page ?? null, moon: !!opt.moon}), r = await g.lap({seed: +seed, kind: g.kinds.find(k => k.includes(kind)), person: +(person ?? 0), say: !!opt.say, ground: !!opt.ground}); if (r.story) console.log(r.story.join('\n')); delete r.story; if (opt.keep) writeFileSync(opt.keep, JSON.stringify({seed: +seed, kind: r.kind, person: r.person, how: how ?? 'phone', what: r.bad[0]?.[0], until: r.bad[0]?.[2], list: r.log})); delete r.log; console.log(r, g.errors); await g.close(); process.exit(r.bad.length ? 1 : 0) }
   const want = +(opt.laps ?? 1000), all = [], hows = ['phone', 'calm', 'desk']; let next = +(opt.from ?? 0), to = next + want, up = 0
-  const work = async how => { const g = await rats({how, page: opt.page ?? null}); up ||= Date.now(); const kinds = opt.kind ? g.kinds.filter(k => opt.kind.split(',').some(q => k.includes(q))) : g.kinds
+  const work = async how => { const g = await rats({how, page: opt.page ?? null, moon: !!opt.moon}); up ||= Date.now(); const kinds = opt.kind ? g.kinds.filter(k => opt.kind.split(',').some(q => k.includes(q))) : g.kinds
     while (next < to) { const i = next++, kind = kinds[i % kinds.length], person = (i * 7 + Math.floor(i / kinds.length)) % (g.people + 1) - 1; let r; try { r = await Promise.race([g.lap({seed: i, kind, person}), new Promise((_, no) => setTimeout(() => no(new Error('the page hangs')), 90000))]) } catch (e) { r = {seed: i, kind, person, bad: [[e.message.slice(0, 200), '', 0]]} } r.how = how; all.push(r); if (opt.times) console.log(kind, r.pace, Math.round(r.time), 's, signs', r.up?.slice(0, 5).join(' '), '..', r.up?.at(-1), 'animals', r.birds, 'untouched circles', r.rings?.join(' ')); if (r.bad.length) console.log(`✗ ${i} ${kind}, ${how}, person ${person}: ${r.bad.map(b => b.slice(0, 2).join(': ')).join(' | ').slice(0, 700)}`); if (all.length % 50 === 0) console.log(`${all.length} laps, ${Math.round((Date.now() - up) / 1000)} s`); if (opt.json) writeFileSync(opt.json, JSON.stringify(all)); if (/hangs/.test(r.bad[0]?.[0] ?? '')) { await g.close(); return work(how) } }
     for (const e of new Set(g.errors)) all.push({kind: 'the page', bad: [[e, '', 0]]}); await g.close() }
   await Promise.all(hows.slice(0, +(opt.pages ?? 3)).map(work)); const laps = all.filter(r => r.run !== undefined), bad = all.filter(r => r.bad.length)

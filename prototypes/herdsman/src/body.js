@@ -1,6 +1,7 @@
 // The body you run with: which line you take across the path, how it carries you there, how it lands, leans, ducks and comes to a stop, and what
 // happens when you run well for a while. All of it is plain numbers without a page, so tools/feel.mjs can measure it. Metres, seconds and radians.
 // Nothing here can stop you or cost you your pace: where a trunk, a post or the end of a board comes up, the way narrows in good time and takes you along.
+import {Hop, space} from './hop.js'
 import {clamp, floor, lerp, offDeck, onDeck, smooth, tile, tileOf, wet} from './place.js'
 
 export const REACH = 1.9, LATE = .35 // how far from the middle you can go, onto the verge and no farther, and the seconds for which something still counts after its edge
@@ -13,9 +14,9 @@ const spring = (q, to, dt, k, d) => { const n = Math.ceil(dt / .017); for (let i
 
 export class Body {
   /** `solids()` gives the parts of the world you can bump into, `branches` what hangs over the lap and the easy line past it. */
-  constructor(solids, branches) { this.solids = solids; this.branches = branches; this.rows = new WeakMap(); this.ground = 'sand'; this.good = 0; this.puff = 0; this.phase = 0; this.breath = 0; this.rest() }
+  constructor(solids, branches) { this.solids = solids; this.branches = branches; this.rows = new WeakMap(); this.ground = 'sand'; this.good = 0; this.puff = 0; this.phase = 0; this.breath = 0; this.hop = new Hop(); this.rest() }
   /** Standing still in the middle of things, after a jump to somewhere else. */
-  rest(u = 0) { this.u = u; this.uv = this.ua = 0; this.line = null; this.mine = 0; this.held = -99; this.lean = {x: 0, v: 0}; this.nod = {x: 0, v: 0}; this.sink = {x: 0, v: 0}; this.low = {x: 0, v: 0}; this.left = -REACH; this.right = REACH; this.turning = 0; this.good *= .5 }
+  rest(u = 0) { this.hop.rest(); this.nose = 0; this.u = u; this.uv = this.ua = 0; this.line = null; this.mine = 0; this.held = -99; this.lean = {x: 0, v: 0}; this.nod = {x: 0, v: 0}; this.sink = {x: 0, v: 0}; this.low = {x: 0, v: 0}; this.left = -REACH; this.right = REACH; this.turning = 0; this.good *= .5 }
   /** Your thumb or a key asks for a line, in metres right of the middle. */
   steer(to, t) { this.line = clamp(to, -REACH, REACH); this.held = t }
 
@@ -60,17 +61,20 @@ export class Body {
   settle(dt, t, v, aside) {
     const own = t - this.held < 45, top = own ? 1 : .6, clean = smooth(2, 3.4, v) * (1 - .8 * smooth(1.4, 3.6, aside)); this.good = clean > .02 && this.good < top ? Math.min(top, this.good + dt * clean / (own ? 20 : 36)) : Math.max(v > 2 ? top : 0, this.good - dt / (v > 2 ? 30 : 6))
   }
+  /** The feet on the moon: one long bound after the other, over ground at `y`, with `room(t)` metres free above your head where you are in t seconds. Gives 1 when a foot comes down. */
+  bound(dt, v, y, room) { const h = this.hop, fell = h.step(dt, v, y, room), all = h.c + h.T; this.phase = h.n + (h.air ? h.c + h.k * h.T : h.k * h.c) / all; this.cadence = 1 / all; this.nose = lerp(this.nose, h.air ? clamp(h.vy * .030, -.06, .06) : 0, ease(dt, 4)); return fell }
   /** The feet: 165 to 180 steps a minute, however fast the ground goes by, and slower than that only at a walk. Gives the steps that fell: 0 or 1. */
   feet(dt, v) { const c = v < 1 ? v * 1.9 : lerp(1.9 + (v - 1) * .45, 2.76 + .2 * smooth(3, 7, v) - .16 * smooth(11, 22, v), smooth(1.2, 2.4, v)), was = Math.floor(this.phase); this.cadence = c; this.phase += dt * c; return Math.floor(this.phase) - was }
   /** Where the eyes are in this step, from what they would be standing still: up, to the side, and how the head tilts, nods and turns. `much` is 0 for those who asked for less motion. */
   eyes(v, much) {
+    if (space.on) { const {h, air} = this.hop, m = much || .35, side = Math.sin(this.phase * Math.PI) * smooth(.4, 2, v); return {y: h * m - this.low.x, u: side * .05 * much, roll: much * (side * .014 - this.lean.x), pitch: this.nose * much, yaw: this.turning * much} }
     const [dip, snap] = FEEL[this.ground], m = much * smooth(.2, 2.4, v) * (1 - .5 * smooth(7, 18, v)) * (1 - .22 * this.good), f = this.phase * TAU, side = Math.sin(this.phase * Math.PI)
     return {y: m * dip * -.024 * (Math.sin(f) + snap * Math.sin(f * 2)) - this.sink.x * much - this.low.x, u: side * .018 * m, roll: much * -this.lean.x + side * .0035 * m, pitch: this.nod.x * much - .0022 * m * Math.sin(f - .6), yaw: this.turning * much}
   }
   /** Breathing in and out with the steps: two and two when it is hard, three and three once you have settled. Gives 1 for in, -1 for out, or 0. */
   air(fell, dt, v) {
     this.puff += ((v > 1.6 ? 1 - .8 * this.good : 0) - this.puff) * ease(dt, v > 1.6 ? .5 : .28)
-    if (v > 1.6) { if (!fell) return 0; this.count = (this.count ?? 0) + 1; if (this.count < (this.good > .5 ? 3 : 2)) return 0 } else { this.wait = (this.wait ?? 0) + dt; if (this.wait < 1.15) return 0 }
+    if (v > 1.6) { if (!fell) return 0; this.count = (this.count ?? 0) + 1; if (!space.on && this.count < (this.good > .5 ? 3 : 2)) return 0 } else { this.wait = (this.wait ?? 0) + dt; if (this.wait < 1.15) return 0 }
     this.count = this.wait = 0; this.breath = this.breath > 0 ? -1 : 1; return this.puff > .06 ? this.breath : 0
   }
   /** Coming down from a height, at so many metres a second. */

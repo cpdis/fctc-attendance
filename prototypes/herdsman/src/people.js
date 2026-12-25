@@ -142,7 +142,7 @@ export class Rig {
   /** How much of a full crouch brings the head down by `drop` metres. */
   crouch(drop) { const b = this.bends; if (drop <= 0) return 0; for (let i = 1; i < b.length; i++) if (b[i] >= drop) return (i - 1 + (drop - b[i - 1]) / (b[i] - b[i - 1])) / 8; return 1 }
   /** t is the place in the stride, 0 to 1; run and walk are weights, 0 to 1; reach shortens the stride. */
-  pose({t, run, walk, reach = 1, time, look = 0, lean = 0, bend = 0, tip = 0}) {
+  pose({t, run, walk, reach = 1, time, look = 0, lean = 0, bend = 0, tip = 0, lope = 0, ahead = true}) {
     const {q, pos, rest, clips} = this, still = clamp(1 - run - walk), tmp = pose.a, out = pose.b; let total = 0; this.go = Math.max(run, walk * .4); this.beat = t
     for (let i = 0; i < BONES.length; i++) q[i].copy(this.idle[i])
     const mix = (c, w) => {
@@ -156,6 +156,13 @@ export class Rig {
     // Ducking: knees soften, the back rounds from the waist up, and the eyes stay on the trail.
     if (bend) for (const [b, a] of BEND) { tmp.setFromAxisAngle(X, a * bend); q[b].premultiply(tmp) }
     if (tip) { tmp.setFromAxisAngle(Z, tip); for (const b of UPPER) q[b].premultiply(tmp) }
+    // On the moon the arms float up and out while the ground falls away, and the legs reach further.
+    if (lope) { const by = (b, axis, a) => { tmp.setFromAxisAngle(axis, a * lope); q[at[b]].premultiply(tmp) }
+      for (const [s, m] of [['Left', 1], ['Right', -1]]) {
+        const lead = (s === 'Left') === ahead, arm = lead ? .35 : -.45 // the arm on the other side goes forward with the leg
+        by(s + 'UpLeg', X, lead ? -.62 : .30); by(s + 'Leg', X, lead ? .02 : .50); by(s + 'Foot', X, lead ? -.10 : .45)
+        for (const [b, out, on] of [['Arm', .80, arm], ['ForeArm', .95, arm + .35], ['Hand', .95, arm + .35]]) { by(s + b, X, on); by(s + b, Z, m * out) }
+      } }
     if (look) { tmp.setFromAxisAngle(Y, look * .35); q[at.Neck].premultiply(tmp); tmp.setFromAxisAngle(Y, look); q[at.Head].premultiply(tmp) }
     // Toes stay on the ground as the heel lifts.
     for (const s of ['Left', 'Right']) { const f = at[s + 'Foot'], T = at[s + 'Toe'], d = v.copy(this.dir[T]).applyQuaternion(q[f]), pitch = Math.atan2(-d.y, Math.hypot(d.x, d.z)); q[T].copy(q[f]); this[s] = pitch }

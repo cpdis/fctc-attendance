@@ -9,10 +9,10 @@ export class Meter {
   /** `game` is what it needs of the page: {pacer, world, busy(), hop(...), back(), hold(on)}. */
   constructor(game) {
     this.game = game; this.live = false; this.ms = []; this.own = []; this.at = 0
-    const row = el('div', null, 'row meter'), a = this.button = press('Frame rate', () => this.show(!this.live), 'plain'), b = press('Speed test', () => this.test(), 'plain'); a.setAttribute('aria-pressed', false); row.append(a, b); $('change').before(row)
+    const a = this.button = press('', () => this.show(!this.live), 'plain switch'), b = press('Speed test', () => this.test(), 'plain'), name = el('span', 'Frame rate'); name.append(el('small', 'In the corner of the screen')); a.setAttribute('role', 'switch'); a.setAttribute('aria-checked', false); a.append(name, el('i')); b.id = 'speed'; $('set').querySelector('.switches').append(a, b)
     this.box = el('p', null, 'readout'); this.box.id = 'readout'; this.box.hidden = true; document.body.append(this.box)
   }
-  show(on) { this.live = on; this.box.hidden = !on; this.button.setAttribute('aria-pressed', on); this.ms.length = this.own.length = 0; this.seconds = []; this.at = 0; this.box.textContent = '…' }
+  show(on) { this.live = on; this.box.hidden = !on; this.button.setAttribute('aria-checked', on); this.ms.length = this.own.length = 0; this.seconds = []; this.at = 0; this.box.textContent = '…' }
   /** Called after each frame while the readout is on: milliseconds since the last one, and how many of them were our own work. */
   frame(ms, own) {
     this.ms.push(ms); this.own.push(own); if ((this.at += ms) < 1000) return; const {pacer, world} = this.game, s = world.stats(), {x, y} = world.steady.size, now = this.ms.length / this.at * 1000
@@ -22,7 +22,7 @@ export class Meter {
   /** Flies past the ten places at a fixed quality, then says how it went. */
   async test() {
     const {game} = this, {pacer} = game; if (this.testing || game.busy()) return; this.testing = true; const {world} = game, was = pacer.level, seen = [], {W, stage} = world, frame = () => new Promise(requestAnimationFrame)
-    $('log').hidden = true; pacer.fixed = true; pacer.set(0)
+    $('log').hidden = $('set').hidden = true; pacer.fixed = true; pacer.set(0)
     const bar = el('p', 'Speed test: 30 seconds.', 'readout'); document.body.append(bar); const shown = this.live; this.show(false)
     try {
       for (const [i, [s, turn]] of WORST.entries()) {

@@ -3,6 +3,7 @@ import {lap as text} from './files.js'
 import {BRIDGE, clamp, setLap, sides, trail} from './place.js'
 import {PACES, opening, talk} from './director.js'
 import sights from '../data/sights.json'
+import roof from '../data/roof.json'
 
 const ABOUT = {
   door: {name: 'The warehouse', short: 'the warehouse'}, drain: {name: 'The drain', short: 'the drain'}, hill: {name: 'The dirt mound', short: 'the mound'},
@@ -55,6 +56,10 @@ export function seats(people, me, mate, teller) {
 }
 
 /** The animals that can be seen from the path, and from which metre to which: tools/sights.mjs. */
+/** Tenths of a metre up to the lowest branch over each metre of the trail, 60 where there is none that matters. */
+const ROOF = new Uint8Array(Math.ceil(trail.length)).fill(60); { const r = JSON.parse(roof); for (let i = 0; i < r.length; i += 2) ROOF[r[i]] = r[i + 1] }
+/** How far there is room over your head on the lap, `s` metres round it, for somebody whose eyes are at 1.64 m. Leaves hang a little lower than what they grow on. */
+export const above = s => { const n = ROOF.length, i = Math.floor(s); let h = 60; for (let k = -1; k <= 1; k++) h = Math.min(h, ROOF[((i + k) % n + n) % n]); return h >= 60 ? 9 : Math.max(0, h / 10 - 2.1) }
 const SHOWS = JSON.parse(sights).map(([id, from, to]) => ({id, from, to}))
 /**
  * What the director needs to know about this lap: every beat of talk with the place it wants, and everything there is to tap. A line that turns
