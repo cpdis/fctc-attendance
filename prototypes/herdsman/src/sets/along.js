@@ -216,7 +216,7 @@ export async function along(stage) {
     if (performance.now() - t0 > 24) { work += performance.now() - t0; await stage.step(); t0 = performance.now() }
   }
   walls.clear(trail); for (const side of sides) walls.clear(side)
-  out.ms = {along: [Math.round(work + performance.now() - t0), Math.round(wait)]}; out.solid = (x, z, r) => walls.hit(x, z, r)
+  out.ms = {along: [Math.round(work + performance.now() - t0), Math.round(wait)]}; out.walls = walls; out.solid = (x, z, r) => walls.hit(x, z, r)
   out.lists = ({position: {x, z}}) => { for (const b of out.blocks) b.m.visible = Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1)) < b.far }
   return out
 }

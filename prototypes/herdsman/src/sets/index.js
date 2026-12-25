@@ -23,7 +23,7 @@ export async function sets(stage) {
   live.walls.clear(trail)
   const {lane, finale} = out.door
   return Object.assign(out, {
-    lane, finale, lit: lane.lit, cars: out.door.cars, crossing: out.door.crossing, lists: live.lists, solid: live.solid,
+    lane, finale, lit: lane.lit, cars: out.door.cars, crossing: out.door.crossing, lists: live.lists, walls: live.walls, solid: live.solid,
     update(camera, dt) {
       const eye = camera.position; time += dt < 1 ? dt : 0
       // Before sunrise the warehouse is lit by its lamps, and once the sun is up by the light from the door. It changes over while you are away, or when the clock is moved.

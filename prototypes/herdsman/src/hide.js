@@ -13,17 +13,17 @@ export const lakeSide = () => {
   return {x, z, dir}
 }
 /** Boards from the bank to the hide, on short legs, with a kerb on both sides and two rails over the last few metres. */
-function boardwalk(T, d, line, inside) {
+function boardwalk(T, d, line, inside, walls) {
   const P = [0]; for (let i = 1; i < d.points.length; i++) P.push(P[i - 1] + Math.hypot(d.points[i][0] - d.points[i - 1][0], d.points[i][1] - d.points[i - 1][1]))
   const curve = new THREE.CatmullRomCurve3(d.points.map(([x, z]) => new THREE.Vector3(x, 0, z))), L = curve.getLength(), at = s => { const t = clamp(s / L, 0, 1), p = curve.getPointAt(t), q = curve.getTangentAt(t); return {x: p.x, z: p.z, r: [-q.z, q.x], q: [q.x, q.z]} }, w = d.width / 2, R = random(12), edge = (s, k, y) => { const o = at(s); return [o.x + o.r[0] * k, d.y + y, o.z + o.r[1] * k] }
   let end = L; while (end > 1 && inside(at(end).x, at(end).z)) end -= .05
   for (let s = .06; s < end; s += .148) { const o = (R() - .5) * .03; T.beam(edge(s, -w - .02 + o, -.02), edge(s, w + .02 + o, -.02 + (R() - .5) * .006), .138, .04) }
   for (const k of [-1, 1]) {
     for (let s = .05; s < end; s += 2.4) { const e = Math.min(end, s + 2.36); T.beam(edge(s, k * (w - .05), .075), edge(e, k * (w - .05), .075), .06, .11, [0, 1, 0], .9); T.beam(edge(s, k * (w - .22), -.12), edge(e, k * (w - .22), -.12), .07, .15, [0, 1, 0], .5); T.beam(edge(s, k * (w - .22), -1.1), edge(s, k * (w - .22), -.05), .1, .1, [1, 0, 0], .5) }
-    const from = end - 3.4; for (const s of [from, from + 1.7, end - .06]) T.beam(edge(s, k * (w + .02), -.3), edge(s, k * (w + .02), 1.04), .09, .09, [at(s).q[0], 0, at(s).q[1]], .8); for (const h of [.55, .98]) for (const s of [from, from + 1.7]) T.beam(edge(s - .05, k * (w - .04), h), edge(Math.min(end, s + 1.7), k * (w - .04), h), .04, .12, [0, 1, 0], .95)
+    const from = end - 3.4; for (const s of [from, from + 1.7, end - .06]) T.beam(edge(s, k * (w + .02), -.3), edge(s, k * (w + .02), 1.04), .09, .09, [at(s).q[0], 0, at(s).q[1]], .8); for (const h of [.55, .98]) for (const s of [from, from + 1.7]) T.beam(edge(s - .05, k * (w - .04), h), edge(Math.min(end, s + 1.7), k * (w - .04), h), .04, .12, [0, 1, 0], .95); walls.run([from, from + 1.7, end].map(s => { const [x, , z] = edge(s, k * w, 0); return [x, z] }), .05)
   }
   // Two posts mark where the way to the hide leaves the trail, one of them with a small plate.
-  const [x0, z0] = line.at(3), h = line.heading(3), S = new Timber(), a = [Math.cos(h), Math.sin(h)]; for (const k of [-1, 1]) S.post(x0 + a[0] * k * 1.3, z0 + a[1] * k * 1.3, height(x0 + a[0] * k * 1.3, z0 + a[1] * k * 1.3) - .3, height(x0 + a[0] * k * 1.3, z0 + a[1] * k * 1.3) + 1.02, .062, 1.2)
+  const [x0, z0] = line.at(3), h = line.heading(3), S = new Timber(), a = [Math.cos(h), Math.sin(h)]; for (const k of [-1, 1]) walls.round(x0 + a[0] * k * 1.3, z0 + a[1] * k * 1.3, .062), S.post(x0 + a[0] * k * 1.3, z0 + a[1] * k * 1.3, height(x0 + a[0] * k * 1.3, z0 + a[1] * k * 1.3) - .3, height(x0 + a[0] * k * 1.3, z0 + a[1] * k * 1.3) + 1.02, .062, 1.2)
   return {posts: S, plate: {x: x0 + a[0] * 1.3 - Math.sin(h) * .072, z: z0 + a[1] * 1.3 + Math.cos(h) * .072, h}}
 }
 /** Baumea Bird Hide: a dark box of upright palings on the reed edge, with a doorway at the right, one long opening at eye height and a flat iron roof on heavy beams. */
@@ -46,7 +46,8 @@ function dress({tex, here: scene, shade: shadowScene, walls}) {
   T.beam(at(-.56, 2.1, back), at(right, 2.1, back), .06, .14, up, .6)
   T.beam(at(left, sill, front - .11), at(right, sill, front - .11), .42, .045, up, 1.35); T.beam(at(left, head, front), at(right, head, front), .1, .1, up, .6) // the ledge, and the top of the opening
   for (const b of [back - .02, front + .02]) T.beam(at(left - .5, top(b) + .1, b), at(right + .5, top(b) + .1, b), .09, .2, up, .6); for (let a = left - .3; a < right + .4; a += .88) T.beam(at(a, top(back) + .25 - .06, back - .5), at(a, top(front) + .25 + .06, front + .6), .06, .12, up, .55)
-  const gate = walk && boardwalk(T, walk, side, (px, pz) => { const dx = px - x, dz = pz - z, a = dx * r[0] + dz * r[1], b = dx * f[0] + dz * f[1]; return b > back - .02 && a > left && a < right })
+  const gate = walk && boardwalk(T, walk, side, (px, pz) => { const dx = px - x, dz = pz - z, a = dx * r[0] + dz * r[1], b = dx * f[0] + dz * f[1]; return b > back - .02 && a > left && a < right }, walls)
+  { const [x0, , z0] = at(left, 0, (back + front) / 2), [x1, , z1] = at(right, 0, (back + front) / 2); decks.push({points: [[x0, z0], [x1, z1]], width: front - back, y, kind: 'hut', over: 1}) } // its floor goes from wall to wall, not only where the boards come in
   { const q = (a, b) => [x + r[0] * a + f[0] * b, z + r[1] * a + f[1] * b]; walls.run([q(-.6, back), q(left, back), q(left, front), q(right, front), q(right, back)], .08).line(q(left, front - .2), q(right, front - .2), .2) }
   const wood = new THREE.Mesh(T.geometry(), timberMaterial(tex, [.74, .66, .58])); scene.add(wood); shadowScene.add(new THREE.Mesh(wood.geometry, flatDepth()))
   if (gate) {

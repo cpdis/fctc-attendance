@@ -82,5 +82,5 @@ export async function signs(stage) {
   const walls = new Solids(), list = stage.signs, t0 = performance.now()
   await signGround(stage.W); const t1 = performance.now(); let work = 0
   for (const spot of lap.signs) { const t = performance.now(), g = new Sign(spot, stage), c = Math.cos(g.group.rotation.y), q = Math.sin(g.group.rotation.y), {x, z} = g.centre; g.set(null); list.push(g); walls.line([x - c * W / 2, z + q * W / 2], [x + c * W / 2, z - q * W / 2], .08); work += performance.now() - t; await stage.step() }
-  return Object.assign(list, {ms: {signs: [Math.round(work), Math.round(t1 - t0)]}, solid: (x, z, r) => walls.hit(x, z, r), lists(camera) { for (const g of list) g.group.visible = g.centre.distanceTo(camera.position) < SEEN }})
+  return Object.assign(list, {ms: {signs: [Math.round(work), Math.round(t1 - t0)]}, walls, solid: (x, z, r) => walls.hit(x, z, r), lists(camera) { for (const g of list) g.group.visible = g.centre.distanceTo(camera.position) < SEEN }})
 }

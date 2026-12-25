@@ -344,11 +344,11 @@ export class Forest {
     }
     for (const l of this.extra) if (s0 < -1e8 || here(W.lapNear(l[0][0], l[0][2]))) out.push(l); return out
   }
-  /** Whether a trunk is in the way of somebody with this radius. */
+  /** Whether a trunk is in the way of somebody with this radius: null, or the step [x, z] that takes them out of the one they are deepest in. */
   solid(x, z, r = .3) {
-    if (!this.packed) this.pack(); const {A, S, from} = this, i0 = clamp(Math.floor((x - 2.5 - X0) / T), 0, COLS - 1), i1 = clamp(Math.floor((x + 2.5 - X0) / T), 0, COLS - 1), j0 = clamp(Math.floor((z - 2.5 - Z0) / T), 0, ROWS - 1), j1 = clamp(Math.floor((z + 2.5 - Z0) / T), 0, ROWS - 1)
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (let k = from[j * COLS + i]; k < from[j * COLS + i + 1]; k++) { const dx = A[k * 4] - x, dz = A[k * 4 + 2] - z, q = S[k] + r; if (dx * dx + dz * dz < q * q) return true }
-    return false
+    if (!this.packed) this.pack(); let deep = 0, u = 0, v = 0; const {A, S, from} = this, i0 = clamp(Math.floor((x - 2.5 - X0) / T), 0, COLS - 1), i1 = clamp(Math.floor((x + 2.5 - X0) / T), 0, COLS - 1), j0 = clamp(Math.floor((z - 2.5 - Z0) / T), 0, ROWS - 1), j1 = clamp(Math.floor((z + 2.5 - Z0) / T), 0, ROWS - 1)
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (let k = from[j * COLS + i]; k < from[j * COLS + i + 1]; k++) { const dx = x - A[k * 4], dz = z - A[k * 4 + 2], q = S[k] + r, d = dx * dx + dz * dz; if (d >= q * q) continue; const l = Math.sqrt(d), o = q - l; if (o > deep) { deep = o; u = l > 1e-6 ? dx / l * o : o; v = l > 1e-6 ? dz / l * o : 0 } }
+    return deep ? [u, v] : null
   }
   /** The trees that can throw a shadow into one column of the shadow sheet: between l and h metres across the light, lo and hi up it, and no farther from the sun than `back`. */
   cast(l, h, lo, hi, back) {

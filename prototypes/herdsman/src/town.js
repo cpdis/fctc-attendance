@@ -80,7 +80,7 @@ class Caster {
 const flat = () => new THREE.RawShaderMaterial({glslVersion: THREE.GLSL3, side: THREE.DoubleSide, vertexShader: 'precision highp float;uniform mat4 modelMatrix,viewMatrix,projectionMatrix;in vec3 position;void main(){gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}', fragmentShader: 'precision highp float;out vec4 o;void main(){o=vec4(1.);}'})
 
 /** What stands in your way: outlines on the ground, each listed in every square of a grid that it touches. */
-class Outlines {
+export class Outlines {
   constructor() { this.p = []; this.from = [0]; this.cells = new Map(); this.step = [0, 0] }
   add(ring) {
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [x, z] of ring) { this.p.push(x, z); x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z) } const n = this.from.length - 1; this.from.push(this.p.length)
@@ -361,7 +361,7 @@ export async function town(stage) {
   stage.forest?.add?.(gardens())
   const S = T.suns
   return {
-    parked, pieces: all, near, solid: (x, z, r) => out.solid(x, z, r),
+    parked, pieces: all, near, walls: out, solid: (x, z, r) => out.solid(x, z, r),
     update() {
       const alt = Math.asin(U.sun.value.y) * 57.29578, w = rise.value; lit.value = lerp(.09, .012, smooth(-1.5, 2.5, alt)) // a few kitchens are lit before sunrise, and fewer as the light comes up
       w.set(0, 0, 0, 0); let i = 0; while (i < 2 && alt > S[i + 1]) i++; const f = clamp((alt - S[i]) / (S[i + 1] - S[i])); w.setComponent(i, 1 - f); w.setComponent(i + 1, f)

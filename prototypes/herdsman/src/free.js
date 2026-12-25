@@ -11,10 +11,14 @@ export const gait = v => GAITS.find(g => v < g[2])[0]
 /** A real pace while there is one: minutes a kilometre on foot, kilometres an hour once no legs could do it. */
 export const paceOf = v => { if (v >= 7) return Math.round(v * 3.6) + ' km/h'; const t = Math.round(1000 / v / 5) * 5; return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} /km` }
 
-const BODY = .3, KNEE = -.4, MARGIN = 230, SOFT = 70, LAKE = 205, STEP = .3 // half a body, where the water gets too deep, how much ground there must be all round you, over how much of that you slow down, the same towards open water, and the longest stride taken without looking
+const BODY = .3, KNEE = -.4, MARGIN = 230, SOFT = 70, CLIMB = .4, LAKE = 205, STEP = .3, FRAME = .05, LONG = .25 // half a body, where the water gets too deep, how much ground there must be all round you, over how much of that you slow down, the highest step you take up or down, the same towards open water, and the longest stride taken without looking, and how long a frame may last: the steps it is taken in, and the most that counts
 const here = (x, z) => exists(Math.floor((x - X0) / T), Math.floor((z - Z0) / T))
 /** Metres of map left in the direction where there is least, as far as that matters. Open water has no ground of its own, and needs none so soon. */
+const rooms = new Map() // asked for the middle of a square of 4 m, and remembered: the map does not change
 export function room(x, z) {
+  const i = Math.floor(x / 4), j = Math.floor(z / 4), k = (i + 4096) * 8192 + j + 4096, was = rooms.get(k); if (was !== undefined) return was; const least = room_(i * 4 + 2, j * 4 + 2); if (rooms.size > 2e5) rooms.clear(); rooms.set(k, least); return least
+}
+function room_(x, z) {
   let least = MARGIN + SOFT
   for (let a = 0; a < 16; a++) { const s = Math.sin(a * Math.PI / 8), c = Math.cos(a * Math.PI / 8); for (let r = 40; r < least; r += 20) if (!here(x + s * r, z - c * r) && !(r >= LAKE && known(x + s * r, z - c * r))) { least = r; break } }
   return least
@@ -25,37 +29,55 @@ export class Walker {
   /** `solids()` gives the parts of the world that something can be bumped into: solid(x, z, r) is null, or the step [x, z] that takes you out of it. */
   constructor(solids) { this.solids = solids; Object.assign(this, {x: 0, z: 0, y: 0, v: 0, a: 0, gone: 0, why: null, left: 1, lean: 0}) }
   /** Puts you down at the nearest place to stand. */
-  place(x, z) { [this.x, this.z] = this.spot(x, z) ?? [x, z]; this.y = floor(this.x, this.z); this.v = this.a = 0; this.why = null; this.edge = room(this.x, this.z) }
-  /** The nearest place, looking in wider and wider rings, where somebody can stand: on land, clear of everything, well inside the map. */
+  place(x, z) { [this.x, this.z] = this.spot(x, z); this.y = floor(this.x, this.z); this.v = this.a = 0; this.why = null; this.edge = room(this.x, this.z) }
+  /** The nearest place, looking in wider and wider rings, where somebody can stand: on land, clear of everything, well inside the map, and not shut in between trunks. There always is
+   *  one: far outside it is where the lap comes nearest, and no place at all, such as a tap on a map without a size, is where you are. */
   spot(x, z) {
-    const ok = (a, b) => !deep(a, b) && !this.push(a, b) && room(a, b) >= MARGIN; if (ok(x, z)) return [x, z]
-    for (let r = .5; r < 700; r *= 1.18) for (let k = 0, n = Math.min(40, 8 + r | 0); k < n; k++) { const a = k / n * 6.2832, p = x + Math.sin(a) * r, q = z + Math.cos(a) * r; if (ok(p, q)) return [p, q] } return null
+    if (!Number.isFinite(x + z)) ({x, z} = this); const ok = (a, b) => !deep(a, b) && !this.push(a, b) && room(a, b) >= MARGIN && this.open(a, b); if (ok(x, z)) return [x, z]
+    for (let r = .5; r < 700; r *= 1.18) for (let k = 0, n = Math.min(40, 8 + r | 0); k < n; k++) { const a = k / n * 6.2832, p = x + Math.sin(a) * r, q = z + Math.cos(a) * r; if (ok(p, q)) return [p, q] }
+    const [a, b] = trail.at(lapNear(x, z)); return Math.hypot(a - x, b - z) > 1 ? this.spot(a, b) : [a, b]
+  }
+  /** Whether there is a way from here to somewhere 9 m off, found by feeling about in strides of 45 cm, outward first. */
+  open(x, z) {
+    const seen = new Set([0]), free = (a, b) => !deep(a, b) && !this.push(a, b), next = [[0, 0]]
+    while (next.length) {
+      let k = next.length - 1; for (let i = Math.max(0, k - 12); i < k; i++) if (Math.hypot(...next[i]) > Math.hypot(...next[k])) k = i
+      const [i, j] = next.splice(k, 1)[0], a = x + i * .45, b = z + j * .45, y = floor(a, b); if (Math.hypot(i, j) > 20) return true
+      for (const [u, v] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) { const p = i + u, q = j + v, n = p * 64 + q; if (seen.has(n)) continue; const c = a + u * .45, d = b + v * .45; if (!free(c, d) || !free(a + u * .225, b + v * .225) || Math.abs(floor(c, d) - y) > CLIMB) continue; seen.add(n); next.push([p, q]) }
+    } return false
   }
   push(x, z, r = BODY) { for (const p of this.solids()) { const s = p.solid(x, z, r); if (s) return s } return null }
   /** Where a step ends once everything in the way has had its say, or null if there is no room there. */
   land(x, z) {
     for (let k = 0; k < 4; k++) { const s = this.push(x, z); if (!s) return deep(x, z) ? null : [x, z]; if (s === true) return null; const l = Math.hypot(s[0], s[1]); x += s[0] * (1 + .004 / Math.max(l, .004)); z += s[1] * (1 + .004 / Math.max(l, .004)) } return null
   }
-  /** One frame: `want` is a speed, `dir` the bearing you go in. */
-  step(dt, want, dir) {
+  /** One frame: `want` is a speed, `dir` the bearing you go in. A long frame goes in short ones, and what is longer still is forgotten: nobody is carried off while a phone hangs. */
+  step(dt, want, dir) { const n = Math.ceil(Math.min(dt, LONG) / FRAME) || 1; let moved = 0; for (let i = 0; i < n; i++) moved += this.tick(Math.min(dt, LONG) / n, want, dir); return moved }
+  tick(dt, want, dir) {
     const out = this.edge < MARGIN + SOFT && room(this.x + Math.sin(dir) * 24, this.z - Math.cos(dir) * 24) < this.edge + 1 // towards the edge of the map the going gets slow
     if (out) want = Math.min(want, 1 + Math.max(0, this.edge - MARGIN - 4) * .22)
     const a = clamp((want - this.v) * 2.6, -9, 5); this.a += (a - this.a) * (1 - Math.exp(-dt * 9)); this.v = Math.max(0, this.v + this.a * dt); if (!want && this.v < .04) this.v = this.a = 0
     const far = this.v * dt, n = Math.max(1, Math.ceil(far / STEP)); let moved = 0; this.why = null
     if (this.v) for (let i = 0; i < n; i++) moved += this.stride(far / n, dir)
-    // Run into something, and you are only as fast as you get along it.
-    if (this.v && dt) { const got = moved / dt; if (got < this.v) { this.v = lerp(this.v, Math.max(got, Math.min(this.v, .6)), 1 - Math.exp(-dt * 10)); this.a = Math.min(0, this.a) } }
+    // Run into something, and you are only as fast as you get along it. A hair's breadth is rounding, not a wall.
+    if (this.v && dt) { const got = moved / dt; if (got < this.v * .999) { this.v = lerp(this.v, Math.max(got, Math.min(this.v, .6)), 1 - Math.exp(-dt * 10)); this.a = Math.min(0, this.a) } }
     this.gone += moved; this.edge = room(this.x, this.z); const y = floor(this.x, this.z); this.y += (y - this.y) * (1 - Math.exp(-dt * (7 + this.v * 1.6))); return moved
   }
+  /** Whether a gap that a stride would hop through is too narrow to walk through. What lets you in at a run must let you out at a walk. */
+  shut(x, z, [p, q]) { for (const t of [.5, .25, .75]) if (this.push(x + (p - x) * t, z + (q - z) * t, BODY - .004)) return true; return false }
+  /** One stride, and never a longer one than asked: it ends where there is room for a body, at most STEP from where there was room too, and with something near, a quarter of that, so nothing can lie between. */
   stride(d, dir) {
-    const {x, z} = this, inside = deep(x, z) || this.push(x, z) // already standing in something, because it came along later: any way out will do
+    const {x, z} = this, y = floor(x, z), tight = d > .08 && !!this.push(x, z, BODY + d + .01)
     for (const turn of [0, .3, .62, .95, 1.25, 1.48]) for (const side of turn ? [this.left, -this.left] : [1]) {
-      const h = dir + turn * side, l = d * Math.max(.12, Math.cos(turn)), p = x + Math.sin(h) * l, q = z - Math.cos(h) * l, to = inside && !deep(p, q) ? [p, q] : this.land(p, q); if (!to) { this.why ??= 'water'; continue }
-      const got = Math.hypot(to[0] - x, to[1] - z), on = (to[0] - x) * Math.sin(dir) - (to[1] - z) * Math.cos(dir); if (on < d * .02 && turn < 1.4) { this.why ??= 'wall'; continue } // pushed straight back
+      const h = dir + turn * side, l = d * Math.max(.12, Math.cos(turn)), to = this.land(x + Math.sin(h) * l, z - Math.cos(h) * l); if (!to) { this.why ??= 'water'; continue }
+      let got = Math.hypot(to[0] - x, to[1] - z); if (got > d) { to[0] = x + (to[0] - x) * d / got; to[1] = z + (to[1] - z) * d / got; got = d; if (deep(...to) || this.push(...to)) { this.why ??= 'wall'; continue } } // pushed farther than you went
+      if (tight && this.shut(x, z, to)) { this.why ??= 'wall'; continue }
+      const on = (to[0] - x) * Math.sin(dir) - (to[1] - z) * Math.cos(dir); if (on < d * .02 && turn < 1.4) { this.why ??= 'wall'; continue } // pushed straight back
+      if (Math.abs(floor(to[0], to[1]) - y) > CLIMB) { this.why ??= 'wall'; continue } // the side of a boardwalk, from above or below: there is a kerb
       if (room(to[0], to[1]) < Math.min(MARGIN, this.edge)) { this.why = 'edge'; continue }
-      if (turn) this.left = side; this.x = to[0]; this.z = to[1]; return Math.min(got, d)
+      if (turn) this.left = side; this.x = to[0]; this.z = to[1]; return got
     }
-    if (inside) { const s = this.spot(x, z); if (s) { const l = Math.hypot(s[0] - x, s[1] - z) || 1, k = Math.min(1, .06 / l); this.x += (s[0] - x) * k; this.z += (s[1] - z) * k; return Math.min(d, .06) } } return 0
+    if (!deep(x, z) && !this.push(x, z)) return 0; const s = this.spot(x, z), l = Math.hypot(s[0] - x, s[1] - z) || 1, k = Math.min(1, d / l); this.x += (s[0] - x) * k; this.z += (s[1] - z) * k; return Math.min(d, l) // something came along later, and you stand in it
   }
 }
 export {smooth, trail, lapNear}
