@@ -33,7 +33,7 @@ function wagtailShape() {
 
 // The birds of the lake. Parts are numbered: 0 body, 1 neck and head, which turn about `neck`, 2 and 3 legs, which swing from `hip`.
 const BIRDS = {
-  swamphen: {name: 'Purple swamphens', many: 2, neck: [.29, .09], hip: [.23, -.01], dip: 1.25, range: 14, reach: 95, pool: 7, shy: 5.5, pace: 1.9, shape(S) {
+  swamphen: {name: 'Purple swamphens', many: 2, neck: [.29, .09], hip: [.23, -.01], dip: 1.25, range: 14, reach: 95, pool: 7, shy: 5.5, pace: 1.9, bolt: 1.1, flies: [[.03, .04, .12], [.02, .022, .03], .25, .5], shape(S) {
     const B = [.026, .034, .135], K = [.018, .020, .026], RED = [.50, .035, .02], L = [.34, .10, .07]
     S.loft([[0, .285, -.185, .006, .006, [.7, .7, .68]], [0, .275, -.15, .035, .03, [.7, .7, .68]], [0, .262, -.09, .062, .056, K], [0, .255, -.01, .078, .076], [0, .265, .06, .070, .076], [0, .295, .105, .045, .052], [0, .32, .12, .02, .02]], 12, B)
     for (const s of [-1, 1]) S.loft([[s * .012, .30, -.19, .008, .008], [s * .045, .285, -.10, .030, .040], [s * .060, .278, .0, .026, .046], [s * .052, .275, .07, .012, .02]], 8, K)
