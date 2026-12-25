@@ -77,7 +77,9 @@ export const leafMaterial = map => material({
     float a=clamp((t.a-.45)/max(fwidth(t.a),.08)+.5,0.,1.);a=mix(a,t.a*1.05,smoothstep(.6,2.4,lod));float leafy=1.;
     if(vIn>.5){vec3 w=abs(vN);vec2 c=w.y>.6?vP.xz:w.x>w.z?vP.zy:vP.xy;float q=texture(tNoise,c*1.9).b*.55+texture(tNoise,c*.61).g*.45,near=smoothstep(.10,.03,length(fwidth(c))),e=mix(q,texture(tNoise,c*4.3).r,.55*near);
       // Its edge is eaten away in clumps the size of leaves, or it would stand in the crown as a smooth black ball against the sky.
-      float rim=smoothstep(.88,.30,abs(dot(normalize(vN),normalize(cameraPosition-vP))));a=clamp((e+vF*1.5-1.05-rim*1.02)/.12,0.,1.);leafy=mix(2.1,.2+6.5*e*e*e+2.*e*e,near);}
+      float rim=smoothstep(.88,.30,abs(dot(normalize(vN),normalize(cameraPosition-vP))));a=clamp((e+vF*1.5-1.05-rim*1.02)/.12,0.,1.);leafy=mix(2.1,.2+6.5*e*e*e+2.*e*e,near);
+      // From a few steps away it is leaves too: two layers of the same sprays that hang in front of it, the back one in the dark.
+      float by=smoothstep(.022,.008,length(fwidth(c)));if(by>0.){vec2 g=c*1.15,h=c.yx*vec2(1.5,-1.5)+.37;vec4 s=textureGrad(map,fract(g)*.38+.06,dFdx(g)*.38,dFdy(g)*.38),r=textureGrad(map,fract(h)*.38+.06,dFdx(h)*.38,dFdy(h)*.38);t.rgb=mix(t.rgb,mix(mix(t.rgb*.16,r.rgb*.5,r.a),s.rgb*1.15,s.a),by);leafy=mix(leafy,1.25,by);}}
     if(a<.12)discard;
     vec3 alb=mix(vec3(dot(t.rgb,vec3(.3,.6,.1))),t.rgb,.74)*mix(vec3(.52,.62,.42),vec3(.86,.90,.56),vT)*leafy;
     outColor=vec4(film(mix(alb*vL,vH.rgb,vH.a)),a);}`

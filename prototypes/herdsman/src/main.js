@@ -121,7 +121,7 @@ let lock = null
 async function awake(on) { try { if (on && !lock) lock = await navigator.wakeLock?.request('screen') ?? null; else if (!on) { await lock?.release(); lock = null } } catch { lock = null } }
 function hint(text, ms = 5000) { if (hint.now === text && hint.t) return; hint.about = ''; hint.now = text; $('hint').textContent = text; clearTimeout(hint.t); hint.t = ms ? setTimeout(() => { $('hint').textContent = hint.now = ''; hint.t = 0 }, ms) : 0 }
 /** Off you go: from here on there is more to press than Start. */
-function underway() { $('hud').classList.remove('first'); $('watch').classList.remove('go') }
+function underway() { $('hud').classList.remove('first'); $('watch').classList.remove('set') }
 function go(on) {
   if (run.free) { throttle(on ? ride.last : 0); return }
   if (on && !run.go && run.v < 1) run.a = 3.4 // the first push comes with the press, not after it
@@ -583,7 +583,7 @@ async function begin(p, was = null) {
 /** Starts over, from the map. The button sits beside the one that closes it, so for a while there is a way back to the lap you were on. */
 async function afresh() { const old = trip, was = {...trip, waits: null, s: Math.floor(run.s), pace: run.pace}, moving = run.then.go; await begin(me); if (trip !== old) run.slip = {was, go: moving, until: run.time + 30} }
 /** Everybody stands at the door until the watches have found their satellites. */
-async function satellites() { wrist.note('GPS', 'Finding satellites'); await pause(calm ? 300 : 1700); if (!$('hud').classList.contains('first') || busy) return; wrist.note('Start', touch ? 'Tap to run' : 'Space, or click'); $('watch').classList.add('go'); sound.beep(1); buzz(120); await pause(9000); if ($('hud').classList.contains('first') && !busy) { sound.beep(1); buzz(120) } }
+async function satellites() { wrist.note('GPS', 'Finding satellites'); await pause(calm ? 300 : 1700); if (!$('hud').classList.contains('first') || busy) return; wrist.note('Start', touch ? 'Tap to run' : 'Space, or click'); $('watch').classList.add('set'); sound.beep(1); buzz(120); await pause(9000); if ($('hud').classList.contains('first') && !busy) { sound.beep(1); buzz(120) } }
 /** Goes to the lake without a lap to run. */
 async function setOut() {
   if (busy) return; const p = me; meet(p); trip = fresh(); pace(); const [x, z] = trail.at(FIRST)

@@ -53,10 +53,10 @@ h2,#watch b,#gait b{font-family:var(--rail);letter-spacing:0}#run{font-family:va
 #hud:not(.up) #watch{pointer-events:none}
 #watch>*{position:absolute}#watch #dial{inset:0;width:100%;height:100%;border-radius:50%;background:#070a0a}
 #watch>span,#watch>b{left:0;right:0;text-shadow:0 0 3px #070a0a,0 0 3px #070a0a,0 0 6px #070a0a}
-#time{top:17%;font-size:1.32em;font-weight:700}#watch>#km{top:38%;font-size:2.5em;letter-spacing:-.01em}#rate{top:71%;font-size:1.12em}
+#time{top:18%;font-size:1.32em;font-weight:700}#watch>#km{top:36.5%;font-size:2.5em;letter-spacing:-.01em}#rate{top:70%;font-size:1.12em}
 #watch .full{inset:1.5%;border-radius:50%;background:conic-gradient(var(--pink) calc(var(--full,0)*1turn),#262c28 0);-webkit-mask:radial-gradient(closest-side,transparent 94%,#000 95%);mask:radial-gradient(closest-side,transparent 94%,#000 95%)}
 #watch .me{left:var(--x,50%);top:var(--y,50%);width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--pink);box-shadow:0 0 0 2px #070a0a;opacity:var(--seen,1);transition:opacity .4s}
-#note{display:none}#watch.note>*{visibility:hidden}#watch.note>#dial,#watch.note>.full,#watch.note>.glass{visibility:visible}#watch.note>#dial{opacity:.3}#watch.note>#note{visibility:visible;display:grid;inset:10%;place-content:center;gap:.4em}#note b{font-size:1.95em}#watch #note small{font-size:1em;line-height:1.15;color:#a9c9c4}#watch.go #note b{color:#8fe0a4;animation:ready 1.3s ease-in-out infinite}@keyframes ready{50%{opacity:.45}}
+#note{display:none}#watch.note>*{visibility:hidden}#watch.note>#dial,#watch.note>.full,#watch.note>.glass{visibility:visible}#watch.note>#dial{opacity:.3}#watch.note>#note{visibility:visible;display:grid;inset:10%;place-content:center;gap:.4em}#note b{font-size:1.95em}#watch #note small{font-size:1em;line-height:1.15;color:#a9c9c4}#watch.set #note b{color:#8fe0a4;animation:ready 1.3s ease-in-out infinite}@keyframes ready{50%{opacity:.45}}
 #watch .glass{inset:0;border-radius:50%;box-shadow:inset 0 0 calc(7*var(--mm)) rgba(150,205,215,calc(var(--glow,0)*.30));background:linear-gradient(128deg,rgba(255,255,255,.13),rgba(255,255,255,.03) 34%,transparent 35%)}
 /* what you can press lies round the watch and comes and goes with it. It can always be reached with the keys, and then it shows. */
 #deck{position:absolute;left:var(--wx);bottom:var(--safe-b);width:min(392px,100vw);height:calc(var(--wy) + 40px);transform:translateX(-50%);opacity:0;transition:opacity .1s}#hud:not(.up) #deck button{pointer-events:none}

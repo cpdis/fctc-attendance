@@ -78,12 +78,12 @@ export const PARKED = {
 let near = null
 const offTrail = (x, z) => { near ??= lap.path.filter(p => p[0] > -935 && p[0] < -840 && p[1] > -640 && p[1] < -585); let d = 1e9; for (const p of near) d = Math.min(d, Math.hypot(p[0] - x, p[1] - z)); return d }
 function park(K, F, P) { // the lake car park and the playground
-  const lake = [[-924.8, -597.7], [-905, -603.9], [-880, -608.3], [-862, -612.7], [-852, -615.9]], land_ = [[-926.6, -612.6], [-861.6, -626.2]], R = random(77)
+  const lake = [[-924.8, -597.7], [-905, -603.9], [-880, -608.3], [-862, -612.7], [-857.5, -614.3]], land_ = [[-926.6, -612.6], [-861.6, -626.2]], R = random(77)
   // Pine logs on short stumps keep the cars off the grass, with a gap where the path goes through.
   for (const l of [lake, land_]) for (const s of parts(l, (x, z) => Math.min(pathDistance(x, z), offTrail(x, z)) > 1.6)) { const q = even(s, .5); for (let k = 0; k + 6 < q.length; k += 7) { const a = q[k], b = q[Math.min(q.length - 1, k + 6)], ya = land(a.x, a.z) + .30, yb = land(b.x, b.z) + .30; K.map(0); K.tube([[a.x, ya, a.z], [b.x, yb, b.z]], .10 + R() * .015, PINE.map(v => v * (.7 + R() * .4)), {sides: 9}); for (const p of [q[k + 1], q[k + 5]]) K.post(p.x, p.z, land(p.x, p.z) - .1, land(p.x, p.z) + .24, .085, PINE.map(v => v * .7), {sides: 8}) } }
   for (const [l, s] of [[lake, -1], [land_, 1]]) { const q = even(l, 2.6); for (let k = 1; k < q.length; k++) { const p = q[k], a = [p.x + p.rx * s * .5, p.z + p.rz * s * .5], b = [p.x + p.rx * s * 5.3, p.z + p.rz * s * 5.3]; F.strip([a, b], -.05, .05, .008, WHITE, PAINT) } }
   for (const p of even([[-926.8, -611.4], [-925.2, -598.6]], 1.6)) { K.map(0); K.post(p.x, p.z, land(p.x, p.z) - .1, land(p.x, p.z) + .78, .075, [.10, .085, .07], {sides: 10}) }
-  for (const [x, z, t] of [[-898.6, -604.9, .3], [-873.4, -609.2, .2], [-840.2, -640, 1.4], [-912.6, -613.8, 3.4]]) { K.at(x, z, t); K.tube([[0, -.1, 0], [0, 2.1, 0]], .026, STEEL, {sides: 6}); K.box(-.2, 1.6, .02, .2, 2.05, .035, WHITE); K.box(-.17, 1.9, .036, .17, 2.02, .038, [.03, .16, .07]) }
+  for (const [x, z, t] of [[-898.6, -604.9, .3], [-873.4, -609.2, .2], [-834.2, -641, 1.4], [-912.6, -616.4, 3.4]]) { K.at(x, z, t); K.tube([[0, -.1, 0], [0, 2.1, 0]], .026, STEEL, {sides: 6}); K.box(-.2, 1.6, .02, .2, 2.05, .035, WHITE); K.box(-.17, 1.9, .036, .17, 2.02, .038, [.03, .16, .07]) }
   // The information boards by the trail: three panels between steel posts on a low wall, one thick wall at the end, and a flat roof over it all.
   K.map(0); K.at(-968.4, -560.2, .913); const DARK = [.105, .108, .118], WALL = [.21, .21, .225]
   K.box(-4.3, -.1, -1.2, 5.5, .05, 1.3, [.36, .35, .32], STONE); K.box(-3.7, .05, -.24, 3.6, .46, .24, DARK, STONE); K.box(3.6, .05, -.95, 5.2, 2.72, .75, WALL, STONE); K.box(-4.3, 2.72, -1.15, 5.5, 2.90, 1.05, DARK)

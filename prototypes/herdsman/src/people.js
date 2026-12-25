@@ -61,7 +61,7 @@ export function geometry(body, head) {
   const curls = H.strips[0], K = curls.rows, bends = Array.from({length: K}, (_, r) => r).filter(r => r % 2 === 0 || r === K - 1), lock = (bends.length - 1) * 6, thin = new Uint32Array(curls.count * lock); for (let c = 0, o = 0; c < curls.count; c++) for (let k = 1; k < bends.length; k++) { const a = (c * K + bends[k - 1]) * 2, b = (c * K + bends[k]) * 2; for (const v of [a, a + 1, b, b, a + 1, b + 1]) thin[o++] = v }
   const lists = [...set.map(q => q.index), fewer[body], fewer[head], thin], from = set.map((_, i) => set.slice(0, i).reduce((s, q) => s + q.verts, 0)); from.push(0, set[0].verts, from[2])
   const I = new (n > 65535 ? Uint32Array : Uint16Array)(lists.reduce((s, q) => s + q.length, 0)), ends = []; let o = 0; lists.forEach((q, k) => { for (let i = 0; i < q.length; i++) I[o + i] = q[i] + from[k]; o += q.length; ends.push(o) }); const last = set.length - 1
-  g.setIndex(new THREE.BufferAttribute(I, 1)); g.userData = {solid: ends[1], hair: ends[2], all: ends[last], card: (K - 1) * 6, few: {from: ends[last], solid: ends[last + 2] - ends[last], locks: curls.count, lock}}; made.set(key, g); return g
+  g.setIndex(new THREE.BufferAttribute(I, 1)); g.userData = {body: ends[0], solid: ends[1], hair: ends[2], all: ends[last], card: (K - 1) * 6, few: {from: ends[last], solid: ends[last + 2] - ends[last], locks: curls.count, lock}}; made.set(key, g); return g
 }
 export const SHEET = meta.sheet
 const LOOK0 = {blink: 1, grin: 1, jaw: 1, way: 1}
