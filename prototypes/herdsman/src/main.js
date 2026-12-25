@@ -229,7 +229,7 @@ function update(dt) {
   for (const g of world.signs) g.shine(dt, run.sign === g ? 1 : 0, g.person === me && !!me)
   const cars = world.dress?.cars?.map(g => { const dx = g.position.x - p.x, dz = g.position.z - p.z, d = Math.hypot(dx, dz), was = g.userData.d ?? d; g.userData.d = d; g.userData.v = lerp(g.userData.v ?? 0, dt > 0 ? clamp((was - d) / dt, -20, 20) : 0, .2); return {near: g.visible ? .20 / (1 + d * d / 40) : 0, pan: Math.sin(Math.atan2(dx, -dz) - yaw), closing: g.userData.v} })
   for (const r of world.bunch.list) if (r.clap > .5 && r.mesh.visible) { const beat = Math.floor(r.time * 1.9 + r.phase0 + .5); if (beat !== r.beat) { r.beat = beat; const dx = r.x - p.x, dz = r.z - p.z; sound.clap(1 / (1 + (dx * dx + dz * dz) / 60), Math.sin(Math.atan2(dx, -dz) - yaw) * .8) } }
-  const w = Math.min(...[0, 8, 16].map(d => wet(p.x + Math.sin(yaw) * d, p.z - Math.cos(yaw) * d)), wet(p.x, p.z)); sound.update(dt, {water: smooth(9, 0, w), frogs: at.id === 'woods' ? smooth(26, 6, Math.hypot(p.x - 5, p.z - 4)) : smooth(12, 2, w) * .7, wind: .5 + .5 * Math.sin(run.time * .23), road: paving(p.x, p.z) < 4 ? 1 : .6, end: run.mode === 'finale' ? 1 : 0, cars})
+  const w = Math.min(...[0, 8, 16].map(d => wet(p.x + Math.sin(yaw) * d, p.z - Math.cos(yaw) * d)), wet(p.x, p.z)); sound.update(dt, {water: smooth(9, 0, w), frogs: at.id === 'woods' ? smooth(26, 6, Math.hypot(p.x - 5, p.z - 4)) : smooth(12, 2, w) * .7, wind: .5 + .5 * Math.sin(run.time * .23), road: paving(p.x, p.z) < 4 ? 1 : .6, end: run.mode === 'finale' ? 1 : 0, cars, me: {x: p.x, z: p.z, yaw}, wet, seen: id => world.targets.find(t => t.id === id && t.live())?.at()})
 }
 const beside = () => { const W = innerWidth, H = innerHeight, b = W >= 820 ? 464 : H <= 500 && W > H ? Math.min(430, W * .56) : 0; return b ? {cx: (W - b) / 2 / W, cy: .5, w: (W - b) / W} : {cx: .5, cy: .235, w: 1} }
 // You take the easy line past the branches too, and duck where the others would.
@@ -253,7 +253,7 @@ function ring(p) { // a circle appears round an animal you have not spotted yet,
 }
 /** Turns your head to what the arrow points at, and holds it there as you go past. */
 function lookThere() { if (run.off) run.seek = {t: run.off, until: run.time + SEEK} }
-function spot() { const t = run.target; if (!t) return; mark(trip.seen, t.id); run.target = null; $('ring').hidden = true; sound.page(); const n = trip.seen.filter(id => trip.animals[id]).length; say({text: spotLine(spotted, t.id), tag: t.id in trip.animals ? `${n} spotted` : ''}, {now: !radio.asked}) }
+function spot() { const t = run.target; if (!t) return; mark(trip.seen, t.id); run.target = null; $('ring').hidden = true; sound.page(); sound.answer(t.id, t.at(), {x: cam.p.x, z: cam.p.z, yaw: cam.yaw}); const n = trip.seen.filter(id => trip.animals[id]).length; say({text: spotLine(spotted, t.id), tag: t.id in trip.animals ? `${n} spotted` : ''}, {now: !radio.asked}) }
 
 // ---------------------------------------------------------------- photographs
 const saver = window.claude?.use?.('downloads') // asked for early, so the button answers quickly

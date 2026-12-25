@@ -54,7 +54,8 @@ buttons; without all seven files everything is set in National Park.
 | `src/bridge.js`, `sign.js`, `hide.js` | Timber bridge, signs, bird hide |
 | `src/people.js`, `runners.js` | Human models and how each one runs (`STYLE`), the group ahead |
 | `src/branches.js` | Where limbs hang over the trail, and the line each runner and you take past them |
-| `src/creatures.js`, `sound.js` | Birds and turtle, all sound |
+| `src/creatures.js` | Birds and turtle that you can see |
+| `src/sound.js`, `birds.js` | All sound, made as it plays; the calls of fourteen birds, written from what their sonograms look like, not recorded |
 | `src/story.js` | Everything the narrator says, with club moments filled in through `src/asides.js` |
 | `src/main.js` | Running, looking, radio, signs, side paths, photo mode, the last scene, and going from stretch to stretch |
 | `src/lap.js` | The list of stretches, distance and time of morning, who has which sign, where you left off |

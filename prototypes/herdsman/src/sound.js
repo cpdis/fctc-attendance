@@ -1,19 +1,27 @@
-// Every sound is made here as it plays: feet on sand, road and timber, wind, water, traffic, birds, frogs, coffee and the radio.
+// Every sound is made here as it plays: feet on sand, road and timber, wind, water, traffic, frogs, coffee and the radio. The birds are in birds.js.
+import {BIRDS, HERTZ, song} from './birds.js'
+
 // What you hear round the lap. `road` is the hum of the main roads, `cars` seconds between cars going past, `birds` how often each
 // one sings, `frogs` how loud the motorbike frogs are, `coffee` the machine and the crates at the end.
 const PLACES = {
-  door: {road: .9, cars: 9, birds: {magpie: 5, wagtail: 2, warbler: 0, coot: 0}, frogs: .1, pause: 3.4},
-  drain: {road: .30, cars: 26, birds: {warbler: 5, magpie: 2, wagtail: 2, coot: 2}, frogs: 1, pause: 1.2},
-  hill: {road: .42, cars: 18, birds: {magpie: 3, warbler: 3, wagtail: 3, coot: 1}, frogs: .7, pause: 1.6},
-  centre: {road: .22, cars: 34, birds: {coot: 4, warbler: 4, wagtail: 2, magpie: 2}, frogs: 1, pause: 1.3},
-  woods: {road: .12, cars: 60, birds: {warbler: 4, magpie: 3, wagtail: 3, coot: 2}, frogs: 1, pause: 1.2},
-  home: {road: .55, cars: 14, birds: {magpie: 4, wagtail: 3, warbler: 2, coot: 0}, frogs: .5, pause: 2, coffee: 1}
+  door: {road: .9, cars: 9, birds: {magpie: 6, wagtail: 2, dove: 3, wattlebird: 3, raven: 1.5, kookaburra: .8}, frogs: .1, pause: 3.6},
+  drain: {road: .30, cars: 26, birds: {warbler: 5, magpie: 3, wagtail: 2, coot: 2, swamphen: 2, grassbird: 2, ringneck: 2, duck: 1.5, wattlebird: 1.5}, frogs: 1, pause: 2},
+  hill: {road: .42, cars: 18, birds: {magpie: 3, warbler: 4, wagtail: 3, coot: 1.5, raven: 2, ringneck: 2, lorikeet: 2, grassbird: 1.5}, frogs: .7, pause: 2.4},
+  centre: {road: .22, cars: 34, birds: {coot: 3, warbler: 5, wagtail: 2, magpie: 2, swamphen: 3, grassbird: 3, swan: 2, duck: 2, lorikeet: 1.5, wattlebird: 2}, frogs: 1, pause: 2},
+  woods: {road: .12, cars: 60, birds: {warbler: 5, magpie: 3, wagtail: 3, coot: 1.5, grassbird: 3, ringneck: 3, swamphen: 1.5, swan: 1.5, wattlebird: 2.5, raven: 1}, frogs: 1, pause: 1.8},
+  home: {road: .55, cars: 14, birds: {magpie: 4, wagtail: 3, warbler: 2, wattlebird: 3, lorikeet: 2.5, ringneck: 2, raven: 1.5, dove: 2, kookaburra: .8}, frogs: .5, pause: 2.6, coffee: 1}
 }
+const SONGS = 3, BIRDSONG = .30 // how many ways each bird has of singing its song, and how loud a magpie is right beside you
 const LEVEL = 1.75 // loud enough for a phone held in one hand, with room left before anything clips
 export class Sound {
-  constructor() { this.on = true; this.next = {bird: 2, frog: 5, car: 6, cup: 3}; this.here = PLACES.woods }
+  constructor() { this.on = true; this.next = {bird: 2, frog: 5, car: 6, cup: 3}; this.here = PLACES.woods; this.singers = []; this.songs = {}; this.heard = new Set() }
   /** Which part of the lap you are on. */
-  place(id) { this.here = PLACES[id] ?? PLACES.woods; this.next.car = 3 + Math.random() * this.here.cars }
+  place(id) { this.here = PLACES[id] ?? PLACES.woods; this.next.car = 3 + Math.random() * this.here.cars; this.next.bird = .6; this.singers = []; this.heard.clear(); this.learn() }
+  /** Works out three songs for each bird that lives here, one at a time, so that no picture has to wait for them. */
+  learn() {
+    if (!this.c || this.learning) return; const kind = Object.keys(this.here.birds).sort((a, b) => (this.songs[a]?.length ?? 0) - (this.songs[b]?.length ?? 0))[0], list = this.songs[kind] ?? []; if (list.length >= SONGS) return this.more()
+    this.learning = true; setTimeout(() => { this.write(kind); this.learning = false; this.learn() }, 60)
+  }
   start(ctx = null) {
     if (this.c) { this.c.resume?.(); return }
     const A = window.AudioContext || window.webkitAudioContext; if (!A) return
@@ -21,7 +29,7 @@ export class Sound {
     this.out = c.createGain(); this.out.gain.value = this.on ? LEVEL : 0; const k = c.createDynamicsCompressor(); this.out.connect(k).connect(c.destination)
     const ir = c.createBuffer(2, c.sampleRate * 1.1, c.sampleRate); for (let q = 0; q < 2; q++) { const a = ir.getChannelData(q); for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / a.length, 3.2) * (i < 900 ? i / 900 : 1) }
     this.wood = c.createConvolver(); this.wood.buffer = ir; const wet = c.createGain(); wet.gain.value = .5; this.wood.connect(wet).connect(this.out)
-    this.wind = this.bed(420, .5, 'lowpass'); this.leaves = this.bed(3600, .4, 'bandpass'); this.lap = this.bed(260, 1.2, 'bandpass'); this.road = this.bed(130, .4, 'lowpass'); this.tyres = this.bed(760, .5, 'bandpass'); this.steam = this.bed(5200, .7, 'highpass'); this.wind.gain.value = .004; this.leaves.gain.value = .0004
+    this.wind = this.bed(420, .5, 'lowpass'); this.leaves = this.bed(3600, .4, 'bandpass'); this.lap = this.bed(260, 1.2, 'bandpass'); this.road = this.bed(130, .4, 'lowpass'); this.tyres = this.bed(760, .5, 'bandpass'); this.steam = this.bed(5200, .7, 'highpass'); this.wind.gain.value = .004; this.leaves.gain.value = .0004; this.learn()
   }
   /** The cars you can see: each has its own tyres, louder and higher as it comes at you. `cars` are {near, pan, closing}. */
   traffic(cars) {
@@ -57,13 +65,25 @@ export class Sound {
   click() { if (this.c && this.on) { const t = this.c.currentTime; this.burst(t, .02, 3200, 2, .16); this.burst(t + .06, .03, 2100, 2, .13) } }
   page() { if (this.c && this.on) { const t = this.c.currentTime; this.burst(t, .22, 3400, .6, .05); this.burst(t + .09, .16, 5200, .7, .04) } }
   splash() { if (this.c && this.on) this.burst(this.c.currentTime, .3, 900, .6, .06) }
-  bird(kind) {
-    const t = this.c.currentTime + .05, pan = Math.random() * 1.8 - .9, g = .012 + Math.random() * .016, o = {pan, send: 1.2, dry: .35}; let a = t
-    if (kind === 'warbler') for (let i = 0; i < 4 + Math.random() * 4; i++) { const f = 2300 + Math.random() * 1500; this.tone(a, .07, f, f * (Math.random() < .5 ? 1.25 : .78), g, o); a += .09 + Math.random() * .05 } // busy, and close to the water
-    else if (kind === 'magpie') for (const [f, h, l] of [[1500, 1980, .16], [1980, 1700, .12], [1250, 2100, .22], [1720, 1320, .2]]) { this.tone(a, l, f, h, g * .9, {...o, mod: 31, depth: 70}); a += l * .8 } // a slow warble
-    else if (kind === 'wagtail') for (let i = 0; i < 3; i++) this.tone(t + i * .17, .06, 3600, 3100, g * .8, o)
-    else for (let i = 0; i < 2; i++) this.tone(t + i * .42, .24, 620, 540, g * .8, {...o, type: 'triangle', mod: 14, depth: 40}) // a coot, far off
+  /** The two that sing the most get a few more. */
+  more() { const k = ['magpie', 'warbler'].find(k => this.here.birds[k] && this.songs[k].length < SONGS + 3); if (k) { this.learning = true; setTimeout(() => { this.write(k); this.learning = false; this.more() }, 200) } }
+  write(kind) { const list = this.songs[kind] ??= [], a = song(kind, list.length * 7 + 3), b = this.c.createBuffer(1, a.length, HERTZ); b.copyToChannel(a, 0); list.push(b) }
+  /** A bird takes up a perch somewhere ahead: in the trees, or where the reeds and the water are. It sings from there while you go past. */
+  perch(kind, {me, wet, seen}, at = seen?.(BIRDS[kind].seen ?? kind)) {
+    const B = BIRDS[kind]; if (at && Math.hypot(at.x - me.x, at.z - me.z) > 75) at = null
+    for (let i = 0; i < 14 && !at; i++) { const on = 4 + Math.random() * 56, off = (Math.random() < .5 ? -1 : 1) * (6 + Math.random() * 34), x = me.x + Math.sin(me.yaw) * on + Math.cos(me.yaw) * off, z = me.z - Math.cos(me.yaw) * on + Math.sin(me.yaw) * off, w = wet(x, z); if (B.wet ? w < 3 : w > .5) at = {x, z} }
+    if (at) this.singers.push({kind, x: at.x, z: at.z, left: B.songs[0] + Math.floor(Math.random() * (B.songs[1] - B.songs[0] + 1)), next: Math.random() * .6, own: .965 + Math.random() * .07}); return at
   }
+  sing(b, me) {
+    const list = this.songs[b.kind]; if (!list?.length) return; const B = BIRDS[b.kind], c = this.c, t = c.currentTime + .03, dx = b.x - me.x, dz = b.z - me.z, d = Math.hypot(dx, dz), pan = Math.sin(Math.atan2(dx, -dz) - me.yaw) * Math.min(.88, d / 7), near = (b.close ? 1.5 : 1) / (1 + (d / 13) ** 1.35)
+    const s = c.createBufferSource(), h = c.createBiquadFilter(), p = c.createStereoPanner(), g = c.createGain(), dry = c.createGain(), far = c.createGain(); s.buffer = list[Math.floor(Math.random() * list.length)]; s.playbackRate.value = b.own
+    // Air and leaves take the top off a song, and the woods answer it, more so from further off.
+    h.type = 'lowpass'; h.frequency.value = Math.max(2600, 15000 * Math.exp(-d / 62)); h.Q.value = .4; g.gain.value = B.loud * BIRDSONG * near; dry.gain.value = 1 - Math.min(.65, d / 85); far.gain.value = .22 + Math.min(1.1, d / 45); p.pan.value = pan
+    if (B.up) { const len = s.buffer.duration, side = Math.random() < .5 ? -1 : 1; g.gain.value = 0; g.gain.setValueAtTime(.004, t); g.gain.exponentialRampToValueAtTime(B.loud * BIRDSONG * .5, t + len * .5); g.gain.exponentialRampToValueAtTime(.002, t + len); p.pan.setValueAtTime(-side * .9, t); p.pan.linearRampToValueAtTime(side * .9, t + len); s.playbackRate.setValueAtTime(1.05, t); s.playbackRate.linearRampToValueAtTime(.95, t + len) }
+    s.connect(h).connect(g).connect(p); p.connect(dry).connect(this.out); p.connect(far).connect(this.wood); s.start(t); return s.buffer.duration
+  }
+  /** The one you have just spotted says something. */
+  answer(kind, at, me) { if (!this.c || !this.on) return; const k = Object.keys(BIRDS).find(b => (BIRDS[b].seen ?? b) === kind); if (!k) return; if (!this.songs[k]?.length) this.write(k); this.sing({kind: k, x: at.x, z: at.z, own: 1, close: true}, me) }
   /** Somebody else on their way to work. */
   car(loud) {
     const c = this.c, t = c.currentTime + .05, len = 5 + Math.random() * 2, s = c.createBufferSource(), h = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(), way = Math.random() < .5 ? 1 : -1; s.buffer = this.noise; s.loop = true; h.type = 'bandpass'; h.Q.value = .6
@@ -88,14 +108,22 @@ export class Sound {
   /** Two people in wet running shirts, slapping each other on the back. */
   hug() { if (!this.c || !this.on) return; const t = this.c.currentTime + 2.6; this.burst(t - .5, .5, 700, .5, .06, 'lowpass'); for (const d of [0, .24, .48]) { this.burst(t + d, .09, 380, .8, .34, 'lowpass'); this.burst(t + d, .05, 1500, .8, .07) } }
   frog(near) { const t = this.c.currentTime + .05, pan = Math.random() * .8 - .4; for (let i = 0; i < 9; i++) { const f = 96 + i * 7; this.tone(t + i * .085, .06, f, f * 1.1, .05 * near, {type: 'sawtooth', pan, send: .5, dry: .5}) } } // motorbike frog, changing up a gear
-  update(dt, {water, frogs, wind, road = 1, end = 0, cars = null}) {
+  update(dt, {water, frogs, wind, road = 1, end = 0, cars = null, me, wet, seen}) {
     if (!this.c) return; const t = this.c.currentTime, {here, next} = this
     // Air is only heard when a gust goes through. A steady hiss sounds like a radio between stations, not like a morning.
     const gust = Math.max(0, wind * 1.6 - .75) ** 2; this.wind.gain.setTargetAtTime(.004 + gust * .018, t, 1.4); this.leaves.gain.setTargetAtTime(.0004 + gust * .0045, t, 1.1); this.lap.gain.setTargetAtTime(water * (.05 + .03 * Math.sin(t * 1.7)), t, .4)
     this.road.gain.setTargetAtTime(here.road * road * .05, t, 1.2); this.tyres.gain.setTargetAtTime(here.road * road * .0025, t, 1.2)
     if (cars) this.traffic(cars); else this.lanes?.forEach(l => l.g.gain.setTargetAtTime(0, t, .2))
     if (!this.on) return
-    if ((next.bird -= dt) < 0) { next.bird = here.pause * (.7 + Math.random() * 2.6); let k = Math.random() * Object.values(here.birds).reduce((s, v) => s + v); this.bird(Object.keys(here.birds).find(b => (k -= here.birds[b]) < 0)) }
+    if (me && (next.bird -= dt) < 0) {
+      next.bird = here.pause * (.6 + Math.random() * 1.6) * (end ? 1.6 : 1); const alive = Object.entries(here.birds).filter(([k]) => !this.singers.some(b => b.kind === k) && !(BIRDS[k].once && this.heard.has(k))); let k = Math.random() * alive.reduce((n, [, v]) => n + v, 0)
+      if (this.singers.length < 4 && alive.length) { const kind = alive.find(([, v]) => (k -= v) < 0)?.[0] ?? alive[0][0]; if (this.perch(kind, {me, wet, seen})) this.heard.add(kind) }
+    }
+    if (me) for (const b of [...this.singers]) {
+      if ((b.next -= dt) > 0) continue; const B = BIRDS[b.kind], long = this.sing(b, me); b.next = (long ?? 1) + B.rest[0] + Math.random() * (B.rest[1] - B.rest[0])
+      if (--b.left <= 0 || Math.hypot(b.x - me.x, b.z - me.z) > 85) this.singers.splice(this.singers.indexOf(b), 1)
+      if (b.kind === 'magpie' && !b.second && Math.random() < .4 && this.singers.length < 5 && this.perch('magpie', {me, wet, seen})) { const other = this.singers.at(-1); other.second = true; other.next = (long ?? 1) * .7; other.left = 1 } // another one answers from its own tree
+    }
     if ((next.frog -= dt) < 0) { next.frog = 3 + Math.random() * 6; if (frogs * here.frogs > .05) this.frog(frogs * here.frogs) }
     if ((next.car -= dt) < 0) { next.car = here.cars * (.5 + Math.random()); this.car(Math.min(1, here.road + .2) * road) }
     if (end && (next.cup -= dt) < 0) { next.cup = 1.5 + Math.random() * 3; this.cup(end) }
