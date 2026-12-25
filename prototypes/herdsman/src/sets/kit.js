@@ -109,7 +109,7 @@ export class Kit {
 // vR is the way from the eye: places far from the origin are too coarse for how fast something changes from one pixel to the next.
 export const VERTEX = /* glsl */`in vec3 tone;in vec4 skin;out vec3 vP,vR,vN,vC;out vec2 vU;out float vA;flat out float vK;
 void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=mat3(modelMatrix)*normal;vA=1.;if(skin.w>0.){float w=max(skin.w,distance(vP,cameraPosition)*pix*.6);vP+=vN*(w-skin.w);vA=skin.w/w;}
- vR=vP-cameraPosition;vC=tone;vU=skin.xy;vK=skin.z;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`
+ vR=vP-cameraPosition;vC=tone;vU=skin.xy;vK=skin.z;gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}`
 export const kitMaterial = (more = {}) => material({
   side: THREE.DoubleSide, alphaToCoverage: true, vertex: VERTEX, uniforms: {bulbs},
   fragment: /* glsl */`in vec3 vP,vR,vN,vC;uniform float bulbs;in vec2 vU;in float vA;flat in float vK;
@@ -158,7 +158,7 @@ export function glows(list) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.map(() => 0), 3)); g.setAttribute('tone', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('corner', new THREE.Float32BufferAttribute(s, 3)); g.setIndex(i)
   const m = new THREE.Mesh(g, material({
     uniforms: {power: {value: 1}}, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor, side: THREE.DoubleSide,
-    vertex: `in vec3 tone,corner;uniform float power;out vec3 vC;out vec2 vQ;void main(){vec4 c=viewMatrix*modelMatrix*vec4(position,1.);float d=length(c.xyz),w=max(corner.z,d*pix*3.);c.xyz*=1.-min(.35,d*.02)/d;c.xy+=corner.xy*w;vC=tone*(corner.z/w)*power;vQ=corner.xy;gl_Position=projectionMatrix*c;}`,
+    vertex: `in vec3 tone,corner;uniform float power;out vec3 vC;out vec2 vQ;void main(){vec4 c=viewMatrix*(modelMatrix*vec4(position,1.));float d=length(c.xyz),w=max(corner.z,d*pix*3.);c.xyz*=1.-min(.35,d*.02)/d;c.xy+=corner.xy*w;vC=tone*(corner.z/w)*power;vQ=corner.xy;gl_Position=projectionMatrix*c;}`,
     fragment: `in vec3 vC;in vec2 vQ;void main(){float r=length(vQ);if(r>1.||reflecting>.5)discard;float g=pow(1.-r,3.)*.55+exp(-r*r*70.);outColor=vec4(1.-exp(-vC*g*exposure*.5),1.);}`
   })); m.renderOrder = 5; return m
 }

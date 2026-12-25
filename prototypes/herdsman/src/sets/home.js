@@ -69,7 +69,7 @@ function mire(here) {
   for (let s = WET[0] - 4; s <= WET[1] + 4; s += step, row++) { const edge = W.smooth(WET[0] - 4, WET[0] + 8, s) * W.smooth(WET[1] + 4, WET[1] - 8, s); for (let j = 0; j <= N; j++) { const u = (j / N * 2 - 1) * wide, [x, z] = beside(s, u); p.push(x, W.floor(x, z) + .022, z); q.push(u, s, edge) } if (row) for (let j = 0; j < N; j++) { const a = (row - 1) * (N + 1) + j, b = a + N + 1; idx.push(a, a + 1, b, a + 1, b + 1, b) } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('at', new THREE.Float32BufferAttribute(q, 3)); g.setIndex(idx)
   const m = new THREE.Mesh(g, material({
-    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertex: 'in vec3 at;out vec3 vP,vQ;void main(){vP=position;vQ=at;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertex: 'in vec3 at;out vec3 vP,vQ;void main(){vP=position;vQ=at;gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}',
     fragment: /* glsl */`in vec3 vP,vQ;void main(){vec2 p=vP.xz;float l=distance(vP,cameraPosition),near=smoothstep(18.,4.,l);
       vec4 A=texture(tNoise,p*.052),B=texture(tNoise,p*.021+.4),C=texture(tNoise,p*.31);float low=A.r*.5+B.g*.42+C.b*.10*mix(.5,1.,near),mid=1.-smoothstep(.5,2.05,abs(vQ.x+sin(vQ.y*.31)*.35));
       float k=low+mid*.36-.30+vQ.z*.12,mud=smoothstep(.34,.52,k)*vQ.z,pool=smoothstep(.555,.585,k)*vQ.z;if(mud<.01)discard;

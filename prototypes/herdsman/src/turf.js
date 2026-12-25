@@ -27,7 +27,7 @@ const cardMaterial = (map, [long, high], {from, reach, wind, wide, lawn, foot = 
     vUv=vec3(iB.y*13.7+position.x*${(wide / long).toFixed(3)}*(fract(iB.y*5.3)<.5?-1.:1.),position.y,position.x*2.);vK=.25+.5*fract(iB.y*17.1);
     float path=texture(tPlace,mapUV(vP)).r*12.75;vDry=${lawn === null ? 'iB.z' : `dryAt(iA.xz,path,${lawn.toFixed(1)})`};
     vec3 n=normalize(vec3(s*.25,1.,c*.25)),v=normalize(cameraPosition-vP);float ao=mix(${foot.toFixed(2)},1.,position.y),su=sunlight1(vP+vec3(0.,.04,0.))*mix(${foot.toFixed(2)},1.,position.y);
-    vL=lightOn(n,v,skyShare(vP,n,ao,${((thru ?? 0) * .6).toFixed(2)}),ao,su,${(thru ?? 0).toFixed(2)})+${thru === null ? 'throughGrass(v,su)+' : ''}lamps(vP,n,.6)*ao;vH=hazeAt(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`.replaceAll('from_', from.toFixed(1)).replaceAll('reach_', reach.toFixed(1)),
+    vL=lightOn(n,v,skyShare(vP,n,ao,${((thru ?? 0) * .6).toFixed(2)}),ao,su,${(thru ?? 0).toFixed(2)})+${thru === null ? 'throughGrass(v,su)+' : ''}lamps(vP,n,.6)*ao;vH=hazeAt(vP);gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}`.replaceAll('from_', from.toFixed(1)).replaceAll('reach_', reach.toFixed(1)),
   fragment: `in vec3 vP,vL;in vec4 vH;in vec3 vUv;flat in float vDry,vK;uniform sampler2D map;${TONE}void main(){
     // A card is a tuft: its blades are shorter toward both ends, so no straight side shows.
     float e=vUv.z*vUv.z,up=vUv.y/max(.02,${round});vec4 t=texture(map,vec2(vUv.x,1.-up));float a=clamp((t.a-.42)/max(fwidth(t.a),.16)+.5,0.,1.);a=max(a,t.a*.9*smoothstep(.02,.2,fwidth(vUv.x)*8.)*step(up,1.))*smoothstep(.0,.05,up-.13*t.g*t.g);if(a<.10)discard;

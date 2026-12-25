@@ -71,7 +71,7 @@ const runnerMaterial = (bones, look, tex) => material({uniforms: {bones: {value:
   vertex: /* glsl */`in vec4 bone,weight,open,blink,grin,jaw,way;in vec2 tone;uniform mat4 bones[${NB}];uniform float tint[21];uniform vec4 tile[14];uniform vec3 mood,steps;out vec3 vP,vN,vC,vD,vR,vT;out vec4 vO;out vec2 vUv,vK;flat out int vM;
   void main(){mat4 m=bones[int(bone.x)]*weight.x+bones[int(bone.y)]*weight.y+bones[int(bone.z)]*weight.z+bones[int(bone.w)]*weight.w;
     vR=position*1e-4;vP=(m*vec4(vR+blink.xyz*steps.x*mood.x+grin.xyz*steps.y*mood.y+jaw.xyz*steps.z*mood.z,1.)).xyz;vN=mat3(m)*normal;vO=vec4(mat3(m)*open.xyz,open.w);vT=mat3(m)*way.xyz;vM=int(tone.x+.5);int k=vM==7?0:vM==10||vM==9||vM==13?5:min(vM,6);vC=vec3(tint[k*3],tint[k*3+1],tint[k*3+2]);
-    vD=vM==4?vec3(tint[18],tint[19],tint[20]):vM==7?vec3(tint[15],tint[16],tint[17]):vec3(tint[6],tint[7],tint[8]);vK=vec2(way.w,tone.y/255.);vec4 t=tile[vM];vUv=t.xy+uv*t.zw;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+    vD=vM==4?vec3(tint[18],tint[19],tint[20]):vM==7?vec3(tint[15],tint[16],tint[17]):vec3(tint[6],tint[7],tint[8]);vK=vec2(way.w,tone.y/255.);vec4 t=tile[vM];vUv=t.xy+uv*t.zw;gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}`,
   fragment: /* glsl */`in vec3 vP,vN,vC,vD,vR,vT;in vec4 vO;in vec2 vUv,vK;flat in int vM;uniform sampler2D sheet;uniform vec4 beard,strap;uniform float grey,plain;uniform vec2 club,gaze;uniform vec3 headAt,wrist,along,iris,mood;
   // Whether this point sees the sun past its own nose, brow, hair or cap: the sky it sees is a cone.
   float past(){return smoothstep(vO.w-.20,vO.w+.26,dot(normalize(vO.xyz),sun));}

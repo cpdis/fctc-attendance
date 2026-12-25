@@ -19,7 +19,7 @@ function groundMaterial(tex) {
         if(ease>0.&&odd.x+odd.y>0.){vec2 e=vec2(odd.x,-odd.y)*w;if(odd.x*odd.y<.5)e=odd*w;vP.y=mix(vP.y,(landAt(p-e)+landAt(p+e))*.5,ease);}
         float e=max(.7,w);vN=normalize(vec3(landAt(p-vec2(e,0.))-landAt(p+vec2(e,0.)),2.*e,landAt(p-vec2(0.,e))-landAt(p+vec2(0.,e))));vP.y-=uv.y;
         // Long grass too far off for its blades still stands as high as it is.
-        vP.y+=texture(tCover,mapUV(vP)).a*uv.x*.42*smoothstep(24.,60.,distance(vP.xz,cameraPosition.xz));corner(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+        vP.y+=texture(tCover,mapUV(vP)).a*uv.x*.42*smoothstep(24.,60.,distance(vP.xz,cameraPosition.xz));corner(vP);gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}`,
     fragment: /* glsl */`in vec3 vP,vN;${PIXEL}${HAND_OVER}uniform sampler2D sand,sand_n,floor_,litter_n,above;${TONE}
     vec3 sq(vec3 c){return c*c;}
     void main(){if(handOver(vP)>.5)discard;
@@ -111,7 +111,7 @@ export function water(scene) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) at.setXYZ(j * n + i, line[i], 0, line[j])
   const u = {mirror: {value: null}, mirrorOn: {value: 0}, screen: {value: new THREE.Vector2(1, 1)}}
   const m = new THREE.Mesh(g, material({
-    uniforms: u, transparent: true, depthWrite: true, vertex: 'out vec3 vP;void main(){vP=position+vec3(cameraPosition.x,0.,cameraPosition.z);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
+    uniforms: u, transparent: true, depthWrite: true, vertex: 'out vec3 vP;void main(){vP=position+vec3(cameraPosition.x,0.,cameraPosition.z);gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}',
     fragment: /* glsl */`in vec3 vP;uniform sampler2D mirror;uniform float mirrorOn;uniform vec2 screen;
     vec2 wave(vec2 p,float t){float e=.0136;vec2 q=p*.125+vec2(t,t*.6)*.125;float a=texture(tNoise,q).a;return vec2(a-texture(tNoise,q+vec2(e,0.)).a,a-texture(tNoise,q+vec2(0.,e)).a)*9.;}
     void main(){

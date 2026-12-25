@@ -99,6 +99,10 @@ Nothing may appear, vanish or change shape while you run. So:
   every other picture in the lake's mirror, in twenty steps too small to see, and takes them back slowly. A phone that saves power shows 30 a second whatever we do; that is noticed too.
 - `src/meter.js` is the readout in the settings (or `f`), and the speed test next to it: ten heavy places in half a minute, and a text to copy and send.
 - What is dear to paint and mostly covered, the ground above all, is painted last (`LAST` in `src/light.js`), and whatever is solid before anything that is cut out (`CUT_OUT`).
+- A vertex goes into the view first and into the picture second: `projectionMatrix*(viewMatrix*vec4(vP,1.))`, with the brackets. Without them the two tables are multiplied together
+  first, and at the warehouse, 1.2 km from the origin, that puts things up to 2 cm wrong in depth at twenty metres, differently with every step you take. Print on boxes, names on
+  signs and paint on walls then flicker. With them it is a tenth of a millimetre.
+- What lies flat on something else is moved up in depth (`polygonOffset`), and faces that look away from you go back by a hair (`turned` in `src/light.js`).
 - Large flat things are made of many squares that grow with the distance. As two triangles of six kilometres the lake was up to 26 cm too high or too low, depending on where you looked,
   and jumped over its own shore.
 - The lake's mirror looks along the water with a slanted front plane, so no surface has to ask whether it is under water. While you stand still it is painted every second time.

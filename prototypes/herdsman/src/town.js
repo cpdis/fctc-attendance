@@ -260,7 +260,7 @@ const surface = more => material({
 #ifdef CARS
     float c=cos(place.w),s=sin(place.w);vP=vec3(vP.x*c-vP.z*s,vP.y,vP.x*s+vP.z*c)+place.xyz;vN=vec3(vN.x*c-vN.z*s,vN.y,vN.x*s+vN.z*c);vW=wall.r>.99?coat:wall.r>.9?coat*.5:vW;
 #endif
-    vLine=dot(line,rise)*.25-4.;float far=distance(vP.xz,cameraPosition.xz);vThere=clamp((reach.y-far)/(reach.y*.15),0.,1.)*(1.-clamp((reach.x-far)/12.,0.,1.));vE=wall.a*6.375;vU=spot.xy*.02;vG=vec4(gap.xyz*.04,gap.w);vS=vec3(spot.zw*.02,trim.a);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+    vLine=dot(line,rise)*.25-4.;float far=distance(vP.xz,cameraPosition.xz);vThere=clamp((reach.y-far)/(reach.y*.15),0.,1.)*(1.-clamp((reach.x-far)/12.,0.,1.));vE=wall.a*6.375;vU=spot.xy*.02;vG=vec4(gap.xyz*.04,gap.w);vS=vec3(spot.zw*.02,trim.a);gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}`,
   fragment: /* glsl */`in vec3 vP;flat in vec3 vN,vW,vT;in vec2 vU;in float vE;flat in vec4 vG;flat in vec3 vS;flat in float vLine;in float vThere;uniform float lit;
   // How much of a pixel is covered by stripes that come once per unit and are w wide. It stays right however small they get, so a far wall of windows is one calm tone.
   float stripes(float t,float w,float f){vec2 e=vec2(t-f*.5,t+f*.5),i=floor(e)*w+clamp(fract(e)-.5+w*.5,0.,w);return clamp((i.y-i.x)/f,0.,1.);}
@@ -328,7 +328,7 @@ const surface = more => material({
 })
 /** Poles and lamp arms: ribbons that face the eye. One thinner than a pixel is drawn a pixel wide and fades instead. */
 const pole = () => material({
-  side: THREE.DoubleSide, alphaToCoverage: true, vertex: 'in vec3 far,tone;in float rad,side;out vec3 vP,vN,vC;out float vA;void main(){float d=distance(position,cameraPosition),w=max(rad,d*pix*.6);vec3 t=normalize(far-position),v=normalize(cameraPosition-position),b=normalize(cross(t,v));vP=position+b*side*w;vN=normalize(v+b*side*1.2);vC=tone;vA=rad/w;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
+  side: THREE.DoubleSide, alphaToCoverage: true, vertex: 'in vec3 far,tone;in float rad,side;out vec3 vP,vN,vC;out float vA;void main(){float d=distance(position,cameraPosition),w=max(rad,d*pix*.6);vec3 t=normalize(far-position),v=normalize(cameraPosition-position),b=normalize(cross(t,v));vP=position+b*side*w;vN=normalize(v+b*side*1.2);vC=tone;vA=rad/w;gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}',
   fragment: `in vec3 vP,vN,vC;in float vA;void main(){if(vA<.05)discard;vec3 n=normalize(vN),col=vC*lightOn(n,normalize(cameraPosition-vP),pow(skyVis(vP),.72),1.,sunlight(vP,n),0.);${OUT}outColor.a=clamp(vA*1.1,0.,1.);}`
 })
 function poles(sticks) {

@@ -23,7 +23,7 @@ class Built {
   mesh() {
     const g = new THREE.BufferGeometry(); for (const [k, a, s] of [['position', this.p, 3], ['normal', this.n, 3], ['uv', this.uv, 2], ['kind', this.k, 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); g.setIndex(this.i)
     return new THREE.Mesh(g, material({
-      side: THREE.DoubleSide, vertex: 'in float kind;out vec3 vP,vN;out vec2 vUv;flat out float vK;void main(){vP=position;vN=normal;vUv=uv;vK=kind;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
+      side: THREE.DoubleSide, vertex: 'in float kind;out vec3 vP,vN;out vec2 vUv;flat out float vK;void main(){vP=position;vN=normal;vUv=uv;vK=kind;gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}',
       fragment: /* glsl */`in vec3 vP,vN;in vec2 vUv;flat in float vK;
       // A line of some width, which fades to its share of the surface once it is thinner than a pixel.
       float line(float d,float w){float e=length(vP-cameraPosition)*pix;return min(1.,w*2./e)*(1.-smoothstep(max(w-e*.5,0.),w+e*.5,abs(d)));}
@@ -53,7 +53,7 @@ class Veil {
   }
   mesh() {
     const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', this.p], ['normal', this.n], ['look', this.c]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); g.setIndex(this.i)
-    return new THREE.Mesh(g, material({side: THREE.DoubleSide, alphaToCoverage: true, vertex: 'in vec3 look;out vec3 vP,vN;out vec2 vL;void main(){vP=position;vN=normal;vL=vec2(look.x,look.y*min(1.,look.z/(distance(vP,cameraPosition)*pix)));gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
+    return new THREE.Mesh(g, material({side: THREE.DoubleSide, alphaToCoverage: true, vertex: 'in vec3 look;out vec3 vP,vN;out vec2 vL;void main(){vP=position;vN=normal;vL=vec2(look.x,look.y*min(1.,look.z/(distance(vP,cameraPosition)*pix)));gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}',
       fragment: `in vec3 vP,vN;in vec2 vL;void main(){if(vL.y<.08)discard;vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;vec3 col=shade(vec3(vL.x),n,vP,1.,0.,.1);${OUT}outColor.a=vL.y;}`}))
   }
 }

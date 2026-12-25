@@ -35,7 +35,7 @@ export default function lane({here}) {
   const nx = 18, nz = 68, p = [], idx = []; for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = X0 + (X1 - X0) * i / nx, z = Z0 + (Z1 - Z0) * j / nz; p.push(x, land(x, z) + .008, z) } for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i; if (X0 + (X1 - X0) * (i + 1) / nx < -943.6 && Z0 + (Z1 - Z0) * (j + 1) / nz < -745) continue; idx.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2) }
   const g = new THREE.BufferGeometry(), map = plan(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(idx)
   const m = new THREE.Mesh(g, material({uniforms: {hall: {value: new THREE.Vector2(-943.12, -744.45)}, plan: {value: map}, box: {value: new THREE.Vector4(X0, Z0, X1 - X0, Z1 - Z0)}}, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3,
-    vertex: 'out vec3 vP;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
+    vertex: 'out vec3 vP;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}',
     fragment: /* glsl */`in vec3 vP;uniform sampler2D plan;uniform vec4 box;uniform vec2 hall;void main(){
       vec2 p=vP.xz,uv=(p-box.xy)/box.zw;float l=distance(vP,cameraPosition),near=smoothstep(12.,2.,l),mid=smoothstep(30.,8.,l);
       // The drawing is a few centimetres to the dot, so its edges are roughened by a finer noise as you come near.

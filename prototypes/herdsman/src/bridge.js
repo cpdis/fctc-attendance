@@ -26,13 +26,13 @@ class Timber {
 }
 export const timberMaterial = (tex, tint = [1, 1, 1]) => material({
   uniforms: {map: {value: tex.plank}, nmap: {value: tex.plank_n}, tint: {value: new THREE.Vector3(...tint)}}, side: THREE.DoubleSide,
-  vertex: 'in float shade;out vec3 vP,vN;out vec2 vUv;out float vS;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=mat3(modelMatrix)*normal;vUv=uv;vS=shade;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
+  vertex: 'in float shade;out vec3 vP,vN;out vec2 vUv;out float vS;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=mat3(modelMatrix)*normal;vUv=uv;vS=shade;gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}',
   fragment: `in vec3 vP,vN;in vec2 vUv;in float vS;uniform sampler2D map,nmap;uniform vec3 tint;
   void main(){vec3 a=texture(map,vUv).rgb;a=a*a;a=mix(vec3(.17,.135,.105),a,.62)*tint*vec3(1.75,1.95,2.1)*vS;float ed=fract(vUv.x*9.-.5);a*=mix(.35,1.,smoothstep(.07,.15,ed)*smoothstep(.93,.85,ed));float g=mix(vnoise(vec2(vUv.x*190.,vUv.y*5.)),.5,smoothstep(5.,14.,length(vP-cameraPosition))),k=vnoise(vP.xz*2.3+vP.y);a*=.70+.6*g;a=mix(a,a*vec3(.72,.80,.62),smoothstep(.55,.9,k)*.5);
     vec3 n=normalize(vN),q=texture(nmap,vUv).xyz*2.-1.;vec3 t=normalize(cross(n,vec3(.13,.31,.94)));n=normalize(n+(t*q.x+cross(n,t)*q.y)*.6+(g-.5)*.12*t);
     vec3 col=shade(a,n,vP,1.,0.,.16);${OUT}}`
 })
-const flatDepth = () => new THREE.RawShaderMaterial({glslVersion: THREE.GLSL3, side: THREE.DoubleSide, vertexShader: 'precision highp float;uniform mat4 modelMatrix,viewMatrix,projectionMatrix;in vec3 position;void main(){gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}', fragmentShader: 'precision highp float;out vec4 o;void main(){o=vec4(1.);}'})
+const flatDepth = () => new THREE.RawShaderMaterial({glslVersion: THREE.GLSL3, side: THREE.DoubleSide, vertexShader: 'precision highp float;uniform mat4 modelMatrix,viewMatrix,projectionMatrix;in vec3 position;void main(){gl_Position=projectionMatrix*(viewMatrix*(modelMatrix*vec4(position,1.)));}', fragmentShader: 'precision highp float;out vec4 o;void main(){o=vec4(1.);}'})
 export {Timber, flatDepth}
 
 function smoothLine(points, r0, r1, step = .32) {

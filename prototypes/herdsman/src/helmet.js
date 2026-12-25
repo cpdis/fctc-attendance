@@ -34,7 +34,7 @@ function cut(rig, body, head) {
   const collar = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('kind', new THREE.Float32BufferAttribute(kind, 1)); collar.setIndex(index); collar.computeVertexNormals()
   const o = {glass, collar, mid}; made.set(key, o); return o
 }
-const VERTEX = 'out vec3 vP,vN;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}'
+const VERTEX = 'out vec3 vP,vN;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}'
 // It mirrors the sky at its edge and lets you see who is in it.
 const pane = () => material({transparent: true, depthWrite: false, vertex: VERTEX,
   fragment: `in vec3 vP,vN;void main(){vec3 n=normalize(vN),v=normalize(cameraPosition-vP);float f=pow(1.-clamp(dot(n,v),0.,1.),2.2);vec3 r=reflect(-v,n);float s=pow(max(dot(r,sun),0.),700.)*sunlight(vP,n);

@@ -52,7 +52,7 @@ class Built {
   geometry() { const g = new THREE.BufferGeometry(); for (const [k, a, s] of [['position', this.p, 3], ['normal', this.n, 3], ['tone', this.c, 3], ['uv', this.u, 2], ['kind', this.k, 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); g.setIndex(this.i); return g }
 }
 const builtMaterial = () => material({
-  side: THREE.DoubleSide, vertex: 'in vec3 tone;in float kind;out vec3 vP,vN,vC;out vec2 vUv;flat out float vK;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=mat3(modelMatrix)*normal;vC=tone;vUv=uv;vK=kind;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
+  side: THREE.DoubleSide, vertex: 'in vec3 tone;in float kind;out vec3 vP,vN,vC;out vec2 vUv;flat out float vK;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=mat3(modelMatrix)*normal;vC=tone;vUv=uv;vK=kind;gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}',
   fragment: /* glsl */`in vec3 vP,vN,vC;in vec2 vUv;flat in float vK;void main(){
     vec3 n=normalize(vN),a=vC,v=cameraPosition-vP;if(dot(n,v)<0.)n=-n;float gloss=.10,w=max(fwidth(vUv.x),1e-4);
     vec3 X=dFdx(vP)*dFdy(vUv.y)-dFdy(vP)*dFdx(vUv.y);X/=max(length(X),1e-6);if(dFdx(vUv.x)*dFdy(vUv.y)-dFdy(vUv.x)*dFdx(vUv.y)<0.)X=-X; // along the surface
@@ -72,7 +72,7 @@ const builtMaterial = () => material({
 })
 /** Railings and wire that would be far too many bars to build. How much of each pixel they cover is worked out, so they thin to a haze and never sparkle. */
 const barsMaterial = () => material({
-  side: THREE.DoubleSide, alphaToCoverage: true, vertex: 'in vec3 tone;in float kind;out vec3 vP,vN,vC;out vec2 vUv;flat out float vK;void main(){vP=position;vN=normal;vC=tone;vUv=uv;vK=kind;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
+  side: THREE.DoubleSide, alphaToCoverage: true, vertex: 'in vec3 tone;in float kind;out vec3 vP,vN,vC;out vec2 vUv;flat out float vK;void main(){vP=position;vN=normal;vC=tone;vUv=uv;vK=kind;gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}',
   fragment: /* glsl */`in vec3 vP,vN,vC;in vec2 vUv;flat in float vK;
     float bars(float u,float pitch,float r,float side,out float off){float f=(fract(u/pitch)-.5)*pitch,w=max(fwidth(u),1e-4),h=min(r/side,pitch*.5);off=clamp(f/h,-1.,1.);return mix(clamp((h-abs(f))/w+.5,0.,1.),min(1.,2.*h/pitch),smoothstep(.35,.8,w/pitch));}
     void main(){vec3 n=normalize(vN),d=normalize(cameraPosition-vP);if(dot(n,d)<0.)n=-n;float o,p,a;
@@ -83,7 +83,7 @@ const barsMaterial = () => material({
 })
 /** Green weed that floats in from the edges and gathers along the boards. */
 const weedMaterial = () => material({
-  alphaToCoverage: true, vertex: 'out vec3 vP;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
+  alphaToCoverage: true, vertex: 'out vec3 vP;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}',
   fragment: /* glsl */`in vec3 vP;void main(){vec2 p=vP.xz;float w=texture(tPlace,mapUV(vP)).b*25.5-12.75;if(w>.25)discard;
     float big=texture(tNoise,p*.019+.13).a*.62+texture(tNoise,p*.083).r*.38,fine=texture(tNoise,p*.71).b,s=big+(fine-.5)*.16+.17*smoothstep(-2.6,-.4,w)-.60,k=max(fwidth(s),.012),a=clamp(s/k+.5,0.,1.);if(a<.08)discard;
     vec3 c=mix(vec3(.060,.085,.018),vec3(.150,.185,.045),fine*.7+texture(tNoise,p*3.1).g*.45);vec3 col=shade(c,vec3(0.,1.,0.),vP,1.,.15,.12);col=hazed(col,vP);outColor=vec4(film(col),a);}`
@@ -160,7 +160,7 @@ function frogmouthShape() {
 }
 /** Feathers that pass for bark: grey, with dark streaks running down and pale flecks between them. */
 const barky = () => solidMaterial(.03, {
-  vertex: 'in vec3 tone;out vec3 vP,vN,vC,vO;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=mat3(modelMatrix)*normal;vC=tone;vO=position;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
+  vertex: 'in vec3 tone;out vec3 vP,vN,vC,vO;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=mat3(modelMatrix)*normal;vC=tone;vO=position;gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}',
   fragment: `in vec3 vP,vN,vC,vO;void main(){float a=atan(vO.x,vO.z)*1.9,s=texture(tNoise,vec2(a*1.6+vO.y*.6,vO.y*1.1)).b,f=texture(tNoise,vec2(a*3.1,vO.y*5.)).g;vec3 c=vC*mix(.38,1.35,smoothstep(.30,.62,s))*(.75+.5*f);c=mix(c,vec3(.36,.34,.31),smoothstep(.68,.82,f)*.55);vec3 col=shade(c,normalize(vN),vP,1.,0.,.03);${OUT}}`
 })
 /** Turns the trees along the way round so that no limb lies across it at the height of a person. One that is in the way however it stands is left out. */

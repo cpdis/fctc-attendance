@@ -50,7 +50,7 @@ export class Boards {
 const box = name => { const {u0, v0, u1, v1} = board(name); return `vec4(${[u0, v0, u1, v1].map(v => v.toFixed(5)).join()})` }
 /** Print on a flat sheet, a little faded, with dust along the lower edge and the runs that rain leaves. */
 export const boardMaterial = picture => material({
-  side: THREE.DoubleSide, alphaToCoverage: true, uniforms: {tSign: {value: picture ?? null}, signs: {value: picture ? 1 : 0}}, vertex: VERTEX,
+  side: THREE.DoubleSide, alphaToCoverage: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, uniforms: {tSign: {value: picture ?? null}, signs: {value: picture ? 1 : 0}}, vertex: VERTEX,
   fragment: /* glsl */`in vec3 vP,vN,vC;in vec2 vU;in float vA;flat in float vK;uniform sampler2D tSign;uniform float signs;
   void main(){float cover=1.;vec3 v=normalize(cameraPosition-vP),n=normalize(vN),a=vC;if(dot(n,v)<0.)n=-n;
     float big=texture(tNoise,vP.xy*.31+vP.z*.17).a,small=texture(tNoise,(vP.xy+vP.zy)*1.7).r,run=texture(tNoise,vec2((vP.x+vP.z)*2.3,vP.y*.16)).g,gloss=.04;

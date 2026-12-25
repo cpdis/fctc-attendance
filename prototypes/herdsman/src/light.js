@@ -193,11 +193,14 @@ export const OUT = /* glsl */`
   col=hazed(col,vP);
   outColor=vec4(film(col)+(hash1(gl_FragCoord.xy)-.5)*.004,1.);
 `
+// Where the side of a post that you see meets the side that you don't, both are equally far, and the edge would be now one, now the other. So whatever
+// faces away goes back by a hair, a few millimetres at twenty metres.
+const PLACED = 'gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));', turned = v => /out vec3 [^;]*\bvN\b/.test(v) ? v.replaceAll(PLACED, PLACED + 'if(dot(vN,cameraPosition-vP)<0.)gl_Position.z+=gl_Position.w*1e-6;') : v
 /** `lit` gives the vertex program the light model too, for foliage that is lit by the corner instead of by the pixel. */
 export function material({vertex, fragment, uniforms = {}, lit = false, ...rest}) {
   return new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3, uniforms: {...U, ...uniforms},
-    vertexShader: 'precision highp float;\nuniform mat4 modelMatrix,viewMatrix,projectionMatrix,modelViewMatrix;uniform vec3 cameraPosition;' + (lit ? '' : 'uniform float time,pix;') + '\nin vec3 position,normal;in vec2 uv;\n' + (lit ? (COMMON + vertex).replaceAll('smoothstep(', 'ss(') : vertex),
+    vertexShader: 'precision highp float;\nuniform mat4 modelMatrix,viewMatrix,projectionMatrix,modelViewMatrix;uniform vec3 cameraPosition;' + (lit ? '' : 'uniform float time,pix;') + '\nin vec3 position,normal;in vec2 uv;\n' + (lit ? (COMMON + turned(vertex)).replaceAll('smoothstep(', 'ss(') : turned(vertex)),
     fragmentShader: 'precision highp float;\nuniform vec3 cameraPosition;uniform mat4 viewMatrix;out vec4 outColor;\n' + (COMMON + fragment).replaceAll('smoothstep(', 'ss('), ...rest
   })
 }

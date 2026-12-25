@@ -40,7 +40,7 @@ export const barkMaterial = (map, normal, tint, sat = 1, gloss = .05, distant = 
     ${distant ? // Both sets of limbs look up the sun at every dot, so a trunk is lit the same before and after one takes over from the other.
       // Twigs thinner than a pixel fade instead of glittering, and the whole tree slims away behind its own picture.
       'float r=rad*(1.-smoothstep(FLAT.z,FLAT.w,d)),w=max(r,d*pix*.55/iB.x);vA=clamp(r/w,0.,1.);place(position+normal*(w-rad),normal,1.);' : 'float t=smoothstep(SIMPLE-4.,SIMPLE,d),w=max(rad,d*pix*.55/iB.x)*t;vA=rad>0.&&w>rad?rad/w:1.;vNear=smoothstep(SIMPLE,SIMPLE-3.5,d);place(mix(position,far,t)+normal*(rad>0.?max(0.,w-rad):0.),normal,1.);'}
-    corner(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+    corner(vP);gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}`,
   fragment: `in vec3 vP,vN;in vec2 vUv;in float vS,vT,vUp;${distant ? 'in float vA;' : 'in float vA,vNear;'}${PIXEL}uniform sampler2D map,nmap;uniform vec3 tint;uniform float sat,pale;${BARK}
   void main(){if(vA<.06)discard;
     vec3 n=normalize(vN),t=normalize(cross(vec3(0,1,0)+n.yzx*.01,n)),b=cross(n,t);
@@ -69,7 +69,7 @@ export const leafMaterial = map => material({
     vec3 lit=mix(vP,c,smoothstep(5.,${CUT.toFixed(1)},d)),v=normalize(cameraPosition-vP),n=normalize(vN);float thru=uv.x<.5&&uv.y>.5?.15:.75;vL=lightOn(n,v,skyShare(vP,n,vS,thru),vS,mix(farSun(lit),sunlight1(lit),.78),thru)+lamps(vP,n,thru);vH=hazeAt(vP);
     // The dark inside of a billow goes before the leaves that hide it do, up close and again where the picture takes over.
     if(vIn>.5)vF=smoothstep(1.6,3.4,length(vP-cameraPosition))*(iC.z>0.?1.:mix(1.,smoothstep(1.9,3.4,path),smoothstep(4.6,3.2,vP.y)))*(iB.z>.5?1.:smoothstep(FLAT.y+2.,FLAT.y,d));
-    gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+    gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}`,
   fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vF;flat in float vIn;uniform sampler2D map;
   void main(){
     vec4 t=texture(map,vUv);vec2 q=vUv*2048.;float lod=max(0.,.5*log2(max(dot(dFdx(q),dFdx(q)),dot(dFdy(q),dFdy(q)))));
@@ -87,7 +87,7 @@ export const leafMaterial = map => material({
 export const depthMaterial = map => new THREE.RawShaderMaterial({
   glslVersion: THREE.GLSL3, uniforms: {...U, map: {value: map}}, side: THREE.DoubleSide,
   vertexShader: `precision highp float;uniform mat4 viewMatrix,projectionMatrix;uniform vec3 cameraPosition;uniform float time;in vec3 position,normal;in vec2 uv;\n${PLACE}
-  void main(){vec3 p=position;${map ? 'p+=far*1.32*(1.-smoothstep(.46,.5,rad));' : ''}place(p,normal,0.);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+  void main(){vec3 p=position;${map ? 'p+=far*1.32*(1.-smoothstep(.46,.5,rad));' : ''}place(p,normal,0.);gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}`,
   fragmentShader: `precision highp float;in vec3 vP,vN;in vec2 vUv;in float vS,vT;out vec4 o;uniform sampler2D map;void main(){${map ? 'if(texture(map,vUv).a<.5)discard;' : ''}o=vec4(1.);}`
 })
 export function geometry(m) {
@@ -156,8 +156,8 @@ function portraits(renderer, geos, tex, barks) {
   const mat = (vs, fs, uniforms) => new THREE.RawShaderMaterial({glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: {turn: {value: 0}, ...uniforms}, vertexShader: head + vs, fragmentShader: 'precision highp float;' + out + 'in vec3 vN;in vec2 vUv;in float vS,vY;uniform sampler2D map;' + fs})
   // Stored as the square root of half the colour, which keeps the darks clean.
   const save = thru => `A=vec4(sqrt(clamp(c*.5,0.,1.)),1.);B=vec4(n.xz*.5+.5,${thru},1.);}`
-  const wood = barks.map(({map, tint, sat, pale = 0}) => mat('void main(){vN=normal;vUv=uv;vS=tone;vY=position.y;gl_Position=projectionMatrix*viewMatrix*vec4(spin(position),1.);}', `uniform vec3 tint;uniform float sat,pale;uniform sampler2D tNoise;${BARK}void main(){vec3 n=normalize(vN);vec3 c=barkTone(vUv*vec2(1.,1.35),vY)*min(vS,1.);c=mix(c*vec3(.42,.38,.33),c,smoothstep(-.05,.9,vY));${save('0.')}`, {map: {value: map}, tint: {value: new THREE.Vector3(...tint)}, sat: {value: sat}, pale: {value: pale}, tNoise: U.tNoise}))
-  const leaf = mat(`void main(){vN=normal;vUv=uv;vS=tone;vY=position.y;vec3 p=position+far*${GROW.toFixed(3)}*smoothstep(rad,rad+.12,${(KEEP * 1.12).toFixed(4)});gl_Position=projectionMatrix*viewMatrix*vec4(spin(p),1.);}`, `void main(){vec4 t=texture(map,vUv);vec2 h=fract(floor(vUv*38.)*vec2(.754877,.569841));if(t.a<(vUv.x>.5&&vUv.y<.5?.34:.26)+.46*fract(h.x+h.y*7.))discard;vec3 n=normalize(vN),c=mix(vec3(dot(t.rgb,vec3(.3,.6,.1))),t.rgb,.74)*vS;${save('vUv.x<.5&&vUv.y>.5?.2:1.')}`, {map: {value: tex.atlas}})
+  const wood = barks.map(({map, tint, sat, pale = 0}) => mat('void main(){vN=normal;vUv=uv;vS=tone;vY=position.y;gl_Position=projectionMatrix*(viewMatrix*vec4(spin(position),1.));}', `uniform vec3 tint;uniform float sat,pale;uniform sampler2D tNoise;${BARK}void main(){vec3 n=normalize(vN);vec3 c=barkTone(vUv*vec2(1.,1.35),vY)*min(vS,1.);c=mix(c*vec3(.42,.38,.33),c,smoothstep(-.05,.9,vY));${save('0.')}`, {map: {value: map}, tint: {value: new THREE.Vector3(...tint)}, sat: {value: sat}, pale: {value: pale}, tNoise: U.tNoise}))
+  const leaf = mat(`void main(){vN=normal;vUv=uv;vS=tone;vY=position.y;vec3 p=position+far*${GROW.toFixed(3)}*smoothstep(rad,rad+.12,${(KEEP * 1.12).toFixed(4)});gl_Position=projectionMatrix*(viewMatrix*vec4(spin(p),1.));}`, `void main(){vec4 t=texture(map,vUv);vec2 h=fract(floor(vUv*38.)*vec2(.754877,.569841));if(t.a<(vUv.x>.5&&vUv.y<.5?.34:.26)+.46*fract(h.x+h.y*7.))discard;vec3 n=normalize(vN),c=mix(vec3(dot(t.rgb,vec3(.3,.6,.1))),t.rgb,.74)*vS;${save('vUv.x<.5&&vUv.y>.5?.2:1.')}`, {map: {value: tex.atlas}})
   const cam = new THREE.OrthographicCamera(-BOX.r, BOX.r, BOX.y1, BOX.y0, .1, 60); cam.position.set(0, 0, 30); cam.updateMatrixWorld()
   const s = new THREE.Scene(), a = new THREE.Mesh(), b = new THREE.Mesh(); a.frustumCulled = b.frustumCulled = false; s.add(a, b)
   const copy = new THREE.RawShaderMaterial({glslVersion: THREE.GLSL3, depthTest: false, uniforms: {a: {value: row.textures[0]}, b: {value: row.textures[1]}, y: {value: 0}}, vertexShader: 'precision highp float;in vec3 position;void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'precision highp float;' + out + 'uniform sampler2D a,b;uniform float y;void main(){ivec2 q=ivec2(gl_FragCoord.xy-vec2(0.,y))*2,r=ivec2(1,0);A=(texelFetch(a,q,0)+texelFetch(a,q+r,0)+texelFetch(a,q+r.yx,0)+texelFetch(a,q+r.xx,0))*.25;B=(texelFetch(b,q,0)+texelFetch(b,q+r,0)+texelFetch(b,q+r.yx,0)+texelFetch(b,q+r.xx,0))*.25;}'})
@@ -188,7 +188,7 @@ const flatMaterial = ([A, B], edge, K) => material({
     vW=normalize(cameraPosition-vP);vec3 out_=normalize(vec3(p.x,1.2,p.z));
     // The maps end some 200 m from you. Past that a wood is dark low down and light on top, by how close its trees stand.
     float b=beyond(vP),up=p.y/9.6;vSv=mix(skyVis(vP),mix(1.-crowd*.85,1.,smoothstep(.25,1.,up)),b);vSv=pow(vSv,.72)*(b<1.?mix(openSide(vP,out_),1.,b):1.);vSl=mix(sunlight1(vP),mix(1.-crowd*1.05,1.,smoothstep(.55,1.,up)),b);vH=hazeAt(vP);vLm=lamps(vP,out_,.6);vT=iB.y;vSee=see;
-    gl_Position=see<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+    gl_Position=see<=0.?vec4(2.,2.,2.,1.):projectionMatrix*(viewMatrix*vec4(vP,1.));}`,
   fragment: /* glsl */`in vec3 vP;in vec4 vUv,vH;flat in vec3 vSun,vE;in vec3 vW,vLm;in float vSv,vSl;flat in float vT,vSee;uniform sampler2D A,B;
   void main(){
     // Most of the time one picture is enough. Two are mixed only while the angle passes from one to the next.

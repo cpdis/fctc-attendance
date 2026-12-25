@@ -33,7 +33,7 @@ function plain(Pile) {
   return p.geometry()
 }
 const patch = () => material({...DARK,
-  vertex: 'in vec4 place;out vec2 vQ;out float vA;void main(){float c=cos(place.w),s=sin(place.w);vQ=position.xz;vec3 p=vec3(vQ.x*c-vQ.y*s,.03,vQ.x*s+vQ.y*c)+place.xyz;vA=smoothstep(94.,72.,distance(p,cameraPosition));gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
+  vertex: 'in vec4 place;out vec2 vQ;out float vA;void main(){float c=cos(place.w),s=sin(place.w);vQ=position.xz;vec3 p=vec3(vQ.x*c-vQ.y*s,.03,vQ.x*s+vQ.y*c)+place.xyz;vA=smoothstep(94.,72.,distance(p,cameraPosition));gl_Position=projectionMatrix*(viewMatrix*vec4(p,1.));}',
   fragment: 'in vec2 vQ;in float vA;void main(){if(reflecting>.5)discard;vec2 d=abs(vQ)-vec2(2.24,.9)+vec2(.34,.30);float e=length(max(d,0.))+min(max(d.x,d.y),0.),k=1.-smoothstep(-.12,.62,e);k*=k*(3.-2.*k)*vA;outColor=vec4(vec3(1.-.74*k)*mix(vec3(1.),vec3(1.,1.02,1.06),k),1.);}'}) // the dark under a car
 
 export class Parked {

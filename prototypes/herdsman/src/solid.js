@@ -27,14 +27,16 @@ export class Solid {
   geometry() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('tone', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('bone', new THREE.Float32BufferAttribute(this.b, 1)); g.setIndex(this.i); g.computeVertexNormals(); return g }
 }
 export const solidMaterial = (gloss = .1, more = {}) => material({
-  side: THREE.DoubleSide, vertex: 'in vec3 tone;out vec3 vP,vN,vC;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=mat3(modelMatrix)*normal;vC=tone;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
+  side: THREE.DoubleSide, vertex: 'in vec3 tone;out vec3 vP,vN,vC;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=mat3(modelMatrix)*normal;vC=tone;gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}',
   fragment: `in vec3 vP,vN,vC;void main(){vec3 n=normalize(vN);vec3 col=shade(vC*(.9+.2*vnoise(vP.xz*60.+vP.y*41.)),n,vP,1.,0.,${gloss.toFixed(2)});${OUT}}`, ...more
 })
 /** A flat picture on a surface, such as a routed board or a page. */
 export const pictureMaterial = (canvas, gloss = .12) => {
   const t = new THREE.CanvasTexture(canvas); t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter
   const m = material({
-    uniforms: {map: {value: t}}, side: THREE.DoubleSide, vertex: 'out vec3 vP,vN;out vec2 vUv;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=mat3(modelMatrix)*normal;vUv=uv;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
+    // It lies a millimetre or two in front of its board, which from fifteen metres off is nearer than depths can be told apart. So it is moved up in depth too: a finger at twenty metres.
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -64,
+    uniforms: {map: {value: t}}, side: THREE.DoubleSide, vertex: 'out vec3 vP,vN;out vec2 vUv;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=mat3(modelMatrix)*normal;vUv=uv;gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}',
     fragment: `in vec3 vP,vN;in vec2 vUv;uniform sampler2D map;void main(){vec3 a=texture(map,vUv).rgb;a=pow(a,vec3(2.2));vec3 col=shade(a,normalize(vN),vP,1.2,0.,${gloss.toFixed(2)})+a*.05;${OUT}}`
   })
   m.userData.picture = t; m.refresh = () => { t.needsUpdate = true }

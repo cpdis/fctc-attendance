@@ -2,8 +2,10 @@
 // It takes the same still picture three times with the front plane of the view a hair further off each time. That moves nothing and paints
 // nothing differently, it only rounds every depth another way: a dot that changes is a dot where two surfaces fight.
 // With --sizzle it looks for the other kind: time stands still, nothing moves, and any dot that still changes from one finished picture to the next is one.
-//   node tools/flicker.mjs [--sizzle] [--from=0] [--to=8124] [--step=40] [--turns=-60,0,60] [--at=x,z,heading;x,z,heading] [--look=folder] [--page=dist/index.html]
-import {mkdirSync, writeFileSync} from 'node:fs'
+//   node tools/flicker.mjs [--sizzle] [--from=0] [--to=8124] [--step=40] [--turns=-60,0,60] [--signs=18,40] [--again=LOG] [--at=x,z,heading;x,z,heading] [--look=folder] [--page=dist/index.html]
+// --again looks only at the places that an earlier run of this wrote to LOG.
+// With --signs it stops that many metres before each person's sign instead, and looks at it: a board is small, so say --least=4 as well.
+import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import {serve} from './serve.mjs'
 const {chromium} = createRequire(import.meta.url)('playwright'), arg = (k, d) => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d
@@ -34,10 +36,12 @@ await p.evaluate(async () => {
   }
 })
 if (look) { mkdirSync(look, {recursive: true}); await p.evaluate(() => { window.wants = true }) }
-const at = arg('at'), views = at ? at.split(';').map(v => v.split(',').map(Number)).map(([x, z, h, t]) => ({x, z, h: h * Math.PI / 180, t: (t ?? 0) * Math.PI / 180, name: `${x},${z},${h}`})) : []
-if (!at) for (let m = from; m < to; m += step) for (const t of turns) views.push({m, t: 0, turn: t * Math.PI / 180, name: `${m} m, ${t}`})
+const at = arg('at'), signs = arg('signs'), views = at ? at.split(';').map(v => v.split(',').map(Number)).map(([x, z, h, t]) => ({x, z, h: h * Math.PI / 180, t: (t ?? 0) * Math.PI / 180, name: `${x},${z},${h}`})) : []
+if (signs) { const boards = await p.evaluate(() => lap.world.stage.signs.map(g => ({s: g.s, x: g.centre.x, z: g.centre.z}))); for (const g of boards) for (const back of signs.split(',')) if (g.s >= from && g.s < to) views.push({m: g.s - back, to: g, t: 0, turn: 0, name: `sign at ${g.s} m, ${back} m off`}) }
+const again = arg('again'); if (again) for (const [, m, t] of readFileSync(again, 'utf8').matchAll(/"view":"(\d+) m, (-?\d+)"/g)) views.push({m: +m, t: 0, turn: t * Math.PI / 180, name: `${m} m, ${t}`})
+if (!at && !signs && !again) for (let m = from; m < to; m += step) for (const t of turns) views.push({m, t: 0, turn: t * Math.PI / 180, name: `${m} m, ${t}`})
 let bad = 0; for (const v of views) {
-  if (v.m !== undefined) Object.assign(v, await p.evaluate(([m, t]) => { const {trail} = lap.world.W ?? lap.world.stage.W, [x, z] = trail.at(m); return {x, z, h: trail.heading(m) + t} }, [v.m, v.turn]))
+  if (v.m !== undefined) Object.assign(v, await p.evaluate(([m, t, to]) => { const {trail} = lap.world.W ?? lap.world.stage.W, [x, z] = trail.at(m); return {x, z, h: to ? Math.atan2(to.x - x, z - to.z) : trail.heading(m) + t} }, [v.m, v.turn, v.to]))
   const r = await p.evaluate(([v, f]) => window[f](v.x, v.z, v.h, v.t), [v, sizzle ? 'sizzles' : 'fights']); if (r.n < least) continue; bad++; console.log(JSON.stringify({view: v.name, dots: r.n, noise: r.noise, spots: r.spots})); if (look) writeFileSync(`${look}/${v.name.replace(/[ ,]+/g, '_')}.jpg`, Buffer.from((await p.evaluate(() => window.shot)).split(',')[1], 'base64'))
 }
 console.log(views.length, 'views,', bad, 'with a fight'); await b.close(); s.close()

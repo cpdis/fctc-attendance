@@ -38,7 +38,7 @@ function remember(f, N = 128) { const known = new Float32Array(N * N), who = new
 function bottom(tex) {
   const n = SIDE + 1, g = new THREE.PlaneGeometry(1, 1, SIDE, SIDE), at = g.attributes.position, high = remember((i, j) => bed(i * CELL, j * CELL)); let I = 1e9, J = 1e9; at.setUsage(THREE.DynamicDrawUsage); g.attributes.normal.setUsage(THREE.DynamicDrawUsage)
   const mesh = new THREE.Mesh(g, material({
-    side: THREE.DoubleSide, uniforms: {floor_: {value: tex.floor}, litter_n: {value: tex.litter_n}}, vertex: 'out vec3 vP,vN;void main(){vP=position;vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
+    side: THREE.DoubleSide, uniforms: {floor_: {value: tex.floor}, litter_n: {value: tex.litter_n}}, vertex: 'out vec3 vP,vN;void main(){vP=position;vN=normal;gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}',
     fragment: /* glsl */`in vec3 vP,vN;uniform sampler2D floor_,litter_n;${WATER}
     void main(){vec2 p=vP.xz;float a=texture(tNoise,p*.021).a,b=texture(tNoise,p*.063+.3).a,c=texture(tNoise,p*.31).r,l=distance(cameraPosition,vP);
       vec3 leaf=texture(floor_,p*.31).rgb;leaf*=leaf;leaf=mix(vec3(dot(leaf,vec3(.35,.5,.15))),leaf,.35)*vec3(1.02,.80,.52);
@@ -57,7 +57,7 @@ function bottom(tex) {
 /** The surface from below. Straight up you look out, through a round window: beyond some forty-nine degrees all of it is a mirror. */
 function ceiling() {
   const g = new THREE.PlaneGeometry(90, 90, 30, 30); g.rotateX(PI / 2); const m = new THREE.Mesh(g, material({
-    side: THREE.DoubleSide, vertex: 'out vec3 vP;void main(){vP=vec3(position.x+cameraPosition.x,0.,position.z+cameraPosition.z);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}',
+    side: THREE.DoubleSide, vertex: 'out vec3 vP;void main(){vP=vec3(position.x+cameraPosition.x,0.,position.z+cameraPosition.z);gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}',
     fragment: /* glsl */`in vec3 vP;${WATER}
     vec2 wave(vec2 p,float t){float e=.0136;vec2 q=p*.125+vec2(t,t*.6)*.125;float a=texture(tNoise,q).a;return vec2(a-texture(tNoise,q+vec2(e,0.)).a,a-texture(tNoise,q+vec2(0.,e)).a)*9.;}
     void main(){vec3 v=normalize(vP-cameraPosition);float l=distance(vP,cameraPosition);vec2 r=(wave(vP.xz*.9,time*.16)*.55+wave(vP.xz*vec2(3.1,2.6),-time*.26)*.45)*.34*mix(1.,.5,ss(4.,16.,l));
@@ -68,7 +68,7 @@ function ceiling() {
   })); m.frustumCulled = false; return m
 }
 /** What there is where there is nothing: the colour of the water. */
-function deepness() { const m = new THREE.Mesh(new THREE.SphereGeometry(70, 24, 16), material({side: THREE.BackSide, depthWrite: false, vertex: 'out vec3 vP;void main(){vP=position+cameraPosition;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}', fragment: `in vec3 vP;${WATER}void main(){vec3 col=murk(normalize(vP-cameraPosition),cameraPosition.y*.6);${FINISH}}`})); m.frustumCulled = false; m.renderOrder = -1; return m }
+function deepness() { const m = new THREE.Mesh(new THREE.SphereGeometry(70, 24, 16), material({side: THREE.BackSide, depthWrite: false, vertex: 'out vec3 vP;void main(){vP=position+cameraPosition;gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}', fragment: `in vec3 vP;${WATER}void main(){vec3 col=murk(normalize(vP-cameraPosition),cameraPosition.y*.6);${FINISH}}`})); m.frustumCulled = false; m.renderOrder = -1; return m }
 
 /** Many of one thing in one draw: the shape, and what each of them brings along. */
 function many(shape, mat, n, sizes) {
@@ -84,7 +84,7 @@ const swims = B => { const [amp, head, pow, k] = B.bend, [jy, jz] = B.jaw ?? [0,
     if(bone>3.5){float w=sin(iB.w*1.4+(bone>4.5?0.:3.1416)),d=abs(p.x)-.07;p.y+=w*d*.55;p.z+=cos(iB.w*1.4+(bone>4.5?0.:3.1416))*d*.45;}
     float s=clamp((${f(B.nose)}-p.z)/${f(B.long)},0.,1.2),w=${f(amp * B.long)}*(${f(head)}+${f(1 - head)}*pow(s,${f(pow)})),q=iB.w-${f(k)}*s;p.x+=w*sin(q);n.z-=w*${f(k / B.long)}*cos(q)*n.x;
     p.xy=turn(p.xy,-iB.z);n.xy=turn(n.xy,-iB.z);p.zy=turn(p.zy,iB.y);n.zy=turn(n.zy,iB.y);
-    float c=cos(iB.x),S=sin(iB.x);p*=iA.w;vP=vec3(p.x*c+p.z*S,p.y,-p.x*S+p.z*c)+iA.xyz;vN=vec3(n.x*c+n.z*S,n.y,-n.x*S+n.z*c);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}` }
+    float c=cos(iB.x),S=sin(iB.x);p*=iA.w;vP=vec3(p.x*c+p.z*S,p.y,-p.x*S+p.z*c)+iA.xyz;vN=vec3(n.x*c+n.z*S,n.y,-n.x*S+n.z*c);gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}` }
 const skin = (B, light) => `in vec3 vP,vN,vC,vQ,vN0;in float vS;flat in float vK;${WATER}void main(){vec3 q=vQ,a=vC;float gloss=.3;if(vK<1.5){${B.skin}}else if(vK<3.5)gloss=.6;vec3 n=normalize(vN),col;${light}}`
 
 /** Weed that stands on the bottom and leans with the water, and near the shore the stems of the bulrushes, which stand up through the surface. */
@@ -94,7 +94,7 @@ function weed() {
   return many(g, material({
     side: THREE.DoubleSide, vertex: /* glsl */`in vec4 iA;in vec4 iB;out vec3 vP;out vec4 vI;out float vY;
     void main(){float y=position.y,reed=iB.y,c=cos(iB.x),s=sin(iB.x),d=distance(iA.xz,cameraPosition.xz),h=iA.w*clamp((16.5-d)*.8,0.,1.),w=mix(.017,.013,reed)+d*pix*.6;vec2 q=position.xz*mix(1.,1.9,reed),e=uv*w;q=vec2(q.x*c-q.y*s,q.x*s+q.y*c);e=vec2(e.x*c-e.y*s,e.x*s+e.y*c);
-      vec2 lean=(vec2(sin(time*.55+iA.x*.7+y*2.1),cos(time*.43+iA.z*.8+y*1.7))*.16+vec2(.10,.05)+position.xz*1.1)*y*y*h*(1.-reed*.96);vP=iA.xyz+vec3(q.x+e.x+lean.x,y*h-dot(lean,lean)*.35/max(h,.1),q.y+e.y+lean.y);vI=iB;vY=y;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+      vec2 lean=(vec2(sin(time*.55+iA.x*.7+y*2.1),cos(time*.43+iA.z*.8+y*1.7))*.16+vec2(.10,.05)+position.xz*1.1)*y*y*h*(1.-reed*.96);vP=iA.xyz+vec3(q.x+e.x+lean.x,y*h-dot(lean,lean)*.35/max(h,.1),q.y+e.y+lean.y);vI=iB;vY=y;gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}`,
     fragment: /* glsl */`in vec3 vP;in vec4 vI;in float vY;${WATER}void main(){if(vP.y>.02)discard;vec3 a=mix(mix(vec3(.055,.070,.014),vec3(.150,.185,.034),vY),mix(vec3(.085,.066,.030),vec3(.120,.145,.050),ss(.1,.8,vY)),vI.y)*(.6+.8*vI.z);a=mix(a,vec3(.10,.075,.035),ss(.5,.9,vnoise(vP.xz*5.+vP.y*9.))*.5);
       vec3 col=lightUnder(a,normalize(vec3(sin(vI.x*3.),.9,cos(vI.x*3.))),vP,.12)*(.55+.45*vY);float back=pow(max(dot(normalize(vP-cameraPosition),beam()),0.),3.);col+=a*sunCol*sunny()*back*.5;${BELOW}}`
   }), 420, {iA: 4, iB: 4})
@@ -111,7 +111,7 @@ function motes() {
 function shafts() {
   const B = 22, m = many(card(), material({
     lit: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, vertex: /* glsl */`in vec4 iA;out vec2 vUv;out float vF;${WATER}void main(){vUv=vec2(uv.x*2.-1.,1.-uv.y);vec3 b=beam();vec2 a=cameraPosition.xz+mod(iA.xy*${B}.+time*.05-cameraPosition.xz,${B}.)-${B / 2}.;vec3 top=vec3(a.x,0.,a.y),p=top-b*vUv.y*5.4/b.y,v=normalize(top-b*2.-cameraPosition),w=normalize(cross(b,v));p+=w*vUv.x*(.05+iA.z*iA.z*.34)*(1.+vUv.y*.8);
-      float d=distance(p,cameraPosition),e=max(abs(a.x-cameraPosition.x),abs(a.y-cameraPosition.z));vF=(.25+.75*pow(.5+.5*sin(time*(.35+iA.w*.5)+iA.z*40.),2.))*smoothstep(${B / 2}.,${B / 2 - 3}.,e)*exp(-d*.17)*smoothstep(.5,2.2,d);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+      float d=distance(p,cameraPosition),e=max(abs(a.x-cameraPosition.x),abs(a.y-cameraPosition.z));vF=(.25+.75*pow(.5+.5*sin(time*(.35+iA.w*.5)+iA.z*40.),2.))*smoothstep(${B / 2}.,${B / 2 - 3}.,e)*exp(-d*.17)*smoothstep(.5,2.2,d);gl_Position=projectionMatrix*(viewMatrix*vec4(p,1.));}`,
     fragment: `in vec2 vUv;in float vF;${WATER}void main(){float x=1.-vUv.x*vUv.x,k=x*x*x*vF*exp(-vUv.y*2.3)*ss(0.,.06,vUv.y);vec3 c=(daylight()*.05+sunCol*sunny()*.17)*vec3(.72,.95,.55)*k*exposure;outColor=vec4(c,1.);}`
   }), 60, {iA: 4}), R = random(13); for (let i = 0; i < m.n; i++) m.iA.array.set([R(), R(), R(), R()], i * 4); m.mesh.geometry.instanceCount = m.n; m.mesh.renderOrder = 2; return m
 }
