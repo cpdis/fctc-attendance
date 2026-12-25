@@ -6,7 +6,7 @@ import {mood} from './light.js'
 import {get, lap as text} from './files.js'
 import {canopy, clamp, concrete, floor, grass, hollow, lap as lake, lapNear, lawn, lerp, mulch, onDeck, pathDistance, paving, reeds, smooth, trail, wet} from './world.js'
 import {$, buzz, calm, el, figures, pause, press, touch} from './dom.js'
-import {END, START, clock, detours, keep, km, metresAt, minutes, outline, saved, seats, stopAt, stops, store} from './lap.js'
+import {END, START, clock, detours, done, keep, km, metresAt, minutes, outline, saved, seats, stopAt, stops, store, take} from './lap.js'
 import {PACES, follow, plan as course, reading, speed} from './director.js'
 import {GAITS, TOP, Walker, gait, leverAt, paceOf, speedAt} from './free.js'
 import {Body, LATE as LINGER, REACH, going} from './body.js'
@@ -31,7 +31,7 @@ const run = {mode: 'title', free: false, s: START, v: 0, a: 0, go: false, held: 
 /** What this lap has seen so far. It is what gets saved, so you can put the phone away and carry on later. */
 const fresh = () => ({moving: 0, seen: [], passed: [], read: [], ran: [], skipped: [], said: [], been: [], book: false, animals: {}})
 let trip = fresh()
-const mark = (list, v) => { if (!list.includes(v)) { list.push(v); return true } return false }
+const mark = (list, v) => { if (!list.includes(v)) { list.push(v); run.save = 0; return true } return false } // and it is kept at once
 const save = () => { if (run.mode === 'title' || run.free && !trip.waits || run.ended) return; keep({who: me?.name ?? '', s: Math.round(run.s), pace: run.pace, ...trip}) }
 
 // ---------------------------------------------------------------- what stands in the world
@@ -95,8 +95,8 @@ function remark(was) {
   for (const b of beats) {
     if (b.place > run.s) break; if (run.s > b.place + 90 || b.place < run.entered || trip.said.includes(b.key)) continue
     // The small talk only comes if nobody is saying anything, at any time until you are past.
-    if (b.small && (!quiet() || run.time < (radio.rest ?? 0) || run.s > b.at + 23)) continue
-    trip.said.push(b.key); const l = b.line, texts = l.ask ? [{text: l.ask, replies: l.replies}] : l.say; say(texts.map((t, i) => ({...typeof t === 'string' ? {text: t} : t, ...!i && l.look != null ? {look: l.look} : {}}))); if (l.rest) radio.rest = run.time + 4 + l.rest
+    if (b.small && (!quiet() || spotter.now || run.time < (radio.rest ?? 0) || run.s > b.at + 23)) continue
+    mark(trip.said, b.key); const l = b.line, texts = l.ask ? [{text: l.ask, replies: l.replies}] : l.say; say(texts.map((t, i) => ({...typeof t === 'string' ? {text: t} : t, ...!i && l.look != null ? {look: l.look} : {}}))); if (l.rest) radio.rest = run.time + 4 + l.rest
   }
   for (const g of boards) if (was < g.s && run.s >= g.s) mark(trip.passed, g.person.name)
 }
@@ -188,33 +188,33 @@ function openSign(g) {
 function showBook(close) { $('book').querySelector('.close').textContent = close; $('book').hidden = false; $('book').scrollTop = 0; $('book').querySelector('.close').focus({preventScroll: true}); sound.page?.() }
 function closeBook() {
   const on = run.resume; if (run.mode === 'sign') { blendFrom(.9); run.mode = run.free ? 'free' : 'run'; run.sign = null; run.v = on ? run.kept : 0 } $('book').hidden = true; run.resume = false; sound.page?.()
-  if (run.mode === 'there' && run.side.kind === 'hide' && !trip.book) { trip.book = true; say(afterBook(me), {now: true}) } prompts(); canvas.focus({preventScroll: true}); if (on) go(true)
+  if (run.mode === 'there' && run.side.kind === 'hide' && !trip.book) { trip.book = true; say(afterBook(me)) } prompts(); canvas.focus({preventScroll: true}); if (on) go(true)
 }
 /** Which way you look once you are there: from the mound that is the sun on the left and the city on the right. */
 const VIEW = {mound: 118}, facing = side => { const to = side.look ?? VIEW[side.kind]; return to === undefined ? side.heading(side.length) : to * Math.PI / 180 }
 const longWay = () => run.side.length > 40, sideSpeed = side => side.kind === 'hide' ? 2.6 : [4.4, 5, 5.8][run.pace]
 function turnOff(d) { run.side = d; run.route = 'side'; run.h = 0; run.dir = 1; run.mode = 'run'; blendFrom(.8); run.look = 0; go(true); prompts() }
-function arrive() { run.mode = 'there'; blendFrom(1.5); go(false); wrist.note(); wrist.lower(); run.v = run.a = 0; run.look = 0; run.tilt = 0; if (mark(trip.been, run.side.kind)) say(arrived[run.side.kind]?.(me) ?? [], {now: true}); prompts() }
+function arrive() { run.mode = 'there'; blendFrom(1.5); go(false); wrist.note(); wrist.lower(); run.v = run.a = 0; run.look = 0; run.tilt = 0; if (mark(trip.been, run.side.kind)) say(arrived[run.side.kind]?.(me) ?? []); prompts() }
 function backToTrail() {
   const {side} = run, missed = side.kind === 'hide' && !trip.book ? leftBook(me) : []; if (missed.length) trip.book = true
-  if (longWay()) { const s = side.junction + 1; hop('Back on the trail', `${km(s)}, ${clock(s)}`, ...trail.at(s), () => { put(s, true); go(true); say(missed) }); return } // nobody wants to run the same boards twice
+  if (longWay()) { const s = Math.max(run.s, side.junction + 1); hop('Back on the trail', `${km(s)}, ${clock(s)}`, ...trail.at(s), () => { put(s, true); go(true); say(missed) }); return } // nobody wants to run the same boards twice
   say(missed, {now: missed.length > 0}); run.mode = 'run'; run.route = 'side'; run.dir = -1; run.h = side.length - 1; blendFrom(1.2); run.look = 0; go(true); prompts()
 }
 
 // ---------------------------------------------------------------- the last scene, and the end
 function lastScene() {
   if (!finale() || run.mode === 'finale' || busy) return; go(false); wrist.note(); const s = goal()
-  hop('The warehouse', `${km(s)}, ${clock(s)}`, ...trail.at(s), () => { leave(); hint(''); run.mode = 'finale'; run.route = 'trail'; run.s = s; run.v = 0; run.look = run.tilt = 0; run.blend = null; run.hug = {k: 0, on: false, done: false}; bunch()?.show?.(false); gather(true); finale().set?.(0); $('teller').textContent = lastWords(me).who; say(lastWords(me).say, {now: true}); shown = ''; prompts() })
+  hop('The warehouse', `${km(s)}, ${clock(s)}`, ...trail.at(s), () => { leave(); hint(''); run.mode = 'finale'; run.route = 'trail'; run.s = s; run.v = 0; run.look = run.tilt = 0; run.blend = null; run.hug = {k: 0, on: false, done: false}; bunch()?.show?.(false); gather(true); finale().set?.(0); $('teller').textContent = lastWords(me).who; if (mark(trip.said, 'finale')) say(lastWords(me).say, {now: true}); shown = ''; prompts() })
 }
 function hug() { run.hug.on = true; hush(); sound.hug?.(); prompts() }
 /** Walks through the hug. With less motion asked for, it is three pictures instead: before, during and after. */
 function embrace(dt) {
   const h = run.hug; if (!h.on || h.done) return; h.t = (h.t ?? 0) + dt; const long = finale().seconds ?? 3.4, was = h.k
   if (calm) { $('fade').classList.toggle('off', h.t > .3 && h.t < 2.9 || h.t > 3.3); h.k = h.t < .3 ? 0 : h.t < 3.1 ? .56 : 1 } else h.k = Math.min(1, h.t / long)
-  if (h.k !== was) finale().set?.(h.k); if (h.k === 1 && (!calm || h.t > 3.3)) { h.done = true; run.look = run.tilt = 0; say(lastWords(me).after, {now: true}); run.ending = 16 }
+  if (h.k !== was) finale().set?.(h.k); if (h.k === 1 && (!calm || h.t > 3.3)) { h.done = true; run.look = run.tilt = 0; if (mark(trip.said, 'after')) say(lastWords(me).after, {now: true}); run.ending = 16 }
 }
 function finish() {
-  if (run.ended) { go(false); return } run.ended = true; keep(null); go(false); if (run.mode !== 'finale') { run.mode = 'end'; run.ending = 6 }
+  if (run.ended) { go(false); return } run.ended = true; done(me?.name); go(false); if (run.mode !== 'finale') { run.mode = 'end'; run.ending = 6 }
   prompts()
 }
 function endCard() {
@@ -269,7 +269,7 @@ function prompts() {
     for (const g of boards) if (run.s > g.s - 27 && run.s < g.s + late) sign(g)
     for (const d of detours) if (run.s > d.junction - 40 && run.s < d.junction + late) p.push([(d.ask ?? 'Turn left to the bird hide') + (d.length > 120 ? `, ${Math.max(1, Math.round(d.length / sideSpeed(d) / 60))} min` : ''), () => turnOff(d)])
   }
-  if (run.slip && run.mode === 'run' && run.time < run.slip.until && !p.length) p.push(['Back to where you were', () => { const {s, leap} = run.slip; run.slip = null; trip.skipped = trip.skipped.filter(q => q !== leap); travel(s) }])
+  if (run.slip && run.mode === 'run' && run.time < run.slip.until && !p.length) p.push(['Back to where you were', () => { if (busy || !run.slip) return; const {s, leap} = run.slip; run.slip = null; trip.skipped = trip.skipped.filter(q => q !== leap); travel(s) }])
   if (run.mode === 'free') {
     let near = null, far = 7; for (const g of boards) { const d = Math.hypot(g.x - roam.x, g.z - roam.z); if (d < far) far = d, near = g } if (near) sign(near)
     const e = part('hide')?.eye; if (e && Math.hypot(e.x - roam.x, e.z - roam.z) < 3.2 && $('book').hidden) read()
@@ -310,15 +310,16 @@ const middle = (s, v) => { const w = v * .16; if (w < .4) return trail.at(s); co
 const leads = (s, v) => { const a = trail.at(s - v * .1), b = trail.at(s + 4 + v * .6); return Math.atan2(b[0] - a[0], a[1] - b[1]) }
 function lapping(dt) {
   const {side} = run, moving = run.go || run.held, onTrail = run.route === 'trail'
-  if (moving) follow(run, onTrail ? speed(courses[run.pace], run.s + run.v * .45, pending(), ahead()) : sideSpeed(side), dt)
+  if (moving) follow(run, onTrail && run.s >= goal() ? 0 : onTrail ? speed(courses[run.pace], run.s + run.v * .45, pending(), ahead()) : sideSpeed(side), dt)
   else { run.a += (-clamp(run.v * 2.8, .9, 12) - run.a) * (1 - Math.exp(-dt * 11)); run.v += run.a * dt; if (run.v < .05) run.v = run.a = 0 } // a few shorter steps, and you stand
   const lane = (ride.keys.right ? 1 : 0) - (ride.keys.left ? 1 : 0); if (lane) body.steer((body.line ?? body.u) + lane * 2.6 * dt, run.time)
   body.run(dt, run.time, onTrail ? run.s : run.h, run.v, run.a, onTrail ? trail : side, onTrail ? bunch()?.mine?.side ?? null : null, onTrail ? 1 : run.dir)
   const d = run.v * dt / (1 - clamp(body.bend * body.u, -.15, .15)); if (run.v > .3 && onTrail) trip.moving += dt // the inside of a bend is shorter
   if (onTrail) {
     const was = run.s; run.s = Math.min(run.s + d, goal()); if (d && !busy) { remark(was); splits(was, run.s) } if (was < FAR && run.s >= FAR) gather(true)
-    if (run.s >= goal() && !run.ended && !busy) { if (finale()) lastScene(); else finish() }
-  } else { const was = run.h; run.h += d * run.dir; if (run.dir > 0) for (const l of along[side.kind]?.(me) ?? []) if (was < l.at && run.h >= l.at && mark(trip.said, side.kind + l.at)) say(l.say); if (run.dir > 0 && run.h > side.length - (side.kind === 'hide' ? 2.2 : .4)) arrive(); else if (run.dir < 0 && run.h <= 0) { run.route = 'trail'; run.side = null; run.s = side.junction + .5; blendFrom(.7); prompts() } }
+    // At the door you wait for the end of the sentence, and after the end you stand there and do not run on the spot.
+    if (run.s < goal() || busy) run.over = 0; else if (run.ended) { if (run.go) go(false) } else if (quiet() || (run.over += dt) > 9) { if (finale()) lastScene(); else finish() }
+  } else { const was = run.h; run.h += d * run.dir; if (run.dir > 0) for (const l of along[side.kind]?.(me) ?? []) if (was < l.at && run.h >= l.at && mark(trip.said, side.kind + l.at)) say(l.say); if (run.dir > 0 && run.h > side.length - (side.kind === 'hide' ? 2.2 : .4)) arrive(); else if (run.dir < 0 && run.h <= 0) { run.route = 'trail'; run.side = null; run.s = Math.max(run.s, side.junction + .5); blendFrom(.7); prompts() } }
   if (run.mode !== 'run') return
   const target = run.route === 'trail' ? leads(run.s, run.v) : side.heading(clamp(run.h + 2 * run.dir, 0, side.length)) + (run.dir < 0 ? Math.PI : 0); run.head += turn(run.head, target) * (1 - Math.exp(-dt * 3.2))
   if ((run.seek || run.v > 1 && run.time - run.touched > 1.8) && !run.drag) { const to = gaze(), k = Math.exp(-dt * (run.seek ? calm ? 50 : 3 : to === null ? 1.3 : spotter.now ? 2.6 : 1.1)); run.look = lerp(to ?? 0, run.look, k); run.tilt = lerp(run.seek ? run.up : lerp(-.035, .01, smooth(8, 18, run.v)), run.tilt, k) }
@@ -362,7 +363,7 @@ function update(dt) {
   if (run.mode !== 'title') {
     if (radio.asked && run.v > .5 && (radio.left -= dt) < 0) answer(null)
     $('pop').classList.toggle('wait', !$('book').hidden); if (!run.shooting && $('book').hidden && !busy) speak(dt)
-    if (run.ending && !run.shooting && ((run.ending -= dt) <= 0 || quiet())) { run.ending = 0; if (!run.ended) { run.ended = true; keep(null) } endCard() }
+    if (run.ending && !run.shooting && ((run.ending -= dt) <= 0 || quiet())) { run.ending = 0; if (!run.ended) { run.ended = true; done(me?.name) } endCard() }
     ring(p); aside(p, yaw); const still = run.free ? run.mode === 'free' && !run.freeHint : run.mode === 'run' && !run.go && !run.held && ($('hud').classList.contains('first') || run.time - run.touched > 3), free = $('book').hidden && $('log').hidden && !busy
     wrist.step(dt, free && (still || run.keys || !!run.twist), body.phase, Math.min(1, run.v / 3)); if (wrist.was !== wrist.up) { wrist.was = wrist.up; $('hud').classList.toggle('up', wrist.up); if (!wrist.up) $('hour').hidden = true }
     wrist.light(world.U, smooth(7, 2, canopy(p.x, p.z)) * smooth(-.8, .3, Math.cos(yaw - Math.atan2(world.U.sun.value.x, -world.U.sun.value.z))), world.U.sun.value.y < -.007 ? 1 : 0, dt)
@@ -428,7 +429,8 @@ function ring(p) { // a circle round an animal you have not spotted yet, or an a
 function lookThere() { if (run.off) run.seek = {t: run.off, until: run.time + SEEK} }
 function spot(t = run.target) {
   if (!t || trip.seen.includes(t.id)) return; mark(trip.seen, t.id); learn('bird'); run.target = null; run.got = {t, until: run.time + .9}; $('ring').classList.add('got'); $('ring').lastChild.textContent = ''; buzz(35, 40, 35); sound.page?.(); sound.answer?.(t.id, t.at(), {x: cam.p.x, z: cam.p.z, yaw: cam.yaw}); const n = trip.seen.filter(id => trip.animals[id]).length, tag = t.id in trip.animals ? `${n} spotted` : ''
-  if (run.free) { wrist.note(t.name, tag, 3.5); wrist.raise(3.5) } else say({text: spotLine(spotted, t.id), tag}, {now: !radio.asked})
+  // The narrator has one line for each kind. After that, or while there is more to say already, your watch says what it was: nobody is cut short for a duck.
+  const line = spotLine(spotted, t.id); if (run.free || pending() > 6 || !mark(trip.said, 'spot ' + line)) { wrist.note(t.name, tag, 3.5); wrist.raise(3.5) } else say({text: line, tag})
 }
 
 // ---------------------------------------------------------------- photographs
@@ -473,7 +475,9 @@ function tap(x, y, since = run.time) {
   if (!$('hour').hidden) { $('hour').hidden = true; return } if (busy) { if (run.mode === 'run') run.later = () => go(true); return } if (run.shooting || run.mode === 'title') return
   // Near enough is good enough for something that swims, hops or flies, and so is a moment ago.
   const near = (list, reach) => { let best = null, least = 0; for (const t of list) { const d = missed(t, x, y, since) - reach(t); if (d < least) { least = d; best = t } } return best }
-  if (run.mode !== 'finale' && run.mode !== 'sign') { const t = near(world.targets.filter(t => t.id !== 'crates' && !trip.seen.includes(t.id) && t.live() && t.at().distanceTo(cam.p) < t.range * 1.15), () => 96); if (t) { spot(t); return } }
+  // What was pointed out to you a moment ago is easy to hit. What nobody pointed out you have to see for yourself, and a finger that drums on the glass has to be on it.
+  const drums = run.time - (tap.last ?? -9) < .6, told = t => run.time - (t.told ?? -99) < 20; tap.last = run.time
+  if (run.mode !== 'finale' && run.mode !== 'sign') { const t = near(world.targets.filter(t => t.id !== 'crates' && !trip.seen.includes(t.id) && t.live() && t.at().distanceTo(cam.p) < t.range * 1.15 && (told(t) || view.plain(t))), t => told(t) ? drums ? 60 : 96 : drums ? 26 : 64); if (t) { spot(t); return } }
   const far = g => Math.hypot(g.x - cam.p.x, g.z - cam.p.z), g = near(boards.filter(g => far(g) < 26), g => Math.max(56, 1.1 / Math.max(1, far(g)) / Math.tan(world.camera.fov * Math.PI / 360) * innerHeight / 2)); if (g && (run.mode === 'run' || run.mode === 'free')) { openSign(g); return }
   if (!wrist.up) { learn('watch'); wrist.raise() } else if (run.free ? !ride.v : run.mode === 'run' && !run.go) go(true); else if (run.mode === 'run') go(false); else wrist.lower()
 }
@@ -539,7 +543,7 @@ function meet(p) {
 }
 /** Starts a lap, or carries on with the one that was put down. */
 async function begin(p, was = null) {
-  if (busy) return; meet(p); trip = fresh(); if (was) { for (const k in trip) trip[k] = was[k] ?? trip[k]; for (const k of ['passed', 'read']) trip[k] = trip[k].filter(n => plan.some(q => q.person.name === n)) } run.pace = was?.pace ?? run.pace; pace(); const s = was?.s ?? START
+  if (busy) return; meet(p); take(p?.name, !was); trip = fresh(); if (was) { for (const k in trip) trip[k] = was[k] ?? trip[k]; for (const k of ['passed', 'read']) trip[k] = trip[k].filter(n => plan.some(q => q.person.name === n)) } run.pace = was?.pace ?? run.pace; pace(); const s = was?.s ?? START
   const set = moving => { $('hud').classList.toggle('first', s === START); seat(); animals(); dressed(); direct(); gather(s > FAR); put(s, moving); $('title').classList.add('gone') }
   if (ready && run.mode === 'title' && s === START) { set(); blendFrom(1.4) } else if (!await hop(was ? stopAt(s).name : 'The warehouse', `${km(s)}, ${clock(s)}`, ...trail.at(s), () => set())) return
   if (!run.go) go(false); hint(''); if (s === START) satellites(); canvas.focus({preventScroll: true})
@@ -551,6 +555,7 @@ async function setOut() {
   if (busy) return; const p = me; meet(p); trip = fresh(); pace(); const [x, z] = trail.at(FIRST)
   await hop('Herdsman Lake', clock(metresAt(DAYBREAK)), x, z, () => { seat(); animals(); dressed(); direct(); gather(false); wander(x, z, trail.heading(FIRST) - .12, metresAt(DAYBREAK)); roam.gone = 0; $('title').classList.add('gone') }); canvas.focus({preventScroll: true})
 }
+addEventListener('storage', () => { if (run.mode === 'title' && me) choose(me) }) // another tab has gone on with it
 on('start', () => begin(me, me && saved(me.name))); on('over', () => begin(me)); on('guest', () => choose(null, true)); on('roam', setOut); hands()
 
 // ---------------------------------------------------------------- start up

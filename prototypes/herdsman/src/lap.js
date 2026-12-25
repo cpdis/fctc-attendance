@@ -68,6 +68,18 @@ export function convert(p) {
   const s = (t ? t.lap : 0) + p.s; if (!Number.isFinite(s)) return null
   return {who: p.who, s: clamp(s, START, END - 1), pace: [0, 1, 2].includes(p.pace) ? p.pace : 1, moving: p.moving > 0 && Number.isFinite(p.moving) ? p.moving : 0, book: p.book === true, animals: {}, ...Object.fromEntries(['seen', 'passed', 'read', 'said', 'been'].map(k => [k, words(p[k])])), ran: spans(p.ran), skipped: spans(p.skipped)}
 }
-export const saved = name => { try { const p = JSON.parse(store.get(KEY)); return p && p.who === name ? convert(p) : null } catch { return null } }
-let last // what this tab wrote. A tab that has not moved since then keeps quiet, or closing an old one would undo what another has done
-export const keep = p => { const text = p && JSON.stringify(p); if (text !== last) store.set(KEY, last = text) }
+// Everybody has a place of their own. Laps from before that are under the bare word, whoever ran last, and still open.
+const box = name => `${KEY}:${name}`, read = k => { try { return JSON.parse(store.get(k)) } catch { return null } }, there = name => { const own = read(box(name)); if (own?.who === name) return own; const old = read(KEY); return old?.who === name ? old : null }
+const turn = p => Number.isInteger(p?.turn) && p.turn > 0 ? p.turn : 0 // how many times they have started again or come to the end, so a tab that was left open knows its lap is an old one
+export const saved = name => name ? convert(there(name)) : null
+let tab = {} // whose lap this tab runs, which of theirs it is, and what stood there when it last looked
+/** A lap begins here, or goes on. `anew`: whatever was put down is left behind. */
+export const take = (name, anew = false) => { const p = name ? there(name) : null; tab = {who: name, turn: turn(p) + (anew && !!convert(p) ? 1 : 0), text: name ? store.get(box(name)) : null} }
+/** Keeps a lap. Where another tab has kept one since, the one that is further on stays, unless somebody chose to start again. Guests have no name to keep it under. */
+export function keep(p) {
+  if (!p.who) return; if (tab.who !== p.who) take(p.who); const text = JSON.stringify(tab.turn ? {...p, turn: tab.turn} : p); if (text === tab.mine) return
+  if (store.get(box(p.who)) !== tab.text) { const q = there(p.who); if (q && (turn(q) > tab.turn || turn(q) === tab.turn && q.s > p.s)) return }
+  store.set(box(p.who), tab.text = tab.mine = text); if (read(KEY)?.who === p.who) store.set(KEY, null)
+}
+/** The lap is run. Only the count stays, so that no other tab brings it back. */
+export function done(name) { if (!name) return; if (tab.who !== name) take(name); if (turn(there(name)) > tab.turn) return; tab.turn++; store.set(box(name), tab.text = tab.mine = JSON.stringify({who: name, turn: tab.turn})); if (read(KEY)?.who === name) store.set(KEY, null) }

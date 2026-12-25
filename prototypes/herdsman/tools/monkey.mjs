@@ -29,7 +29,7 @@ await p.evaluate(() => {
     },
     /** Puts the lap down and picks it up again, and nothing may be gone or doubled. */
     async again(who) {
-      dispatchEvent(new Event('pagehide')); const text = localStorage.getItem('lap-progress'), t = lap.trip, s = run.s, had = JSON.stringify([t.seen, t.passed, t.read, t.said, t.been, t.book, t.ran, t.skipped]), pace = run.pace; if (!who || run.ended || run.free && !t.waits) return; if (!text) { M.wrong('nothing was saved'); return }
+      dispatchEvent(new Event('pagehide')); const text = localStorage.getItem('lap-progress:' + who), t = lap.trip, s = run.s, had = JSON.stringify([t.seen, t.passed, t.read, t.said, t.been, t.book, t.ran, t.skipped]), pace = run.pace; if (!who || run.ended || run.free && !t.waits) return; if (!text) { M.wrong('nothing was saved'); return }
       if (JSON.parse(text).who !== who) { M.wrong('saved for somebody else'); return } await M.title(); const q = lap.trip; await M.pick(who); if (!/^Carry on/.test($('#start').textContent)) { M.wrong('no way to carry on'); return } $('#start').click(); await nap(); await M.idle(); const n = lap.trip
       if (JSON.stringify([n.seen, n.passed, n.read, n.said, n.been, n.book, n.ran, n.skipped]) !== had) M.wrong('not the same lap after it was put down: ' + [had.length, JSON.stringify([n.seen, n.passed, n.read, n.said, n.been, n.book, n.ran, n.skipped]).length]); if (Math.abs(run.s - s) > 1.6 || run.pace !== pace) M.wrong(`put down at ${s}, picked up at ${run.s}`); M.before = null
     },
@@ -57,7 +57,7 @@ await p.evaluate(() => {
       } M.wrong(`no way to the end from ${run.mode} at ${run.s}, busy ${lap.busy}, ended ${run.ended}`)
     },
     /** A save that somebody else wrote. */
-    async save(name, make) { const who = club.people[3].name; M.doing = 'save ' + name; await M.title(); localStorage.setItem('lap-progress', make.replaceAll('$WHO', who)); await M.pick(club.people[5].name); await M.pick(who); ($('#start')).click(); await nap(); await M.idle(); M.before = null; M.go(60); $('#run').click(); M.go(60); M.check(); $('#b-log').click(); await nap(); $('#log .close').click(); $('#skip').click(); await nap(); await M.idle(); M.go(20); M.check(); await M.end(() => .1); for (const d of document.querySelectorAll('#end-facts dd')) if (/undefined|NaN|null/.test(d.textContent)) M.wrong('the end card says ' + d.textContent) }
+    async save(name, make) { const who = club.people[3].name; M.doing = 'save ' + name; await M.title(); localStorage.removeItem('lap-progress:' + who); localStorage.setItem('lap-progress', make.replaceAll('$WHO', who)); await M.pick(club.people[5].name); await M.pick(who); ($('#start')).click(); await nap(); await M.idle(); M.before = null; M.go(60); $('#run').click(); M.go(60); M.check(); $('#b-log').click(); await nap(); $('#log .close').click(); $('#skip').click(); await nap(); await M.idle(); M.go(20); M.check(); await M.end(() => .1); for (const d of document.querySelectorAll('#end-facts dd')) if (/undefined|NaN|null/.test(d.textContent)) M.wrong('the end card says ' + d.textContent) }
   }
 })
 let laps = 0; const run = async (f, a, what) => { let r; const late = new Promise(done => { r = setTimeout(() => done('late'), 40000) }); try { if (await Promise.race([p.evaluate(f, a), late]) === 'late') { faults.push(`${what}: the page hangs`); return false } } catch (e) { faults.push(`${what}: ${e.message.split('\n').slice(0, 3).join(' ')}`) } finally { clearTimeout(r) } return true }
