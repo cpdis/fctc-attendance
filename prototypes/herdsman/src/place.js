@@ -94,6 +94,8 @@ export const cloth = (x, z) => { const i = Math.floor((x - X0) / T), j = Math.fl
 export const concrete = (x, z) => cloth(x, z) >= 96
 /** Whether this is a bed of bark mulch: paved on the map, soft underfoot. */
 export const mulch = (x, z) => paving(x, z) < 0 && cloth(x, z) >= 224
+/** Where puddles gather, from 0 to 1. How much of that is under water is up to the weather: see `pool` in src/ground.js. */
+export const hollow = (x, z) => find(x, z) ? mix(ct.pool) / 255 : 0
 /** What the baker asks for, from 0 to 1 at each metre: long grass, low shrubs and leafy cover. */
 export const grows = {
   long: (x, z) => find(x, z) ? mix(ct.long) / 255 : 0, shrub: (x, z) => find(x, z) ? mix(ct.shrub) / 255 : 0, cover: (x, z) => find(x, z) ? mix(ct.sprout) / 255 : 0

@@ -12,7 +12,7 @@ const now = () => performance.now()
 export class Branches {
   /** `limbs(s0, s1)` gives lists of [x, y, z, radius] along each limb that is near a part of the trail, in world metres. */
   constructor(limbs) {
-    this.limbs = limbs; const n = this.count = Math.ceil(trail.length / STEP); this.lines = []; this.talls = []; this.done = new Uint8Array(n); this.posts = new Map(); this.job = null; this.solids = []
+    this.limbs = limbs; const n = this.count = Math.ceil(trail.length / STEP); this.lines = []; this.talls = []; this.done = new Uint8Array(n); this.posts = new Map(); this.job = null; this.solids = []; this.kept = new Uint8Array(n * COLS) // for you: how many centimetres down each place across each row takes you, and 255 where there is no way under
     // Every row of the grid: where it is and which way is right.
     const g = this.grid = new Float32Array(n * 4); for (let i = 0; i < n; i++) { const [x, z] = trail.at(i * STEP), h = trail.heading(i * STEP); g[i * 4] = x; g[i * 4 + 1] = z; g[i * 4 + 2] = Math.cos(h); g[i * 4 + 3] = Math.sin(h) }
     // Which row is nearest to each square of four metres beside the trail. Zero is nowhere near.
@@ -45,6 +45,8 @@ export class Branches {
     const n = this.count, rows = PIECE + AHEAD + CHUNK, l = {lane, t, raw: new Float32Array(n).fill(lane), low: new Float32Array(n), U: new Float32Array(n).fill(lane), D: new Float32Array(n), from: new Int8Array(rows * COLS), cost: new Float64Array(COLS), next: new Float64Array(COLS)}
     const read = a => s => { let t = s / STEP % n; if (t < 0) t += n; const i = Math.min(t | 0, n - 1); return lerp(a[i], a[i + 1 < n ? i + 1 : 0], t - i) }; l.side = read(l.U); l.drop = read(l.D); this.lines.push(l); this.done.fill(0); this.job = null; return l
   }
+  /** How far you must come down at a place on or beside the trail, in metres: more than anybody can where there is no way under. The first line asked for is yours. */
+  least(s, u) { return this.kept[this.wrap(Math.round(s / STEP)) * COLS + clamp(Math.round((u + WIDE) / SIDE), 0, COLS - 1)] / 100 }
   /** Whether the way round here is worked out. */
   ready(s) { return !!this.done[this.wrap(Math.round(s / STEP))] }
   /** Whether the ground is here, so that heights can be trusted. */
@@ -83,7 +85,7 @@ export class Branches {
     for (let k = 0; k < CHUNK; k++, J.row++) {
       const i = this.wrap(J.from + J.row), o = i * 4, x = grid[o], z = grid[o + 1], c = grid[o + 2], s = grid[o + 3], here = J.wood[J.row - J.till + WOOD], fixed = this.posts.get(i); if (fixed) { const y = floor(x, z); for (let q = 0; q < fixed.length; q += 4) { const h = fixed[q + 1] - y; if (h > fixed[q + 3] && h < 2.05) here.push(fixed[q], h, fixed[q + 2]) } }
       const bad = J.bad[J.row] ??= new Float32Array(COLS); for (let j = 0; j < COLS; j++) { const u = across(j), X = x + c * u, Z = z + s * u, off = offDeck(X, Z, .42); let b = off ? 300 + off * 200 : 0; if (j % 3 === 1) { const w = wet(X, Z); this.damp = w < .25 && !off && floor(X, Z) < .35 ? 200 + (.25 - w) * 90 : 0; for (const f of this.solids) if (f(X, Z, .24)) this.damp += 350 } bad[j] = b + (this.damp ?? 0) }
-      for (let t = 0; t < talls.length; t++) { const row = J.need[t][J.row] ??= new Float32Array(COLS), tall = talls[t]; for (let j = 0; j < COLS; j++) row[j] = here.length ? this.drop(here, across(j), tall) : 0 }
+      for (let t = 0; t < talls.length; t++) { const row = J.need[t][J.row] ??= new Float32Array(COLS), tall = talls[t]; for (let j = 0; j < COLS; j++) row[j] = here.length ? this.drop(here, across(j), tall) : 0; if (!t) for (let j = 0; j < COLS; j++) this.kept[i * COLS + j] = row[j] === Infinity ? 255 : row[j] * 100 }
     }
     for (; J.on < J.row - KEEP && J.on < J.rows; J.on++) {
       const bad = J.bad[J.on], wide = this.wide ??= talls.map(() => new Float32Array(COLS)); while (wide.length < talls.length) wide.push(new Float32Array(COLS))

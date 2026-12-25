@@ -4,6 +4,8 @@ export const el = (tag, text, cls) => { const e = document.createElement(tag); i
 /** A button that does something when pressed. */
 export const press = (text, act, cls) => { const b = el('button', text, cls); b.type = 'button'; b.addEventListener('click', act); return b }
 export const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, touch = matchMedia('(pointer:coarse)').matches
+/** A touch back from the phone, where it can. */
+export const buzz = ms => { if (touch) navigator.vibrate?.(ms) }
 export const pause = ms => new Promise(r => setTimeout(r, ms))
 /** A readout that changes while you watch it. Each figure after the first stands in a box as wide as a nought, so nothing shifts about, and the unit is set smaller. */
 export const figures = (node, text) => {

@@ -28,7 +28,7 @@ const SONGS = 3, BIRDSONG = .30 // how many ways each bird has of singing its so
 const LEVEL = 1.75 // loud enough for a phone held in one hand, with room left before anything clips
 export class Sound {
   constructor() {
-    this.on = true; this.next = {bird: 1, frog: 5, car: 6, cup: 3, set: 0}; this.singers = []; this.songs = {}; this.heard = new Set(); this.me = {x: 0, z: 0, yaw: 0}; this.more = {yaw: 0, inside: 0, cars: null}; this.v = 0; this.t = 0; this.heardAt = 0
+    this.on = true; this.next = {bird: 1, frog: 5, car: 6, cup: 3, set: 0}; this.singers = []; this.songs = {}; this.heard = new Set(); this.me = {x: 0, z: 0, yaw: 0}; this.more = {yaw: 0, inside: 0, cars: null}; this.v = 0; this.t = 0; this.heardAt = 0; this.good = 0 // how well the running goes: the birds come closer and there are more of them
     this.around = {seen: LOOK.map(() => new Float32Array(4)), now: new Float32Array(4), hum: .2, wet: 9, i: 0, fresh: true}
   }
   /** After a jump to somewhere else. */
@@ -81,9 +81,18 @@ export class Sound {
     this.ground = kind; if (!this.c || !this.on) return; const t = this.c.currentTime + .005, v = .5 + Math.min(1, Math.min(speed, 3.6) / 5) * .5, pan = foot ? .16 : -.16, r = () => .88 + Math.random() * .24
     if (kind === 'road') { this.burst(t, .055, 900 * r(), .7, .22 * v, 'lowpass', pan); this.tone(t, .05, 150 * r(), 90, .10 * v, {pan, send: .1}); this.burst(t + .03, .04, 3200 * r(), .9, .035 * v, 'bandpass', pan) }
     else if (kind === 'concrete') { this.burst(t, .035, 1700 * r(), .8, .15 * v, 'bandpass', pan, .12); this.burst(t, .05, 620 * r(), .7, .20 * v, 'lowpass', pan); this.tone(t, .04, 175 * r(), 110, .08 * v, {pan, send: .25}) }
+    else if (kind === 'grass') { this.burst(t, .12, 380 * r(), .6, .24 * v, 'lowpass', pan); this.burst(t + .02, .13, 3300 * r(), .7, .045 * v, 'bandpass', pan) }
+    else if (kind === 'puddle') { this.burst(t, .09, 480 * r(), .7, .22 * v, 'lowpass', pan); this.burst(t + .015, .19, 1250 * r(), .9, .16 * v, 'bandpass', pan, .15); for (let i = 0; i < 3; i++) { const f = 900 + Math.random() * 1500; this.ping(t + .05 + Math.random() * .16, .05, f, .012 * v, pan * (1 + i * 2)) } }
     else if (kind === 'deck') { this.tone(t, .13, 118 * r(), 62, .19 * v, {pan, send: .35}); this.tone(t, .05, 290 * r(), 190, .10 * v, {type: 'triangle', pan, send: .3}); this.burst(t, .05, 1500 * r(), .7, .10 * v, 'bandpass', pan, .2) }
     else { this.burst(t, .10, 520 * r(), .6, .30 * v, 'lowpass', pan); this.burst(t + .012, .085, 2500 * r(), .8, .085 * v, 'bandpass', pan); this.burst(t + .05, .07, 4200 * r(), 1, .028 * v, 'bandpass', pan) }
   }
+  /** Your own breath, close and soft: in through the nose, out through the mouth. */
+  air(out, much, speed = 1) {
+    if (!this.c || !this.on) return; const c = this.c, t = c.currentTime + .01, len = (out ? .46 : .36) / speed, s = c.createBufferSource(), h = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; h.type = 'bandpass'; h.Q.value = out ? .7 : 1.1
+    h.frequency.setValueAtTime(out ? 1050 : 1500, t); h.frequency.linearRampToValueAtTime(out ? 560 : 2300, t + len); g.gain.value = 0; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime((out ? .030 : .017) * much, t + len * .35); g.gain.linearRampToValueAtTime(0, t + len); s.connect(h).connect(g).connect(this.out); s.start(t, Math.random() * 6, len + .05)
+  }
+  /** Something goes by close to your ear: a trunk or a post when the ground goes by fast, or reeds and leaves at the edge of the way. */
+  past(side, near, speed, soft = false) { if (this.c && this.on) { const t = this.c.currentTime + .005, len = soft ? .16 : clamp(2.4 / speed, .10, .3); this.burst(t, len, soft ? 3900 : 520 + speed * 16, soft ? .6 : .9, (soft ? .030 : .10) * near, 'bandpass', side * .85) } }
   radio(open = true) {
     if (!this.c || !this.on) return; const t = this.c.currentTime + .01
     if (open) { this.burst(t, .16, 1900, 1.2, .11); this.burst(t + .10, .06, 2600, 2, .08); this.tone(t + .17, .045, 980, 960, .03, {type: 'square', send: 0}) } else { this.burst(t, .10, 2100, 1.4, .07); this.burst(t + .08, .16, 1300, 1, .045) }
@@ -152,13 +161,13 @@ export class Sound {
       next.set = .1; const t = this.c.currentTime, {now, hum} = A, w = Math.min(wet(x, z), wet(x + Math.sin(yaw) * 9, z - Math.cos(yaw) * 9)); this.inside = inside
       // Air is only heard when a gust goes through the leaves. A steady hiss sounds like a radio between stations, not like a morning.
       const gust = Math.max(0, .8 * (1 + Math.sin(this.t * .23)) - .75) ** 2; this.wind.gain.setTargetAtTime(.002 + gust * .007, t, 1.6); this.leaves.gain.setTargetAtTime(.0002 + gust * .0032 * now[2], t, 1.4); this.lap.gain.setTargetAtTime(smooth(8, 0, w) * (.05 + .03 * Math.sin(t * 1.7)), t, .6)
-      this.road.gain.setTargetAtTime(hum * .045, t, 1.2); this.tyres.gain.setTargetAtTime(hum * hum * .0028, t, 1.2); this.wall.frequency.setTargetAtTime(inside > .02 ? 900 + 7000 * (1 - inside) ** 2 : 20000, t, .5); this.open.gain.setTargetAtTime(1 - .72 * inside, t, .5)
+      this.road.gain.setTargetAtTime(hum * .045, t, 1.2); this.tyres.gain.setTargetAtTime(hum * hum * .0028, t, 1.2); this.wall.frequency.setTargetAtTime(inside > .02 ? 900 + 7000 * (1 - inside) ** 2 : 20000, t, .5); this.open.gain.setTargetAtTime((1 - .72 * inside) * (.88 + .34 * this.good), t, .8)
       if (cars) this.traffic(cars); else if (this.lanes) for (const l of this.lanes) l.g.gain.setTargetAtTime(0, t, .2)
     }
     if (!this.on) return
     if (Math.abs(s - this.heardAt) > 1800) { this.heardAt = s; this.heard.clear() } // what sings only once does so again a good way on
     if ((next.bird -= dt) < 0) {
-      const rich = Math.min(1, A.now[0] + A.now[2] + A.now[1] * .5); next.bird = lerp(3.4, 1.7, rich) * (.6 + Math.random() * 1.6) * (1 + inside); let sum = 0
+      const rich = Math.min(1, A.now[0] + A.now[2] + A.now[1] * .5); next.bird = lerp(3.4, 1.7, rich) * (.6 + Math.random() * 1.6) * (1 + inside) * (1.12 - .4 * this.good); let sum = 0
       for (let i = 0; i < KINDS.length; i++) { const k = KINDS[i], busy = !this.songs[k]?.length || BIRDS[k].once && this.heard.has(k); let v = busy ? 0 : this.want(i); for (const b of this.singers) if (b.kind === k) v = 0; sum += WANT[i] = v }
       if (this.singers.length < 5 && sum) { let k = Math.random() * sum, i = 0; while (i < KINDS.length - 1 && (k -= WANT[i]) > 0) i++; if (WANT[i] && this.perch(KINDS[i], seen)) this.heard.add(KINDS[i]) }
     }
