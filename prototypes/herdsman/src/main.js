@@ -5,7 +5,7 @@ import {createScene} from './scene.js'
 import {mood} from './light.js'
 import {get, lap as text} from './files.js'
 import {canopy, clamp, concrete, floor, grass, hollow, lap as lake, lapNear, lawn, lerp, mulch, onDeck, pathDistance, paving, reeds, smooth, trail} from './world.js'
-import {$, buzz, calm, el, figures, pause, press, touch, win} from './dom.js'
+import {$, buzz, calm, el, figures, pause, press, touch, glass, win} from './dom.js'
 import {END, START, above, clock, covered, detours, done, hour, keep, km, metresAt, mine, minutes, outline, saved, seats, shift, stopAt, stops, store, sunny, take} from './lap.js'
 import {PACES, follow, loosen, plan as course, reading, speed} from './director.js'
 import {GAITS, TOP, Walker, gait, leverAt, paceOf, speedAt} from './free.js'
@@ -459,10 +459,11 @@ function aside(p, yaw) {
   const key = out ? a < 0 ? 'left' : 'right' : Math.round(x); if (aside.key !== key) { aside.key = key; f.style.transform = out ? `translateX(${a < 0 ? 0 : w}px) rotate(${a < 0 ? -90 : 90}deg)` : `translateX(${x}px)` }
 }
 /** Where a thing in the world was on the screen over the last moments, so that a finger that was right when it set out is still right when it lands. */
-const LATE = .25, follows = (t, a) => { v3.copy(a).project(world.camera); const q = t.past ??= []; while (q.length && q[0][0] < run.time - .7) q.shift(); if (v3.z < 1) q.push([run.time, (v3.x + 1) / 2 * win.w, (1 - v3.y) / 2 * win.h]) }
+const onPage = v => { v.project(world.camera); v.y = 1 - (1 - v.y) * (win.h + win.under) / win.h; return v } // from -1 to 1 over the page, though the picture goes on below it
+const LATE = .25, follows = (t, a) => { onPage(v3.copy(a)); const q = t.past ??= []; while (q.length && q[0][0] < run.time - .7) q.shift(); if (v3.z < 1) q.push([run.time, (v3.x + 1) / 2 * win.w, (1 - v3.y) / 2 * win.h]) }
 const missed = (t, x, y, since) => Math.min(...(t.past ?? []).filter(q => q[0] >= since - LATE).map(q => Math.hypot(q[1] - x, q[2] - y)), 1e9)
 const spotter = new Spotter(), view = {known: t => trip.seen.includes(t.id)}
-const inView = a => { v3.copy(a).project(world.camera); return v3.z < 1 && Math.abs(v3.x) < .95 && Math.abs(v3.y) < .9 }
+const inView = a => { onPage(v3.copy(a)); return v3.z < 1 && Math.abs(v3.x) < .95 && Math.abs(v3.y) < .9 }
 /** Once something is pointed out it may go behind a runner for a moment, but not for good. */
 view.lost = t => inView(t.at()) && (world.shows.ask(t, cam.p), world.shows.lost(t) > .9)
 /** Whether something low can be seen from here: nobody runs in front of it, and there are no tall reeds or thick trunks in between. */
@@ -470,12 +471,12 @@ view.open = t => { const p = cam.p, a = t.at(); if (bunch().blocks(p, a)) return
 /** And whether it really shows among the leaves, which only the picture knows. */
 view.plain = t => view.open(t) && (!inView(t.at()) || world.shows.ask(t, cam.p))
 function ring(p) { // a circle round an animal you have not spotted yet, or an arrow at the edge if it is out of the picture
-  const {camera} = world, free = run.mode === 'free', shut = busy || run.under || !$('book').hidden || !folded() || run.shooting || run.mode === 'finale' || run.mode === 'sign', r = $('ring'), o = $('aside')
+  const free = run.mode === 'free', shut = busy || run.under || !$('book').hidden || !folded() || run.shooting || run.mode === 'finale' || run.mode === 'sign', r = $('ring'), o = $('aside')
   spotter.wide = free ? 1.6 : 1; view.x = p.x; view.y = p.y; view.z = p.z; view.v = run.v; view.way = free || run.mode === 'there' ? cam.yaw : run.head; view.slow = run.mode === 'run' && run.route === 'trail' ? courses[run.pace].see : 0; view.quiet = quiet() && !shut; view.now = run.time
   for (const t of world.targets) { const a = t.at(); if (Math.abs(a.x - p.x) + Math.abs(a.z - p.z) < 160 && !view.known(t) && t.live() && a.distanceTo(p) < spotter.reach(t, run.v) * 1.15) follows(t, a) }
   for (const g of boards) if (Math.abs(g.x - p.x) < 30 && Math.abs(g.z - p.z) < 30) follows(g, v3.set(g.x, floor(g.x, g.z) + 1.24, g.z))
   const was = spotter.now, now = spotter.update(run.time - (ring.t ?? run.time), view, world.targets); ring.t = run.time; if (now && now !== was && !known.has('bird') && !run.drag) run.seek = {t: now, until: run.time + SEEK} // your eyes go to the first one by themselves, which shows what the rest is about
-  const put = t => { v3.copy(t.at()); v3.y += t.tall ? t.tall * .6 : .06; v3.project(camera); const x = (v3.x + 1) / 2 * win.w, y = (1 - v3.y) / 2 * win.h; r.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; r.classList.toggle('edge', x > win.w - 90); r.classList.toggle('left', x < 90); return v3.z < 1 && Math.abs(v3.x) < .92 && Math.abs(v3.y) < .8 }
+  const put = t => { v3.copy(t.at()); v3.y += t.tall ? t.tall * .6 : .06; onPage(v3); const x = (v3.x + 1) / 2 * win.w, y = (1 - v3.y) / 2 * win.h; r.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; r.classList.toggle('edge', x > win.w - 90); r.classList.toggle('left', x < 90); return v3.z < 1 && Math.abs(v3.x) < .92 && Math.abs(v3.y) < .8 }
   const seen = now && !shut && put(now); run.off = now && !seen && !shut && !run.seek && (run.mode === 'run' || free) && !run.drag ? now : null; o.hidden = !run.off
   if (run.off) { const a = run.off.at(), left = turn(cam.yaw, Math.atan2(a.x - p.x, p.z - a.z)) < 0; o.classList.toggle('left', left); o.setAttribute('aria-label', `Something is moving on your ${left ? 'left' : 'right'}. Look that way.`) }
   if (run.got) { if (run.time > run.got.until || shut) { run.got = null; r.classList.remove('got') } else { put(run.got.t); r.hidden = v3.z > 1; run.target = null; return } }
@@ -499,7 +500,7 @@ let shot = null
 async function shutter() {
   sound.click(); const {renderer, camera} = world, W = win.w, H = win.h, old = renderer.getPixelRatio(), k = Math.min(2.5, 1800 / Math.max(W, H)); world.resize(W, H, k); camera.fov = lerp(baseFov(), 16, Math.pow(run.zoom ?? 0, .8)); world.settle(24)
   const c = document.createElement('canvas'), w = canvas.width, h = canvas.height, b = Math.round(Math.min(w, h) * .035), foot = Math.round(b * 3.1); c.width = w + b * 2; c.height = h + b + foot; const g = c.getContext('2d'); g.fillStyle = '#f6f0e2'; g.fillRect(0, 0, c.width, c.height); g.drawImage(canvas, b, b); g.fillStyle = '#1d2f52'; g.font = `${Math.round(b * 1.75)}px "Reenie Beanie"`; g.textBaseline = 'middle'; g.fillText(`${me ? me.call + ', ' : ''}Herdsman Lake, 14 October 2026`, b * 1.2, h + b + foot / 2, w * .96)
-  world.resize(W, H, old); zoom(run.zoom ?? 0); const url = c.toDataURL('image/jpeg', .92); shot = url; $('print').querySelector('img').src = url; $('print').querySelector('img').alt = 'Your photo of Herdsman Lake'; $('p-note').textContent = ''; $('print').hidden = false
+  world.resize(W, H, old, win.under); zoom(run.zoom ?? 0); const url = c.toDataURL('image/jpeg', .92); shot = url; $('print').querySelector('img').src = url; $('print').querySelector('img').alt = 'Your photo of Herdsman Lake'; $('p-note').textContent = ''; $('print').hidden = false
 }
 async function keepPhoto() {
   const blob = new Blob([Uint8Array.from(atob(shot.split(',')[1]), c => c.charCodeAt(0))], {type: 'image/jpeg'}), name = 'herdsman-lake.jpg' // fetch() of a data URL is blocked where the page is served
@@ -644,14 +645,20 @@ on('start', () => begin(me, me && saved(me.name))); on('over', () => begin(me));
 /** Says how far along the building is: under the title while that shows, and on the dark in between if you are quicker than it is. It counts what is really done. */
 const told = (f, text) => { told.f = f; if (!ready) loaded.show(.5 + f / 2, text); const F = $('fade'); F.querySelector('i i').style.transform = `scaleX(${clamp(f)})`; if (text != null) F.querySelector('small').textContent = text }
 const dpr = () => Math.min(devicePixelRatio || 1, touch ? 2 : 1.75); let last = 0
-function fit() { if (!$('log').hidden) places(); if (!world) return; world.resize(win.w, win.h, dpr()); zoom(run.zoom ?? 0) }
+function fit() { if (!$('log').hidden) places(); if (!world) return; world.resize(win.w, win.h, dpr(), win.under); zoom(run.zoom ?? 0) }
 addEventListener('resize', fit)
 const pacer = new Pacer(e => world.ease(e)), meter = new Meter({pacer, get world() { return world }, busy: () => busy || !ready, hop, back: () => { fold(); if (run.free) goTo(cam.p.x, cam.p.z); else travel(run.s) }, hold: on => { loading = on } })
 /** On a phone the map and the settings hide the lake altogether, and then nobody has to paint it. */
 const unseen = () => win.w <= Math.max($('log').offsetWidth, $('set').offsetWidth)
+/** Behind the clock an iPhone paints the page's background and nothing else. So that is given the colour along the top of the picture, a little at a time, and the picture's own top edge runs out into it. Under anything dark that reaches the top it is dark too. */
+const NIGHT = [17, 20, 15], edge = {at: 0, ask: 0, now: NIGHT, to: NIGHT}, shades = () => run.mode === 'title' || !$('fade').classList.contains('off') || ['print', 'camera', 'set', 'log'].some(id => !$(id).hidden)
+function brow(t) {
+  const dark = shades(), c = dark ? NIGHT : unseen() || !world.steady.asked && t < edge.ask ? null : world.steady.brow(); if (c) { edge.to = c; edge.ask = t + 250 } // four times a second is plenty
+  const past = t - edge.at; if (past < 150) return; edge.at = t; const k = 1 - Math.exp(-past / (dark ? 200 : 700)), was = edge.now.map(Math.round).join(); edge.now = edge.now.map((v, i) => lerp(v, edge.to[i], k)); const now = edge.now.map(Math.round).join(); if (now !== was) document.documentElement.style.backgroundColor = document.body.style.backgroundColor = $('brow').style.color = `rgb(${now})`
+}
 function frame(t) {
   requestAnimationFrame(frame); if (loading || document.hidden || window.paused) { last = t; pacer.rest(); return } if (!pacer.due(t - last)) return; const ms = t - last || 16.7, t0 = meter.live && performance.now(); last = t; pacer.watch(ms)
-  const dt = pacer.even(ms); update(dt); if (unseen()) world.steady.fresh = true; else world.render(dt); if (meter.live) meter.frame(ms, performance.now() - t0)
+  const dt = pacer.even(ms); update(dt); if (unseen()) world.steady.fresh = true; else world.render(dt); if (glass) brow(t); if (meter.live) meter.frame(ms, performance.now() - t0)
 }
 function broken(e) { console.error(e); $('fade').classList.add('off'); $('title').hidden = $('hud').hidden = true; $('fail').hidden = false; $('fail').textContent = 'This phone or browser couldn’t start the 3D view. Try the latest Chrome or Safari.' }
 names()

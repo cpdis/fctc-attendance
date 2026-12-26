@@ -62,19 +62,20 @@ export async function createScene(canvas, {quality = 1, lap, get, at = 0, progre
     frustum.setFromProjectionMatrix(lists.m.multiplyMatrices(wide.projectionMatrix, wide.matrixWorldInverse)); rings.lists([frustum.planes[0], frustum.planes[1], frustum.planes[5]])
     lists.owed = !all; for (const part of live) if (all || part === stage.forest) part.lists?.(wide)
   }
-  const pixel = (fov, h) => { U.pix.value = 2 * Math.tan(fov * Math.PI / 360) / h }
+  let shown = 1 // how much of the picture's height is the page itself: the rest goes on below it, behind the browser's bar
+  const pixel = (fov, h) => { U.pix.value = 2 * Math.tan(fov * Math.PI / 360) / (h * shown) }
   function reflect(dt) {
     wetAhead = W.clamp(wetAhead + (nearWater() ? dt : -dt) * 1.6, 0, 1); lake.uniforms.mirrorOn.value = wetAhead; if (!wetAhead) return
     // Every second picture will do while the view has moved by less than one dot of the mirror. It never waits for longer than that.
     const p = camera.position, same = Math.abs(yaw - held.yaw) < .0025 && Math.abs(pitch - held.pitch) < .0025 && held.p.distanceToSquared(p) < .01 && held.fov === camera.fov; if (!steady.fresh && ++held.age < Math.max(eased.mirror, same ? 2 : 1)) return
     held.age = 0; held.yaw = yaw; held.pitch = pitch; held.p.copy(p); held.fov = camera.fov
     pixel(camera.fov, target.height)
-    mirrorCam.fov = camera.fov; mirrorCam.aspect = camera.aspect; mirrorCam.near = .1; mirrorCam.far = 9600; mirrorCam.updateProjectionMatrix()
+    mirrorCam.fov = camera.fov; mirrorCam.aspect = camera.aspect; mirrorCam.view = camera.view; mirrorCam.near = .1; mirrorCam.far = 9600; mirrorCam.updateProjectionMatrix()
     mirrorCam.position.copy(camera.position); mirrorCam.position.y *= -1; mirrorCam.rotation.set(-pitch, -yaw, 0, 'YXZ'); mirrorCam.scale.set(1, 1, 1); mirrorCam.updateMatrixWorld()
     // Flipping the picture vertically makes screen position the lookup for the reflection.
     mirrorCam.projectionMatrix.elements[5] *= -1
     // The front of its view lies along the water, aslant, so that nothing under water is in it and no surface has to ask (after Eric Lengyel).
-    const P = mirrorCam.projectionMatrix.elements, [,,,, a, b, c] = mirrorCam.matrixWorldInverse.elements, d = mirrorCam.position.y - .02, k = 2 / (Math.abs(a) / P[0] + Math.abs(b / P[5]) - c + d * (1 + P[10]) / P[14])
+    const P = mirrorCam.projectionMatrix.elements, [,,,, a, b, c] = mirrorCam.matrixWorldInverse.elements, d = mirrorCam.position.y - .02, k = 2 / (Math.abs(a) / P[0] + Math.abs(b / P[5]) + b * P[9] / P[5] - c + d * (1 + P[10]) / P[14])
     P[2] = a * k; P[6] = b * k; P[10] = c * k + 1; P[14] = d * k
     const e = U.exposure.value; U.reflecting.value = 1; lake.mesh.visible = false
     renderer.setRenderTarget(target); renderer.clear(); renderer.render(scene, mirrorCam); renderer.setRenderTarget(null)
@@ -103,7 +104,8 @@ export async function createScene(canvas, {quality = 1, lap, get, at = 0, progre
   return {...stage, stage, ms, target, lake, aim, render, get yaw() { return yaw }, stats, warm, steady, shows,
     /** Gives up some of the picture, or takes it back: see src/pacer.js. */
     ease(e) { eased = e; steady.ease(e.sharp); U.sparse.value = e.sparse; render.fresh = true },
-    resize(w, h, dpr) { renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); render.fresh = true; renderer.getDrawingBufferSize(size); steady.resize(size.x, size.y) },
+    /** `under` is what the picture goes on for below the page. The camera is still framed for the page alone, so nothing in it moves. */
+    resize(w, h, dpr, under = 0) { renderer.setPixelRatio(dpr); renderer.setSize(w, h + under, false); shown = h / (h + under); camera.aspect = w / h; if (under) camera.setViewOffset(w, h, 0, 0, w, h + under); else camera.clearViewOffset(); camera.updateProjectionMatrix(); render.fresh = true; renderer.getDrawingBufferSize(size); steady.resize(size.x, size.y) },
     /** Has everything round a place ready before it is shown. Use it before you put somebody down far from where they were. */
     async bring(x, z, tell) { await W.ground.settle(x, z, tell); for (const part of live) await part.bring?.(x, z); shadow.bring(x, z); last.set(1e6, 0, 0); render.fresh = true },
     /** A picture that owes nothing to the one before. More `takes` make it finer, for a photograph. */

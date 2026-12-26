@@ -54,6 +54,17 @@ export class Steady {
   pass(material, target) { this.tri.material = material; this.r.setRenderTarget(target); this.r.render(this.scene, this.cam) }
   /** Some old graphics drivers cannot hand over depth. If nothing arrived on screen, draw plainly from now on. */
   check() { const gl = this.r.getContext(), px = new Uint8Array(4), {x, y} = this.full; let lit = gl.getError() ? 0 : false; if (lit === false) for (let i = 1; i < 6; i++) for (let j = 1; j < 6; j++) { gl.readPixels(x * i / 6 | 0, y * j / 6 | 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); lit ||= px[0] + px[1] + px[2] > 6 } this.on = !!lit; return this.on }
+  /** The colour along the top edge of the picture just painted, as three numbers from 0 to 255. It is asked for in one frame and fetched in a later one, so that nothing waits for it: null until then. */
+  brow() {
+    const gl = this.r.getContext(), {x, y} = this.full, n = x * 4
+    if (this.asked) {
+      if (gl.clientWaitSync(this.asked, 0, 0) === gl.TIMEOUT_EXPIRED) return null; gl.deleteSync(this.asked); this.asked = null
+      const px = new Uint8Array(this.wide), sum = [0, 0, 0]; gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.strip); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+      for (let i = 0; i < px.length; i++) if (i % 4 < 3) sum[i % 4] += px[i]; return sum.map(v => v * 4 / px.length)
+    }
+    this.strip ??= gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.strip); if (this.wide !== n) gl.bufferData(gl.PIXEL_PACK_BUFFER, this.wide = n, gl.STREAM_READ)
+    gl.readPixels(0, y - 1, x, 1, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.asked = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); return null
+  }
   render(scene, camera) {
     if (!this.on) { this.r.setRenderTarget(null); this.r.render(scene, camera); return }
     const {r, size, gather, show} = this, [x, y] = SPOTS[this.i = (this.i + 1) % SPOTS.length], P = camera.projectionMatrix.elements, a = P[8], b = P[9], u = gather.uniforms

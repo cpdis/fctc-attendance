@@ -9,6 +9,8 @@
 <meta name="color-scheme" content="dark">
 <style>/* style */</style>
 <script>
+/* An iPhone's browser shows the page through its bar at the bottom, but only what is not position:fixed, and behind the clock it paints the page's own background. `glass` on the root turns on what src/style.css and src/dom.js do about that. Not in a frame, and not from the home screen, where the page has the whole screen anyway. */
+if (window.glass != null ? window.glass : window.CSS && CSS.supports('-webkit-touch-callout', 'none') && window === top && !navigator.standalone && !matchMedia('(display-mode:standalone)').matches) document.documentElement.classList.add('glass')
 /* The page is several megabytes of pictures and maps. Each piece reports here as it lands, so the line under the title counts what has really arrived. After that, src/main.js uses it to say what is being built. */
 function loaded(part, all) { loaded.show(part / 2, 'Loading ' + (part * all).toFixed(1) + ' of ' + all.toFixed(1) + ' MB') }
 loaded.part = {}
@@ -19,7 +21,7 @@ loaded.more = function () { var n = document.getElementById('names'), end = n.sc
 </head>
 <body>
 <canvas id="view" tabindex="0" aria-label="The trail beside Herdsman Lake. Drag to look around."></canvas>
-<div id="still" aria-hidden="true"></div>
+<div id="still" aria-hidden="true"></div><div id="brow" aria-hidden="true"></div>
 <div id="fade" class="off" role="status"><p><b></b><span></span></p><div><i><i></i></i><small></small></div></div>
 
 <section id="title" aria-labelledby="name">

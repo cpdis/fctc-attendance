@@ -103,6 +103,10 @@ Each of these was false, and somebody who knows the place saw it.
 | A tap on the lake beside a sign, the map or the settings puts it away and does nothing else | `tools/panels.mjs` | Tested. The tap that opened it does not count: nothing closes in the first .35 s |
 | A sign on a phone follows the finger down, and goes when it is pushed far or flicked. It still scrolls | `tools/panels.mjs` | Tested with made-up fingers, not yet on a real phone |
 | Nothing moves while the page comes up | `tools/panels.mjs`: .03 at most | Tested. Was false: when the letters arrived everything moved by up to 26 px. `build.mjs` gives the browser's own letters the measure of ours until then |
+| With an iPhone's bars showing, at least 16 of the 31 names can be read at once, with a saved lap and all its buttons, and none is cut off | `tools/glass.mjs` | Tested at 402 x 673. Was false: one faded row |
+| The picture goes on behind the browser's bar, and nothing in the page moves for it, reflections and all | `tools/glass.mjs` | Tested: the page's part of the picture is the same with and without. That Safari shows it through the bar is as in Colin's Tinybend map, and only a real iPhone can say so |
+| Behind the clock is the colour along the top of the picture, and the dark of the title, the map, the settings and the camera | `tools/glass.mjs` | Tested, within 24 of 255 for a sky with clouds in it |
+| Nothing is `position:fixed`, and the page is never wider than the phone | `tools/glass.mjs` | Tested. The first paints the bar solid, the second makes a phone zoom out |
 | The list of names fades out where there is more of it | `tools/panels.mjs` | Tested. Was false: in a small window it ended after a whole row, as if that were everybody |
 | No name is too long for its button | `narrow` in `tools/play.mjs` for the names on the list | Tested. Longer ones end in … |
 

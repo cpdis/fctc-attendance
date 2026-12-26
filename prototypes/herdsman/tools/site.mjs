@@ -15,10 +15,11 @@ const tag = '?v=' + sum.digest('hex').slice(0, 10)
 
 // The picture that a chat shows beside the link, and the icon on a phone's home screen. Both are private like the title's still: tools/card.mjs makes them.
 const extra = ['card.jpg', 'icon.png'].filter(f => existsSync(join(root, 'private', f))); for (const f of extra) cpSync(join(root, 'private', f), join(home, f))
+const card = extra.includes('card.jpg') && 'card.jpg?v=' + createHash('sha256').update(readFileSync(join(home, 'card.jpg'))).digest('hex').slice(0, 8) // chats keep a picture by its address, so a new one needs a new address
 const page = readFileSync(join(root, 'dist/index.html'), 'utf8'), title = page.match(/<title>(.*?)<\/title>/)[1], about = 'Herdsman Lake at half past five in the morning. Eight kilometres then a cold brew.', head = [
   `<base href="${at}/">`, `<script>var TILES='${tag}'</script>`, `<meta name="description" content="${about}">`, `<link rel="canonical" href="${from}${at}">`, open ? '' : '<meta name="robots" content="noindex">',
   `<meta property="og:title" content="${title}">`, `<meta property="og:description" content="${about}">`, '<meta property="og:type" content="website">', `<meta property="og:url" content="${from}${at}">`,
-  extra.includes('card.jpg') ? `<meta property="og:image" content="${from}${at}/card.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">` : '',
+  card ? `<meta property="og:image" content="${from}${at}/${card}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Runners from behind on a path between two stretches of Herdsman Lake, just before sunrise"><meta property="og:site_name" content="FCTC"><meta name="twitter:card" content="summary_large_image">` : '',
   '<link rel="icon" type="image/svg+xml" href="/favicon.svg">', extra.includes('icon.png') ? '<link rel="apple-touch-icon" href="icon.png">' : '',
   '<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="The Lap">'].filter(Boolean).join('\n')
 const search = /<meta name="claude:search"[^>]*>\n?/; if (!search.test(page)) throw new Error('src/index.html has changed: there is no place for the head of the site')
