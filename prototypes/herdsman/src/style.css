@@ -9,8 +9,9 @@
 [hidden]{display:none!important}
 /* Nothing here is position:fixed. The page doesn't scroll, so absolute lands in the same place, and a fixed box along the bottom edge makes an iPhone's browser paint its bar solid in that box's colour. Without one the bar is glass, and the picture goes on behind it for --under, which src/dom.js works out and which is nothing anywhere else. Whatever stands on the bottom edge goes on with it: the sheets by a shadow of their own colour, straight down. */
 html,body{height:100%;overflow:hidden;background:var(--night);color:var(--paper);font:500 17px/1.42 "National Park","National Park hold",system-ui,sans-serif;-webkit-text-size-adjust:100%;overscroll-behavior:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-/* The picture may run out of the page at the bottom. Nothing may at the sides, or a phone zooms out until it all fits. */
-body{position:relative;overflow:visible;overflow-x:clip}
+body{position:relative}
+/* Where the bars are glass the page may run out at the bottom. Nowhere may it run out at the sides, or a phone zooms out until it all fits. */
+.glass body{overflow:visible;overflow-x:clip}
 /* A button gives a little under your finger, at once. `scale` and not `transform`, which some of them are put in place with. */
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:scale .14s var(--out),background-color .15s,border-color .15s}
 button:active:not(:disabled){scale:.96}#places h3 button:active,.switch:active,#replies button:active{scale:.985!important}#ring:active,#watch:active{scale:none!important}
@@ -55,7 +56,7 @@ h2,#watch b,#gait b{font-family:var(--rail);letter-spacing:0}#run{font-family:va
 #names button[aria-checked=true]{background:var(--paper);color:var(--ink);font-weight:700}
 .go{display:flex;gap:10px;margin-top:14px;flex:none;flex-wrap:wrap}.go button{flex:1 1 130px;white-space:nowrap;padding:0 10px}.go .plain{border-color:rgba(241,232,212,.42)}.go:has(#over:not([hidden])) .main{flex-basis:100%}
 
-#hud{--rise:clamp(14px,3vh,26px);--mm:3.7px;--wx:50vw;--wy:178px;--tilt:-4deg;--lift:0px;position:absolute;inset:0;clip-path:inset(0 0 calc(var(--under,0px)*-1));pointer-events:none;transition:opacity .3s}
+#hud{--rise:clamp(14px,3vh,26px);--mm:3.7px;--wx:50vw;--wy:178px;--tilt:-4deg;--lift:0px;position:absolute;inset:0;overflow:hidden;pointer-events:none;transition:opacity .3s}.glass #hud{overflow:visible;clip-path:inset(0 0 calc(var(--under,0px)*-1))}
 #hud.up{--lift:calc(var(--wy) + 31*var(--mm))}
 #hud button{pointer-events:auto}
 /* your left wrist: --k is 0 while it is out of sight and 1 while it is up, --mm is one millimetre of it, and all of it hangs from the middle of the watch */
