@@ -14,6 +14,9 @@ const asides = existsSync(at('private/story.json')) ? readFileSync(at('private/s
 if (process.argv.includes('--club')) { console.log(JSON.stringify(club, null, 1)); process.exit() }
 // The narrator can be swapped by a private script with the same exports. --pop builds the made-up one that is in git.
 const teller = process.argv.includes('--pop') || !existsSync(at('private/story.js')) ? null : at('private/story.js')
+// Anyone can read the source of the finished page. The private script has words of its own, so of the asides the page gets only what
+// is left to use: who comes early, and the results on the signs. Pop's lines and the notes stay behind.
+const told = !teller ? asides : JSON.stringify((({early, people = {}}) => ({early, people: Object.fromEntries(Object.entries(people).filter(([, p]) => p.results).map(([n, {results}]) => [n, {results}]))}))(JSON.parse(asides)))
 const dev = process.argv.includes('--dev'), entry = dev ? 'dev' : 'main'
 // Pictures and maps are most of the page. In the real one each goes in a script of its own, ahead of the program, so that the page
 // can count them in as they arrive. `loaded` in index.html shows the count.
@@ -32,7 +35,7 @@ const embed = {name: 'embed', setup(b) {
   b.onResolve({filter: /\w+\.text\.js$/}, a => ({path: basename(a.path, '.text.js'), namespace: 'worker'}))
   b.onLoad({filter: /.*/, namespace: 'worker'}, async a => ({contents: 'export default ' + JSON.stringify((await build({entryPoints: [at('src', a.path + '.js')], bundle: true, write: false, minify: !dev, format: 'iife', target: 'es2022', logLevel: 'warning'})).outputFiles[0].text)}))
   b.onLoad({filter: /src\/club\.js$/}, () => ({contents: 'export default ' + JSON.stringify(club)}))
-  b.onLoad({filter: /src\/asides\.js$/}, () => ({contents: 'export default ' + asides}))
+  b.onLoad({filter: /src\/asides\.js$/}, () => ({contents: 'export default ' + told}))
 }}
 const js = (await build({entryPoints: [at('src', entry + '.js')], bundle: true, write: false, minify: !dev, format: dev ? 'iife' : 'esm', target: 'es2022', loader: {'.json': 'text', '.bin': 'binary', '.css': 'text', '.woff2': 'base64', '.svg': 'text', '.webp': 'dataurl'}, plugins: [embed], logLevel: 'warning'})).outputFiles[0].text.replaceAll('</script', '<\\/script')
 if (dev) writeFileSync(at('dist/dev.html'), `<!DOCTYPE html><meta charset="utf-8"><style>body{margin:0}canvas{display:block}</style><canvas></canvas>\n<script>${js}</script>\n`)
