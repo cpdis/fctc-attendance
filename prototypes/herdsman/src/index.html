@@ -13,6 +13,8 @@
 function loaded(part, all) { loaded.show(part / 2, 'Loading ' + (part * all).toFixed(1) + ' of ' + all.toFixed(1) + ' MB') }
 loaded.part = {}
 loaded.show = function (f, text) { var e = document.getElementById('load'); e.setAttribute('aria-valuenow', Math.round(f * 100)); e.firstChild.firstChild.style.transform = 'scaleX(' + f.toFixed(3) + ')'; e.lastChild.textContent = text }
+/* The list of names fades out where there is more of it. */
+loaded.more = function () { var n = document.getElementById('names'), end = n.scrollHeight - n.clientHeight - n.scrollTop; n.classList.toggle('up', n.scrollTop > 6); n.classList.toggle('down', end > 6) }
 </script>
 </head>
 <body>
@@ -29,7 +31,7 @@ loaded.show = function (f, text) { var e = document.getElementById('load'); e.se
   <div class="pick">
     <div class="ask"><h2 id="who">Who’s running?</h2><button id="guest" class="plain" aria-pressed="false" disabled>Not on the list</button></div>
     <p class="how">The whole lap in about a quarter of an hour, with a sign for every runner. Or go anywhere round the lake, at any pace.</p>
-    <div id="names" role="radiogroup" aria-labelledby="who"><!-- names --></div>
+    <div id="names" role="radiogroup" aria-labelledby="who" onscroll="loaded.more()"><!-- names --></div><script>loaded.more(); new ResizeObserver(loaded.more).observe(document.getElementById('names'))</script>
     <div class="go"><button class="plain switch space" role="switch" aria-checked="false"><span>Spaceman<small>Moon gravity, for everybody</small></span><i></i></button><button id="start" class="main" disabled>Pick a name</button><button id="over" class="plain" hidden>Start again</button><button id="roam" class="plain" disabled>Explore the lake</button></div>
   </div>
 </section>

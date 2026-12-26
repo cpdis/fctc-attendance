@@ -103,6 +103,7 @@ Each of these was false, and somebody who knows the place saw it.
 | A tap on the lake beside a sign, the map or the settings puts it away and does nothing else | `tools/panels.mjs` | Tested. The tap that opened it does not count: nothing closes in the first .35 s |
 | A sign on a phone follows the finger down, and goes when it is pushed far or flicked. It still scrolls | `tools/panels.mjs` | Tested with made-up fingers, not yet on a real phone |
 | Nothing moves while the page comes up | `tools/panels.mjs`: .03 at most | Tested. Was false: when the letters arrived everything moved by up to 26 px. `build.mjs` gives the browser's own letters the measure of ours until then |
+| The list of names fades out where there is more of it | `tools/panels.mjs` | Tested. Was false: in a small window it ended after a whole row, as if that were everybody |
 | No name is too long for its button | `narrow` in `tools/play.mjs` for the names on the list | Tested. Longer ones end in … |
 
 ## What nobody checks

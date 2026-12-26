@@ -30,7 +30,7 @@ const cardMaterial = (map, [long, high], {from, reach, wind, wide, lawn, foot = 
     vL=lightOn(n,v,skyShare(vP,n,ao,${((thru ?? 0) * .6).toFixed(2)}),ao,su,${(thru ?? 0).toFixed(2)})+${thru === null ? 'throughGrass(v,su)+' : ''}lamps(vP,n,.6)*ao;vH=hazeAt(vP);gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}`.replaceAll('from_', from.toFixed(1)).replaceAll('reach_', reach.toFixed(1)),
   fragment: `in vec3 vP,vL;in vec4 vH;in vec3 vUv;flat in float vDry,vK;uniform sampler2D map;${TONE}void main(){
     // A card is a tuft: its blades are shorter toward both ends, so no straight side shows.
-    float e=vUv.z*vUv.z,up=vUv.y/max(.02,${round});vec4 t=texture(map,vec2(vUv.x,1.-up));float a=clamp((t.a-.42)/max(fwidth(t.a),.16)+.5,0.,1.);a=max(a,t.a*.9*smoothstep(.02,.2,fwidth(vUv.x)*8.)*step(up,1.))*smoothstep(.0,.05,up-.13*t.g*t.g);if(a<.10)discard;
+    float e=vUv.z*vUv.z,up=vUv.y/max(.02,${round});vec4 t=texture(map,vec2(vUv.x,1.-up));float a=clamp((t.a-.42)/max(fwidth(t.a),.16)+.5,0.,1.);a=max(a,t.a*.9*smoothstep(.02,.2,fwidth(vUv.x)*8.)*step(up,1.))*smoothstep(.0,.05,up-.13*t.g*t.g)*mix(1.,smoothstep(.28,.52,t.a),smoothstep(.0007,.0022,fwidth(vUv.x)));if(a<.10)discard; // a lone stalk thinner than a dot would stand over the water as grey steps: farther off only what is thick shows
     vec3 alb=turfTone(vDry,t.g,vK)*t.r*t.r*2.;outColor=vec4(film(mix(alb*vL,vH.rgb,vH.a)),a);}`
 }))
 /** Where you are. Plants know their place only within the square that the maps repeat over, so each looks for the spot that is nearest to you. */

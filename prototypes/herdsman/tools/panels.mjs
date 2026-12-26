@@ -14,6 +14,7 @@ for (const what of named.length ? named : ['phone', 'desk']) {
   await p.addInitScript(() => { window.paused = true; window.nap = ms => new Promise(r => setTimeout(r, ms)); window.idle = async () => { while (lap.busy) await nap(10) }; window.shift = 0; new PerformanceObserver(l => { for (const e of l.getEntries()) shift += e.value }).observe({type: 'layout-shift', buffered: true}) })
   await p.goto(site.url); await p.waitForFunction(() => window.lap); await p.waitForTimeout(1200)
   const shift = await p.evaluate(() => shift); check(shift < .03, `things move while it loads: ${shift.toFixed(3)}, .03 at most`)
+  check(await p.evaluate(() => { const n = document.getElementById('names'); return n.classList.contains('down') === n.scrollHeight - n.clientHeight - n.scrollTop > 6 }), 'nothing says that there are more names below')
   const press = q => phone ? p.tap(q) : p.click(q); await press('#names button:nth-child(4)'); await p.waitForTimeout(300); await press('#start'); await p.evaluate(async () => { await nap(300); await idle(); for (let k = 0; k < 60; k++) lap.update(1 / 60) })
 
   // Open it, close it again on the way in, and look at every picture: it may go only so far from one to the next as its time allows, and has to be gone in the end.
@@ -25,7 +26,7 @@ for (const what of named.length ? named : ['phone', 'desk']) {
   }
   check(await p.evaluate(async () => { const e = document.getElementById('set'); for (let k = 0; k < 5; k++) { document.querySelector('#b-set').click(); await nap(90) } await nap(500); const open = !e.hidden, ok = open ? getComputedStyle(e).translate === 'none' || /^0px/.test(getComputedStyle(e).translate) : !e.getClientRects().length; if (open) e.querySelector('.close').click(); await nap(400); return ok }), 'five quick presses on the gear leave the settings halfway')
 
-  const sign = () => p.evaluate(async () => { const g = lap.boards[5]; await lap.travel(g.s - 14); await idle(); for (let k = 0; k < 30; k++) lap.update(1 / 60); [...document.querySelectorAll('#prompts button')].find(b => b.textContent.includes(g.person.call))?.click(); for (let k = 0; k < 90; k++) lap.update(1 / 60); await nap(600); return !document.getElementById('book').hidden }), shut = () => p.evaluate(() => document.getElementById('book').hidden)
+  const sign = () => p.evaluate(async () => { const g = lap.boards[5]; await lap.travel(g.s - 14); await idle(); for (let k = 0; k < 30; k++) lap.update(1 / 60); [...document.querySelectorAll('#prompts button')].find(b => b.textContent.includes(g.person.call))?.click(); for (let k = 0; k < 90; k++) lap.update(1 / 60); await nap(600); const e = document.getElementById('book'); for (const a of e.getAnimations()) await a.finished.catch(() => {}); return !e.hidden }), shut = () => p.evaluate(() => document.getElementById('book').hidden)
   check(await sign(), 'the sign does not open'); await (phone ? p.touchscreen.tap(195, 140) : p.mouse.click(300, 300)); await p.waitForTimeout(400); check(await shut(), 'a tap beside a sign does not put it away')
 
   if (phone) {

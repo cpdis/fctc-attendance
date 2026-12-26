@@ -44,6 +44,7 @@ h2,#watch b,#gait b{font-family:var(--rail);letter-spacing:0}#run{font-family:va
 .pick{background:var(--night);border-radius:14px 14px 0 0;padding:18px var(--side) var(--safe-b);display:flex;flex-direction:column;max-height:58%;min-height:0}.pick>*,.mast{flex:none}
 .ask{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px}.pick h2{font-size:24px}#guest{min-height:44px;padding:0 14px;background:#23281f;border-color:transparent;white-space:nowrap}#guest[aria-pressed=true]{background:var(--paper);color:var(--ink);font-weight:700}.how{font-size:16px;line-height:1.35;opacity:.9;margin-bottom:13px;max-width:46ch;text-wrap:pretty}
 #names{min-height:0;flex:0 1 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;overflow-y:auto;overscroll-behavior:contain;padding:3px;margin:-3px}
+#names:is(.up,.down){--u:0px;--d:0px;-webkit-mask-image:linear-gradient(transparent,#000 var(--u),#000 calc(100% - var(--d)),transparent);mask-image:linear-gradient(transparent,#000 var(--u),#000 calc(100% - var(--d)),transparent)}#names.up{--u:44px}#names.down{--d:44px}
 #names button{min-height:46px;border-radius:6px;background:#23281f;border:1px solid transparent;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 #names button[aria-checked=true]{background:var(--paper);color:var(--ink);font-weight:700}
