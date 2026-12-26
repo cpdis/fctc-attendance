@@ -191,7 +191,7 @@ function openSign(g) {
   if (!g.person || busy) return; if (!$('set').hidden) closeSet(); fold(); learn('sign'); buzz(25); wrist.lower(); const running = run.free ? ride.v > 0 : run.go || run.v > 1; blendFrom(1.1); run.kept = running ? run.v : 0; run.v = run.a = 0; run.mode = 'sign'; run.sign = g; go(false); run.resume = running; const mine = g.person === me, note = atSign(g.person, mine, me); page(g.person, note); showBook(running ? 'Keep running' : 'Close')
   mark(trip.passed, g.person.name); const first = mark(trip.read, g.person.name); ease(); if (first && !run.free) { radio.said.push(...note.map(t => [t, false])); crackle(true) } prompts()
 }
-function showBook(close) { $('book').querySelector('.close').textContent = close; $('book').hidden = false; $('book').scrollTop = 0; $('book').querySelector('.close').focus({preventScroll: true}); sound.page() }
+function showBook(close) { run.shown = performance.now(); $('book').querySelector('.close').textContent = close; $('book').hidden = false; $('book').scrollTop = 0; $('book').querySelector('.close').focus({preventScroll: true}); sound.page() }
 function closeBook() {
   const on = run.resume; if (run.mode === 'sign') { blendFrom(.9); run.mode = run.free ? 'free' : 'run'; run.sign = null; run.v = on ? run.kept : 0 } $('book').hidden = true; run.resume = false; sound.page()
   if (run.mode === 'there' && run.side.kind === 'hide' && !trip.book) { trip.book = true; say(afterBook(me)) } prompts(); canvas.focus({preventScroll: true}); if (on) go(true)
@@ -338,7 +338,7 @@ function places() {
 const left = () => store.get('lap-lever') !== 'right', hands = () => { $('hud').classList.toggle('right', !left()); $('hands').setAttribute('aria-checked', !left()) }
 
 /** The map and the settings lie over the lake one at a time, and whatever takes you somewhere puts both away. */
-function fold() { $('log').hidden = $('set').hidden = $('hour').hidden = true }
+function fold() { if (document.activeElement?.closest('#log,#set,#hour')) canvas.focus({preventScroll: true}); $('log').hidden = $('set').hidden = $('hour').hidden = true }
 const folded = () => $('log').hidden && $('set').hidden
 /** Everything there is to set, behind the gear. A new setting is one more switch in #set with a line for what it does. You stand still meanwhile, and run on afterwards if you were running. */
 function openSet() {
@@ -382,7 +382,7 @@ function update(dt) {
   else {
     if (run.mode === 'run') lapping(dt); else if (run.mode === 'free') wandering(dt)
     // Feet, breath and eyes go together. No steps at all once it is a ride.
-    const legs = swim.on ? 0 : run.mode === 'free' && !space.on ? 1 - smooth(6.4, 8, run.v) : 1, fell = !swim.on && (space.on ? body.bound(dt, run.mode === 'run' || run.mode === 'free' ? run.v : 0, run.floor ?? cam.p.y - 1.64, headroom) : body.feet(dt, run.v) && run.v > .5 && legs > .5), step = body.eyes(run.v, calm ? 0 : legs); if (run.flip) { run.high = run.lift - step.y; run.fall = -run.climb; run.flip = false } if (run.high || run.fall) { run.fall += (run.high > 0 ? 9.8 : 23 * run.high - 9.6 * run.fall) * dt; run.high -= run.fall * dt; if (Math.abs(run.high) + Math.abs(run.fall) < .004) run.high = run.fall = 0; step.y += run.high } if (dt > 0) { run.climb = (step.y - (run.lift ?? step.y)) / dt; run.lift = step.y } // when gravity changes you go on from where you are: down you come, into the knees and up again
+    const legs = swim.on ? 0 : run.mode === 'free' && !space.on ? 1 - smooth(6.4, 8, run.v) : 1, fell = !swim.on && (space.on ? body.bound(dt, run.mode === 'run' || run.mode === 'free' ? run.v : 0, run.mode === 'free' ? roam.y : run.floor ?? cam.p.y - 1.64, headroom) : body.feet(dt, run.v) && run.v > .5 && legs > .5), step = body.eyes(run.v, calm ? 0 : legs); if (run.flip) { run.high = run.lift - step.y; run.fall = -run.climb; run.flip = false } if (run.high || run.fall) { run.fall += (run.high > 0 ? 9.8 : 23 * run.high - 9.6 * run.fall) * dt; run.high -= run.fall * dt; if (Math.abs(run.high) + Math.abs(run.fall) < .004) run.high = run.fall = 0; step.y += run.high } if (dt > 0) { run.climb = (step.y - (run.lift ?? step.y)) / dt; run.lift = step.y } // when gravity changes you go on from where you are: down you come, into the knees and up again
     if (fell || run.v < .1) body.ground = underfoot(cam.p.x, cam.p.z)
     if (fell) {
       run.foot ^= 1; sound.step(body.ground, run.foot, Math.min(run.v, 5) * (1 - .25 * body.good)); if (body.ground === 'puddle') { const h = run.free ? run.yaw : run.head, f = run.foot ? .13 : -.13; splash.hit(cam.p.x + Math.cos(h) * f + Math.sin(h) * 1.6, cam.p.z + Math.sin(h) * f - Math.cos(h) * 1.6, h, run.v, true); if (run.wet !== 'puddle') buzz(8) } run.wet = body.ground; if (space.on && !['puddle', 'deck'].includes(body.ground)) { const h = run.free ? run.yaw : run.head; splash.dust(cam.p.x + Math.sin(h) * 1.5, cam.p.z - Math.cos(h) * 1.5, h, run.v, true) }
@@ -530,6 +530,8 @@ function tap(x, y, since = run.time) {
   if (performance.now() - run.turned < DOUBLE) return
   const b = $('pop').getBoundingClientRect(); if (!$('pop').hidden && !radio.asked && y > b.top && y < b.bottom && x > b.left && x < b.right) { radio.until = 0; return }
   if (!$('hour').hidden) { $('hour').hidden = true; return } if (busy) { if (run.mode === 'run') run.later = () => go(true); return } if (run.shooting || run.mode === 'title') return
+  // Beside a page, the settings or the map, a tap on the lake puts them away. Not the second of two quick ones: that belongs to the sign you opened.
+  if (!$('book').hidden) { if (performance.now() - run.shown > DOUBLE) closeBook(); return } if (!$('set').hidden) { closeSet(); return } if (!$('log').hidden) { fold(); return }
   // Near enough is good enough for something that swims, hops or flies, and so is a moment ago.
   const near = (list, reach) => { let best = null, least = 0; for (const t of list) { const d = missed(t, x, y, since) - reach(t); if (d < least) { least = d; best = t } } return best }
   // What was pointed out to you a moment ago is easy to hit. What nobody pointed out you have to see for yourself, and a finger that drums on the glass has to be on it.
@@ -561,6 +563,18 @@ on('b-log', openMap); on('b-set', openSet); on('b-hour', hours); on('watch', () 
 // Whoever goes by the keys has the watch up for as long as they are on it.
 for (const id of ['deck', 'wrist']) { $(id).addEventListener('focusin', e => { run.keys = e.target.matches(':focus-visible') }); $(id).addEventListener('focusout', () => { run.keys = false }) }
 on('b-photo', () => { if (!busy) photo(true) }); for (const [id, act] of [['ring', spot], ['aside', lookThere]]) { on(id, () => act()); $(id).addEventListener('pointerdown', e => { e.preventDefault(); act() }) } // it moves as you run, so it has gone from under the finger by the time that lifts
+// On a phone the page is a sheet: from its top you push it down with a finger, and it goes if you push far enough or flick it. The browser scrolls it otherwise.
+{
+  const book = $('book'), sheet = () => touch && book.offsetTop > 0 && win.w < 820; let hold = null
+  const drop = away => { if (!hold) return; hold = null; book.style.transition = book.style.translate = ''; if (away) closeBook() }
+  book.addEventListener('touchstart', e => { hold = sheet() && !hold && e.touches.length === 1 && book.scrollTop <= 0 ? {x: e.touches[0].clientX, y: e.touches[0].clientY, t: performance.now(), by: 0} : null }, {passive: true})
+  book.addEventListener('touchmove', e => {
+    if (!hold) return; const y = e.touches[0].clientY - hold.y; if (!hold.on) { if (y < 2 || Math.abs(e.touches[0].clientX - hold.x) > y || !e.cancelable) { if (y < -2 || !e.cancelable) hold = null; return } hold.on = true; book.style.transition = 'none' }
+    e.preventDefault(); hold.by = Math.max(0, e.touches[0].clientY - hold.y); book.style.translate = `0 ${hold.by}px`
+  }, {passive: false})
+  book.addEventListener('touchend', () => drop(hold?.on && (hold.by > book.offsetHeight * .3 || hold.by > 24 && hold.by / (performance.now() - hold.t) > .4))); book.addEventListener('touchcancel', () => drop(false))
+}
+addEventListener('touchstart', () => {}, {passive: true}) // without this an iPhone does not show that a button is being pressed
 $('book').querySelector('.close').addEventListener('click', closeBook); $('log').querySelector('.close').addEventListener('click', fold); $('set').querySelector('.close').addEventListener('click', closeSet)
 on('chart', e => { if (!run.free || busy || e.target.closest('button')) return; const r = $('chart').getBoundingClientRect(); goTo(...chart.find(e.clientX - r.left, e.clientY - r.top)) })
 /** Moon gravity, for you and for everybody who runs with you. Whoever is up in the air when it ends comes down as things do here. */

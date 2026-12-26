@@ -7,6 +7,7 @@ import {createHash} from 'node:crypto'
 import {existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync} from 'node:fs'
 import {basename, dirname, join} from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
+import {threadId} from 'node:worker_threads'
 export const at = (...p) => join(dirname(fileURLToPath(import.meta.url)), '..', ...p)
 
 const files = (dir, out = []) => { for (const f of readdirSync(at(dir)).sort()) { const p = `${dir}/${f}`; if (statSync(at(p)).isDirectory()) files(p, out); else if (/\.(js|json|bin|mjs)$/.test(f)) out.push(p) } return out }
@@ -69,17 +70,18 @@ const strip = stage => ({
   town: {p: stage.town.walls.p, from: stage.town.walls.from, cells: stage.town.walls.cells}, forest: {A: stage.forest.A, S: stage.forest.S, from: stage.forest.from},
   ...Object.fromEntries(['bridge', 'hide', 'sets', 'signs', 'along'].map(k => [k, {cells: stage[k].walls.cells, dots: stage[k].walls.dots}])), eye: stage.hide.eye.toArray(), hut: stage.W.decks.find(d => d.kind === 'hut'), boards: stage.signs.map(g => [g.centre.x, g.centre.z])
 })
+const own = file => `${file}${process.pid}.${threadId}` // two threads may be making the same file
 const BYTES = ['dist', 'wet', 'bed'], ONE = 65 * 65 // the planes that walking asks for, besides the height of the land
 /** All the ground at once. Unpacking it takes seconds, so it is kept unpacked: 30 kB a tile, looked at where it lies in the file. */
 function lay(W, file) {
-  if (!existsSync(file)) { const out = []; for (const [i, j] of regions()) for (const t of W.region(i, j, ground(i, j)).values()) out.push(Buffer.from(Int32Array.of(t.n).buffer), Buffer.from(t.land.buffer, t.land.byteOffset, ONE * 4), ...BYTES.map(k => Buffer.from(t[k])), Buffer.alloc(1)); writeFileSync(file + process.pid, Buffer.concat(out)); renameSync(file + process.pid, file) }
+  if (!existsSync(file)) { const out = []; for (const [i, j] of regions()) for (const t of W.region(i, j, ground(i, j)).values()) out.push(Buffer.from(Int32Array.of(t.n).buffer), Buffer.from(t.land.buffer, t.land.byteOffset, ONE * 4), ...BYTES.map(k => Buffer.from(t[k])), Buffer.alloc(1)); writeFileSync(own(file), Buffer.concat(out)); renameSync(own(file), file) }
   const b = readFileSync(file), a = b.byteOffset % 4 ? new Uint8Array(b).buffer : b.buffer, o = b.byteOffset % 4 ? 0 : b.byteOffset, size = 4 + ONE * 4 + ONE * BYTES.length + 1
   for (let p = o; p < o + b.length; p += size) { const n = new Int32Array(a, p, 1)[0], i = n % W.COLS, j = n / W.COLS | 0, t = {i, j, n, x: W.X0 + i * W.T, z: W.Z0 + j * W.T, land: new Float32Array(a, p + 4, ONE)}; BYTES.forEach((k, q) => { t[k] = new Uint8Array(a, p + 4 + ONE * 4 + ONE * q, ONE) }); W.put(t) }
 }
 /** The whole lake to walk on: the program `M`, `parts` in the order the page asks them, each with the page's own `solid`, and `raw`, the shapes themselves. */
 export async function still({all = true} = {}) {
   const {key, M} = await program(), file = at('dist', `still-${key}.bin`); let raw
-  if (existsSync(file)) raw = deserialize(readFileSync(file)); else { raw = strip(await raise(M)); writeFileSync(file + process.pid, serialize(raw)); renameSync(file + process.pid, file) }
+  if (existsSync(file)) raw = deserialize(readFileSync(file)); else { raw = strip(await raise(M)); writeFileSync(own(file), serialize(raw)); renameSync(own(file), file) }
   const as = (Kind, o) => Object.assign(Object.create(Kind.prototype), o), parts = PARTS.map(k => k === 'town' ? as(M.Outlines, {...raw.town, step: [0, 0]}) : k === 'forest' ? as(M.Forest, {...raw.forest, packed: true}) : Object.assign(as(M.Solids, raw[k]), {solid(x, z, r) { return this.hit(x, z, r) }}))
   if (!M.W.decks.some(d => d.kind === 'hut')) M.W.decks.push(raw.hut)
   if (all) lay(M.W, at('dist', `still-${key}.ground`))

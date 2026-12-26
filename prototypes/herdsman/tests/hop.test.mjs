@@ -14,3 +14,8 @@ test('you come down again, one foot after the other, and are never under the gro
 test('on level ground no bound goes higher than there is room', () => { for (let i = 0; i < 500; i++) run(i, ({H, low, steep}) => { if (!steep) assert.ok(H.h <= Math.min(low, 3) + .02, `${i}: ${H.h.toFixed(2)} m up under ${low.toFixed(2)} m`) }) })
 test('neither a push nor a landing is a jolt', () => { for (let i = 0; i < 500; i++) run(i, ({H, was, dt, steep}) => { if (was && !steep) assert.ok(Math.abs(H.y - was.y) / dt < 3.2, `${i}: ${((H.y - was.y) / dt).toFixed(1)} m/s up or down`) }) })
 test('standing still you stay where you are, and setting off is a push', () => { const H = new Hop(); for (let k = 0; k < 300; k++) { H.step(1 / 60, 0, 2, () => 9); assert.equal(H.h, 0) } let deep = 0; for (let k = 0; k < 60; k++) { H.step(1 / 60, 3, 2, () => 9); deep = Math.min(deep, H.h) } assert.ok(deep < -.02 && H.air) })
+test('an edge or a bank is no jolt either', () => {
+  for (const v of [2, 4, 6]) for (const steep of [-1.6, -1.2, -.8, .4, .8]) for (let at = 6; at < 14; at += .7) {
+    const H = new Hop(), dt = 1 / 60; let s = 0, was = null, vy = 0; for (let k = 0; k < 900; k++) { s += v * dt; H.step(dt, v, steep * Math.min(Math.max(s - at, 0), 6), () => 9); const w = was === null ? 0 : (H.y - was) / dt; if (k > 1) assert.ok(Math.abs(w - vy) < 1.4, `${v} m/s, ${steep}, edge at ${at.toFixed(1)}: ${(w - vy).toFixed(2)} m/s in one frame at ${s.toFixed(1)} m`); vy = w; was = H.y }
+  }
+})

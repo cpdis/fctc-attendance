@@ -32,6 +32,7 @@ timber bridge (-31.914825, 115.811812), +x is east, +z is south, and y = 0 is th
 | Tools that check | |
 | --- | --- |
 | `play.mjs` | Plays the page in fast time: the lap as a member, the narrator and a guest, on a phone and on a desk, and going where you like. Any warning in the console fails it |
+| `panels.mjs` | Opens and closes signs, map and settings, halfway and five times a second, pushes a sign down with a finger, and sees that nothing moves while the page loads |
 | `pace.mjs`, `feel.mjs`, `alone.mjs` | How long the lap takes and where each line is heard; how the running feels; how long you go without anything to notice |
 | `swarm.mjs`, `bots.mjs`, `still.mjs`, `rats.mjs` | Ten thousand bots that try to walk through walls, and a thousand laps by the worst players there are. What must always be so is in `tests/INVARIANTS.md` |
 | `moon.mjs` | Runs the lap in moon gravity, frame by frame: how long the bounds are, that no head gets into the branches, and that the view never jumps. `roof.mjs` measures how much room there is overhead; run it again after moving a tree or a beam |
@@ -76,6 +77,9 @@ The watch gives your own time: metres times pace.
 
 Everything there is to set is behind the gear beside the map pin: `#set` in `src/index.html`, opened by `openSet` in `src/main.js`. A new setting is one more switch there and one
 line for what it does. The map has only what belongs to the map.
+
+The pages slide in with transitions, never with keyframes, so that they can be turned round at any moment. What gives under a finger is `:active` and `scale`; anything for `:hover` belongs in the
+one block for a real pointer in `src/style.css`, or it sticks on a phone.
 
 Spaceman turns gravity down to 1.62 m/s² for everybody on the lap. `src/hop.js` is one runner's bound: a push off one leg, a flight that obeys the law of falling, a landing on the
 other. How long somebody stays up depends on how fast the ground goes by, and on what hangs over the next few metres (`data/roof.json`). The last scene at the warehouse is in

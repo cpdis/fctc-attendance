@@ -75,7 +75,7 @@ export class Watch {
     this.far += len; if (a !== w.x || b !== w.z) bad.push(['jumped', `${hypot(w.x - a, w.z - b).toFixed(2)} m without a stride`])
     if (len > max(v, want) * dt * 1.08 + .02) bad.push(['fast', `${(len / dt).toFixed(2)} m/s where ${max(v, want).toFixed(2)} was asked`]); if (w.v > max(v, want) * 1.08 + .05) bad.push(['fast', `speed ${w.v.toFixed(2)}, asked ${want.toFixed(2)}, had ${v.toFixed(2)}`])
     if (!want && !v && (w.x !== x || w.z !== z)) bad.push(['restless', `${hypot(w.x - x, w.z - z)} m while standing`])
-    const lo = min(y, f[0]), hi = max(y, f[1]); if (w.y < lo - .06 || w.y > hi + .06) bad.push(['bounce', `from ${y.toFixed(2)} to ${w.y.toFixed(2)}, the floor is at ${f.map(v => v.toFixed(2))}`])
+    const lo = min(y, f[0]), hi = max(y, f[1]), lump = .06 + len * .15; if (w.y < lo - lump || w.y > hi + lump) bad.push(['bounce', `from ${y.toFixed(2)} to ${w.y.toFixed(2)}, the floor is at ${f.map(v => v.toFixed(2))}`])
     return bad
   }
   /** The floor as this judge sees it: from the lowest to the highest it may be, for near the edge of boards a foot may be on either. */

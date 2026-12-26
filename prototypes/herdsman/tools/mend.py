@@ -61,6 +61,8 @@ MENDS = [
     dict(box=(-384, 1616, -326, 1634), even=1.25),
     # A last puddle right of the inner trail.
     dict(box=(76, 100, 98, 126), dry=[(82.5, 107), (92.5, 107), (92.5, 118), (82.5, 118)]),
+    # Where the mound's new front met the old slope a ridge was left standing, over half a metre high, with a ditch behind it.
+    dict(box=(-1404, 404, -1312, 428), foot=(408, 417)),
 ]
 
 
@@ -228,6 +230,9 @@ def main():
             y = (P['high'][b].astype(int) << 8 | P['low'][b]) * Q.FINE + Q.DEEP; P['high'][b], P['low'][b] = Q.split(mound(x, z, y, m['mound'])); own = to_line([tuple(p) for p in path[1740:1990:2]], x, z); mine = walk(m['side'])[0]; side = cv2_line(mine, x, z) + .45
             P['dist'][b] = np.clip(np.rint(np.minimum(own, side) * 20), 0, 255); RUN['sides'][0]['path'] = [[round(float(v), 2) for v in p] for p in mine]; here = (tx > x[0, 0]) & (tx < x[0, -1]) & (tz > z[0, 0]) & (tz < z[-1, 0])
             near = np.array([cv2_line(mine, tx[k:k + 1, None], tz[k:k + 1, None])[0, 0] if here[k] else 99 for k in range(len(tx))]); lip = here & (tx > -1440) & (tx < -1316) & (tz > 384) & (tz < 413) & (th > 3); gone |= near < 1.6; gone |= lip & (np.random.default_rng(1).random(len(tx)) < .6)
+        if 'foot' in m:
+            y = (P['high'][b].astype(int) << 8 | P['low'][b]) * Q.FINE + Q.DEEP; lo, hi = (int(v - z[0, 0]) for v in m['foot']); k = lo + np.argmin(y[lo:hi], 0); on = z - z[k, 0]; most = np.take_along_axis(y, k[None], 0) + .05 * on
+            flat = np.where(on > 0, np.minimum(y, most), y); soft = cv2.GaussianBlur(flat, (0, 0), 1.); edge = ease(x[0, 0], x[0, 0] + 5, x) * ease(x[0, -1], x[0, -1] - 5, x) * ((on > -2) & (on < 9)); P['high'][b], P['low'][b] = Q.split(y + (soft - y) * edge)
         if 'red' in m:
             on = (P['dist'][b] < 34) & (P['cloth'][b] < 64); P['cloth'][b] = np.where(on, 64, P['cloth'][b]); P['pave'][b] = np.where(on, np.minimum(P['pave'][b], np.rint((P['dist'][b] / 20 - 1.45) * 32 + 128)), P['pave'][b]).clip(0, 255)
         if 'even' in m:

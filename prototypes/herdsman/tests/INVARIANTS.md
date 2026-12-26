@@ -24,6 +24,7 @@ The judge (`tools/bots.mjs`) finds walls, water and height in its own way and sh
 | Never faster than asked | swarm, walk: 8% and 5 cm/s allowed | Tested. For a moment it is false by a hair, as the pace swings in |
 | A hanging phone carries nobody off | walk | Proven: at most .25 s of a frame counts |
 | As fast at 20 frames a second as at 144 | walk, 6% allowed | Tested. Was false: 11.3 m against 3.9 m in 4 s |
+| Nobody runs straight up the front of the mound, or down it | walk; `tools/moon.mjs --mound` | Proven: on ground steeper than about 1 in 1 `tick` allows 2.2 m/s up and 4.5 m/s down, whatever the pace. Was false: at full speed it was 12 m/s, straight up |
 | The time of morning changes nothing | | Proven: nothing in the file asks for it, so no bot does it |
 
 ## The way round (data/world, data/lap.json)
@@ -85,6 +86,7 @@ Each of these was false, and somebody who knows the place saw it.
 | On the moon you fall at 1.62 m/s², whatever the frame rate | `tests/hop.test.mjs` | Proven in the air: nothing else acts on you there, except under a branch you would hit |
 | On the moon your head stays under the branches | `tests/hop.test.mjs` and `tools/moon.mjs`, all the way round | Tested, at every metre of the trail. Was false: running faster than expected you came to the branch higher than planned |
 | The view never jumps, on the moon, off it, or when you switch in mid-air | `tools/moon.mjs`, `--switch` | Tested: its speed changes by 1.05 m/s from one frame to the next at most, against .85 when running as usual. Was false by 4.4 m/s when you switched while high up |
+| Nor where the ground has an edge or a steep bank | `tests/hop.test.mjs`; `tools/moon.mjs --mound` | Tested: what you feel follows the ground at 24 m/s² at most. Was false by 5.7 m/s at the foot of the mound |
 | Every switch in the settings does something, and closing them runs on if you were running | rats, `turns every switch`; `tools/play.mjs` | Tested |
 | Leave the lap and the watch goes on from the metres you have run; come back and nothing is left standing on the screen | `tools/play.mjs` | Tested. Was false: it began again at nothing, and the word on how to walk about stayed |
 | Changing runners is safe at any moment, also with a sign open | rats; `tools/play.mjs` | Tested. Was false: on a wide screen a sign and the settings fit side by side, and changing runners there broke the page |
@@ -93,6 +95,15 @@ Each of these was false, and somebody who knows the place saw it.
 | Something every 40 s, more often than not, wherever you explore | `tools/alone.mjs`: two minutes from each of eight places, on the path and straight off it | Tested. Was false: two minutes with nothing was usual off the path. At worst it is still about a minute, deep in the reeds |
 | Blind tapping finds no animal that nobody pointed out | rats | Proven for what is out of sight (`view.open`). In plain sight it counts, if the finger is on it |
 | Only an animal that shows is pointed out, and the circle goes within a second when it is hidden for good | `tests/spotter.test.mjs`, 500 mornings; whether it shows is asked of the picture itself (`src/shows.js`) | Tested. Was false: of ten circles looked at, three were round a post, a hedge and reeds |
+
+## The pages that slide in (src/style.css, src/main.js)
+| | how it is checked | |
+|---|---|---|
+| Closed on the way in, or opened on the way out, a page turns round where it is, and five quick presses end right | `tools/panels.mjs` | Proven for the way: a transition, never a keyframe, starts from what is on the screen. Tested for the end |
+| A tap on the lake beside a sign, the map or the settings puts it away and does nothing else | `tools/panels.mjs` | Tested. The tap that opened it does not count: nothing closes in the first .35 s |
+| A sign on a phone follows the finger down, and goes when it is pushed far or flicked. It still scrolls | `tools/panels.mjs` | Tested with made-up fingers, not yet on a real phone |
+| Nothing moves while the page comes up | `tools/panels.mjs`: .03 at most | Tested. Was false: when the letters arrived everything moved by up to 26 px. `build.mjs` gives the browser's own letters the measure of ours until then |
+| No name is too long for its button | `narrow` in `tools/play.mjs` for the names on the list | Tested. Longer ones end in … |
 
 ## What nobody checks
 Hand-placed trees at the timber bridge, street lights, bus stops, post boxes and ponies have no shape to bump into, as far as the code shows, so the judge does not know them either. Reeds higher than your eyes are not kept out of. How anything looks.

@@ -58,7 +58,9 @@ export class Walker {
     const out = this.edge < MARGIN + SOFT && room(this.x + Math.sin(dir) * 24, this.z - Math.cos(dir) * 24) < this.edge + 1 // towards the edge of the map the going gets slow
     if (out) want = Math.min(want, 1 + Math.max(0, this.edge - MARGIN - 4) * .22)
     const a = clamp((want - this.v) * 2.6, -9, 5); this.a += (a - this.a) * (1 - Math.exp(-dt * 9)); if (this.a > 0 && this.v >= want) this.a = 0; this.v = Math.max(0, this.v + this.a * dt); if (!want && this.v < .04) this.v = this.a = 0
-    const far = this.v * dt, n = Math.max(1, Math.ceil(far / STEP)); let moved = 0; this.why = null
+    // Up a bank like the front of the mound you scramble, and down it you slide: so many metres up or down in a second, whatever the pace.
+    const bank = this.v ? floor(this.x + Math.sin(dir), this.z - Math.cos(dir)) - floor(this.x, this.z) : 0, steep = Math.abs(bank), hold = steep > .6 ? lerp(1, Math.min(1, (bank > 0 ? 2.2 : 4.5) / (this.v * steep)), smooth(.6, 1.1, steep)) : 1
+    const far = this.v * hold * dt, n = Math.max(1, Math.ceil(far / STEP)); let moved = 0; this.why = null
     if (this.v) for (let i = 0; i < n; i++) moved += this.stride(far / n, dir)
     // Run into something, and you are only as fast as you get along it. A hair's breadth is rounding, not a wall.
     if (this.v && dt) { const got = moved / dt; if (got < this.v * .999) { this.v = lerp(this.v, Math.max(got, Math.min(this.v, .6)), 1 - Math.exp(-dt * 10)); this.a = Math.min(0, this.a) } }

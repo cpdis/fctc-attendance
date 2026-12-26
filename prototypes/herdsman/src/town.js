@@ -361,6 +361,8 @@ export async function town(stage) {
   for (const [x, z, y, az] of T.lights) { const a = az * Math.PI / 180, dx = Math.sin(a), dz = -Math.cos(a); sticks.push([[x, y - .2, z], [x, y + 7.8, z], .085, .05, steel], [[x, y + 7.75, z], [x + dx * 1.9, y + 8.15, z + dz * 1.9], .04, .035, steel], [[x + dx * 1.8, y + 8.12, z + dz * 1.8], [x + dx * 2.4, y + 8.16, z + dz * 2.4], .09, .07, steel]) }
   if (sticks.length) { const m = poles(sticks); m.layers.enable(mirror); scene.add(m) }
   stage.forest?.add?.(gardens())
+  // The survey sees a crown and the map a car, now and then in the same place. The car stays.
+  stage.forest?.clear?.(t => parked.feet.some(c => { const u = t.x - c.x, v = t.z - c.z; if (u * u + v * v > 9) return false; const C = Math.cos(c.t), S = Math.sin(c.t), a = u * C - v * S; return a > c.a - .4 && a < c.b + .4 && Math.abs(u * S + v * C) < c.w + .4 }))
   const S = T.suns
   return {
     parked, pieces: all, near, walls: out, solid: (x, z, r) => out.solid(x, z, r),
