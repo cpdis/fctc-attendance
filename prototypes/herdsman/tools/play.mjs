@@ -74,7 +74,7 @@ try {
 } catch (e) { faults.push(e.message.split('\n')[0]) }
 await finish()
 
-async function pick() { if (name) await p.click(`#names button[data-name="${name}"]`); else await p.click('#guest') }
+async function pick() { await p.evaluate(() => loaded.sheet(true)); if (name) await p.click(`#names button[data-name="${name}"]`); else await p.click('#guest') }
 async function start() { await pick(); await look('title'); await p.click('#start'); await run(async () => { await T.nap(50); await T.free(); T.step() }) }
 
 async function wholeLap() {

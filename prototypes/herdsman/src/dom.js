@@ -17,7 +17,7 @@ function measure() {
   win.under = Math.max(0, Math.round(Math.min(most, tall - (up ? tall > 780 ? 44 : 20 : 0)) - win.h)); document.documentElement.style.setProperty('--under', win.under + 'px')
 }
 measure(); addEventListener('resize', measure)
-if (glass) addEventListener('scroll', () => scrollTo(0, 0)) // what lies below the page can't be scrolled to by hand, but moving the focus could try
+addEventListener('scroll', e => { if (e.target === document || e.target === document.body) { scrollTo(0, 0); document.body.scrollTop = 0 } }, true) // what lies below the page can't be scrolled to by hand, but moving the focus could try
 export const pause = ms => new Promise(r => setTimeout(r, ms))
 /** A readout that changes while you watch it. Each figure after the first stands in a box as wide as a nought, so nothing shifts about, and the unit is set smaller. */
 export const figures = (node, text) => {

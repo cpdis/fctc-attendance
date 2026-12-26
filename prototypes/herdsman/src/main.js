@@ -378,7 +378,7 @@ function headroom(t) {
 function update(dt) {
   run.time += dt; const {camera} = world; let roll = 0
   world.U.time.value = run.time
-  if (run.mode === 'title') { const t = run.time * .05; cam.p.set(...eye(START + .7 + Math.sin(t) * .6, 0)); cam.yaw = trail.heading(START + 6) + Math.sin(t * 1.3) * .10 - (win.w < 820 ? 0 : .34); cam.pitch = win.w < 820 && win.h > 500 ? -.22 : .03 } // the names cover the lower part of a phone and the left half of anything wider, so those who wait go above them or beside them
+  if (run.mode === 'title') { const t = run.time * .05; cam.p.set(...eye(START + .7 + Math.sin(t) * .6, 0)); cam.yaw = trail.heading(START + 6) + Math.sin(t * 1.3) * .08 - (!loaded.small.matches ? .34 : win.w < win.h ? .13 : .02); run.rise = calm ? 0 : lerp(run.rise ?? 0, loaded.up, 1 - Math.exp(-dt * 9)); cam.pitch = win.w < 820 && win.h > 500 ? lerp(-.05, -.22, run.rise) : loaded.small.matches ? lerp(-.05, -.16, run.rise) : .03 } // on a phone those who wait go up as the names come up from below, and on anything wider they stand beside them
   else {
     if (run.mode === 'run') lapping(dt); else if (run.mode === 'free') wandering(dt)
     // Feet, breath and eyes go together. No steps at all once it is a ride.
@@ -513,6 +513,7 @@ let grab = null
 // The bottom of the picture is for your line: a thumb that slides there takes you across the path. Everywhere else a finger looks around, and both can be down at once.
 const WIDTH = 62, LOW = .74, DOUBLE = 350; let thumb = null // dots to a metre, where the bottom begins, and the milliseconds in which a second tap belongs to the first
 canvas.addEventListener('pointerdown', e => {
+  if (run.mode === 'title') return // there a finger brings up the names: see src/index.html
   if (touch && !thumb && run.mode === 'run' && run.go && e.clientY > win.h * LOW) thumb = {id: e.pointerId, x: e.clientX, x0: e.clientX, y0: e.clientY, t: performance.now(), at: run.time}
   else if (!grab) { grab = {id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), at: run.time}; run.drag = true } else return
   try { canvas.setPointerCapture(e.pointerId) } catch { /* already released */ }
@@ -589,7 +590,7 @@ for (const b of document.querySelectorAll('.space')) b.onclick = () => { sound.s
 function fast(to) { store.set('lap-fast', to ? '1' : null); pacer.hurry(to); $('b-fast').setAttribute('aria-checked', to) }
 on('b-fast', () => fast(!pacer.fast)); spaceman(store.get('lap-space') === '1'); on('anew', afresh); on('other', () => { fold(); if (run.free) rejoin(); else explore() }); on('hands', () => { store.set('lap-lever', left() ? 'right' : 'left'); hands() })
 $('when').addEventListener('input', e => { roam.when = metresAt(+e.target.value); tell() })
-on('change', () => { if (busy) return; leave(); go(false); hush(); fold(); $('pop').hidden = true; radio.open = false; save(); hop('The warehouse', '', ...trail.at(START), () => { run.free = false; run.side = null; run.route = 'trail'; run.mode = 'title'; run.s = START; run.v = 0; gather(false); const b = bunch(); b.free(false); b.show(true); hud(); $('title').classList.remove('gone') }); choose(me) })
+on('change', () => { if (busy) return; leave(); go(false); hush(); fold(); $('pop').hidden = true; radio.open = false; save(); hop('The warehouse', '', ...trail.at(START), () => { run.free = false; run.side = null; run.route = 'trail'; run.mode = 'title'; run.s = START; run.v = 0; gather(false); const b = bunch(); b.free(false); b.show(true); hud(); loaded.sheet(true); $('title').classList.remove('gone') }); choose(me) })
 on('c-close', () => photo(false)); on('shutter', shutter); $('zoom').querySelector('input').addEventListener('input', e => zoom(+e.target.value)); on('p-close', () => { $('print').hidden = true }); on('p-save', keepPhoto)
 on('again', () => begin(me)); on('end-lake', explore); on('end-photo', () => { $('end').dataset.back = '1'; photo(true) }); on('end-look', () => { $('end').hidden = true; $('end').dataset.back = ''; go(false); shown = ''; prompts() })
 const RUN = new Set(['KeyW', 'ArrowUp']), KEYS = {KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', KeyD: 'right', ArrowLeft: 'tl', ArrowRight: 'tr', ShiftLeft: 'fast', ShiftRight: 'fast'}
@@ -612,7 +613,7 @@ addEventListener('visibilitychange', () => { if (document.hidden) save(); else i
 let chosen = false // somebody who is not on the list counts too
 function choose(p, guest = false) {
   me = p; chosen = !!p || guest; for (const b of $('names').children) { const v = b.dataset.name === p?.name; b.setAttribute('aria-checked', v); b.tabIndex = v || !p && b === $('names').firstChild ? 0 : -1 } $('guest').setAttribute('aria-pressed', chosen && !p)
-  const was = p && saved(p.name); $('start').disabled = !chosen; $('start').textContent = !chosen ? 'Pick a name' : was ? `Carry on from ${stopAt(was.s).short}` : 'Run the lap'; $('over').hidden = !was; $('names').querySelector('[aria-checked=true]')?.scrollIntoView({block: 'nearest'})
+  const was = p && saved(p.name); $('start').disabled = !chosen; $('start').textContent = !chosen ? 'Pick a name' : was ? `Carry on from ${stopAt(was.s).short}` : 'Run the lap'; $('over').hidden = !was; const row = $('names').querySelector('[aria-checked=true]'), n = $('names'); if (row) { const y = row.offsetTop - n.offsetTop, h = row.offsetHeight; if (!$('title').classList.contains('open') && loaded.small.matches) n.scrollTop = y - 3; else if (y < n.scrollTop) n.scrollTop = y - 3; else if (y + h > n.scrollTop + n.clientHeight) n.scrollTop = y + h + 3 - n.clientHeight }
 }
 function names() { $('names').textContent = ''; for (const p of club.people) { const b = press(p.call, () => choose(p)); b.dataset.name = p.name; b.setAttribute('role', 'radio'); $('names').append(b) } $('guest').disabled = $('roam').disabled = false; $('names').addEventListener('keydown', e => { const k = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[e.key]; if (!k) return; e.preventDefault(); const a = [...$('names').children], i = (a.indexOf(document.activeElement) + k + a.length) % a.length; a[i].focus(); a[i].click() }); choose(club.people.find(p => p.call === loaded.pick) ?? club.people.find(p => p.name === store.get('lap-runner')) ?? null) }
 const byName = n => club.people.find(q => q.name === n)

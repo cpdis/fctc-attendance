@@ -17,6 +17,40 @@ loaded.part = {}
 loaded.show = function (f, text) { var e = document.getElementById('load'); e.setAttribute('aria-valuenow', Math.round(f * 100)); e.firstChild.firstChild.style.transform = 'scaleX(' + f.toFixed(3) + ')'; e.lastChild.textContent = text }
 /* The list of names fades out where there is more of it. */
 loaded.more = function () { var n = document.getElementById('names'), end = n.scrollHeight - n.clientHeight - n.scrollTop; n.classList.toggle('up', n.scrollTop > 6); n.classList.toggle('down', end > 6) }
+/* On a phone the names are a sheet. It begins at the bottom edge, so that the warehouse and whoever waits in it are seen first, and comes up as you scroll, under your finger. All of it is here and not in src/main.js, because it has to work while the rest is still on its way. */
+loaded.small = matchMedia('(max-width:819px),(max-height:500px) and (orientation:landscape)')
+loaded.sheet = function (up) { document.getElementById('title').classList.toggle('open', up); document.getElementById('lip').setAttribute('aria-expanded', up); loaded.up = up ? 1 : 0 }
+loaded.up = 0
+loaded.drag = function () {
+  var title = document.getElementById('title'), view = document.getElementById('view'), lip = document.getElementById('lip'), pick = lip.parentNode, names = document.getElementById('names'), hold = null, wheel = {t: 0, by: 0, top: true}
+  function on() { return loaded.small.matches && !title.classList.contains('gone') }
+  function open() { return title.classList.contains('open') }
+  function start(e) {
+    hold = null; if (!on() || e.touches.length !== 1) return; var t = e.touches[0]
+    hold = {x: t.clientX, y: t.clientY, t: e.timeStamp, last: t.clientY, speed: 0, list: open() && names.contains(e.target), from: pick.getBoundingClientRect().bottom - title.getBoundingClientRect().bottom}
+  }
+  function move(e) {
+    if (!hold) return; var t = e.touches[0], by = t.clientY - hold.y, most = pick.offsetHeight - parseFloat(getComputedStyle(pick).getPropertyValue('--peek'))
+    if (!hold.on) {
+      if (Math.abs(by) < 6) return
+      if (!e.cancelable || Math.abs(t.clientX - hold.x) > Math.abs(by) || hold.list && (by < 0 || names.scrollTop > 0)) { hold = null; return }
+      hold.on = true; hold.y += by < 0 ? -6 : 6; by = t.clientY - hold.y; pick.style.transition = 'none'
+    }
+    e.preventDefault(); var past = Math.max(1, e.timeStamp - hold.t); hold.speed = hold.speed * .4 + (t.clientY - hold.last) / past * .6; hold.last = t.clientY; hold.t = e.timeStamp
+    var y = Math.min(most, Math.max(0, hold.from + by)); pick.style.translate = '0 ' + y + 'px'; loaded.up = 1 - y / most
+  }
+  function end(e) {
+    var h = hold; hold = null; if (!h || !h.on) return; if (e.timeStamp - h.t > 90) h.speed = 0; pick.style.transition = ''; pick.offsetHeight; pick.style.translate = ''
+    loaded.sheet(e.type === 'touchend' && Math.abs(h.speed) > .3 ? h.speed < 0 : loaded.up > .5)
+  }
+  [title, view].forEach(function (n) { n.addEventListener('touchstart', start, {passive: true}); n.addEventListener('touchmove', move, {passive: false}); n.addEventListener('touchend', end); n.addEventListener('touchcancel', end)
+    n.addEventListener('wheel', function (e) { // a turn of the wheel that began further down the list only scrolls it
+      if (!on()) return; if (e.timeStamp - wheel.t > 250) wheel = {by: 0, top: !names.contains(e.target) || names.scrollTop <= 0}; wheel.t = e.timeStamp; wheel.by += e.deltaY
+      if (!open() && wheel.by > 12) { loaded.sheet(true); wheel.top = false } else if (open() && wheel.top && wheel.by < -12) { loaded.sheet(false); wheel.by = 0 }
+    }, {passive: true})
+    n.addEventListener('click', function (e) { if (!on()) return; if (lip.contains(e.target)) loaded.sheet(!open()); else if (pick.contains(e.target) !== open()) loaded.sheet(!open()) }) })
+  pick.addEventListener('focusin', function (e) { if (on() && e.target !== lip && e.target.matches(':focus-visible')) loaded.sheet(true) })
+}
 </script>
 </head>
 <body>
@@ -31,12 +65,13 @@ loaded.more = function () { var n = document.getElementById('names'), end = n.sc
     <div id="load" role="progressbar" aria-label="Getting the lake ready" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i><i></i></i><span>Loading</span></div>
   </div>
   <div class="pick">
+    <button id="lip" type="button" aria-expanded="false" aria-controls="names" aria-label="The names"><i></i></button>
     <div class="ask"><h2 id="who">Who’s running?</h2><button id="guest" class="plain" aria-pressed="false" disabled>Not on the list</button></div>
     <p class="how">The whole lap in about a quarter of an hour, with a sign for every runner. Or go anywhere round the lake, at any pace.</p>
     <div id="names" role="radiogroup" aria-labelledby="who" onscroll="loaded.more()"><!-- names --></div><script>loaded.more(); new ResizeObserver(loaded.more).observe(document.getElementById('names'))</script>
     <div class="go"><button class="plain switch space" role="switch" aria-checked="false"><span>Spaceman<small>Moon gravity, for everybody</small></span><i></i></button><button id="start" class="main" disabled>Pick a name</button><button id="over" class="plain" hidden>Start again</button><button id="roam" class="plain" disabled>Explore the lake</button></div>
   </div>
-</section>
+</section><script>loaded.drag()</script>
 
 <div id="visor" aria-hidden="true" hidden></div>
 <div id="hud" hidden>

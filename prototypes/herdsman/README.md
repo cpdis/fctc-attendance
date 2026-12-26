@@ -32,6 +32,7 @@ timber bridge (-31.914825, 115.811812), +x is east, +z is south, and y = 0 is th
 | Tools that check | |
 | --- | --- |
 | `play.mjs` | Plays the page in fast time: the lap as a member, the narrator and a guest, on a phone and on a desk, and going where you like. Any warning in the console fails it |
+| `sheet.mjs` | The start screen on a phone while the rest is still on its way: the warehouse first, and the names come up under the finger |
 | `glass.mjs` | An iPhone with its browser's bars showing: the names have room, the picture goes on behind the bar, and the strip behind the clock has the colour of the sky |
 | `panels.mjs` | Opens and closes signs, map and settings, halfway and five times a second, pushes a sign down with a finger, and sees that nothing moves while the page loads |
 | `pace.mjs`, `feel.mjs`, `alone.mjs` | How long the lap takes and where each line is heard; how the running feels; how long you go without anything to notice |
