@@ -141,7 +141,7 @@ async function resume() {
   // Somebody who put a lap down when it still came in six pieces finds it again.
   const old = await run(() => { const k = 'lap-progress:' + lap.me?.name, p = JSON.parse(localStorage.getItem(k)); if (!p) return 'a guest'; const t = lap.stops.findLast(t => t.lap < p.s); localStorage.removeItem(k); localStorage.setItem('lap-progress', JSON.stringify({...p, stop: t.id, s: p.s - t.lap})); return t.id }); await open()
   if (!name) { await start(); await run(async s => { await lap.travel(s); T.$('#run').click() }, was.s); return standIn() } // a guest starts afresh
-  check(await run(n => T.$('#start').textContent.startsWith('Carry on') && T.$('#names [aria-checked=true]')?.dataset.name === n, name), 'the title does not offer to carry on'); await look('title again'); await p.click('#start'); await run(async () => { await T.nap(50); await T.free(); T.step() }); await standIn()
+  check(await run(n => T.$('#start').textContent.startsWith('Carry on') && T.$('#names [aria-checked=true]')?.dataset.name === n, name), 'the title does not offer to carry on'); await run(async () => { loaded.sheet(true); await T.nap(500) }); await look('title again'); await p.click('#start'); await run(async () => { await T.nap(50); await T.free(); T.step() }); await standIn()
   const now = await run(() => ({s: lap.run.s, passed: lap.trip.passed.length})); check(Math.abs(now.s - was.s) < 6 && now.passed === was.passed, `carried on at ${JSON.stringify(now)}, not ${JSON.stringify(was)} (${old})`); await run(() => T.$('#run').click()); notes.push('carried on')
 }
 
