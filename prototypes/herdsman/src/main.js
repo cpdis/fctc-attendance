@@ -152,7 +152,7 @@ function put(s, moving = false) {
   const b = bunch(); b.free(false); b.show(true); b.place(run.s, null, run.v, run.s < START + 2); body.rest(b.mine.side(run.s)); shown = ''; hud(); prompts(); tell(); wrist.lower(); wrist.note(); if (run.s > START + 2) underway()
 }
 const FAR = 3500 // metres round the lap from where the lane at the door is well out of sight
-function leave() { for (const id of ['book', 'log', 'set', 'end', 'hour']) $(id).hidden = true; if (run.mode === 'sign') run.mode = run.free ? 'free' : 'run'; run.sign = null; run.ending = 0; run.resume = false; if (swim.on) { swim.on = false; part('dive').end() } }
+function leave() { for (const id of ['book', 'log', 'set', 'end', 'hour']) $(id).hidden = true; if (run.mode === 'sign') run.mode = run.free ? 'free' : 'run'; run.sign = null; run.ending = 0; run.resume = false; if (hint.about === 'go') hint(''); if (swim.on) { swim.on = false; part('dive').end() } }
 /** What there was to spot. The crates don't need pointing out. */
 const animals = () => { trip.animals = Object.create(null) /* a kept lap may name anything, also `constructor` */; for (const t of world.targets) if (t.id !== 'crates') trip.animals[t.id] = t.name }
 /** Gives whoever runs with you, and whoever waits at the end, their own clothes. */
@@ -242,11 +242,11 @@ function wander(x, z, yaw, when) {
   leave(); hush(); $('pop').hidden = true; radio.open = false; go(false); run.free = true; run.mode = 'free'; run.yaw = yaw; run.tilt = -.03; run.look = 0; run.blend = run.seek = run.glance = null; run.v = 0; run.met = run.sent = run.due = run.time; roam.place(x, z); roam.when = when; roam.near = lapNear(roam.x, roam.z)
   const b = bunch(); b.show(true); b.free(true); shown = ''; $('when').value = minutes(when); hud(); throttle(0); prompts(); tell(); hint(run.freeHint ? '' : touch ? 'Tap the ground to go.' : 'W or the lever to go, and drag to look.', 0); hint.about = 'go'; wrist.note(); setTimeout(() => { if (run.free && !busy) part('dive').ready() }, 2500) // nobody waits for the lake to be made
 }
-/** From where the lap has got to, at the same hour. The lap waits. */
+/** From where the lap has got to, at the same hour and with the metres run so far on the watch. The lap waits. */
 function explore() {
   if (busy || run.free) return; save(); trip.waits = !run.ended && run.mode !== 'title'; const {x, z} = cam.p, yaw = cam.yaw
-  if (run.mode === 'finale') { hop('Herdsman Lake', oclock(run.s), x, z, () => { gather(false); wander(x, z, yaw, metresAt(spent(run.s))) }); return }
-  wander(x, z, yaw, metresAt(spent(run.s))); blendFrom(.8)
+  if (run.mode === 'finale') { hop('Herdsman Lake', oclock(run.s), x, z, () => { gather(false); wander(x, z, yaw, metresAt(spent(run.s))); roam.gone = run.s }); return }
+  wander(x, z, yaw, metresAt(spent(run.s))); roam.gone = run.s; tell(); blendFrom(.8)
 }
 const FIRST = 1290, DAYBREAK = 5 * 60 + 48 // where somebody starts who came for the lake and not for the lap, and when: water on both sides, with the sun just up
 /** To anywhere on the map. */

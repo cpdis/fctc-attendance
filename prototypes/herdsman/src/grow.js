@@ -52,7 +52,7 @@ export function skeleton(kind, seed, shape = {}) {
   const stems = shape.stems ?? (gum ? 1 + (R() < .3) : 1 + Math.floor(Math.pow(R(), .8) * 4.4)), top = 9
   for (let s = 0; s < stems; s++) {
     const spin = shape.spin ?? (stems > 1 ? s / stems * 6.283 + R() : R() * 6.283), tilt = shape.tilt ?? (gum ? .06 + R() * .2 : .1 + R() * .3), bias = shape.bias ?? (gum ? .06 : .15)
-    const d = norm([Math.cos(spin) * tilt + bias, 1, Math.sin(spin) * tilt]), len = (top - 2.6) * (.72 + R() * .3), r = (shape.r ?? (gum ? .17 + R() * .08 : .07 + R() * .07)) * (stems > 3 ? .85 : 1)
+    const d = norm([Math.cos(spin) * tilt + bias, 1, Math.sin(spin) * tilt]), len = (top - 2.6) * (.72 + R() * .3), r = (shape.r ?? (gum ? .15 + R() * .08 : .06 + R() * .06)) * (stems > 3 ? .85 : 1)
     const base = [Math.cos(spin) * r * (stems > 1 ? 1.5 : 0), -.42, Math.sin(spin) * r * (stems > 1 ? 1.5 : 0)]
     const stem = limb(R, base, d, len, r, r * .5, {step: .42, wobble: gum ? .16 : .3, up: gum ? .035 : .028, snake: gum ? .03 : .2, pull: [bias * (gum ? .02 : .05), 0]})
     stem[0].r *= 1.6; stem[1].r *= 1.42; stem[2].r *= 1.12
@@ -84,7 +84,7 @@ function dome(kind, seed) {
   const billow = (a, e, r) => { const up = Math.sin(e) > 0 ? H - mid : mid - low, d = Math.cos(e) * (wide - r * .8), y = mid + Math.sin(e) * (up - r * .72); lobes.push({p: [Math.cos(a) * d, y, Math.sin(a) * d], r}) }
   billow(0, 1.45, 2.1); lobes.push({p: [0, mid + .4, 0], r: 2.6, core: true})
   for (const [n, e, r] of [[4, .92, 1.75], [7, .32, 1.72], [clear ? 6 : 7, -.42, clear ? 1.35 : 1.6]]) { const o = R() * 6.283; for (let i = 0; i < n; i++) billow(o + (i + (R() - .5) * .5) / n * 6.283, e + (R() - .5) * .3, r * (.82 + R() * .36)) }
-  const stems = clear ? 1 + (R() < .5) : 2 + Math.floor(R() * 3), feet = Array.from({length: stems}, (_, i) => { const a = i / stems * 6.283 + R(), t = clear ? .12 : .3; return {a, r: (clear ? .30 : .19) * (.8 + R() * .4), at: [Math.cos(a) * t * (stems > 1), -.42, Math.sin(a) * t * (stems > 1)]} })
+  const stems = clear ? 1 + (R() < .5) : 2 + Math.floor(R() * 3), feet = Array.from({length: stems}, (_, i) => { const a = i / stems * 6.283 + R(), t = clear ? .12 : .3; return {a, r: (clear ? .20 : .14) * (.8 + R() * .4), at: [Math.cos(a) * t * (stems > 1), -.42, Math.sin(a) * t * (stems > 1)]} })
   const curve = (a, b, c, r0, r1, n) => Array.from({length: n + 1}, (_, i) => { const t = i / n, q = [0, 1, 2].map(k => a[k] * (1 - t) ** 2 + 2 * b[k] * t * (1 - t) + c[k] * t * t), d = norm([0, 1, 2].map(k => (b[k] - a[k]) * (1 - t) + (c[k] - b[k]) * t)); return {p: [q[0] + Math.sin(t * 9 + seed) * .06 * t, q[1], q[2] + Math.cos(t * 8 + seed * 2) * .06 * t], d, r: lerp(r0, r1, Math.pow(t, .8)), r0} })
   for (const f of feet) { const top = [Math.cos(f.a) * (clear ? .35 : 1.1), low + 1.5, Math.sin(f.a) * (clear ? .35 : 1.1)], pts = curve(f.at, [f.at[0] * 1.2, low * .6, f.at[2] * 1.2], top, f.r, f.r * .6, 6); pts[0].r *= 1.5; pts[1].r *= 1.2; f.top = top; wood.push({pts, level: 0, seed: R() * 9}) }
   for (const l of lobes) { if (l.core) continue; const f = feet.reduce((a, b) => Math.hypot(a.top[0] - l.p[0], a.top[2] - l.p[2]) < Math.hypot(b.top[0] - l.p[0], b.top[2] - l.p[2]) ? a : b); wood.push({pts: curve(f.top, [lerp(f.top[0], l.p[0], .35), lerp(f.top[1], l.p[1], .8), lerp(f.top[2], l.p[2], .35)], l.p, f.r * .5, f.r * .12, 5), level: 1, seed: R() * 9}) }
@@ -103,8 +103,8 @@ export function meshes(sk, cut, solid) {
     if (!simple.gone) { const pts = w.pts.slice(); pts.only = k => k % FAR.skip === 0 || k === w.pts.length - 1; tube(far, pts, simple.sides, simple.lump, w.seed) }
     // Loose papery strips break up the outline of a paperbark at close range.
     if (!gum && !sk.lobes && w.level < 2) for (let k = 0; k < (w.level ? 5 : 22); k++) {
-      const q = w.pts[Math.floor(R() * (w.pts.length - 1))], side = turn(q.d, Math.PI / 2, R() * 6.283), t = cross(q.d, side), wd = .015 + R() * .035, l = .1 + R() * .26, lift = .015 + R() * .05, o = add(q.p, side, q.r * 1.04), rows = [], flat = add(q.p, side, q.r * .8)
-      for (let j = 0; j < 3; j++) { const c = add(add(o, q.d, -l * j / 2), side, lift * j * j / 2); rows.push([near.vertex(add(c, t, wd), side, 0, j * .2 + k, 1.25, flat), near.vertex(add(c, t, -wd), side, .12, j * .2 + k, 1.25, flat)]); near.r.push(.01, .01) }
+      const q = w.pts[Math.floor(R() * (w.pts.length - 1))], side = turn(q.d, Math.PI / 2, R() * 6.283), t = cross(q.d, side), wd = .015 + R() * .035, l = .1 + R() * .26, lift = .015 + R() * .05, o = add(q.p, side, q.r * 1.04), rows = [], flat = add(q.p, side, q.r * .4)
+      for (let j = 0; j < 3; j++) { const c = add(add(o, q.d, -l * j / 2), side, lift * j * j / 2); rows.push([near.vertex(add(c, t, wd), side, 0, j * .2 + k, 1.25, flat), near.vertex(add(c, t, -wd), side, .12, j * .2 + k, 1.25, flat)]); near.r.push(-q.r, -q.r) }
       for (let j = 0; j < 2; j++) near.quad(rows[j][0], rows[j][1], rows[j + 1][1], rows[j + 1][0])
     }
   }

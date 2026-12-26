@@ -146,8 +146,8 @@ async function resume() {
 
 /** Leaves the lap to look round, and comes back to it. */
 async function away() {
-  await run(() => T.wake()); const s = await run(() => lap.run.s); await p.click('#b-log'); await p.click('#other'); await look('left the lap'); check(await run(() => lap.run.free && T.seen(T.$('#lever'))), 'there is no lever once you leave the run'); await run(() => { lap.throttle(3); for (let k = 0; k < 60; k++) T.step(); T.wake() }); await p.click('#watch'); await p.click('#other'); await run(async () => { await T.nap(20); await T.free(); if (!lap.run.go) T.$('#run').click() })
-  const now = await run(() => ({s: lap.run.s, free: lap.run.free})); check(!now.free && Math.abs(now.s - s) < 3, `back on the lap at ${now.s}, not ${s}`); notes.push('left and came back')
+  await run(() => T.wake()); const s = await run(() => lap.run.s); await p.click('#b-log'); await p.click('#other'); await look('left the lap'); check(await run(() => lap.run.free && T.seen(T.$('#lever'))), 'there is no lever once you leave the run'); check(await run(s => Math.abs(lap.roam.gone - s) < 3, s), 'the watch starts again from nothing when you leave the lap'); await run(() => { lap.throttle(3); for (let k = 0; k < 60; k++) T.step(); T.wake() }); await p.click('#watch'); await p.click('#other'); await run(async () => { await T.nap(20); await T.free(); if (!lap.run.go) T.$('#run').click() })
+  const now = await run(() => ({s: lap.run.s, free: lap.run.free})); check(!now.free && Math.abs(now.s - s) < 3, `back on the lap at ${now.s}, not ${s}`); check(await run(() => !/to go/.test(T.$('#hint').textContent)), 'how to walk about still stands there back on the lap'); notes.push('left and came back')
 }
 
 /** Until what stands at the end is there, a stand-in for the last scene. */

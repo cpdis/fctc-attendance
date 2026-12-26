@@ -63,7 +63,7 @@ function veterans(tex, here, shade, forest) {
 /** A point beside the trail: metres along it, and metres to the right. */
 const beside = (s, off) => { s += from(); const h = W.trail.heading(s), [x, z] = W.trail.at(s); return [x + Math.cos(h) * off, z + Math.sin(h) * off] }
 
-/** The trail through the tunnel is black mud in the middle, with water standing in the hollows. */
+/** The trail through the tunnel is black mud in the middle. No water stands on it. */
 function mire(here) {
   const p = [], q = [], idx = [], N = 14, wide = 2.1, step = .3; let row = 0
   for (let s = WET[0] - 4; s <= WET[1] + 4; s += step, row++) { const edge = W.smooth(WET[0] - 4, WET[0] + 8, s) * W.smooth(WET[1] + 4, WET[1] - 8, s); for (let j = 0; j <= N; j++) { const u = (j / N * 2 - 1) * wide, [x, z] = beside(s, u); p.push(x, W.floor(x, z) + .022, z); q.push(u, s, edge) } if (row) for (let j = 0; j < N; j++) { const a = (row - 1) * (N + 1) + j, b = a + N + 1; idx.push(a, a + 1, b, a + 1, b + 1, b) } }
@@ -72,23 +72,22 @@ function mire(here) {
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertex: 'in vec3 at;out vec3 vP,vQ;void main(){vP=position;vQ=at;gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}',
     fragment: /* glsl */`in vec3 vP,vQ;void main(){vec2 p=vP.xz;float l=distance(vP,cameraPosition),near=smoothstep(18.,4.,l);
       vec4 A=texture(tNoise,p*.052),B=texture(tNoise,p*.021+.4),C=texture(tNoise,p*.31);float low=A.r*.5+B.g*.42+C.b*.10*mix(.5,1.,near),mid=1.-smoothstep(.5,2.05,abs(vQ.x+sin(vQ.y*.31)*.35));
-      float k=low+mid*.36-.30+vQ.z*.12,mud=smoothstep(.34,.52,k)*vQ.z,pool=smoothstep(.555,.585,k)*vQ.z;if(mud<.01)discard;
+      float k=low+mid*.36-.34+vQ.z*.10,mud=smoothstep(.34,.62,k)*vQ.z*smoothstep(2.05,1.35,abs(vQ.x));if(mud<.01)discard;
       vec3 v=normalize(cameraPosition-vP);float sv=skyVis(vP+vec3(0.,.4,0.)),s=sunlight(vP,vec3(0.,1.,0.));
-      // Feet have left the mud lumpy. Water fills the hollows and lies flat.
+      // Feet have left the mud lumpy, and it shines a little where it is damp.
       vec2 dent=vec2(texture(tNoise,p*.9).r-texture(tNoise,p*.9+vec2(.012,0.)).r,texture(tNoise,p*.9).g-texture(tNoise,p*.9+vec2(0.,.012)).g)*2.2*near;
-      vec3 n=normalize(vec3(dent.x*(1.-pool),1.,dent.y*(1.-pool))),h=normalize(v+sun);vec3 earth=vec3(.052,.040,.029)*(.7+.6*C.r)*lightOn(n,v,sv,1.,s,0.);earth+=sunCol*s*pow(max(dot(n,h),0.),40.)*.10;
-      vec2 rip=vec2(sin(time*1.1+p.x*3.),cos(time*.9+p.y*3.4))*.0022;vec3 w=normalize(vec3(rip.x,1.,rip.y)),r=reflect(-v,w);float f=.025+.975*pow(clamp(1.-dot(w,v),0.,1.),5.);
-      // Overhead it is leaves with holes in them, so the pools show dark crowns broken by bright sky.
-      vec2 up=p*.35+r.xz/max(r.y,.12)*1.9;float gap=smoothstep(.50,.72,texture(tNoise,up*.07).a*.8+texture(tNoise,up*.23).b*.28);vec3 top=mix(vec3(.030,.036,.018)*(horizon+sunCol*.12),skyBase(r),mix(gap,1.,smoothstep(.55,.95,sv)));
-      vec3 col=mix(earth,mix(vec3(.030,.024,.016)*(.4+sv),top,clamp(f*1.6+.10,0.,1.)),pool);${OUT}outColor.a=mix(mud*.94,1.,pool);}`
+      vec3 n=normalize(vec3(dent.x,1.,dent.y)),h=normalize(v+sun);vec3 earth=vec3(.095,.074,.053)*(.6+.8*C.r)*lightOn(n,v,sv,1.,s,0.);earth+=sunCol*s*pow(max(dot(n,h),0.),40.)*.10;
+      vec3 col=earth;${OUT}outColor.a=mud*.85;}`
   })); m.renderOrder = 1; here.add(m)
 }
 
 /** Post and rail round the paddock, as the map draws it. */
-const PADDOCK = [[-629, -524], [-632, -518], [-639, -503], [-716.5, -505], [-717.8, -503], [-718.6, -316.5], [-596, -315], [-596, -423], [-513, -494]], YARD = [[-716.5, -508], [-716.5, -576]]
+const YARD = [[-716.5, -508], [-716.5, -576]], PADDOCK = [[-629, -524], [-632, -518], [-639, -503], [-716.5, -505], [-717.8, -503], [-718.6, -316.5]]
+/** Its long side runs with the trail, a few steps to the right of it, and never on it. */
+const paddock = () => [...PADDOCK, ...Array.from({length: 19}, (_, i) => beside(7384 - from() - i * 12, 4.9)), PADDOCK[0]]
 function fences(rails, shadow) {
   const R = W.random(8)
-  for (const line of [PADDOCK, YARD]) for (let i = 1; i < line.length; i++) {
+  for (const line of [paddock(), YARD]) for (let i = 1; i < line.length; i++) {
     const [ax, az] = line[i - 1], [bx, bz] = line[i], l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l / 2.7)), top = []
     for (let k = 0; k <= n; k++) { const x = W.lerp(ax, bx, k / n), z = W.lerp(az, bz, k / n), y = W.height(x, z), h = 1.24 + (R() - .5) * .06, dx = (R() - .5) * .05, dz = (R() - .5) * .05, k0 = .8 + R() * .4, tone = GREY.map(c => c * k0); top.push([x, y, z]); if (k || i === 1) for (const g of [rails, shadow]) g.piece([x, y - .3, z], [x + dx, y + h, z + dz], .125, .125, tone, {sides: g === rails ? 7 : 4}) }
     for (let k = 1; k <= n; k++) for (const h of [.42, .78, 1.12]) { const [a, b] = [top[k - 1], top[k]], sag = () => (R() - .5) * .04, nx = -(bz - az) / l * .075, nz = (bx - ax) / l * .075, from = [a[0] + nx, a[1] + h + sag(), a[2] + nz], to = [b[0] + nx, b[1] + h + sag(), b[2] + nz], k1 = .82 + R() * .36, tone = GREY.map(c => c * k1); for (const g of [rails, shadow]) g.piece(from, to, .038, .105, tone, {cap: false}) }

@@ -77,15 +77,19 @@ function many(shape, mat, n, sizes) {
 }
 const card = () => { const q = new THREE.PlaneGeometry(1, 1); q.keep = true; return q }
 /** A body that swims: a wave runs down it from the head, and grows toward the tail. */
-const swims = B => { const [amp, head, pow, k] = B.bend, [jy, jz] = B.jaw ?? [0, 0], f = v => v.toFixed(4); return /* glsl */`in vec3 tone;in float bone;in vec4 iA,iB;in vec2 iC;out vec3 vP,vN,vC,vQ,vN0;out float vS;flat out float vK;
+const swims = B => { const [amp, head, pow, k] = B.bend, [jy, jz] = B.jaw ?? [0, 0], f = v => v.toFixed(4); return /* glsl */`in vec3 tone;in float bone${B.jaw ? ',jaw' : ''};in vec4 iA,iB;in vec2 iC;out vec3 vP,vN,vC,vQ,vN0;out float vS;flat out float vK;
   vec2 turn(vec2 q,float a){float c=cos(a),s=sin(a);return vec2(q.x*c-q.y*s,q.x*s+q.y*c);}
   void main(){vec3 p=position,n=normal;vQ=p;vN0=n;vC=tone;vS=iC.y;vK=bone;
-    if(bone==1.||bone==3.){p.zy=turn(p.zy-vec2(${f(jz)},${f(jy)}),-iC.x)+vec2(${f(jz)},${f(jy)});n.zy=turn(n.zy,-iC.x);}
+    ${B.jaw ? `float open=(${f(B.jaw[2])}-iC.x)*jaw;p.zy=turn(p.zy-vec2(${f(jz)},${f(jy)}),open)+vec2(${f(jz)},${f(jy)});n.zy=turn(n.zy,open);` : ''}
     if(bone>3.5){float w=sin(iB.w*1.4+(bone>4.5?0.:3.1416)),d=abs(p.x)-.07;p.y+=w*d*.55;p.z+=cos(iB.w*1.4+(bone>4.5?0.:3.1416))*d*.45;}
     float s=clamp((${f(B.nose)}-p.z)/${f(B.long)},0.,1.2),w=${f(amp * B.long)}*(${f(head)}+${f(1 - head)}*pow(s,${f(pow)})),q=iB.w-${f(k)}*s;p.x+=w*sin(q);n.z-=w*${f(k / B.long)}*cos(q)*n.x;
     p.xy=turn(p.xy,-iB.z);n.xy=turn(n.xy,-iB.z);p.zy=turn(p.zy,iB.y);n.zy=turn(n.zy,iB.y);
     float c=cos(iB.x),S=sin(iB.x);p*=iA.w;vP=vec3(p.x*c+p.z*S,p.y,-p.x*S+p.z*c)+iA.xyz;vN=vec3(n.x*c+n.z*S,n.y,-n.x*S+n.z*c);gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}` }
-const skin = (B, light) => `in vec3 vP,vN,vC,vQ,vN0;in float vS;flat in float vK;${WATER}void main(){vec3 q=vQ,a=vC;float gloss=.3;if(vK<1.5){${B.skin}}else if(vK<3.5)gloss=.6;vec3 n=normalize(vN),col;${light}}`
+const skin = (B, light) => `in vec3 vP,vN,vC,vQ,vN0;in float vS;flat in float vK;${WATER}
+  // The skin of a crocodile: how deep in a crack between two scales this is, and a number for the scale.
+  vec3 cells(vec2 p){vec2 i=floor(p),f=p-i;float a=9.,b=9.,k=0.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 g=vec2(x,y),r=fract(sin(vec2(dot(i+g,vec2(127.1,311.7)),dot(i+g,vec2(269.5,183.3))))*43758.5453),d=g+.5+(r-.5)*.46-f;float l=length(d);if(l<a){b=a;a=l;k=r.x;}else b=min(b,l);}return vec3(b-a,k,a);}
+  vec3 raised(vec3 n,float h){vec3 x=dFdx(vP),y=dFdy(vP),r=cross(y,n),s=cross(n,x);float d=dot(x,r);return normalize(abs(d)*n-sign(d)*(dFdx(h)*r+dFdy(h)*s));}
+  void main(){vec3 q=vQ,a=vC;float gloss=.3,h=0.;if(vK<1.5){${B.skin}}else if(vK<2.5)gloss=.6;else if(vK<3.5){${B.eye ?? ''}}vec3 n=normalize(vN),col;if(h!=0.)n=raised(n,h);${light}}`
 
 /** Weed that stands on the bottom and leans with the water, and near the shore the stems of the bulrushes, which stand up through the surface. */
 function weed() {

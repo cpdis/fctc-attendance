@@ -2,7 +2,7 @@
 
 **Proven**: follows from the few lines of code named, by the argument given. **Tested**: no counterexample found, no more than that. **False**: here is the counterexample.
 The judge (`tools/bots.mjs`) finds walls, water and height in its own way and shares no code with `src/free.js`, but it reads the same shapes and the same ground. That node walks like the page is meant to be shown by `node tools/swarm.mjs page`; it has not been seen to finish yet.
-"Swarm" is `node tools/swarm.mjs`, "walk", "lap" and "swim" are `tests/walk.test.mjs`, `tests/lap.test.mjs` and `tests/swim.test.mjs`.
+"Swarm" is `node tools/swarm.mjs`, "walk", "lap", "swim" and "way" are `tests/walk.test.mjs`, `tests/lap.test.mjs`, `tests/swim.test.mjs` and `tests/way.test.mjs`.
 "Rats" is `node tools/rats.mjs`: a thousand laps in the real page by 27 kinds of player and every name on the list, on a phone, on a phone that asks for less motion and at a desk. The failures it found are in `tests/laps`, and `tests/rats.test.mjs` does them again with every `npm test`, press by press, if there is a build and Playwright.
 
 ## On foot (src/free.js)
@@ -25,6 +25,16 @@ The judge (`tools/bots.mjs`) finds walls, water and height in its own way and sh
 | A hanging phone carries nobody off | walk | Proven: at most .25 s of a frame counts |
 | As fast at 20 frames a second as at 144 | walk, 6% allowed | Tested. Was false: 11.3 m against 3.9 m in 4 s |
 | The time of morning changes nothing | | Proven: nothing in the file asks for it, so no bot does it |
+
+## The way round (data/world, data/lap.json)
+Each of these was false, and somebody who knows the place saw it.
+| | how it is checked | |
+|---|---|---|
+| Along John Sanders Drive the red path has no gap and lies right against the road | way, every metre and every 50 cm across | Tested. Was false: it broke off at the start of the road, and there was grass between |
+| No water on the trail, none right of the inner trails | way | Tested, but for the creek at the timber bridge itself |
+| Nothing joins the red path behind the storage yard, and there is one path beside the pony club | way | Tested. Was false: a road ran from a building across the path, and a path that does not exist left it |
+| The mound is steep toward the trail, broad and flat on top and gentle behind | way | Tested |
+| No sign in the road or in the water, no tree on the trail | way | Tested. Was false for the sign at 6,871 m |
 
 ## In the lake (src/swim.js)
 | | how it is checked | |
@@ -68,6 +78,7 @@ The judge (`tools/bots.mjs`) finds walls, water and height in its own way and sh
 | Two presses are no more than one | rats: mashes | Tested. Was false: the way back after a skip, pressed twice, broke the page (`slip-twice`) |
 | The sun is up where the narrator says so, at every pace | lap | Proven: `sunny` gives that metre its own hour. After it the sun is up to three minutes ahead of your watch |
 | Nobody who runs beside you is in front of a sign | looked at, for signs on either side | Whoever that is crosses to the other side of the path in time (`hides` in src/runners.js). Was false for the 22 signs on the right |
+| You feel that it eases off for a sign | `tools/pace.mjs`: a fifth slower at least than somewhere in the 75 m before | Tested. Was false for the first sign, where the lap goes slowly anyway |
 | Every sign can be tapped for 5.5 s or more, if you just run past | rats; `tools/pace.mjs` for the plan | Tested. Was false: most signs went by at 17 m/s and were up for 2 s |
 | An animal that is pointed out on the lap stays for 4 s or more, unless something hides it | `tests/spotter.test.mjs`, 300 laps past made-up birds | Tested: only those are pointed out that the ground can slow down for (`time`), and then it does (`pace`) |
 | Starting again by mistake costs nothing | rats and `tools/play.mjs`: the lap before comes back as it was | Tested. Was false: the button sat beside the one that closed the map, and blind tapping hit it 13 minutes into a lap |
@@ -75,6 +86,7 @@ The judge (`tools/bots.mjs`) finds walls, water and height in its own way and sh
 | On the moon your head stays under the branches | `tests/hop.test.mjs` and `tools/moon.mjs`, all the way round | Tested, at every metre of the trail. Was false: running faster than expected you came to the branch higher than planned |
 | The view never jumps, on the moon, off it, or when you switch in mid-air | `tools/moon.mjs`, `--switch` | Tested: its speed changes by 1.05 m/s from one frame to the next at most, against .85 when running as usual. Was false by 4.4 m/s when you switched while high up |
 | Every switch in the settings does something, and closing them runs on if you were running | rats, `turns every switch`; `tools/play.mjs` | Tested |
+| Leave the lap and the watch goes on from the metres you have run; come back and nothing is left standing on the screen | `tools/play.mjs` | Tested. Was false: it began again at nothing, and the word on how to walk about stayed |
 | Changing runners is safe at any moment, also with a sign open | rats; `tools/play.mjs` | Tested. Was false: on a wide screen a sign and the settings fit side by side, and changing runners there broke the page |
 | What has been tapped slows nobody down | | Proven: `loosen` leaves it out of the plan |
 | Something every 40 s on the lap | rats: the longest stretch of a lap without a line, a sign, a circle or a side path | Tested at each pace: see the last run of rats |

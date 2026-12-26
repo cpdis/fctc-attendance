@@ -47,7 +47,8 @@ timber bridge (-31.914825, 115.811812), +x is east, +z is south, and y = 0 is th
 | `people.py`, `body.py`, `heads.py`, `hair.py`, then `thin.mjs` | The runners: `data/people.bin`, `textures/people.webp` and `data/fewer.bin` |
 | `cars.mjs`, `wrist.mjs`, `textures.py`, `surfaces.py` | The cars, your left arm with the watch, and the source textures |
 | `room.mjs`, `room.py` | The light inside the warehouse |
-| `mend.py` | Puts right by hand what is wrong in the finished ground, square by square: the way past the carpark, trees that are not there. The ground cannot be baked again exactly, so corrections go in here |
+| `beasts.py` | The great white and the crocodile, sculpted from solid shapes: `data/beasts.bin`. `shark` or `crocodile` makes one of them, `--quick` a rough one to try things out. Needs `pip install numpy scikit-image fast-simplification`; half a minute each |
+| `mend.py` | Puts right by hand what is wrong in the finished ground, square by square: the way past the carpark, trees that are not there. The ground cannot be baked again exactly, so corrections go in here, at the end of its list. Each is done once: `mended` in `data/lap.json` counts them. Then `birds.mjs`, `roof.mjs` and `sights.mjs`, and `npm test`, which knows what has to be so along the way (`tests/way.test.mjs`) |
 | `title.mjs` | The still that stands behind the title until the lake is up. Run it again when the start has changed, then build again |
 
 The bakes need the map layers and the recorded Cup track, which are not in this folder. `python3 -I tools/people.py <ara3d-data>/assets <ara3d>/dist/index.js data/` rebuilds the runners
@@ -85,7 +86,8 @@ ordinary gravity.
 ## In the lake
 
 Exploring, whoever keeps walking into open water goes in head first and swims where they look. `src/swim.js` has the bottom, the swimmer and where every animal is going, without a
-picture; `src/dive.js` paints it, as a scene of its own that is only made once somebody explores, so it costs the lap nothing; `src/beasts.js` has the shapes. The minnows, pygmy
+picture; `src/dive.js` paints it, as a scene of its own that is only made once somebody explores, so it costs the lap nothing; `src/beasts.js` has the shapes
+and the skins. The minnows, pygmy
 perch, nightfish, cobbler, oblong turtle and tiger snakes belong to the fresh waters round Perth. The crocodile and the great white do not, and nobody is hurt.
 
 ## Drawing it

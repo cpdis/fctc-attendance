@@ -14,6 +14,8 @@ const SHADE = 125, SHADES = 96 // how far from the trail things still throw shad
 const columns = (b, n) => { const u = unzlibSync(bytes(b)), a = new Int16Array(u.buffer, u.byteOffset, u.byteLength / 2), l = a.length / n; return Array.from({length: n}, (_, i) => a.subarray(i * l, (i + 1) * l)) }
 /** Two whole numbers hold four bytes: how far down a wall the light comes, for four heights of the sun. */
 const lines = ([a, b]) => [a & 255, a >> 8 & 255, b & 255, b >> 8 & 255]
+/** The map takes these for houses. They are roofs on posts over parked cars, in the yard behind the black fence near 4.1 km. */
+const CARPORTS = [[-368.4, 1675.6], [-371.5, 1655.4], [-347, 1654.9], [-364.2, 1689.1]]
 let read
 function book() {
   if (read) return read
@@ -21,7 +23,7 @@ function book() {
   for (let i = 0, k = 0, q = 0; i < H[0].length; i++) {
     const [x, z, turn, base, down, s, e, n, l0, l1] = H.map(c => c[i]), rects = []; for (let j = 0; j < n; j++, k++) rects.push({b: [0, 1, 2, 3].map(c => R[c][k] / 20), up: R[4][k]})
     const drive = e >> 2 & 63, h = {x: x / 10, z: z / 10, turn: turn / 1000, base: base / 100, down: down / 100, roof: s & 15, wall: s >> 4 & 31, floors: (s >> 9 & 1) + 1, face: s >> 10 & 3, small: s >> 12 & 1, balcony: s >> 13 & 1, posts: s >> 14 & 1, brick: e & 1, solar: e >> 1 & 1, drive, line: lines([l0, l1]), rects, lie: null}
-    if (drive) { const m = Math.ceil(drive / 2.5) + 1; h.lie = lie.subarray(q, q += m) } houses.push(h)
+    if (drive) { const m = Math.ceil(drive / 2.5) + 1; h.lie = lie.subarray(q, q += m) } if (CARPORTS.some(([a, b]) => Math.hypot(a - h.x, b - h.z) < 2)) Object.assign(h, {open: true, z: h.z + 4, roof: 9, small: 1, drive: 0, lie: null, floors: 1, balcony: 0, posts: 0, solar: 0}); houses.push(h)
   }
   return read = {...t, houses, cars: columns(t.cars, 8)}
 }
@@ -117,7 +119,8 @@ function house(pile, more, shade_, h, T, toward) {
   // Which side looks at the lake: that is where the balcony or the columns are.
   all.forEach((r, i) => {
     const [a, b, d, e] = r.b, edges = [[d, b, d, e, 1, 0], [d, e, a, e, 0, 1], [a, e, a, b, -1, 0], [a, b, d, b, 0, -1]]
-    for (const [u0, v0, u1, v1, nu, nv] of edges) for (let f = 0; f < storeys(r); f++) {
+    if (h.open) for (const v of [b + .2, e - .2]) { const n = Math.max(1, Math.round((d - a) / 5.4)); for (let k = 0; k <= n; k++) { const p = P(lerp(a + .2, d - .2, k / n), 0, v); more.box([p[0], y0 - h.down, p[2]], .12, r.top + h.down - .05, .12, h.turn, {...base, wall: [.30, .33, .27]}, 'top') } }
+    else for (const [u0, v0, u1, v1, nu, nv] of edges) for (let f = 0; f < storeys(r); f++) {
       const L = Math.hypot(u1 - u0, v1 - v0), du = (u1 - u0) / L, dv = (v1 - v0) / L; let open = [[0, L]]
       all.forEach((q, j) => {
         if (j === i || storeys(q) <= f) return
@@ -140,7 +143,7 @@ function house(pile, more, shade_, h, T, toward) {
       }
     }
     if (flat) { const y = r.top + .1; pile.face([P(a, y, b), P(a, y, e), P(d, y, e), P(d, y, b)], [[0, 0], [1, 0], [1, 1], [0, 1]], {...base, wall: roof}); return }
-    const E = hut ? 1.5 : h.small ? .25 : .5, W = d - a, D = e - b, along = W >= D, half = Math.min(W, D) / 2 + E, pitch = hut ? .24 : Math.min(PITCH, 3.9 / half), y = r.top - .02, top = y + half * pitch, m = Math.max(0, Math.abs(W - D) / 2), mu = (a + d) / 2, mv = (b + e) / 2, A = a - E, B = b - E, C = d + E, F = e + E, q0 = along ? [mu - m, mv] : [mu, mv - m], q1 = along ? [mu + m, mv] : [mu, mv + m], slope = half * Math.hypot(1, pitch), top_ = {...base, wall: roof, kind: metal ? METAL : TILE}
+    const E = h.open ? .5 : hut ? 1.5 : h.small ? .25 : .5, W = d - a, D = e - b, along = W >= D, half = Math.min(W, D) / 2 + E, pitch = hut ? .24 : Math.min(PITCH, 3.9 / half), y = r.top - .02, top = y + half * pitch, m = Math.max(0, Math.abs(W - D) / 2), mu = (a + d) / 2, mv = (b + e) / 2, A = a - E, B = b - E, C = d + E, F = e + E, q0 = along ? [mu - m, mv] : [mu, mv - m], q1 = along ? [mu + m, mv] : [mu, mv + m], slope = half * Math.hypot(1, pitch), top_ = {...base, wall: roof, kind: metal ? METAL : TILE}
     const S0 = P(q0[0], top, q0[1]), S1 = P(q1[0], top, q1[1]), a0 = P(A, y, B), a1 = P(C, y, B), a2 = P(C, y, F), a3 = P(A, y, F), LU = C - A, LV = F - B
     if (along) { pile.face([a1, a0, S0, S1], [[LU, 0], [0, 0], [half, slope], [LU - half, slope]], top_); pile.face([a3, a2, S1, S0], [[0, 0], [LU, 0], [LU - half, slope], [half, slope]], top_); pile.face([a0, a3, S0], [[0, 0], [LV, 0], [half, slope]], top_); pile.face([a2, a1, S1], [[0, 0], [LV, 0], [half, slope]], top_) }
     else { pile.face([a0, a3, S1, S0], [[0, 0], [LV, 0], [LV - half, slope], [half, slope]], top_); pile.face([a2, a1, S0, S1], [[LV, 0], [0, 0], [half, slope], [LV - half, slope]], top_); pile.face([a1, a0, S0], [[0, 0], [LU, 0], [half, slope]], top_); pile.face([a3, a2, S1], [[0, 0], [LU, 0], [half, slope]], top_) }

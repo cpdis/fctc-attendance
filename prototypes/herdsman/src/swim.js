@@ -26,7 +26,7 @@ export class Swimmer {
   step(dt, want, dir, tilt) {
     this.time += dt; const go = strokes(want), {x, y, z} = this; this.v = lerp(this.v, go, 1 - exp(-dt * (go > this.v ? 1.7 : 1.0))); if (!go && this.v < .02) this.v = 0
     const flat = this.up ? 1 : cos(tilt), d = this.v * flat * dt; let moved = 0, blocked = d > 0
-    for (const off of d ? [0, .35, .7, 1.05, 1.4] : []) { for (const side of off ? [this.left, -this.left] : [1]) { const h = dir + off * side, l = d * max(.1, cos(off)), a = x + sin(h) * l, b = z - cos(h) * l; if (bed(a, b) > SWIMS || this.push(a, b)) continue; if (off) this.left = side; this.x = a; this.z = b; moved = l; break } if (moved) { blocked = off > .6; break } }
+    for (const off of d ? [0, .35, .7, 1.05, 1.4] : []) { for (const side of off ? [this.left, -this.left] : [1]) { const h = dir + off * side, l = d * max(.1, cos(off)), a = x + sin(h) * l, b = z - cos(h) * l; const low = bed(a, b); if (low > SWIMS || low + LOW / 2 > y + dt * 4 || this.push(a, b)) continue; if (off) this.left = side; this.x = a; this.z = b; moved = l; break } if (moved) { blocked = off > .6; break } }
     if (this.up) { if (go && tilt < -.24) this.up = false; else this.y = lerp(this.y, AIR + sin(this.time * 1.7) * .02, 1 - exp(-dt * 5)) }
     if (!this.up) { this.y += this.v * sin(tilt) * dt; if (this.y > -.34) { if (tilt > .06 && this.time > .8) this.up = true; else this.y = lerp(this.y, -.38, 1 - exp(-dt * 6)) } this.y = max(this.y, bed(this.x, this.z) + LOW) }
     this.y = max(clamp(this.y, y - dt * 4, y + dt * 4), bed(this.x, this.z) + LOW / 2) // up a steep bank as well
@@ -60,7 +60,7 @@ export class Life {
     this.shoals = [['minnow', 30, .95, .10], ['minnow', 24, .8, .09], ['perch', 13, .65, .068], ['perch', 11, .6, .062]].map(([kind, n, wide, size]) => ({kind, x: 0, y: -1, z: 0, h: 0, v: .3, scare: 0, wide, aim: 0, list: some(n, () => { const a = R() * 6.28, r = Math.sqrt(R()) * wide; return {a: cos(a) * r, b: (R() - .5) * wide * .7, c: sin(a) * r * 1.3, s: R() * 50, size: size * (.8 + R() * .5), x: 0, y: 0, z: 0, h: 0, p: 0, r: 0, beat: R() * 9, gape: 0} })}))
     this.cobblers = some(2, i => new Animal({kind: 'cobbler', long: .5, size: i ? .42 : .52, rest: 0})); this.nights = some(4, () => new Animal({kind: 'nightfish', long: .14, size: .12 + R() * .04}))
     this.snakes = some(2, i => new Animal({kind: 'snake', long: 1.1, size: i ? .95 : 1.15})); this.turtles = [new Animal({kind: 'turtle', long: .4, size: 1})]
-    this.croc = new Animal({kind: 'crocodile', long: 4.6, size: 1.065, state: 'lies', rest: 0}); this.shark = new Animal({kind: 'shark', long: 6, state: 'far', way: 1}); this.solo = [...this.cobblers, ...this.nights, ...this.snakes, ...this.turtles, this.croc, this.shark]
+    this.croc = new Animal({kind: 'crocodile', long: 4.6, size: 1.022, state: 'lies', rest: 0}); this.shark = new Animal({kind: 'shark', long: 6, state: 'far', way: 1}); this.solo = [...this.cobblers, ...this.nights, ...this.snakes, ...this.turtles, this.croc, this.shark]
   }
   /** Somewhere in deep enough water, `d` metres off, as near to this bearing as can be. */
   spot(x, z, dir, d, deep) { for (let k = 0; k < 16; k++) { const a = dir + (k + 1 >> 1) * (k & 1 ? .4 : -.4), X = x + sin(a) * d, Z = z - cos(a) * d; if (bed(X, Z) < deep && bed(x + sin(a) * d * .5, z - cos(a) * d * .5) < deep * .6) return [X, Z, a] } return null }

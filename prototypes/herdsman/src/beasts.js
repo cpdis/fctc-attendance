@@ -1,5 +1,8 @@
 // The shapes and skins of what swims in src/dive.js. Forward is +z and up is +y. Fish are one unit long and take their size from the place they get, the rest are in metres.
-// A part's number says what it does: 0 the body, painted by its skin; 1 the lower jaw, painted the same; 2 something with a colour of its own; 3 the same on the lower jaw; 4 and 5 a paddle, left and right.
+// A part's number says what it does: 0 the body, painted by its skin; 2 something with a colour of its own; 3 an eye with a painting of its own; 4 and 5 a paddle, left and right.
+import * as THREE from 'three'
+import {unzlibSync} from 'fflate'
+import bin from '../data/beasts.bin'
 import {Solid} from './solid.js'
 
 const {sin, cos, sqrt, PI} = Math, NONE = [1, 1, 1]
@@ -12,7 +15,6 @@ function fin(S, a, b, wide, end, thick, bone = 0, colour = NONE) {
     if (k) for (let j = 0; j < n; j++) { const p = o + (k - 1) * n + j, r = o + (k - 1) * n + (j + 1) % n; S.i.push(p, r, r + n, p, r + n, p + n) }
   }
 }
-const tooth = (S, x, y, z, h, r, bone, colour = [.82, .80, .72]) => { const was = S.bone; S.bone = bone; S.loft([[x, y, z, r, r], [x * .97, y + h, z - .01, r * .12, r * .12]], 4, colour, {caps: false, side: [0, 0, 1]}); S.bone = was }
 
 function fish({deep, wide, peak = .12, tail, back, under, eye = .042}) {
   const S = new Solid(), rows = [[.5, .10], [.46, .34], [.38, .64], [.26, .92], [peak, 1], [-.08, .86], [-.22, .58], [-.32, .36], [-.39, .30]]
@@ -36,42 +38,26 @@ function turtle() {
   S.loft([[0, 0, .13, .030, .022], [.004, .004, .20, .023, .019], [.010, .012, .28, .021, .017], [.012, .020, .335, .020, .016], [.012, .022, .36, .030, .018], [.012, .020, .395, .026, .014], [.012, .018, .418, .010, .006]], 11, K); for (const s of [-1, 1]) S.ball(.012 + s * .019, .031, .390, .006, .006, .006, [.55, .45, .12], 4, 6)
   for (const s of [-1, 1]) { fin(S, [s * .070, 0, .095], [s * .185, -.012, .060], .024, .026, .012, s < 0 ? 4 : 5, K); fin(S, [s * .065, 0, -.105], [s * .165, -.012, -.180], .028, .032, .012, s < 0 ? 5 : 4, K) } S.loft([[0, 0, -.16, .012, .008], [0, -.004, -.20, .002, .002]], 5, K); return S.geometry()
 }
-/** Six metres, from the nose to the fork of the tail. */
-function shark() {
-  const S = new Solid(), B = [[-2.86, 0, .03, .08], [-2.72, 0, .15, .10], [-2.45, .01, .12, .15], [-1.95, .02, .23, .27], [-1.25, .03, .41, .47], [-.4, .02, .60, .66], [.4, 0, .68, .74], [1.05, 0, .65, .67], [1.4, .06, .575, .52], [1.62, .12, .53, .40], [1.9, .145, .45, .315], [2.3, .13, .34, .205], [2.62, .11, .21, .140], [2.84, .09, .10, .078], [2.93, .085, .03, .028]], MAW = [.060, .016, .015], INK = [.012, .013, .015]
-  S.loft(B.map(([z, y, rx, ry]) => [0, y, z, rx, ry]), 26, NONE)
-  S.bone = 1; S.loft([[0, -.26, 1.22, .40, .26], [0, -.25, 1.6, .40, .185], [0, -.235, 1.95, .32, .125], [0, -.215, 2.22, .20, .080], [0, -.20, 2.34, .08, .035]], 18, NONE)
-  S.bone = 2; S.loft([[0, -.18, 1.35, .33, .09], [0, -.13, 1.8, .325, .085], [0, -.085, 2.15, .245, .06], [0, -.06, 2.34, .10, .02]], 14, MAW); S.bone = 3; S.loft([[0, -.17, 1.35, .36, .07], [0, -.15, 1.8, .335, .055], [0, -.15, 2.15, .22, .04], [0, -.16, 2.28, .08, .012]], 14, MAW)
-  for (let i = 0; i < 25; i++) { const a = (i / 24 - .5) * 2.7, big = .062 + .03 * cos(a); tooth(S, .335 * sin(a), -.165 + .05 * cos(a), 1.80 + .54 * cos(a), -big, .024, 2); if (i % 2) tooth(S, .285 * sin(a), -.175, 1.79 + .49 * cos(a), big * .85, .018, 3) }
-  S.bone = 2; const at = z => { let i = 0; while (B[i + 1][0] < z) i++; const [p, q] = [B[i], B[i + 1]], t = (z - p[0]) / (q[0] - p[0]); return [1, 2, 3].map(k => p[k] + (q[k] - p[k]) * t) }
-  for (const s of [-1, 1]) {
-    for (let k = 0; k < 5; k++) { const z = 1.36 - k * .13, [y0, rx, ry] = at(z); S.loft([-.44, -.25, 0, .25, .42].map((v, i) => [s * (rx * sqrt(1 - v * v) + .002), y0 + ry * v, z - .05 * v * v - .02 * i, i % 4 ? .008 : .003, .008]), 5, INK, {side: [0, 0, 1]}) }
-    const [y, rx] = at(2.28); S.ball(s * (rx - .012), y + .055, 2.28, .030, .046, .046, INK, 5, 10); S.loft([[s * .115, -.005, 2.66, .02, .006], [s * .145, .006, 2.62, .02, .006]], 5, INK, {side: [0, 0, 1]})
-    fin(S, [s * .32, -.20, .86], [s * 1.78, -.78, .02], .42, .045, .070); fin(S, [s * .24, -.36, -1.0], [s * .58, -.60, -1.36], .18, .03, .024)
+// ---------------------------------------------------------------- the two big ones
+/** Teeth, claws and the shark's black eye have one colour each. Its skin, the inside of its mouth, the crocodile's eye and the plates of its crest are painted below. */
+const SOLE = {2: [.80, .77, .66], 3: [.045, .038, .028], 4: [.010, .010, .012]}
+/** Both were sculpted beforehand by tools/beasts.py and packed small. `tone` holds how open the skin is, whether it is skin (1) or mouth (0), and whether it is a plate of the crest; `jaw` how far a point goes along when the mouth opens. */
+function sculpted(which) {
+  const all = unzlibSync(bin), D = new DataView(all.buffer, all.byteOffset), size = D.getUint32(0, true); let o = which ? 8 + size : 8; const n = D.getUint32(o, true), m = D.getUint32(o + 4, true); o += 8
+  const run = k => { const a = new Float32Array(n); let v = 0; for (let i = 0; i < n; i++, o += 2) { const z = D.getUint16(o, true); v += z & 1 ? -(z + 1) / 2 : z / 2; a[i] = v / k } return a }, X = run(8000), Y = run(8000), Z = run(8000), A = run(511), B = run(511)
+  const index = new Uint16Array(m * 3); for (let i = 0, top = 0; i < m * 3; i++, o += 2) { const d = D.getUint16(o, true); index[i] = top - d; if (!d) top++ } const byte = () => { const a = all.subarray(o, o + n); o += n; return a }, open = byte(), jaw = byte(), kind = byte()
+  const p = new Float32Array(n * 3), q = new Float32Array(n * 3), tone = new Float32Array(n * 3), bone = new Float32Array(n)
+  for (let i = 0; i < n; i++) {
+    let a = A[i], b = B[i]; const c = 1 - Math.abs(a) - Math.abs(b), k = kind[i], own = SOLE[k], l = open[i] / 255; if (c < 0) [a, b] = [(1 - Math.abs(b)) * (a < 0 ? -1 : 1), (1 - Math.abs(a)) * (b < 0 ? -1 : 1)]; const r = Math.hypot(a, b, c)
+    p.set([X[i], Y[i], Z[i]], i * 3); q.set([a / r, b / r, c / r], i * 3); tone.set(own ? own.map(v => v * l) : [l, k === 1 ? 0 : 1, k === 6 ? 1 : 0], i * 3); bone[i] = own ? 2 : k === 5 ? 3 : 0
   }
-  fin(S, [0, .58, .20], [0, 1.38, -.46], .54, .045, .060); fin(S, [0, .22, -1.84], [0, .42, -2.10], .11, .02, .016); fin(S, [0, -.18, -1.93], [0, -.38, -2.17], .11, .02, .016); fin(S, [0, 0, -2.66], [0, 1.10, -3.36], .27, .030, .046); fin(S, [0, 0, -2.68], [0, -.90, -3.20], .25, .030, .042)
-  return S.geometry()
-}
-/** A saltwater crocodile of four and a half metres. */
-function crocodile() {
-  const S = new Solid(), MAW = [.30, .16, .11], top = [[-2.7, 0, .012, .03], [-2.3, 0, .045, .11], [-1.75, 0, .10, .15], [-1.2, 0, .17, .18], [-.65, 0, .28, .22], [-.1, 0, .40, .26], [.35, 0, .38, .25], [.65, .01, .28, .21], [.88, .03, .25, .17], [1.0, .055, .250, .130], [1.10, .055, .215, .100], [1.24, .042, .165, .072], [1.41, .036, .138, .058], [1.54, .044, .146, .062], [1.62, .036, .080, .036]]
-  S.loft(top.map(([z, y, rx, ry]) => [0, y, z, rx, ry]), 20, NONE); S.bone = 1; S.loft([[0, -.055, .80, .21, .11], [0, -.052, .99, .225, .082], [0, -.047, 1.12, .185, .062], [0, -.042, 1.33, .135, .046], [0, -.038, 1.50, .118, .040], [0, -.034, 1.59, .060, .024]], 14, NONE)
-  S.bone = 2; S.loft([[0, -.02, .93, .18, .025], [0, -.012, 1.18, .165, .022], [0, -.010, 1.49, .108, .014]], 8, MAW); S.bone = 3; S.loft([[0, -.012, .93, .18, .02], [0, -.014, 1.18, .150, .016], [0, -.012, 1.49, .090, .012]], 8, MAW)
-  const wide = z => { let i = 0; while (top[i + 1][0] < z) i++; const [p, q] = [top[i], top[i + 1]], t = (z - p[0]) / (q[0] - p[0]); return [1, 2, 3].map(k => p[k] + (q[k] - p[k]) * t) }
-  for (const s of [-1, 1]) {
-    for (let k = 0; k < 13; k++) { const z = 1.05 + k * .043, [y, rx] = wide(z), h = .020 + .018 * Math.abs(sin(k * 1.9)); tooth(S, s * rx * .97, y - .028, z, -h * 1.25, .0085, 2); if (k % 2) tooth(S, s * rx * .86, -.03, z + .015, h, .0075, 3) }
-    S.bone = 0; S.ball(s * .105, .168, .985, .052, .042, .062, NONE, 5, 9); S.bone = 2; S.ball(s * .139, .175, 1.0, .018, .019, .023, [.42, .34, .07], 4, 8); S.ball(s * .1535, .175, 1.002, .005, .015, .0045, [.01, .01, .01], 3, 6); S.bone = 0; S.ball(s * .032, .100, 1.54, .022, .014, .022, NONE, 3, 7)
-    for (const [z, r, out, back] of [[.42, .075, .30, .05], [-.52, .11, .26, -.10]]) { S.loft([[s * out, -.08, z, r, r], [s * (out + .22), -.13, z + back * .6, r * .85, r * .8], [s * (out + .38), -.20, z - back, r * .6, r * .55], [s * (out + .42), -.245, z + .10, r * .55, r * .32]], 9, NONE, {side: [0, 0, 1]}); for (let t = -1; t <= 1; t++) S.loft([[s * (out + .42) + t * .035, -.25, z + .10, .020, .016], [s * (out + .43) + t * .075, -.262, z + .25, .007, .006]], 5, NONE) }
-  }
-  // The armour: rows of keeled plates down the back, that run together into one crest and then two along the tail.
-  for (let z = .52; z > -2.55; z -= .092) { const [y, rx, ry] = wide(z), h = z < -1.3 ? .052 + .012 * sin(z * 9) : .020; for (const u of z > -.75 ? [.12, .36, .60, -.12, -.36, -.60] : z > -1.7 ? [.28, -.28] : [0]) S.loft([[rx * u, y + ry * sqrt(1 - u * u) - .012, z, .050, z < -.75 ? .013 : .026], [rx * u * 1.04, y + ry * sqrt(1 - u * u) + h * (1 - Math.abs(u) * .4), z - .040, .014, .005]], 6, NONE, {side: [0, 0, 1]}) }
-  return S.geometry()
+  const g = new THREE.BufferGeometry(); for (const [k, a, w] of [['position', p, 3], ['normal', q, 3], ['tone', tone, 3], ['bone', bone, 1]]) g.setAttribute(k, new THREE.BufferAttribute(a, w)); g.setAttribute('jaw', new THREE.BufferAttribute(new Uint8Array(jaw), 1, true)); g.setIndex(new THREE.BufferAttribute(index, 1)); return g
 }
 /** A branch that fell in years ago. */
 function snag() { const S = new Solid(); S.loft([[-1.3, .02, .1, .085, .08], [-.6, .08, 0, .075, .07], [.1, .12, .08, .060, .058], [.8, .26, -.02, .040, .038], [1.3, .46, .06, .016, .015]], 9, NONE, {side: [0, 0, 1]}); S.loft([[-.1, .1, .06, .04, .04], [.2, .34, .38, .026, .026], [.34, .62, .62, .010, .010]], 7, NONE, {side: [0, 1, 0]}); S.loft([[.5, .2, .02, .028, .028], [.62, .34, -.34, .016, .016], [.86, .42, -.58, .006, .006]], 6, NONE, {side: [0, 1, 0]}); return S.geometry() }
 
-// How each goes: how long it is and where its nose lies along z; how far it bends, how much of that at the head, how the bend grows toward the tail and how many waves are in it; and where the lower jaw hangs.
-// `skin` paints it: it gets the place on the body as q, a number of its own as vS, and sets the colour a and how much it shines.
+// How each goes: how long it is and where its nose lies along z; how far it bends, how much of that at the head, how the bend grows toward the tail and how many waves are in it; and where the lower jaw hangs: y and z of its joint, and how far open it was modelled.
+// `skin` paints it: it gets the place on the body as q, a number of its own as vS, and sets the colour a, how much it shines and how high it stands there, h, in metres.
 export const BEASTS = {
   minnow: {most: 54, shape: () => fish({deep: .080, wide: .050, tail: .085, back: [-.10, -.22, .065], under: [-.08, -.22, .055]}), long: 1, nose: .5, bend: [.085, .12, 1.7, 5.6],
     skin: 'float up=smoothstep(-.03,.045,q.y);a=mix(vec3(.60,.60,.50),vec3(.150,.135,.060),up);a=mix(a,vec3(.070,.055,.025),smoothstep(.35,.8,sin(q.z*74.+vS*6.))*smoothstep(.40,.28,q.z)*smoothstep(-.055,.01,q.y)*.55);a=mix(a,vec3(.10,.09,.05),step(q.z,-.41)*.6);gloss=.85*(1.-up*.6);'},
@@ -85,10 +71,22 @@ export const BEASTS = {
     skin: 'float s=.5-q.z,k=smoothstep(-.25,.25,sin(s*190.)+.52);a=mix(vec3(.230,.165,.050),vec3(.026,.026,.026),max(k,smoothstep(.06,.03,s)));a=mix(a,vec3(.42,.31,.11),smoothstep(-.004,-.011,q.y));a*=.85+.3*vnoise(vec2(s*620.,atan(q.x,q.y)*7.));gloss=.6;'},
   turtle: {most: 1, shape: turtle, long: .6, nose: .42, bend: [0, 0, 1, 1],
     skin: 'float c=smoothstep(.030,.004,abs(q.x))+smoothstep(.006,.0,abs(abs(q.x)-.060)-.002);vec2 g=abs(fract(q.zx*vec2(14.,1.))-.5);float seam=smoothstep(.46,.49,g.x);a=vec3(.052,.040,.026)*(1.-.45*seam)*(.8+.5*vnoise(q.xz*90.));a=mix(a,vec3(.42,.36,.20),smoothstep(.004,-.006,q.y));gloss=.30+c*0.;'},
-  crocodile: {most: 1, shape: crocodile, long: 4.32, nose: 1.62, bend: [.085, .02, 2.2, 3.9], jaw: [.0, .88],
-    skin: 'float m=vnoise(q.xz*vec2(7.,5.))*.6+vnoise(q.xz*23.)*.4,scale=vnoise(q.zx*vec2(34.,42.))*.5+vnoise(q.zy*vec2(38.,44.))*.5;a=mix(vec3(.062,.064,.034),vec3(.175,.160,.085),smoothstep(.30,.70,m))*(.62+.76*scale);a=mix(a,vec3(.030,.030,.020),smoothstep(.25,.8,sin(q.z*7.3+1.))*smoothstep(.6,-.6,q.z)*.65);a=mix(a,vec3(.50,.45,.31)*(.8+.4*scale),smoothstep(-.035,-.12,q.y+.03*m)*step(abs(q.x),.42));gloss=.30;'},
-  shark: {most: 1, shape: shark, long: 6, nose: 2.93, bend: [.060, .05, 2.3, 3.1], jaw: [-.14, 1.30],
-    skin: `float line=-.13+.10*vnoise(vec2(q.z*1.7,3.))+.05*vnoise(q.zy*vec2(6.,9.))+.16*smoothstep(1.9,2.8,q.z)-.10*smoothstep(-1.2,-2.4,q.z),up=smoothstep(-.022,.022,q.y-line);if(abs(q.x)>.70)up=smoothstep(-.35,-.15,vN0.y)*.0+step(0.,vN0.y);
-      a=mix(vec3(.60,.60,.56),mix(vec3(.105,.115,.120),vec3(.150,.160,.160),vnoise(q.zy*vec2(2.1,3.))),up);a*=.90+.2*vnoise(q.zy*31.);float scar=smoothstep(.012,.004,abs(q.y-.22-.35*(q.z-.9)))*step(abs(q.z-.95),.24)+smoothstep(.010,.003,abs(q.y-.12-.30*(q.z-.95)))*step(abs(q.z-1.0),.18);a=mix(a,vec3(.34,.34,.33),scar*.6);gloss=.30;`},
+  crocodile: {most: 1, shape: () => sculpted(1), long: 4.5, nose: 1.9, bend: [.075, .02, 2.2, 3.9], jaw: [.02, 1.265, .24],
+    skin: `float s=1.9-q.z,X=abs(q.x),l=distance(vP,cameraPosition),fine=ss(9.,3.,l),m=vnoise(q.zy*vec2(6.,9.))*.55+vnoise(q.zx*19.)*.30+vnoise(q.zy*43.)*.15,under=ss(.10,-.45,vN0.y)*ss(.02,-.10,q.y+(m-.5)*.16);
+      vec3 w=abs(vN0);w/=w.x+w.y+w.z;vec3 A=vec3(1.),C=A;float head=ss(.74,.62,s),size=mix(46.,70.,head);if(fine>0.){A=cells(q.zy*vec2(size*.8,size)+vec2(0.,X*size*.5));C=cells(q.zx*vec2(size*.8,size));}
+      float gap=mix(ss(.02,.22,A.x),ss(.02,.22,C.x),ss(.35,.65,w.y)),id=mix(A.y,C.y,step(.5,w.y));vec2 b=abs(fract(vec2(q.z*17.,q.x*24.))-.5);float plate=ss(.5,.40,max(b.x,b.y));gap=mix(gap,plate,under*(1.-head));gap=mix(1.,gap,fine);
+      a=mix(vec3(.038,.040,.024),vec3(.132,.122,.066),ss(.28,.72,m))*mix(1.,.72+.56*id,fine);a=mix(a,vec3(.020,.020,.014),ss(.52,.86,vnoise(vec2(q.z*3.1,q.y*4.+7.))*.6+.4*vnoise(q.zy*11.))*.75*(1.-head*.6));a=mix(a,vec3(.018,.018,.013),ss(.35,.85,sin(s*8.6+m*1.6))*ss(2.0,2.7,s)*.7);
+      a=mix(a,vec3(.400,.350,.205)*(.80+.40*m),under*.92);float cheek=head*ss(.035,-.03,q.y)*ss(.3,.7,w.x);a=mix(a,mix(vec3(.300,.262,.150),vec3(.060,.055,.032),ss(.50,.66,vnoise(q.zy*vec2(38.,52.)))),cheek*.75);
+      float tip=ss(.16,.06,s);gap=mix(gap,1.,tip);a*=mix(mix(.62,.74,head),1.,gap)*mix(1.,.62,vC.z);a*=1.-.35*tip*fine*ss(.66,.80,vnoise(vec2(q.x*170.,q.y*170.)));h=(gap-1.)*mix(.0024,.0010,head)*(1.-vC.z);gloss=.10+.10*gap;
+      if(vC.y<.5){float m=vnoise(q.xz*vec2(46.,13.))*.6+vnoise(q.xz*vec2(90.,120.))*.4;a=mix(vec3(.30,.150,.098),vec3(.44,.285,.180),m)*mix(1.,.30,ss(.42,.62,s));h=m*.0035;gloss=.22;}a*=vC.x;`,
+    eye: 'vec2 e=vec2(q.z-1.455,q.y-.092);float r=length(e);a=mix(vec3(.300,.250,.055),vec3(.10,.085,.02),ss(.008,.019,r)+.5*vnoise(e*900.));a=mix(a,vec3(.004),ss(.0032,.0018,abs(e.x)+e.y*e.y*9.));a*=.35+.65*vC.x;gloss=1.6;'},
+  shark: {most: 1, shape: () => sculpted(0), long: 6, nose: 3, bend: [.060, .04, 2.3, 3.1], jaw: [-.13, 2.23, .26],
+    skin: `float s=3.-q.z,X=abs(q.x),rag=vnoise(vec2(q.z*2.3,3.))*.10+vnoise(q.zy*vec2(9.,13.))*.050+vnoise(q.zy*31.)*.022,line=mix(-.055,-.095,ss(.3,1.1,s))-.075*ss(1.4,2.4,s)-.08*exp(-pow((s-1.95)/.34,2.))+.10*ss(3.0,4.4,s)-.085+rag,up=ss(-.010,.010,q.y-line),fin=ss(.0,.05,X-mix(.505,.545,ss(1.5,2.0,s))*sqrt(max(0.,1.-q.y*q.y*3.6)))*step(1.4,s)*step(s,4.2);
+      float top=ss(-.12,.02,vN0.y);up=mix(up,top,fin);if(s>5.05)up=max(up,ss(-.10,.02,abs(q.y-.05)-.10+rag));float m=vnoise(q.zy*vec2(1.7,3.4)+X)*.6+vnoise(q.zy*vec2(6.,11.))*.4;
+      a=mix(vec3(.560,.560,.515)*(.90+.16*m),mix(vec3(.066,.074,.078),vec3(.128,.136,.134),m),up);a=mix(a,vec3(.030,.032,.034),fin*(1.-top)*ss(1.24,1.36,X+rag*.6));a*=.93+.14*vnoise(q.zy*47.+X*20.);
+      float k=clamp(floor((s-1.255)/.088+.5),0.,4.),v=q.y+.05,d=s-1.255-k*.088-v*v;a*=1.-.72*ss(.012,.0,abs(d-.043))*ss(.30,.22,abs(q.y+.03))*step(.2,X)*step(1.24,s)*step(s,1.80);
+      vec2 c=mat2(.93,.36,-.36,.93)*vec2(q.z-1.02,q.y-.21);float cut=ss(.0045,.001,abs(fract(c.y*17.+.18*sin(c.x*9.))-.5)/17.)*ss(.16,.10,abs(c.x+.02*sin(c.y*80.)))*step(abs(c.y),.085)*step(0.,q.x);a=mix(a,vec3(.30,.30,.29),cut*.8);
+      float pore=ss(.70,.84,vnoise(vec2(q.z*150.,atan(q.x,q.y-.04)*26.)))*ss(.42,.30,s);a*=1.-.18*pore;h=vnoise(q.zy*vec2(120.,170.))*.0005-cut*.003-pore*.0008+vnoise(q.zy*vec2(5.,14.))*.003*ss(1.,2.,s);gloss=.42;
+      if(vC.y<.5){a=mix(vec3(.30,.085,.070),vec3(.36,.15,.12),vnoise(q.xz*vec2(40.,14.)))*mix(1.,.35,ss(.62,.90,s));h=0.;gloss=.7;}a*=vC.x;`},
   snag: {most: 16, shape: snag, long: 1, nose: 0, bend: [0, 0, 1, 1], skin: 'float m=vnoise(q.xz*vec2(5.,28.))*.6+vnoise(q.xy*vec2(9.,40.))*.4;a=mix(vec3(.040,.030,.020),vec3(.115,.085,.052),m);a=mix(a,vec3(.060,.085,.026),smoothstep(.1,.8,vN0.y)*smoothstep(.35,.6,vnoise(q.xz*6.+vS*9.))*.8);'}
 }

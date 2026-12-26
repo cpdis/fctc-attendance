@@ -12,7 +12,7 @@ export function page(p, note) {
   if (p.mondays > p.lake) row(`Mondays: ${p.mondays}`, tallies(p.mondays))
   if (p.lake) row(`Lake Wednesdays: ${p.lake} of ${club.wednesdays}`, tallies(p.lake))
   dl.append(el('dd', note.join(' '), 'note'))
-  const dated = rows => rows.flatMap(([t, d], i) => [...i ? [el('br')] : [], t + ' ', el('small', day(d), 'date')])
+  const dated = rows => rows.flatMap(([t, d], i) => [...i ? [el('br')] : [], t + ' ', el('small', /^\d{4}-\d\d-\d\d$/.test(d) ? day(d) : d, 'date')])
   if (results(p).length) row('PBs and races', ...dated(results(p)))
   if (p.passed.length) row('Milestones since January 2025', ...dated(p.passed.map(([n, d]) => [`${n}th run`, d])))
   const yr = el('div', null, 'year'), top = Math.max(...p.months); p.months.forEach((n, m) => { const c = el('div', null, n === top ? 'top' : ''); c.append(el('b', n || '·'), 'JFMAMJJASOND'[m]); c.setAttribute('aria-label', `${month(m)}: ${n}`); yr.append(c) })

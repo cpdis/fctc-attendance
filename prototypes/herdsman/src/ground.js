@@ -23,7 +23,8 @@ function groundMaterial(tex) {
     fragment: /* glsl */`in vec3 vP,vN;${PIXEL}${HAND_OVER}uniform sampler2D sand,sand_n,floor_,litter_n,above;${TONE}
     vec3 sq(vec3 c){return c*c;}
     void main(){if(handOver(vP)>.5)discard;
-      vec2 p=vP.xz;float l=length(vP-cameraPosition),near=smoothstep(26.,5.,l);
+      // Everything is laid from above, and would smear down the upright face of the dirt mound, so there it slides along with height.
+      vec2 p=vP.xz,hill=clamp((vec2(92.,48.)-abs(p-vec2(-1385.,376.)))/8.,0.,1.);p.y-=.9*hill.x*hill.y*max(vP.y-1.,0.);float l=length(vP-cameraPosition),near=smoothstep(26.,5.,l);
       vec4 cov=texture(tCover,mapUV(vP)),place=texture(tPlace,mapUV(vP));float d=place.r*12.75,crown=place.g*25.5;
       vec4 N=texture(tNoise,p*.10625),M=texture(tNoise,p*.0287+.37);float n=N.r,n2=texture(tNoise,p*.394).g,big=M.a;
       // Grass and stones from above, laid twice: once at their own size, and once turned and three times as large, for tussocks that still show where blades no longer do.
@@ -59,7 +60,10 @@ function groundMaterial(tex) {
       a=mix(a,vec3(.050,.045,.028)*(.6+.8*n2),smoothstep(-.8,.5,bed));
       // Long grass seen from above, or from too far off for its blades.
       if(cov.a>.02){vec3 q=turfTone(dryness*.9,T2.g,mix(M.g,N.g,.4))*mix(1.,T2.r*T2.r*2.,.7)*(.62+.5*n2);a=mix(a,mix(q*.62,q*1.05,smoothstep(12.,45.,l)),smoothstep(.1,.7,cov.a)*(1.-path));}
-      float seal=0.,brown=0.,soft=0.;if(laid>0.){float cl=texelFetch(tKind,cellOf(vP.xz),0).a*255.,c=floor(cl/64.+.5),old=fract(cl/32.),grain=mix(1.,.45+1.25*stone,near*.8+.1);vec3 q;
+      float seal=0.,brown=0.,soft=0.;if(laid>0.){float cl=texelFetch(tKind,cellOf(p),0).a*255.,seam=0.;
+        // Two kinds of paving side by side are only known by the metre, so where the red path lies against John Sanders Drive the seam is drawn by how far the middle of the path is.
+        if(d<4.){float red=0.,road=0.;for(int k=0;k<4;k++){float o=texelFetch(tKind,cellOf(p+vec2(k&1,k>>1)-.5),0).a*255.;if(abs(o-64.)<1.)red=1.;else if(abs(o-4.)<1.){road=1.;cl=o;}}if(red>.5){seam=road;if(d<1.72||road<.5)cl=64.;}}
+        float drive=step(abs(cl-4.),.5),c=floor(cl/64.+.5),old=fract(cl/32.),grain=mix(1.,.45+1.25*stone,near*.8+.1);vec3 q;
         // Sun and tyres take the black off asphalt, and the lake path is laid with red stone that has gone a dull brown. Sand and leaves gather along the sides.
         float line=abs(M.g-.5+(n2-.5)*.035+(T2.b-.47)*.05+(T.b-.47)*.012),crack=smoothstep(.0075,.0015,line)*smoothstep(.62,.80,M.r+n*.25)*near,side_=smoothstep(-.42,.0,pv+(n-.5)*.34+(n2-.5)*.2)*(.55+.45*stone);vec3 dust=dot(s0,vec3(.35,.45,.2))*vec3(1.10,.94,.70);
         if(c<.5){q=mix(vec3(.128,.118,.101),vec3(.190,.188,.160),clamp(old*2.,0.,1.))*(.80+.40*big)*grain;q=mix(q,vec3(.034),crack*.7);q=mix(q,dust*.75,side_*.40);}
@@ -67,12 +71,14 @@ function groundMaterial(tex) {
         else if(c<2.5)q=vec3(.40,.385,.35)*(.72+.2*n2+.3*big)*mix(1.,grain,.3);
         else if(c<3.5)q=vec3(.60,.55,.46)*(.8+.25*n2+.2*n);
         else{q=chips;soft=1.;}
+        // That road has a concrete kerb against the path, a white line along it, and dashes between the lanes.
+        float kerb=max(seam*smoothstep(1.70,1.73,d)*smoothstep(2.03,2.0,d),0.);if(drive>.5){q=mix(q,vec3(.60,.60,.57)*(.7+.4*n2),.85*smoothstep(.03,.0,min(abs(d-2.5),abs(d-5.75)+step(.28,fract((p.x*.6+p.y*.8)/12.)))-.05)*step(d,12.)*smoothstep(.2,.5,n+n2*.6+.1));}q=mix(q,vec3(.345,.33,.29)*(.72+.4*n2),kerb);if(kerb>.5)seal=.16;
         // A pale kerb along the edge of anything sealed.
-        if(c<.5||brown>.5){float k=smoothstep(-.17,-.14,pv)*step(pv,.06)*step(old,mix(.1,2.,brown));q=mix(q,vec3(.36,.35,.32)*(.75+.4*n2),k);seal=.16;}
+        if(c<.5||brown>.5){float k=smoothstep(-.17,-.14,pv)*step(pv,.06)*step(old,mix(.13,2.,brown));q=mix(q,vec3(.36,.35,.32)*(.75+.4*n2),k);seal=.16;}
         a=mix(a,q,laid);mud*=1.-laid;}
       vec3 m=mix(texture(litter_n,p*.62).xyz,texture(sand_n,p*.41).xyz,path)*2.-1.;
       vec3 nn=normalize(normalize(vN)+vec3(m.x,0.,m.y)*mix(mix(.95,.45,grown),.5,path)*(.25+.75*near)+vec3(n2-.5,0.,n-.5)*.07*path*near);if(laid>0.)nn=normalize(mix(nn,normalize(vN)+vec3(n2-.5,0.,n-.5)*.10*near,laid*mix(.85,.25,soft)));
-      float pool=wetness>0.?smoothstep(.42,.56,place.a*(.55+.9*wetness)+(n-.5)*.5-(1.-wetness)*.25)*(1.-laid):0.;a*=1.-.45*smoothstep(0.,.5,pool);
+      float pool=wetness>0.?smoothstep(.42,.56,place.a*(.55+.9*wetness)+(n-.5)*.5-(1.-wetness)*.25)*(1.-laid)*(1.-path):0.;a*=1.-.45*smoothstep(0.,.5,pool);
       float lit_=sunlight4(vP,vec3(0.,1.,0.),vBase,smoothstep(40.,30.,l));vec3 col=shadeFast(a,nn,vP,1.-.35*cov.b,lit_,mix(max(.02,seal*laid),.35,mud));
       col+=a*throughGrass(normalize(cameraPosition-vP),lit_)*(1.-vHaze.a)*max(grown,smoothstep(.1,.7,cov.a))*(1.-path)*(1.-laid);
       // Water under trees mirrors the crowns, and the sky where there are holes in them: the gaps are found where the look up passes 8 m.

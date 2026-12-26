@@ -44,6 +44,7 @@ function pick(shows, taken, {see}) {
   for (const w of [...shows].sort((a, b) => b.to - b.from - (a.to - a.from))) if (w.to - w.from >= 17 && free(w.from, w.to) && !list.some(q => w.from < q.to + APART && w.to > q.from - APART)) list.push(w)
   return list
 }
+const FELT = .38, LEAST = 1.9 // the share of the speed before it that is left for a sign, and the slowest anybody goes
 const APART = 70 // metres at least from one to the next
 /** How fast at every metre: as fast as it may be anywhere, and slower where there is something that nobody has tapped yet. */
 function pave({base, things, start}, done) {
@@ -64,6 +65,8 @@ export function plan({start, end, beats = [], maybe = [], things = [], shows = [
   const extra = []; for (const b of maybe.map(soon)) { const long = b.secs * v.see, at = [b.at, b.at - 6, b.at + 5].find(a => !busy.some(([p, q]) => a < q + 3 && a + long > p - 3)); if (at !== undefined && at > start) { extra.push({...b, place: at, stop: at + long, small: true}); busy.push([at, at + long]) } }
   for (const [a, b, soft] of slow) hold(a, b, soft ? v.sight : v.near)
   if (bend) for (let i = 0; i < n; i++) base[i] = Math.min(base[i], Math.max(5, v.turn / Math.max(1e-4, bend(i)))) // so that the world never whips round
+  // Easing off has to be felt. Where the lap goes slowly anyway, as at the start with all that is said there, it goes slower still for a sign.
+  for (const t of all) if (t.sign) { let sum = 0, m = 0; for (let i = Math.max(0, Math.floor(t.from) - 60); i < t.from - 10; i++, m++) sum += base[i]; if (m) t.v = clamp(sum / m * FELT, LEAST, v.see) }
   const out = {base, things: all.sort((a, b) => a.from - b.from), beats: [...placed, ...extra].sort((a, b) => a.place - b.place), ...v, brief, start, end}; out.speed = pave(out, new Set()); out.seconds = lasts(out) + 4; return out // four seconds go on getting away
 }
 /** What has been tapped is no reason to go slowly any more. */

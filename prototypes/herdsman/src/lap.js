@@ -70,7 +70,7 @@ export function outline({plan, me, mate, lines, nearSign, detour, end = END, tol
   for (const t of stops) for (const l of lines[t.id] ?? []) if (l.ask || l.say?.length) beats.push({key: t.id + l.at, at: t.from + l.at, secs: talk(l), first: l.look != null ? talk(l) : opening(l), look: l.look != null, hold: l.look != null ? 14 : l.ask ? .6 : 1, line: l, rest: l.rest})
   for (const d of detours) { const say = detour[d.kind]?.(me); if (say?.length) { const secs = talk({say}); beats.push({key: 'to ' + d.kind, at: d.junction - 4 - secs * v, secs, first: secs, hold: 8, line: {say}}) } }
   for (const q of plan) { const say = nearSign(q.person, me, mate); if (!say?.length) continue; const secs = talk({say}), own = q.person === me || q.person === mate; (own ? beats : maybe).push({key: 'sign ' + q.person.name, at: q.s - (own ? Math.min(30, secs * v) : 23), secs, first: secs, hold: 5, line: {say}}) }
-  const things = [...plan.map(q => { const own = q.person === me || q.person === mate; return {id: 'sign ' + q.person.name, from: q.s - (own ? 28 : 21), to: q.s - (own ? 1 : 3)} }), ...detours.map(d => ({id: 'to ' + d.kind, from: d.junction - 26, to: d.junction + 3}))]
+  const things = [...plan.map(q => { const own = q.person === me || q.person === mate; return {id: 'sign ' + q.person.name, sign: true, from: q.s - (own ? 28 : 21), to: q.s - (own ? 1 : 3)} }), ...detours.map(d => ({id: 'to ' + d.kind, from: d.junction - 26, to: d.junction + 3}))]
   return {start: START, end, beats: beats.filter(b => !told.includes(b.key)), maybe: maybe.filter(b => !told.includes(b.key)), things, shows: SHOWS.filter(w => w.from > START + 60 && w.to < end - 30 && !met.includes(w.id)), slow: SLOW, bend: s => bends[Math.min(bends.length - 1, s | 0)]}
 }
 
