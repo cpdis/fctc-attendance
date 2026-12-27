@@ -19,6 +19,11 @@ test('the same seed gives the same run', () => { for (let i = 0; i < 12; i++) { 
 test('wherever you are put, you can stand and get away: also off the map, in the lake, in a house, nowhere', () => {
   const w = walker(), watch = new Watch(judge, w); w.place(...W.trail.at(300)); for (const p of [[NaN, 0], [0, NaN], [Infinity, -Infinity], [1e9, -1e9], [-1e300, 1e300], ...Array.from({length: 150}, around), ...Array.from({length: 60}, () => pick([H.cars, H.corners, H.lake, H.decks, H.pairs, H.reeds][Math.floor(R() * 6)]))]) { assert.equal(say(watch.place(...p)), '', p.join()); assert.ok(F.room(w.x, w.z) >= 220, `${p}: too near the edge of the map`); assert.ok(wayOut(S, watch.state()), `${p}: no way out from ${w.x}, ${w.z}`) }
 })
+test('the grass where two of them go upside down is clear, and so is their way there', () => {
+  const {EDGE, PLACES, over} = S.M.UP, hits = (p, r) => S.solids().some(q => q.solid(...p, r)), at = (s, o) => { const h = W.trail.heading(s), [x, z] = W.trail.at(s); return [x + Math.cos(h) * o, z + Math.sin(h) * o] }
+  for (const {how, at: end, out} of PLACES) { for (let s = 7800; s < end; s += .25) assert.ok(!hits(at(s, over(s, EDGE, out, end)), .25), `${how}, on the way at ${s}`); for (let a = 0; a < 6.3; a += .4) for (const r of [.4, .8, 1.1]) { const [x, z] = at(end, out), p = [x + Math.cos(a) * r, z + Math.sin(a) * r]; assert.ok(!hits(p, .1), `${how}, beside the place`); } }
+  const [a, b] = PLACES.map(p => at(p.at, p.out)); assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > 2.4, 'in each other’s way')
+})
 test('the lap and its detours are clear from end to end', () => {
   const w = walker(); for (let s = L.START; s <= L.END; s += 1) { const [x, z] = W.trail.at(s); assert.ok(!F.deep(x, z), `in the water at ${s}`); const [a, b] = w.spot(x, z); assert.ok(Math.hypot(a - x, b - z) <= 1, `the nearest place to ${s} m is ${Math.hypot(a - x, b - z).toFixed(2)} m off`) }
   for (const d of L.detours) for (let s = 0; s <= d.length; s++) { const [x, z] = d.at(s), [a, b] = w.spot(x, z); assert.ok(Math.hypot(a - x, b - z) <= 1.2, `the nearest place to ${s} m of the ${d.kind} is ${Math.hypot(a - x, b - z).toFixed(2)} m off`) }

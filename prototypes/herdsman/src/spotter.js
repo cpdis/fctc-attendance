@@ -24,7 +24,7 @@ export class Spotter {
     if (!env.quiet || this.rest > .5) return null
     // Whoever is next is looked at a little early, for the answer whether they show takes a moment.
     const {near} = this; near.length = 0
-    for (const t of targets) { if (t.id === 'crates' || env.known(t) || !t.live() || env.now - (t.told ?? -99) < 30) continue; const d = far(t); if (d < this.reach(t, env.v) * 1.35 && this.time(t, env) > (env.slow ? TIME : LEAD)) near.push([d, t]) }
+    for (const t of targets) { if (t.id === 'crates' || env.known(t) || !t.live() || t.after && !env.known({id: t.after}) || env.now - (t.told ?? -99) < 30) continue; const d = far(t); if (d < this.reach(t, env.v) * 1.35 && this.time(t, env) > (env.slow ? t.time ?? TIME : LEAD)) near.push([d, t]) }
     for (const [d, t] of near.sort((a, b) => a[0] - b[0])) if (env.plain(t) && this.rest <= 0 && d <= this.reach(t, env.v)) { this.now = t; this.since = 0; this.from = Math.max(d, this.reach(t, env.v)); t.told = env.now; return t }
     return null
   }

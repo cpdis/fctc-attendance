@@ -147,6 +147,8 @@ export const spotted = {
   swans: 'Black swans. Proper colour for one. Mind the little ones.',
   ...WILD
 }
+/** Who goes upside down on the grass at the end of the lap: {who, how: 'head' or 'hand', name, tag}. */
+export const upside = []
 /** The line for something you spotted. Ids may say more than the kind, as in `coot-2`. */
 export const spotLine = (bank, id) => bank[id] ?? Object.entries(bank).find(([k]) => id.includes(k))?.[1] ?? 'Good spot.'
 /** What someone is called to their face: their name without the crown or whatever else the sheet puts after it. */

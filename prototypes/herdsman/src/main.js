@@ -23,7 +23,7 @@ import {drawBook, logbook, page} from './page.js'
 import {pictures} from './pictures.js'
 import {voice} from './people.js'
 import {Sound} from './sound.js'
-import {afterBook, along, arrived, atSign, callOf, club, detour, finale as lastWords, inPerson, leftBook, looks, nearSign, script, spotLine, spotted, who} from './story.js'
+import {afterBook, along, arrived, atSign, callOf, club, detour, finale as lastWords, inPerson, leftBook, looks, nearSign, script, spotLine, spotted, upside, who} from './story.js'
 
 const turn = (a, b) => { let d = (b - a) % 6.28319; if (d > 3.14159) d -= 6.28319; if (d < -3.14159) d += 6.28319; return d }
 
@@ -77,9 +77,9 @@ function speak(dt) {
 /** Turns your head for you, gently, towards what is being talked about, unless you are looking somewhere yourself. `to` is degrees to the
  *  right of the way you run, or 'sun'. A list looks from one to the next. */
 const SEEK = 6
-function glance(to, seconds) { if (!calm) run.glance = {list: [].concat(to), from: run.time, each: seconds / [].concat(to).length} }
+function glance(to, seconds) { if (run.seek?.t.person) run.seek = null; if (!calm) run.glance = {list: [].concat(to), from: run.time, each: seconds / [].concat(to).length} }
 function gaze() {
-  if (run.seek) { const {t, until} = run.seek, a = t.at(), c = cam.p; if (run.time < until && spotter.now === t && t.live() && run.touched < until - SEEK) { run.up = clamp(Math.atan2(a.y - c.y, Math.hypot(a.x - c.x, a.z - c.z)), -.6, .8); return clamp(turn(run.head, Math.atan2(a.x - c.x, c.z - a.z)), -2.5, 2.5) } run.seek = null }
+  if (run.seek) { const {t, until, from} = run.seek, a = t.at(), c = cam.p; if (run.time < until && (t.person || spotter.now === t) && t.live() && run.touched < from) { run.up = clamp(Math.atan2(a.y - c.y, Math.hypot(a.x - c.x, a.z - c.z)), -.6, .8); return clamp(turn(run.head, Math.atan2(a.x - c.x, c.z - a.z)), -2.5, 2.5) } run.seek = null }
   // While something is pointed out your head turns with it, just enough to keep it in the picture.
   const n = calm ? null : spotter.now; if (n && n !== run.off) { const a = n.at(), to = turn(run.head, Math.atan2(a.x - cam.p.x, cam.p.z - a.z)), half = Math.atan(Math.tan(world.camera.fov * Math.PI / 360) * world.camera.aspect) * .72; if (Math.abs(to) > half) return clamp(to - Math.sign(to) * half, -1, 1) }
   const g = run.glance; if (!g) return null; const i = Math.floor((run.time - g.from) / g.each); if (run.touched > g.from || i >= g.list.length) { run.glance = null; return null }
@@ -89,7 +89,7 @@ function answer(r) { radio.asked = null; $('replies').textContent = ''; radio.un
 
 /** Works out the lap for each of the three paces: how fast at every metre, and where each line has its place. Done before you set off, so changing your mind on the way costs nothing. */
 function direct() {
-  const o = outline({plan, me, mate, lines: script(me, mate), nearSign, detour, end: goal(), told: trip.said, met: trip.seen}); courses = PACES.map(p => course(o, p)); ease()
+  const o = outline({plan, me, mate, lines: script(me, mate), nearSign, detour, grass: bunch().acts.length > 0, end: goal(), told: trip.said, met: trip.seen}); courses = PACES.map(p => course(o, p)); ease()
 }
 /** What has been read or spotted is no reason to go slowly any more. */
 function ease() { const done = new Set([...trip.seen, ...trip.read.map(n => 'sign ' + n), ...trip.been.map(k => 'to ' + k)]); for (const c of courses) loosen(c, done) }
@@ -154,11 +154,12 @@ function put(s, moving = false) {
 const FAR = 3500 // metres round the lap from where the lane at the door is well out of sight
 function leave() { for (const id of ['book', 'log', 'set', 'end', 'hour']) $(id).hidden = true; if (run.mode === 'sign') run.mode = run.free ? 'free' : 'run'; run.sign = null; run.ending = 0; run.resume = false; if (hint.about === 'go') hint(''); if (swim.on) { swim.on = false; part('dive').end() } }
 /** What there was to spot. The crates don't need pointing out. */
-const animals = () => { trip.animals = Object.create(null) /* a kept lap may name anything, also `constructor` */; for (const t of world.targets) if (t.id !== 'crates') trip.animals[t.id] = t.name }
+const animals = () => { trip.animals = Object.create(null) /* a kept lap may name anything, also `constructor` */; for (const t of world.targets) if (t.id !== 'crates' && !t.person) trip.animals[t.id] = t.name }
 /** Gives whoever runs with you, and whoever waits at the end, their own clothes. */
 const dressed = () => {
   const host = lastWords(me).who, mate = looks[who(me)] ?? {}, others = Object.entries(looks).filter(([n, l]) => l.pack && n !== me?.name && n !== who(me) && club.day.names.includes(n)).map(([, l]) => l)
-  finale().dress(looks[host] ?? host, others); bunch().cast({...mate, ...mate.run}, others)
+  const acts = upside.filter(a => a.who !== me?.name && (a.how !== 'head' || a.who === who(me))), b = bunch() // whoever does the headstand is the one who runs beside you
+  finale().dress(looks[host] ?? host, others); b.cast({...mate, ...mate.run}, others, acts.map(a => a.how)); for (const t of b.targets) Object.assign(t, acts.find(a => a.how === t.how))
 }
 
 /**
@@ -265,7 +266,7 @@ function wandering(dt) {
   goesOn(dt)
   // Never long without anything to look at, wherever you go.
   if (spotter.now) run.met = run.time; else if (run.v > .8 && run.time > run.met + 5 && run.time > run.sent + 1.5) { run.sent = run.time; const L = trail.length, s = lapNear(roam.x, roam.z), on = Math.cos(trail.heading(s) - way), along = Math.abs(on) > .6 && pathDistance(roam.x, roam.z) < 5; if (world.stage.creatures.meet(d => along ? trail.at((s + Math.sign(on) * d + L) % L) : [roam.x + Math.sin(way) * d, roam.z - Math.cos(way) * d], run.v, t => view.known(t) || run.time - (t.told ?? -99) < 40, run.time > Math.max(run.met, run.due) + 14) && run.time > run.met + 14) run.due = run.time }
-  if (run.seek && !run.drag) { const {t, until} = run.seek, a = t.at(), c = cam.p; if (run.time > until || spotter.now !== t || !t.live() || run.touched > until - SEEK) run.seek = null; else { const e = 1 - Math.exp(-dt * (calm ? 50 : 3)); run.yaw += turn(run.yaw, Math.atan2(a.x - c.x, c.z - a.z)) * e; run.tilt = lerp(run.tilt, clamp(Math.atan2(a.y - c.y, Math.hypot(a.x - c.x, a.z - c.z)), -.6, .8), e) } }
+  if (run.seek && !run.drag) { const {t, until, from} = run.seek, a = t.at(), c = cam.p; if (run.time > until || !t.person && spotter.now !== t || !t.live() || run.touched > from) run.seek = null; else { const e = 1 - Math.exp(-dt * (calm ? 50 : 3)); run.yaw += turn(run.yaw, Math.atan2(a.x - c.x, c.z - a.z)) * e; run.tilt = lerp(run.tilt, clamp(Math.atan2(a.y - c.y, Math.hypot(a.x - c.x, a.z - c.z)), -.6, .8), e) } }
 }
 
 /** The hour goes on by itself. The mist and the haze belong to the nearest part of the lap and change little by little as you cross the lake. */
@@ -467,7 +468,7 @@ const inView = a => { onPage(v3.copy(a)); return v3.z < 1 && Math.abs(v3.x) < .9
 /** Once something is pointed out it may go behind a runner for a moment, but not for good. */
 view.lost = t => inView(t.at()) && (world.shows.ask(t, cam.p), world.shows.lost(t) > .9)
 /** Whether something low can be seen from here: nobody runs in front of it, and there are no tall reeds or thick trunks in between. */
-view.open = t => { const p = cam.p, a = t.at(); if (bunch().blocks(p, a)) return false; const d = Math.hypot(a.x - p.x, a.z - p.z), stops = solids(); for (let k = 2; k < d - 1.2; k += 1.5) { const f = k / d, x = lerp(p.x, a.x, f), z = lerp(p.z, a.z, f), y = lerp(p.y, a.y, f); if (y < floor(x, z) + 2 && (reeds(x, z) > .25 || stops.some(q => q.solid(x, z, -.1)))) return false } return true }
+view.open = t => { const p = cam.p, a = t.at(); if (bunch().blocks(p, a, t.how)) return false; const d = Math.hypot(a.x - p.x, a.z - p.z), stops = solids(); for (let k = 2; k < d - 1.2; k += 1.5) { const f = k / d, x = lerp(p.x, a.x, f), z = lerp(p.z, a.z, f), y = lerp(p.y, a.y, f); if (y < floor(x, z) + 2 && (reeds(x, z) > .25 || stops.some(q => q.solid(x, z, -.1)))) return false } return true }
 /** And whether it really shows among the leaves, which only the picture knows. */
 view.plain = t => view.open(t) && (!inView(t.at()) || world.shows.ask(t, cam.p))
 function ring(p) { // a circle round an animal you have not spotted yet, or an arrow at the edge if it is out of the picture
@@ -475,20 +476,20 @@ function ring(p) { // a circle round an animal you have not spotted yet, or an a
   spotter.wide = free ? 1.6 : 1; view.x = p.x; view.y = p.y; view.z = p.z; view.v = run.v; view.way = free || run.mode === 'there' ? cam.yaw : run.head; view.slow = run.mode === 'run' && run.route === 'trail' ? courses[run.pace].see : 0; view.quiet = quiet() && !shut; view.now = run.time
   for (const t of world.targets) { const a = t.at(); if (Math.abs(a.x - p.x) + Math.abs(a.z - p.z) < 160 && !view.known(t) && t.live() && a.distanceTo(p) < spotter.reach(t, run.v) * 1.15) follows(t, a) }
   for (const g of boards) if (Math.abs(g.x - p.x) < 30 && Math.abs(g.z - p.z) < 30) follows(g, v3.set(g.x, floor(g.x, g.z) + 1.24, g.z))
-  const was = spotter.now, now = spotter.update(run.time - (ring.t ?? run.time), view, world.targets); ring.t = run.time; if (now && now !== was && !known.has('bird') && !run.drag) run.seek = {t: now, until: run.time + SEEK} // your eyes go to the first one by themselves, which shows what the rest is about
+  const was = spotter.now, now = spotter.update(run.time - (ring.t ?? run.time), view, world.targets); ring.t = run.time; if (now && now !== was && (now.person || !known.has('bird')) && !run.drag) run.seek = {t: now, until: run.time + (now.person ? 10 : SEEK), from: run.time} // your eyes go to the first one by themselves, which shows what the rest is about, and to whoever is on their head
   const put = t => { v3.copy(t.at()); v3.y += t.tall ? t.tall * .6 : .06; onPage(v3); const x = (v3.x + 1) / 2 * win.w, y = (1 - v3.y) / 2 * win.h; r.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; r.classList.toggle('edge', x > win.w - 90); r.classList.toggle('left', x < 90); return v3.z < 1 && Math.abs(v3.x) < .92 && Math.abs(v3.y) < .8 }
   const seen = now && !shut && put(now); run.off = now && !seen && !shut && !run.seek && (run.mode === 'run' || free) && !run.drag ? now : null; o.hidden = !run.off
   if (run.off) { const a = run.off.at(), left = turn(cam.yaw, Math.atan2(a.x - p.x, p.z - a.z)) < 0; o.classList.toggle('left', left); o.setAttribute('aria-label', `Something is moving on your ${left ? 'left' : 'right'}. Look that way.`) }
   if (run.got) { if (run.time > run.got.until || shut) { run.got = null; r.classList.remove('got') } else { put(run.got.t); r.hidden = v3.z > 1; run.target = null; return } }
   r.hidden = !seen; if (!seen) { run.target = null; return }
-  if (run.target !== now) { run.target = now; r.lastChild.textContent = known.has('bird') ? '' : 'What’s that?'; r.setAttribute('aria-label', 'Something is moving. Tap to spot it.') }
+  if (run.target !== now) { run.target = now; r.lastChild.textContent = now.person ? 'Who’s that?' : known.has('bird') ? '' : 'What’s that?'; r.setAttribute('aria-label', now.person ? 'Somebody is upside down. Tap to see who.' : 'Something is moving. Tap to spot it.') }
 }
 /** Turns your head to what the arrow points at, and holds it there as you go past. */
-function lookThere() { if (run.off) run.seek = {t: run.off, until: run.time + SEEK} }
+function lookThere() { if (run.off) run.seek = {t: run.off, until: run.time + SEEK, from: run.time} }
 function spot(t = run.target) {
-  if (!t || trip.seen.includes(t.id)) return; mark(trip.seen, t.id); ease(); learn('bird'); run.target = null; run.got = {t, until: run.time + .9}; $('ring').classList.add('got'); $('ring').lastChild.textContent = ''; buzz(35, 40, 35); sound.page(); sound.answer(t.id, t.at(), {x: cam.p.x, z: cam.p.z, yaw: cam.yaw}); const n = trip.seen.filter(id => trip.animals[id]).length, tag = t.id in trip.animals ? `${n} spotted` : ''
+  if (!t || trip.seen.includes(t.id)) return; mark(trip.seen, t.id); ease(); learn('bird'); run.target = null; run.got = {t, until: run.time + .9}; $('ring').classList.add('got'); $('ring').lastChild.textContent = ''; buzz(35, 40, 35); sound.page(); sound.answer(t.id, t.at(), {x: cam.p.x, z: cam.p.z, yaw: cam.yaw}); const n = trip.seen.filter(id => trip.animals[id]).length, tag = t.id in trip.animals ? `${n} spotted` : t.tag ?? ''
   // The narrator has one line for each kind. After that, or while there is more to say already, your watch says what it was: nobody is cut short for a duck.
-  const line = spotLine(spotted, t.id); if (run.free || pending() > 6 || !mark(trip.said, 'spot ' + line)) { wrist.note(t.name, tag, 3.5); wrist.raise(3.5) } else say({text: line, tag})
+  const line = spotLine(spotted, t.id); if (t.person || run.free || pending() > 6 || !mark(trip.said, 'spot ' + line)) { wrist.note(t.name, tag, 3.5); wrist.raise(3.5) } else say({text: line, tag})
 }
 
 // ---------------------------------------------------------------- photographs
@@ -617,10 +618,11 @@ function choose(p, guest = false) {
 }
 function names() { $('names').textContent = ''; for (const p of club.people) { const b = press(p.call, () => choose(p)); b.dataset.name = p.name; b.setAttribute('role', 'radio'); $('names').append(b) } $('guest').disabled = $('roam').disabled = false; $('names').addEventListener('keydown', e => { const k = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[e.key]; if (!k) return; e.preventDefault(); const a = [...$('names').children], i = (a.indexOf(document.activeElement) + k + a.length) % a.length; a[i].focus(); a[i].click() }); choose(club.people.find(p => p.call === loaded.pick) ?? club.people.find(p => p.name === store.get('lap-runner')) ?? null) }
 const byName = n => club.people.find(q => q.name === n)
+/** Whose sign stands where, and who you ran most with. It is worked out here and nowhere else, or somebody quick with the button would find everybody in another place than the next time. */
+function deal(p) { const teller = byName(who(p)); mate = p?.with.map(w => byName(w[0])).find(q => q && q !== p && q !== teller) ?? club.people.find(q => q !== p && q !== teller && q.runs > 90); plan = seats(club.people, p, mate, teller) }
 /** Who is out this morning, and so who has which sign and who does the talking. */
 function meet(p) {
-  sound.start(); me = p; const teller = byName(who(p)); $('teller').textContent = who(p); if (p) store.set('lap-runner', p.name)
-  mate = p?.with.map(w => byName(w[0])).find(q => q && q !== p && q !== teller) ?? club.people.find(q => q !== p && q !== teller && q.runs > 90); plan = seats(club.people, p, mate, teller)
+  sound.start(); me = p; deal(p); $('teller').textContent = who(p); if (p) store.set('lap-runner', p.name)
   radio.said.length = 0; hush(); radio.until = 1.2; run.ended = false; run.go = false; run.slip = null
 }
 /** Starts a lap, or carries on with the one that was put down. */
@@ -667,7 +669,7 @@ names()
 const opening = (async () => {
   const quality = (navigator.deviceMemory ?? 8) < 4 ? .6 : 1; pictures(quality > .6 ? 1024 : 512)
   await Promise.all(['500 20px "National Park"', '700 20px "National Park"', '400 20px "Reenie Beanie"', ...['Parkly C', 'Parkly', 'Parkly W', 'Parkly XW', 'Flyrail C', 'Flyrail', 'Flyrail W'].map(f => `20px "${f}"`)].map(f => document.fonts.load(f)).concat(pacer.probe())); if (store.get('lap-fast') === '1') fast(true)
-  world = await createScene(canvas, {lap: text, get, at: START, quality, progress: (f, t) => told(f, t ?? undefined)}); plan = seats(club.people, me, null, byName(who(me))); seat(); body = new Body(solids, bunch().branches); splash = new Splash(world.scene)
+  world = await createScene(canvas, {lap: text, get, at: START, quality, progress: (f, t) => told(f, t ?? undefined)}); deal(me); seat(); body = new Body(solids, bunch().branches); splash = new Splash(world.scene)
   drawBook(part('hide')); dressed(); gather(false); run.head = trail.heading(START); fit()
   update(.016); world.warm(); world.settle(); if (!world.steady.check()) world.settle(); ready = true; loaded.show(1, 'Ready'); $('load').classList.add('off'); if (!busy) loading = false
   window.lap = {spaceman, above, run, body, who, script, nearSign, finale: lastWords, detour, arrived, atSign, world, sound, update, begin, club, travel, radio, pacer, meter, openSign, turnOff, arrive, photo, shutter, spot, page, skip, stops, seats, lastScene, places, hop, goTo, explore, rejoin, roam, swim, ride, throttle, setOut, detours, START, END, PACES, goal, clock: oclock, tick: dt => { update(dt); world.render(dt) }, get courses() { return courses }, get boards() { return boards }, get plan() { return plan }, get trip() { return trip }, get at() { return stopAt(run.s) }, get busy() { return busy }, get me() { return me }, get mate() { return mate }}

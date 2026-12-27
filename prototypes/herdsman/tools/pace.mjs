@@ -13,7 +13,7 @@ const {people} = story.club; for (const p of people) p.call = story.callOf(p.nam
 const cases = {member: [...people].sort((a, b) => b.runs - a.runs).find(p => p !== boss), ...boss && {narrator: boss}, guest: null}
 for (const [who, me] of Object.entries(cases)) {
   const teller = byName(story.who(me)), mate = me?.with.map(w => byName(w[0])).find(q => q && q !== me && q !== teller) ?? people.find(q => q !== me && q !== teller && q.runs > 90), seat = seats(people, me, mate, teller); fail(seat.length === Math.min(people.length, lap.signs.length), `${seat.length} signs for ${people.length} people`)
-  const o = outline({plan: seat, me, mate, lines: story.script(me, mate), nearSign: story.nearSign, detour: story.detour}), talk = o.beats.reduce((s, b) => s + b.secs, 0)
+  const o = outline({grass: true, plan: seat, me, mate, lines: story.script(me, mate), nearSign: story.nearSign, detour: story.detour}), talk = o.beats.reduce((s, b) => s + b.secs, 0)
   for (const pace of PACES) {
     const {name} = pace
     const t0 = performance.now(), p = plan(o, pace), ms = performance.now() - t0, r = rehearse(p), told = r.heard.length, moved = p.beats.filter(b => !b.small).map(b => b.place - b.at), far = Math.max(...moved.map(Math.abs)), looks = Math.max(0, ...p.beats.filter(b => b.line?.look != null).map(b => Math.abs(b.place - b.at)))

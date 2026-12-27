@@ -43,6 +43,12 @@ test('an old tab that is closed does not undo what a newer one has kept', async 
 test('a place for everybody, and nobody twice', () => {
   for (let n = 1; n <= 32; n++) { const people = Array.from({length: n}, (_, i) => ({name: 'p' + i, runs: 100 - i})), plan = L.seats(people, people[Math.floor(R() * n)], people[0], people[n - 1]); assert.equal(new Set(plan.map(q => q.person)).size, plan.length); assert.equal(plan.length, Math.min(n, plan.length)); if (n < 32) assert.equal(plan.length, n) }
 })
+test('whoever is running, everybody else has their sign where it always is', () => {
+  const people = Array.from({length: 31}, (_, i) => ({name: 'p' + i, runs: 100 - i})), where = (me, mate) => new Map(L.seats([...people].sort(() => R() - .5), me, mate, people[2]).map(q => [q.person.name, q.s])), at = new Map(people.map(p => [p.name, {}]))
+  for (const me of [null, ...people]) for (const mate of me ? people.slice(0, 5).filter(p => p !== me) : [people[2]]) { const a = where(me, mate); assert.deepEqual([...a].sort(), [...where(me, mate)].sort(), 'the same again'); for (const [n, s] of a) at.get(n)[s] = (at.get(n)[s] ?? 0) + 1 }
+  const moves = [...at].filter(([name, places]) => { const n = Object.values(places); return !['p0', 'p1', 'p2', 'p3', 'p4'].includes(name) && Math.max(...n) < n.reduce((a, b) => a + b) * .7 }).map(q => q[0])
+  assert.ok(moves.length <= 2, `${moves} move about`) // whoever has the place that you or your friend get for this lap goes to where you usually stand
+})
 test('metres that are run twice count once', () => {
   assert.equal(L.covered([]), 0); assert.equal(L.covered([[10, 60], [40, 90], [200, 210], [50, 55]]), 90)
   for (let k = 0; k < 200; k++) { const list = Array.from({length: 6}, () => { const a = Math.floor(R() * 300); return [a, a + Math.floor(R() * 90)] }), on = new Set(list.flatMap(([a, b]) => Array.from({length: b - a}, (_, i) => a + i))); assert.equal(L.covered(list), on.size, JSON.stringify(list)) }

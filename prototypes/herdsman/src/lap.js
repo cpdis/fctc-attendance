@@ -31,6 +31,8 @@ export const covered = list => { let sum = 0, end = 0; for (const [a, b] of [...
 export const km = metres => (metres / 1000).toFixed(2) + ' km'
 
 /** Everything the ground has to say about how to run it: where the detours leave, where to take it slowly, and how sharply the trail bends. */
+/** Where somebody goes up on his head at the end of the lap: the grass on the right, past the big tree and just before the way home turns off the trail. */
+export const GRASS = 7874
 const nearest = (x, z, from = 0, to = trail.length) => { let best = from, d = 1e12; for (let i = from; i <= to; i++) { const p = trail.at(i), e = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (e < d) d = e, best = i } return best }
 export const detours = sides.map(s => ({...s, junction: nearest(...s.at(0))})).sort((a, b) => a.junction - b.junction)
 const bridgeAt = nearest((BRIDGE.x0 + BRIDGE.x1) / 2, BRIDGE.z), TUNNEL = [stops.at(-1).lap + 1, stops.at(-1).lap + 241], NEARLY = END - 70
@@ -38,20 +40,19 @@ const bends = Float32Array.from({length: Math.ceil(trail.length) + 3}, (_, s) =>
 const SLOW = [[START, START + 40], [bridgeAt - 34, bridgeAt + 20], [...TUNNEL, true], [NEARLY, END]]
 
 /**
- * Who has which sign. The friend you ran most with comes early, yours comes near the end once you are through the paperbark tunnel, and
- * the narrator has the last one before the door. Everyone else keeps the same place whoever is running, regulars spread evenly round.
+ * Who has which sign. Everybody has a place of their own, dealt out like cards, busiest first, one part of the lap after another. Then a few change
+ * places: the narrator gets the last one before the door, you get the one near the end once you are through the paperbark tunnel, and the friend you ran
+ * most with the first. So whoever is running, everyone else stands where they always do.
  * If there is a sign more than there are people, it is the last of all, and it waits for whoever turns up next.
  */
 export function seats(people, me, mate, teller) {
   const all = [...L.signs].sort((a, b) => a.s - b.s).slice(0, Math.max(people.length, L.signs.length - 1)).map(g => ({s: g.s, side: g.side, stop: stopAt(g.s), person: null}))
   if (!all.length) return all
-  const give = (seat, p) => { if (seat && p && !seat.person && !all.some(q => q.person === p)) seat.person = p }
-  give(all.at(-1), teller === me ? mate : teller); const free = all.filter(q => !q.person), late = free.find(q => q.s > TUNNEL[1]) ?? free.at(-1)
-  give(late, me); give(all.find(q => !q.person), mate)
-  // Deal the rest out like cards, busiest first, one part of the lap after another.
-  const rest = people.filter(p => !all.some(q => q.person === p)).sort((a, b) => b.runs - a.runs || a.name.localeCompare(b.name)), piles = stops.map(t => all.filter(q => q.stop === t && !q.person))
+  const rest = [...people].sort((a, b) => b.runs - a.runs || a.name.localeCompare(b.name)), piles = stops.map(t => all.filter(q => q.stop === t)), fixed = new Set()
   for (let k = 0; rest.length && piles.some(p => p.length); k++) { const pile = piles[k % piles.length]; if (pile.length) pile.shift().person = rest.shift() }
   if (rest.length) console.info(`${rest.length} more people than signs`)
+  const swap = (seat, p) => { if (!seat || !p || fixed.has(p) || !people.includes(p)) return; const from = all.find(q => q.person === p); if (from) from.person = seat.person; seat.person = p; fixed.add(p) }, free = () => all.filter(q => !fixed.has(q.person))
+  swap(all.at(-1), teller === me ? mate : teller); swap(free().find(q => q.s > TUNNEL[1]) ?? free().at(-1), me); swap(free()[0], mate)
   return all.filter(q => q.person)
 }
 
@@ -65,12 +66,12 @@ const SHOWS = JSON.parse(sights).map(([id, from, to]) => ({id, from, to}))
  * What the director needs to know about this lap: every beat of talk with the place it wants, and everything there is to tap. A line that turns
  * your head belongs to its spot more than one that could be said anywhere near, so it holds on harder. `told` is what has been said already.
  */
-export function outline({plan, me, mate, lines, nearSign, detour, end = END, told = [], met = []}) {
+export function outline({plan, me, mate, lines, nearSign, detour, grass = false, end = END, told = [], met = []}) {
   const beats = [], maybe = [], v = 6
   for (const t of stops) for (const l of lines[t.id] ?? []) if (l.ask || l.say?.length) beats.push({key: t.id + l.at, at: t.from + l.at, secs: talk(l), first: l.look != null ? talk(l) : opening(l), look: l.look != null, hold: l.look != null ? 14 : l.ask ? .6 : 1, line: l, rest: l.rest})
   for (const d of detours) { const say = detour[d.kind]?.(me); if (say?.length) { const secs = talk({say}); beats.push({key: 'to ' + d.kind, at: d.junction - 4 - secs * v, secs, first: secs, hold: 8, line: {say}}) } }
   for (const q of plan) { const say = nearSign(q.person, me, mate); if (!say?.length) continue; const secs = talk({say}), own = q.person === me || q.person === mate; (own ? beats : maybe).push({key: 'sign ' + q.person.name, at: q.s - (own ? Math.min(30, secs * v) : 23), secs, first: secs, hold: 5, line: {say}}) }
-  const things = [...plan.map(q => { const own = q.person === me || q.person === mate; return {id: 'sign ' + q.person.name, sign: true, from: q.s - (own ? 28 : 21), to: q.s - (own ? 1 : 3)} }), ...detours.map(d => ({id: 'to ' + d.kind, from: d.junction - 26, to: d.junction + 3}))]
+  const things = [...plan.map(q => { const own = q.person === me || q.person === mate; return {id: 'sign ' + q.person.name, sign: true, from: q.s - (own ? 28 : 21), to: q.s - (own ? 1 : 3)} }), ...detours.map(d => ({id: 'to ' + d.kind, from: d.junction - 26, to: d.junction + 3})), ...grass ? [{id: 'on the grass', v: 2.2, from: GRASS - 23, to: GRASS - 1}] : []]
   return {start: START, end, beats: beats.filter(b => !told.includes(b.key)), maybe: maybe.filter(b => !told.includes(b.key)), things, shows: SHOWS.filter(w => w.from > START + 60 && w.to < end - 30 && !met.includes(w.id)), slow: SLOW, bend: s => bends[Math.min(bends.length - 1, s | 0)]}
 }
 

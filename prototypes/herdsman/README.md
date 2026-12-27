@@ -31,6 +31,7 @@ timber bridge (-31.914825, 115.811812), +x is east, +z is south, and y = 0 is th
 
 | Tools that check | |
 | --- | --- |
+| `loud.mjs` | Weighs each kind of sound against the others, in decibels: feet, breath, birds, frogs, wind, cups. Run it after changing `src/sound.js` |
 | `play.mjs` | Plays the page in fast time: the lap as a member, the narrator and a guest, on a phone and on a desk, and going where you like. Any warning in the console fails it |
 | `sheet.mjs` | The start screen on a phone while the rest is still on its way: the warehouse first, and the names come up under the finger |
 | `glass.mjs` | An iPhone with its browser's bars showing: the names have room, the picture goes on behind the bar, and the strip behind the clock has the colour of the sky |

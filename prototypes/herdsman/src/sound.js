@@ -24,8 +24,10 @@ function roadNoise() {
   }
   const at = (e, near) => 1 / (1 + (Math.sqrt(e) * CELL / near) ** 1.5); return Float32Array.from(far[2], (e, i) => { const x = X0 + (i % NW + .5) * CELL, z = Z0 + ((i / NW | 0) + .5) * CELL; return clamp(Math.max(at(e, 58), .55 * at(far[1][i], 36), .06) + .42 * Math.exp(-(((x + 953) ** 2 + (z + 760) ** 2) ** .5) / 150)) }) // the corner by the warehouse wakes up first
 }
-const SONGS = 3, BIRDSONG = .30 // how many ways each bird has of singing its song, and how loud a magpie is right beside you
-const LEVEL = 1.75 // loud enough for a phone held in one hand, with room left before anything clips
+const SONGS = 3, BIRDSONG = .34 // how many ways each bird has of singing its song, and how loud a magpie is right beside you
+const LEVEL = 2.5 // loud enough for a phone held in one hand, with room left before anything clips
+// Feet come by three times a second for a quarter of an hour, so you should only notice them when you listen for them. `tools/loud.mjs` weighs every sound against the others.
+const FEET = .11, BREATH = .24, AIR = .7 // how much is left of every step, and of your breath, which goes with them; and of what never stops: wind, leaves, roads
 export class Sound {
   constructor() {
     this.on = true; this.next = {bird: 1, frog: 5, car: 6, cup: 3, set: 0}; this.singers = []; this.songs = {}; this.heard = new Set(); this.me = {x: 0, z: 0, yaw: 0}; this.more = {yaw: 0, inside: 0, cars: []}; this.v = 0; this.t = 0; this.heardAt = 0; this.good = 0; this.talk = false // how well the running goes: the birds come closer and there are more of them. While somebody talks they step back
@@ -50,12 +52,12 @@ export class Sound {
     const c = this.c = new A(), n = c.sampleRate * 7, b = this.noise = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1
     this.out = c.createGain(); this.out.gain.value = this.on ? LEVEL : 0; const k = c.createDynamicsCompressor(); k.connect(c.destination)
     // With your head under water all of that comes from far away, and what is down there with you goes round it.
-    this.water = c.createBiquadFilter(); this.water.type = 'lowpass'; this.water.frequency.value = 20000; this.water.Q.value = .2; this.out.connect(this.water).connect(k); this.below = c.createGain(); this.below.gain.value = this.out.gain.value; this.below.connect(k); this.noisy = roadNoise()
+    this.water = c.createBiquadFilter(); this.water.type = 'lowpass'; this.water.frequency.value = 20000; this.water.Q.value = .2; this.out.connect(this.water).connect(k); this.below = c.createGain(); this.below.gain.value = this.out.gain.value; this.below.connect(k); this.noisy = roadNoise(); this.tread = c.createGain(); this.tread.gain.value = FEET; this.tread.connect(this.out)
     // Everything outdoors goes through here, so that walls can take the edge off it.
     this.open = c.createGain(); this.wall = c.createBiquadFilter(); this.wall.type = 'lowpass'; this.wall.frequency.value = 20000; this.wall.Q.value = .3; this.open.connect(this.wall).connect(this.out)
     const ir = c.createBuffer(2, c.sampleRate * 1.1, c.sampleRate); for (let q = 0; q < 2; q++) { const a = ir.getChannelData(q); for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / a.length, 3.2) * (i < 900 ? i / 900 : 1) }
-    this.wood = c.createConvolver(); this.wood.buffer = ir; const wet = c.createGain(); wet.gain.value = .5; this.wood.connect(wet).connect(this.out)
-    this.wind = this.bed(420, .5, 'lowpass'); this.leaves = this.bed(3600, .4, 'bandpass'); this.lap = this.bed(260, 1.2, 'bandpass'); this.road = this.bed(130, .4, 'lowpass'); this.tyres = this.bed(760, .5, 'bandpass'); this.steam = this.bed(5200, .7, 'highpass'); this.wind.gain.value = .002; this.leaves.gain.value = .0002; this.learn()
+    this.wood = c.createConvolver(); this.wood.buffer = ir; const wet = c.createGain(); wet.gain.value = .5; this.wood.connect(wet).connect(this.out); this.echo = c.createGain(); this.echo.gain.value = FEET; this.echo.connect(this.wood)
+    this.wind = this.bed(420, .5, 'lowpass'); this.leaves = this.bed(3600, .4, 'bandpass'); this.lap = this.bed(260, 1.2, 'bandpass'); this.road = this.bed(130, .4, 'lowpass'); this.tyres = this.bed(760, .5, 'bandpass'); this.steam = this.bed(5200, .7, 'highpass'); this.wind.gain.value = .002 * AIR; this.leaves.gain.value = .0002 * AIR; this.learn()
   }
   /** The cars you can see: each has its own tyres, louder and higher as it comes at you. `cars` are {near, pan, closing}. */
   traffic(cars) {
@@ -76,8 +78,11 @@ export class Sound {
     const c = this.c, o = c.createOscillator(), g = c.createGain(), p = c.createStereoPanner(), w = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); p.pan.value = pan
     g.gain.value = 0; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + Math.min(.02, len * .25)); g.gain.setValueAtTime(gain, t + len * .7); g.gain.linearRampToValueAtTime(0, t + len); w.gain.value = dry; o.connect(g).connect(p); p.connect(w).connect(this.out); if (send) p.connect(this.wood); o.start(t); o.stop(t + len + .02)
   }
-  step(kind, foot, speed) {
-    this.ground = kind; if (!this.c || !this.on) return; const t = this.c.currentTime + .005, v = .5 + Math.min(1, Math.min(speed, 3.6) / 5) * .5, pan = foot ? .16 : -.16, r = () => .88 + Math.random() * .24
+  /** What feet do is heard through a gain of its own, and so is its echo in the woods. */
+  tiptoe(f) { const {out, wood} = this; this.out = this.tread; this.wood = this.echo; try { f() } finally { this.out = out; this.wood = wood } }
+  step(kind, foot, speed) { this.ground = kind; if (this.c && this.on) this.tiptoe(() => this.fall(kind, foot, speed)) }
+  fall(kind, foot, speed) {
+    const t = this.c.currentTime + .005, v = .5 + Math.min(1, Math.min(speed, 3.6) / 5) * .5, pan = foot ? .16 : -.16, r = () => .88 + Math.random() * .24
     if (kind === 'road') { this.burst(t, .055, 900 * r(), .7, .22 * v, 'lowpass', pan); this.tone(t, .05, 150 * r(), 90, .10 * v, {pan, send: .1}); this.burst(t + .03, .04, 3200 * r(), .9, .035 * v, 'bandpass', pan) }
     else if (kind === 'concrete') { this.burst(t, .035, 1700 * r(), .8, .15 * v, 'bandpass', pan, .12); this.burst(t, .05, 620 * r(), .7, .20 * v, 'lowpass', pan); this.tone(t, .04, 175 * r(), 110, .08 * v, {pan, send: .25}) }
     else if (kind === 'grass') { this.burst(t, .12, 380 * r(), .6, .24 * v, 'lowpass', pan); this.burst(t + .02, .13, 3300 * r(), .7, .045 * v, 'bandpass', pan) }
@@ -88,10 +93,10 @@ export class Sound {
   /** Your own breath, close and soft: in through the nose, out through the mouth. */
   air(out, much, speed) {
     if (!this.c || !this.on) return; const c = this.c, t = c.currentTime + .01, len = (out ? .46 : .36) / speed, s = c.createBufferSource(), h = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; h.type = 'bandpass'; h.Q.value = out ? .7 : 1.1
-    h.frequency.setValueAtTime(out ? 1050 : 1500, t); h.frequency.linearRampToValueAtTime(out ? 560 : 2300, t + len); g.gain.value = 0; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime((out ? .030 : .017) * much, t + len * .35); g.gain.linearRampToValueAtTime(0, t + len); s.connect(h).connect(g).connect(this.out); s.start(t, Math.random() * 6, len + .05)
+    h.frequency.setValueAtTime(out ? 1050 : 1500, t); h.frequency.linearRampToValueAtTime(out ? 560 : 2300, t + len); g.gain.value = 0; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime((out ? .030 : .017) * BREATH * much, t + len * .35); g.gain.linearRampToValueAtTime(0, t + len); s.connect(h).connect(g).connect(this.out); s.start(t, Math.random() * 6, len + .05)
   }
   /** Something goes by close to your ear: a trunk or a post when the ground goes by fast, or reeds and leaves at the edge of the way. */
-  past(side, near, speed, soft = false) { if (this.c && this.on) { const t = this.c.currentTime + .005, len = soft ? .16 : clamp(2.4 / speed, .10, .3); this.burst(t, len, soft ? 3900 : 520 + speed * 16, soft ? .6 : .9, (soft ? .030 : .10) * near, 'bandpass', side * .85) } }
+  past(side, near, speed, soft = false) { if (this.c && this.on) { const t = this.c.currentTime + .005, len = soft ? .16 : clamp(2.4 / speed, .10, .3); this.burst(t, len, soft ? 3900 : 520 + speed * 16, soft ? .6 : .9, (soft ? .012 : .10) * near, 'bandpass', side * .85) } }
   radio(open) {
     if (!this.c || !this.on) return; const t = this.c.currentTime + .01
     if (open) { this.burst(t, .16, 1900, 1.2, .11); this.burst(t + .10, .06, 2600, 2, .08); this.tone(t + .17, .045, 980, 960, .03, {type: 'square', send: 0}) } else { this.burst(t, .10, 2100, 1.4, .07); this.burst(t + .08, .16, 1300, 1, .045) }
@@ -141,7 +146,7 @@ export class Sound {
   pour(t, len, f0, f1, gain, pan) { const c = this.c, s = c.createBufferSource(), h = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(); s.buffer = this.noise; h.type = 'bandpass'; h.Q.value = 2.2; h.frequency.setValueAtTime(f0, t); h.frequency.exponentialRampToValueAtTime(f1, t + len); p.pan.value = pan; g.gain.value = 0; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + .12); g.gain.setValueAtTime(gain, t + len - .1); g.gain.linearRampToValueAtTime(0, t + len); s.connect(h).connect(g).connect(p).connect(this.out); s.start(t, Math.random() * .1, len + .05) }
   /** Your head goes under, or comes out. */
   under(on) {
-    if (!this.c) return; const t = this.c.currentTime; this.water.frequency.setTargetAtTime(on ? 330 : 20000, t, on ? .03 : .09); this.out.gain.setTargetAtTime(this.on ? on ? LEVEL * .55 : LEVEL : 0, t, .08); this.hush ??= this.bed(150, .7, 'lowpass'); this.hush.gain.setTargetAtTime(on ? .16 : 0, t, .3); if (!on) this.dread(0)
+    if (!this.c) return; const t = this.c.currentTime; this.water.frequency.setTargetAtTime(on ? 330 : 20000, t, on ? .03 : .09); this.out.gain.setTargetAtTime(this.on ? on ? LEVEL * .55 : LEVEL : 0, t, .08); this.hush ??= this.bed(150, .7, 'lowpass'); this.hush.gain.setTargetAtTime(on ? .16 * AIR : 0, t, .3); if (!on) this.dread(0)
     if (on && this.on) { this.within(() => { this.burst(t + .01, .9, 420, .5, .42, 'lowpass'); this.burst(t + .05, 1.3, 950, .6, .10) }); this.bubbles(26) }
   }
   /** What sounds in the water itself, and not over it. */
@@ -158,7 +163,7 @@ export class Sound {
     this.low.gain.setTargetAtTime(k * k * .13, this.c.currentTime, .35)
   }
   /** Bare hands. */
-  clap(near, pan) { if (!this.c || !this.on) return; const t = this.c.currentTime + .01, f = 1050 + Math.random() * 500; this.burst(t, .035, f, 1.3, .16 * near, 'bandpass', pan, .25); this.burst(t, .02, f * 2.3, 1, .05 * near, 'bandpass', pan) }
+  clap(near, pan) { if (!this.c || !this.on) return; const t = this.c.currentTime + .01, f = 1050 + Math.random() * 500; this.burst(t, .035, f, 1.3, .24 * near, 'bandpass', pan, .25); this.burst(t, .02, f * 2.3, 1, .075 * near, 'bandpass', pan) }
   /** Two people in wet running shirts, slapping each other on the back. */
   hug() { if (!this.c || !this.on) return; const t = this.c.currentTime + 2.6; this.burst(t - .5, .5, 700, .5, .06, 'lowpass'); for (const d of [0, .24, .48]) { this.burst(t + d, .09, 380, .8, .34, 'lowpass'); this.burst(t + d, .05, 1500, .8, .07) } }
   frog(near) { const t = this.c.currentTime + .05, pan = Math.random() * .8 - .4; for (let i = 0; i < 9; i++) { const f = 96 + i * 7; this.tone(t + i * .085, .06, f, f * 1.1, .05 * near, {type: 'sawtooth', pan, send: .5, dry: .5}) } } // motorbike frog, changing up a gear
@@ -167,7 +172,7 @@ export class Sound {
   /** The feet of the others, when they are close by. */
   feet() {
     if (!this.c || !this.on) return; const {me, ground: kind} = this; for (const r of company.list) { const beat = Math.floor(r.phase * 2 + .1); if (beat === r.fell) continue; r.fell = beat; if (!r.mesh.visible || r.legs < 1 || r.x === undefined) continue; const dx = r.x - me.x, dz = r.z - me.z, d = Math.hypot(dx, dz); if (d > 7.5) continue
-      const g = .30 / (1 + d * d / 9), pan = Math.sin(Math.atan2(dx, -dz) - me.yaw) * .8, f = kind === 'deck' ? 210 : kind === 'road' || kind === 'concrete' ? 900 : 560; this.burst(this.c.currentTime + .005, .09, f * (.88 + Math.random() * .24), .7, g, 'lowpass', pan, kind === 'deck' ? .3 : 0) }
+      const g = .30 / (1 + d * d / 9), pan = Math.sin(Math.atan2(dx, -dz) - me.yaw) * .8, f = kind === 'deck' ? 210 : kind === 'road' || kind === 'concrete' ? 900 : 560; this.tiptoe(() => this.burst(this.c.currentTime + .005, .09, f * (.88 + Math.random() * .24), .7, g, 'lowpass', pan, kind === 'deck' ? .3 : 0)) }
   }
   /**
    * Call it for every picture with where you are: metres in the world, metres round the lap and seconds gone by. The rest comes by `update`:
@@ -180,8 +185,8 @@ export class Sound {
     if ((next.set -= dt) < 0) { // nothing here needs setting more than ten times a second, and all of it glides
       next.set = .1; const t = this.c.currentTime, {now, hum} = A, w = Math.min(wet(x, z), wet(x + Math.sin(yaw) * 9, z - Math.cos(yaw) * 9)); this.inside = inside
       // Air is only heard when a gust goes through the leaves. A steady hiss sounds like a radio between stations, not like a morning.
-      const gust = Math.max(0, .8 * (1 + Math.sin(this.t * .23)) - .75) ** 2; this.wind.gain.setTargetAtTime(.002 + gust * .007, t, 1.6); this.leaves.gain.setTargetAtTime(.0002 + gust * .0032 * now[2], t, 1.4); this.lap.gain.setTargetAtTime(smooth(8, 0, w) * (.05 + .03 * Math.sin(t * 1.7)), t, .6)
-      this.road.gain.setTargetAtTime(hum * .045, t, 1.2); this.tyres.gain.setTargetAtTime(hum * hum * .0028, t, 1.2); this.wall.frequency.setTargetAtTime(inside > .02 ? 900 + 7000 * (1 - inside) ** 2 : 20000, t, .5); this.open.gain.setTargetAtTime((1 - .72 * inside) * (.88 + .34 * this.good) * (this.talk ? .72 : 1), t, .6)
+      const gust = Math.max(0, .8 * (1 + Math.sin(this.t * .23)) - .75) ** 2; this.wind.gain.setTargetAtTime((.002 + gust * .007) * AIR, t, 1.6); this.leaves.gain.setTargetAtTime((.0002 + gust * .0032 * now[2]) * AIR, t, 1.4); this.lap.gain.setTargetAtTime(smooth(8, 0, w) * (.05 + .03 * Math.sin(t * 1.7)), t, .6)
+      this.road.gain.setTargetAtTime(hum * .045 * AIR, t, 1.2); this.tyres.gain.setTargetAtTime(hum * hum * .0028 * AIR, t, 1.2); this.wall.frequency.setTargetAtTime(inside > .02 ? 900 + 7000 * (1 - inside) ** 2 : 20000, t, .5); this.open.gain.setTargetAtTime((1 - .72 * inside) * (.88 + .34 * this.good) * (this.talk ? .72 : 1), t, .6)
       this.traffic(cars)
     }
     if (!this.on) return

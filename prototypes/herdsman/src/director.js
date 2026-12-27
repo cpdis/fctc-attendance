@@ -60,7 +60,7 @@ export function plan({start, end, beats = [], maybe = [], things = [], shows = [
   const placed = arrange(beats.map(soon), v.near, start + 1, v.see)
   // The first words are heard at the place itself. What follows may take as much ground as there is before somebody says something else.
   placed.forEach((b, i) => { const next = placed[i + 1]?.place ?? end, rest = b.secs - b.first, tail = clamp((next - b.place - b.first * b.v) / (rest + GAP), b.v, v.sight); hold(b.place - 2, b.place + b.first * b.v, b.v); b.stop = b.place + b.first * b.v + rest * tail; hold(b.place, b.stop, tail); if (b.rest) { b.stop += b.rest * v.sight; hold(b.place, b.stop, v.sight) } })
-  const all = things.map(t => ({...t, v: v.see})), busy = placed.map(b => [b.place, b.stop]); for (const w of pick(shows, [...busy, ...all.map(t => [t.from, t.to])], v)) all.push({...w, v: clamp((w.to - w.from) / STAY, v.see, v.sight)})
+  const all = things.map(t => ({...t, v: t.v ?? v.see})), busy = placed.map(b => [b.place, b.stop]); for (const w of pick(shows, [...busy, ...all.map(t => [t.from, t.to])], v)) all.push({...w, v: clamp((w.to - w.from) / STAY, v.see, v.sight)})
   // The small talk about other people's signs goes where nobody is saying anything else.
   const extra = []; for (const b of maybe.map(soon)) { const long = b.secs * v.see, at = [b.at, b.at - 6, b.at + 5].find(a => !busy.some(([p, q]) => a < q + 3 && a + long > p - 3)); if (at !== undefined && at > start) { extra.push({...b, place: at, stop: at + long, small: true}); busy.push([at, at + long]) } }
   for (const [a, b, soft] of slow) hold(a, b, soft ? v.sight : v.near)
