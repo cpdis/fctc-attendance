@@ -7,10 +7,11 @@ import {U, material} from '../light.js'
 import {Solid, solidMaterial} from '../solid.js'
 import filament from './filament.js'
 import finale from './finale.js'
-import {BULB, Kit, LEAF, PAINT, SHINY, STONE, aside, even, glows, kitMaterial, land, paintMaterial} from './kit.js'
+import {BULB, Kit, LEAF, PAINT, POLE as ROUND, SHINY, STONE, aside, even, glows, kitMaterial, land, paintMaterial} from './kit.js'
 import {Cars, dressCars, moving, park as parkCar} from './cars.js'
+import {Boards} from './signs.js'
 
-const LANES = 7.2, WHITE = [.66, .66, .63], STEEL = [.33, .34, .35], POLE = [.21, .17, .125], BLACK = [.02, .02, .022], PINE = [.34, .255, .15], BLUE = [.03, .10, .36]
+const LANES = 7.2, WHITE = [.66, .66, .63], STEEL = [.33, .34, .35], POLE = [.21, .17, .125], BLACK = [.02, .02, .022], LOG = [.27, .235, .175], BLUE = [.03, .10, .36]
 /** The parts of a line where `keep` holds, so a kerb can stop at a driveway. */
 function parts(line, keep) { const out = []; let run = null; for (const p of even(line, 1)) { if (keep(p.x, p.z)) (run ??= (out.push([]), out.at(-1))).push([p.x, p.z]); else run = null } return out.filter(r => r.length > 1) }
 
@@ -77,10 +78,27 @@ export const PARKED = {
 /** Metres to the line you run, out or home, which also crosses paving, where `pathDistance` knows of no path. */
 let near = null
 const offTrail = (x, z) => { near ??= lap.path.filter(p => p[0] > -935 && p[0] < -840 && p[1] > -640 && p[1] < -585); let d = 1e9; for (const p of near) d = Math.min(d, Math.hypot(p[0] - x, p[1] - z)); return d }
+const POLES = [.098, .094, .078], CREAM = [.60, .60, .545], RUST = [.022, .015, .012]
+/** The lake's side of the lane, from the pony club's gate to the corner of the car park, as it is on Street View: a row of short round posts keeps the cars off the grass.
+ *  Before the corner there is one low gate, wide enough for a mower, and the park's sign beside it. A tall brown one stands at the corner itself. */
+const LANE = [[-741, -587.2], [-749, -590.4], [-765, -596.4], [-777, -600.2], [-801, -606.7], [-817, -611], [-838.9, -616.3]], GATE = [[-840.3, -616.7], [-843.7, -617.6]], CORNER = [[-845.1, -618], [-848.9, -617.7], [-853, -616], [-862.4, -612.7]], ACROSS = [[-832.9, -622.4], [-836.1, -623.1]]
+function verge(K, B) {
+  const R = random(41), post = (x, z) => { const y = land(x, z), h = .60 + R() * .07, k = .75 + R() * .5, dx = (R() - .5) * .05, dz = (R() - .5) * .05; K.map(0); K.tube([[x, y - .1, z], [x + dx, y + h - .02, z + dz], [x + dx, y + h, z + dz]], [.082, .082, .062], POLES.map(v => v * k), {sides: 10, kind: ROUND}) }
+  // The run cuts through between the gate and the corner, so there they stand further apart.
+  for (const p of [...even(LANE, 1.45), ...even(CORNER, 1.4)]) if (offTrail(p.x, p.z) > 2.1) post(p.x, p.z)
+  for (const [a, b] of [GATE, ACROSS]) { // one frame of pale pipe between two posts, round at the end that swings, and a chain
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]), rise = land(...b) - land(...a), at = (x, y) => [x, y + rise * x / l, 0]; K.at(...a, Math.atan2(a[1] - b[1], b[0] - a[0]))
+    for (const x of [0, l]) K.tube([at(x, -.1), at(x, .64)], .045, CREAM, {sides: 9}); K.tube([at(.2, .10), at(.2, .40), at(.225, .47), at(.28, .515), at(.36, .53), at(l - .07, .53), at(l - .07, .07), at(.2, .07), at(.2, .12)], .026, CREAM, {sides: 8, caps: false})
+    for (const k of [.36, .68]) K.tube([at(l * k, .07), at(l * k, .53)], .024, CREAM, {sides: 7, caps: false}); for (const y of [.2, .42]) K.tube([at(l - .09, y), at(l, y)], .02, CREAM, {sides: 6}); K.tube([at(0, .34), at(.08, .28), at(.21, .30)], .012, [.09, .06, .04], {sides: 5})
+  }
+  const board = (x, z, turn, name, u, y) => B.map(land(x, z)).add(name, x + Math.cos(turn) * u + Math.sin(turn) * .004, y, z - Math.sin(turn) * u + Math.cos(turn) * .004, {turn})
+  const [x, z, t] = [-839.3, -615.6, 2.9]; K.at(x, z, t); for (const u of [-.37, .37]) K.tube([[u, -.1, -.032], [u, 1.87, -.032]], .028, STEEL, {sides: 8}); board(x, z, t, 'park', -.5, 1.03)
+  const [cx, cz, turn] = [-858.9, -613.4, 1.82], h = 1.34; K.at(cx, cz, turn); K.box(-.275, -.1, -.03, .275, h, 0, RUST); K.at(cx + Math.cos(turn) * .275, cz - Math.sin(turn) * .275, turn - .34); K.box(-.55, -.1, -.03, 0, h, 0, RUST); board(cx, cz, turn, 'picto', -.21, .46)
+}
 function park(K, F, P) { // the lake car park and the playground
-  const lake = [[-924.8, -597.7], [-905, -603.9], [-880, -608.3], [-862, -612.7], [-857.5, -614.3]], land_ = [[-926.6, -612.6], [-861.6, -626.2]], R = random(77)
+  const lake = [[-924.8, -597.7], [-905, -603.9], [-880, -608.3], [-863.4, -612.4]], land_ = [[-926.6, -612.6], [-861.6, -626.2]], R = random(77)
   // Pine logs on short stumps keep the cars off the grass, with a gap where the path goes through.
-  for (const l of [lake, land_]) for (const s of parts(l, (x, z) => Math.min(pathDistance(x, z), offTrail(x, z)) > 1.6)) { const q = even(s, .5); for (let k = 0; k + 6 < q.length; k += 7) { const a = q[k], b = q[Math.min(q.length - 1, k + 6)], ya = land(a.x, a.z) + .30, yb = land(b.x, b.z) + .30; K.map(0); K.tube([[a.x, ya, a.z], [b.x, yb, b.z]], .10 + R() * .015, PINE.map(v => v * (.7 + R() * .4)), {sides: 9}); for (const p of [q[k + 1], q[k + 5]]) K.post(p.x, p.z, land(p.x, p.z) - .1, land(p.x, p.z) + .24, .085, PINE.map(v => v * .7), {sides: 8}) } }
+  for (const l of [lake, land_]) for (const s of parts(l, (x, z) => Math.min(pathDistance(x, z), offTrail(x, z)) > 1.6)) { const q = even(s, .5); for (let k = 0; k + 6 < q.length; k += 7) { const a = q[k], b = q[Math.min(q.length - 1, k + 6)], ya = land(a.x, a.z) + .30, yb = land(b.x, b.z) + .30, k0 = .7 + R() * .4; K.map(0); K.tube([[a.x, ya, a.z], [b.x, yb, b.z]], .10 + R() * .015, LOG.map(v => v * k0), {sides: 9, kind: ROUND}); for (const p of [q[k + 1], q[k + 5]]) K.post(p.x, p.z, land(p.x, p.z) - .1, land(p.x, p.z) + .24, .085, LOG.map(v => v * .7), {sides: 8}) } }
   for (const [l, s] of [[lake, -1], [land_, 1]]) { const q = even(l, 2.6); for (let k = 1; k < q.length; k++) { const p = q[k], a = [p.x + p.rx * s * .5, p.z + p.rz * s * .5], b = [p.x + p.rx * s * 5.3, p.z + p.rz * s * 5.3]; F.strip([a, b], -.05, .05, .008, WHITE, PAINT) } }
   for (const p of even([[-926.8, -611.4], [-925.2, -598.6]], 1.6)) { K.map(0); K.post(p.x, p.z, land(p.x, p.z) - .1, land(p.x, p.z) + .78, .075, [.10, .085, .07], {sides: 10}) }
   for (const [x, z, t] of [[-898.6, -604.9, .3], [-873.4, -609.2, .2], [-834.2, -641, 1.4], [-912.6, -616.4, 3.4]]) { K.at(x, z, t); K.tube([[0, -.1, 0], [0, 2.1, 0]], .026, STEEL, {sides: 6}); K.box(-.2, 1.6, .02, .2, 2.05, .035, WHITE); K.box(-.17, 1.9, .036, .17, 2.02, .038, [.03, .16, .07]) }
@@ -165,12 +183,12 @@ class Crossing {
 }
 
 export default async function dress(stage) {
-  const {here, shade, step, walls} = stage, P = lap.props, K = new Kit(), Q = new Kit(), F = new Kit(), lamps = [], lane = await filament(stage); await step()
-  roads(K, F, P); furniture(K, P, lamps); yard(K, F); await step(); park(Q, F, P); await step()
+  const {here, shade, step, walls} = stage, P = lap.props, K = new Kit(), Q = new Kit(), F = new Kit(), B = new Boards(), lamps = [], lane = await filament(stage); await step()
+  roads(K, F, P); furniture(K, P, lamps); yard(K, F); await step(); park(Q, F, P); verge(Q, B); await step()
   palm(K, -958.2, -735.8, 7.4); for (let k = 0; k < 7; k++) agave(K, -920.4 + k * 1.6, -737.6 + k * .55 + (k % 2) * .5, .55 + (k * 7 % 4) * .1, k + 3); for (let k = 0; k < 5; k++) agave(K, -960.6 + k * 1.15, -734.2 + (k % 2) * .8, .5, k + 20)
   dressCars(stage.tex); for (const lot of Object.values(PARKED)) { const C = new Cars(); for (const c of lot) parkCar(C, ...c); const cars = C.meshes(); here.add(...cars); walls.fill(cars[0].geometry); shade.add(new THREE.Mesh(cars[0].geometry, flatDepth())) }
   bike(K, -942.62, -748.4, Math.PI / 2); await step()
-  const solid = [K, Q].map(k => new THREE.Mesh(k.geometry(), kitMaterial())), paint = new THREE.Mesh(F.geometry(), paintMaterial()); here.add(...solid, paint); for (const m of solid) { shade.add(new THREE.Mesh(m.geometry, flatDepth())); walls.fill(m.geometry) } await step()
+  const solid = [K, Q].map(k => new THREE.Mesh(k.geometry(), kitMaterial())), paint = new THREE.Mesh(F.geometry(), paintMaterial()); here.add(...solid, paint, B.mesh(stage.tex)); for (const m of solid) { shade.add(new THREE.Mesh(m.geometry, flatDepth())); walls.fill(m.geometry) } await step()
   // The flood lights at the corner of the shed, what spills out of the open door, and the light in the room for whoever stands there.
   lamps.push({at: [-942.7, lane.floor + 3.38, -744.85], col: [.94, .84, .71], reach: 10, size: .14}, {at: [-942.3, lane.floor + 2.0, -756.7], col: [1.2, .74, .38], reach: 7, size: 0}, {at: [-946.2, lane.floor + 3.4, -758.2], col: [1.5, 1.08, .68], reach: 6.5, size: 0})
 

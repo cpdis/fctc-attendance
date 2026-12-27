@@ -36,4 +36,4 @@ test('no sign stands on the path, in the road or in the water', () => {
 test('no tree stands on the trail', () => {
   assert.equal(P.trees().filter(t => P.pathDistance(t.x, t.z) < .9).map(t => `${t.x.toFixed(0)},${t.z.toFixed(0)}`).join(' '), '')
 })
-test('there is grass where Aaron stands on his head, right of the trail before the turn back to Filament', () => { for (const [s, out] of [[7874, 5.2], [7872, 8.2]]) assert.equal(wrong(right(out - 1, out + 1), d => [-1, 0, 1].some(k => under(s + k, d) !== GRASS)), '', `at ${s}`) })
+test('there is grass where Aaron stands on his head, straight ahead where the way back to Filament turns off the trail', () => { for (const [s, out] of [[7911, -6.4], [7909, -9.2]]) assert.equal(wrong(right(out - 1, out + 1), d => [-1, 0, 1].some(k => under(s + k, d) !== GRASS)), '', `at ${s}`) })

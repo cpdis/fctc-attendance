@@ -4,7 +4,7 @@
 import {createRequire} from 'node:module'
 import {writeFileSync} from 'node:fs'
 import {serve} from './serve.mjs'
-const {chromium} = createRequire(import.meta.url)('playwright'), site = await serve(0), browser = await chromium.launch({args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']}), p = await browser.newPage()
+const {chromium} = createRequire(import.meta.url)('playwright'), site = await serve(0), browser = await chromium.launch({args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']}), p = await browser.newPage(); p.setDefaultTimeout(0)
 await p.addInitScript(() => { window.paused = true }); await p.goto(site.url); await p.waitForFunction(() => window.lap)
 const roof = await p.evaluate(async () => {
   const {W, stage} = lap.world, B = stage.bunch.branches, n = Math.ceil(W.trail.length), top = new Array(n).fill(60), seen = (x, y, z, r) => { const i = B.spot(x, z); if (i < 0 || Math.abs(B.u) > 1.05 + r) return; const h = y - r - W.floor(x, z), m = Math.min(n - 1, Math.floor(i / 2)); if (h > 1.3 && h * 10 < top[m]) top[m] = Math.floor(h * 10) }

@@ -96,7 +96,7 @@ Each of these was false, and somebody who knows the place saw it.
 | Blind tapping finds no animal that nobody pointed out | rats | Proven for what is out of sight (`view.open`). In plain sight it counts, if the finger is on it |
 | Only an animal that shows is pointed out, and the circle goes within a second when it is hidden for good | `tests/spotter.test.mjs`, 500 mornings; whether it shows is asked of the picture itself (`src/shows.js`) | Tested. Was false: of ten circles looked at, three were round a post, a hedge and reeds |
 | Everybody has one sign and one place for it, whether Run is tapped before the lake is ready or after | lap, `everybody else has their sign where it always is` | Proven: one function deals the places (`deal`). Was false: tapped early, the lap was dealt without the friend who runs beside you, so a sign stood 2.5 km from where it was on the next try. Whoever has the place that you or your friend get for a lap goes to where you usually stand |
-| Two go upside down on the grass before the turn back, never through a tree on the way, and nobody is in two places | walk, `the grass where two of them go upside down is clear`; it is the same figure that runs with you | Tested for the trees, proven for the rest |
+| Two go upside down on the grass where the way back turns off, beside the posts, never through a tree on the way, and nobody is in two places | walk, `the grass where two of them go upside down is clear`; it is the same figure that runs with you | Tested for the trees, proven for the rest |
 
 ## The pages that slide in (src/style.css, src/main.js)
 | | how it is checked | |

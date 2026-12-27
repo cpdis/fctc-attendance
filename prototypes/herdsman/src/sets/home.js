@@ -20,16 +20,24 @@ const SHAPES = [
   [{line: [[0, -.35, 0], [-.3, 1.0, .05], [-.2, 2.3, -.1], [.6, 3.7, -.35], [1.9, 4.6, -.4], [3.2, 4.9, -.1], [4.6, 5.6, .3]], r: [.24, .08], kids: 5, from: .5}, {line: [[0, -.3, 0], [-.05, 1.2, -.45], [.35, 2.7, -1.1], [.6, 4.5, -1.5], [1.2, 6.2, -1.6]], r: [.16, .07], kids: 3, from: .62}, {line: [[0, -.3, 0], [-.4, 1.1, .4], [-1.0, 2.6, .8], [-1.2, 4.3, .9]], r: [.14, .06], kids: 2, from: .7}],
   [{line: [[0, -.35, 0], [.05, 1.1, .1], [.35, 2.5, 0], [.8, 4.1, -.2], [1.7, 5.7, -.1], [2.9, 6.8, .2]], r: [.31, .10], kids: 5, from: .55}, {line: [[.1, 1.7, 0], [-.5, 2.7, -.5], [-1.0, 4.1, -.8], [-.9, 5.9, -.9]], r: [.17, .07], kids: 3, from: .6}, {line: [[.6, 3.3, -.1], [1.7, 3.9, .9], [3.1, 4.3, 1.6], [4.3, 5.0, 1.8]], r: [.12, .05], kids: 3, from: .5, level: 1}]
 ]
+// The great gum by the water where the lap leaves the trail, from Street View: a short thick trunk that parts into heavy limbs, two of them low and far out. Metres east, up and south
+// of its foot, and then thickness, all drawn at five eighths of its size.
+const GUM = {x: -844.3, z: -597.9, s: 1.6}, LIMBS = [
+  {line: [[0, -.35, 0], [-.04, .5, 0], [0, 1.25, 0], [.14, 2.9, .1], [.35, 5, 0], [.2, 7.4, .2], [.5, 9.8, .1]], r: [.43, .06], kids: 4, from: .5},
+  {line: [[.05, 1.3, 0], [.6, 2.6, -.15], [1.5, 4.5, -.3], [2.2, 6.8, -.6], [2.7, 8.6, -.9]], r: [.21, .06], kids: 3, from: .55, level: 1}, {line: [[.08, 1.15, .05], [1.0, 1.8, .3], [2.2, 2.45, .5], [3.8, 3.2, .6], [5.4, 3.8, .9], [6.7, 4.1, .8]], r: [.17, .05], kids: 4, from: .5, level: 1},
+  {line: [[-.1, 1.4, 0], [-1.0, 2.5, .1], [-2.2, 3.9, .2], [-3.5, 5.6, -.1], [-4.6, 7.4, -.3]], r: [.23, .06], kids: 3, from: .55, level: 1}, {line: [[-1.0, 2.5, .1], [-2.6, 3.05, .4], [-4.4, 3.4, .6], [-6.0, 3.8, .7], [-7.1, 3.8, .9]], r: [.14, .045], kids: 3, from: .5, level: 1},
+  {line: [[0, 1.6, .1], [.1, 2.6, 1.1], [0, 3.6, 2.6], [-.3, 4.6, 4.4], [-.2, 5.2, 5.9]], r: [.18, .05], kids: 3, from: .55, level: 1}, {line: [[0, 1.9, -.1], [-.3, 3.4, -1.2], [-.2, 4.9, -2.6], [.1, 6.0, -4.0], [0, 6.5, -5.2]], r: [.16, .05], kids: 3, from: .6, level: 1}
+]
 /** The branches come from a grown tree, set on along each stem. */
-function old(seed, stems, size = .46) {
-  const sk = {kind: 0, seed, wood: [], tips: [], dead: [], centre: [0, 0, 0]}, R = W.random(seed)
+function old(seed, stems, size = .46, kind = 0) {
+  const sk = {kind, seed, wood: [], tips: [], dead: [], centre: [0, 0, 0], ...kind && {lobes: []}}, R = W.random(seed)
   stems.forEach((s, n) => {
     const c = new THREE.CatmullRomCurve3(s.line.map(p => new THREE.Vector3(...p))), N = Math.max(4, Math.round(c.getLength() / .34)), pts = Array.from({length: N + 1}, (_, i) => ({p: c.getPointAt(i / N).toArray(), d: c.getTangentAt(i / N).toArray(), r: W.lerp(...s.r, Math.pow(i / N, .75)) * W.lerp(1, .45, W.smooth(.72, 1, i / N)), r0: s.r[0]}))
     if (s.line[0][1] < 0) { pts[0].r *= 1.7; pts[1].r *= 1.4; pts[2].r *= 1.14 } sk.wood.push({pts, level: s.level ?? 0, seed: n * 2.3 + seed})
     for (let k = 0; k < s.kids; k++) {
-      const at = pts[Math.round(W.lerp(s.from, 1, k / Math.max(1, s.kids - 1)) * N)], g = skeleton(0, seed * 13 + n * 7 + k, {stems: 1}), f = size * (.85 + R() * .4), a = R() * 6.283, q = Math.cos(a), z = Math.sin(a), tr = p => [at.p[0] + (p[0] * q + p[2] * z) * f, at.p[1] + Math.max(-.2, p[1] - 3) * f, at.p[2] + (-p[0] * z + p[2] * q) * f], td = p => [p[0] * q + p[2] * z, p[1], -p[0] * z + p[2] * q]
+      const at = pts[Math.round(W.lerp(s.from, 1, k / Math.max(1, s.kids - 1)) * N)], g = skeleton(kind, seed * 13 + n * 7 + k, {stems: 1}), f = size * (.85 + R() * .4), a = R() * 6.283, q = Math.cos(a), z = Math.sin(a), tr = p => [at.p[0] + (p[0] * q + p[2] * z) * f, at.p[1] + Math.max(-.2, p[1] - 3) * f, at.p[2] + (-p[0] * z + p[2] * q) * f], td = p => [p[0] * q + p[2] * z, p[1], -p[0] * z + p[2] * q]
       for (const w of g.wood) if (w.level > 0 && w.pts[0].p[1] > 3) { const list = w.pts.map(o => ({p: tr(o.p), d: td(o.d), r: Math.min(o.r * f, at.r * .7), r0: o.r0 * f})); if (w.level === 1) list.unshift({p: at.p, d: list[0].d, r: Math.min(at.r * .7, list[0].r * 1.2), r0: list[0].r0}); sk.wood.push({pts: list, level: 2, seed: k}) }
-      for (const t of g.tips) if (t.p[1] > 3) sk.tips.push({p: tr(t.p), d: td(t.d)}); for (const t of g.dead) if (t.p[1] > 4 && R() < .4) sk.dead.push({p: tr(t.p), d: td(t.d)})
+      for (const t of g.tips) if (t.p[1] > 3) sk.tips.push({p: tr(t.p), d: td(t.d)}); for (const t of g.dead) if (t.p[1] > 4 && R() < .4) sk.dead.push({p: tr(t.p), d: td(t.d)}); for (const l of g.lobes ?? []) if (l.p[1] > 3) sk.lobes.push({p: tr(l.p), r: l.r * .92})
     }
   })
   for (const t of sk.tips) for (let i = 0; i < 3; i++) sk.centre[i] += t.p[i] / sk.tips.length
@@ -58,6 +66,8 @@ function veterans(tex, here, shade, forest) {
   const [x, z] = beside(332, -4.6), sk = old(77, [{line: [[0, -.35, 0], [.1, 1.3, .1], [-.1, 3.0, .2], [.3, 5.0, .1], [.2, 7.2, -.2]], r: [.25, .08], kids: 5, from: .45}, {line: [[0, 1.0, 0], [.6, 2.2, -.3], [1.0, 3.9, -.5], [1.1, 5.6, -.4]], r: [.15, .06], kids: 3, from: .5}, {line: [[0, 1.9, .1], [-.7, 3.0, .4], [-1.3, 4.4, .6]], r: [.11, .05], kids: 3, from: .5}], .52), m = meshes(sk, tex.atlas.userData.cut), leaf = geometry(m.leaf), white = [1.75, 1.7, 1.6]
   const one = [{x, y: height(x, z) - .1, z, rot: 1.2, s: 1, tint: .8}]; stands.push(new Stand(m, barkMaterial(tex.paperbark, tex.bark_n, white, .16), barkMaterial(tex.paperbark, tex.bark_n, white, .16, .05, true), mats.leaves, one, here))
   for (const [g, mat] of [[geometry(m.far), mats.dw], [leaf, mats.dl]]) batch(g, mat, shade, one)
+  const great = old(5, LIMBS, .62, 1), n = meshes(great, tex.atlas.userData.cut), only = [{...GUM, y: height(GUM.x, GUM.z) - .1, rot: 0, tint: .45}]; stands.push(new Stand(n, mats.bark[1], mats.thin[1], mats.leaves, only, here)); batch(geometry(n.far), mats.dw, shade, only); batch(geometry(n.leaf), mats.dl, shade, only, .5)
+  forest.extra.push(...great.wood.map(w => w.pts.map(({p, r}) => [p[0] * GUM.s + GUM.x, p[1] * GUM.s + only[0].y, p[2] * GUM.s + GUM.z, r * GUM.s])))
   return stands
 }
 /** A point beside the trail: metres along it, and metres to the right. */

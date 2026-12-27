@@ -63,6 +63,10 @@ MENDS = [
     dict(box=(76, 100, 98, 126), dry=[(82.5, 107), (92.5, 107), (92.5, 118), (82.5, 118)]),
     # Where the mound's new front met the old slope a ridge was left standing, over half a metre high, with a ditch behind it.
     dict(box=(-1404, 404, -1312, 428), foot=(408, 417)),
+    # Said on 27 December, and seen on Street View: the sand goes on past the car park, where the lawn had been laid over it. By the water, where the lap leaves it, stands a
+    # great spreading gum with nothing but reeds and low bushes round it. src/sets/home.js draws the tree itself; here is only its shade.
+    dict(box=(-950, -626, -816, -578), sand=(.9, 2.6)),
+    dict(box=(-876, -632, -812, -566), great=dict(at=(-844.3, -597.9), high=18, wide=11.5, alone=8.6)),
 ]
 
 
@@ -261,6 +265,11 @@ def main():
             for k in ('shrub', 'sprout', 'long'):
                 P[k][b] = np.rint(P[k][b] * (1 - t))
             P['crown'][b] = np.rint(P['crown'][b] * (1 - t) + np.clip(leaves * 10, 0, 255) * t); P['lawn'][b] = np.rint(P['lawn'][b] * (1 - t) + 255 * m['lawn'] * t)
+        if 'sand' in m:
+            P['lawn'][b] = np.rint(np.minimum(P['lawn'][b], 255 * ease(*m['sand'], P['dist'][b] / 20)))
+        if 'great' in m:
+            g = m['great']; r = np.hypot(x - g['at'][0], z - g['at'][1]); here = np.flatnonzero(np.hypot(tx - g['at'][0], tz - g['at'][1]) < g['alone']); gone[here] = True; print(len(here), 'trees made room')
+            P['crown'][b] = np.rint(np.maximum(P['crown'][b] * ease(g['alone'] - 2, g['alone'] + 2, r), g['high'] * 10 * np.sqrt(np.clip(1 - (r / g['wide']) ** 2, 0, 1)) ** .5))
         if m.get('plant_'):
             crown(P, b, x, z, m['plant_']); trees = np.r_[trees, np.array(m['plant_'], trees.dtype)]; gone = np.r_[gone, np.zeros(len(m['plant_']), bool)]
     # Every tree stands on the ground as it is now, and so does the coarse map that shows the lake from afar.

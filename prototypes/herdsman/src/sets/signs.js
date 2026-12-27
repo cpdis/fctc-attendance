@@ -17,7 +17,7 @@ import {ATLAS, SIZE} from './atlas-signs.js'
 /** How wide each one is in life, in metres, and the colour it is painted under the print. */
 const LIFE = {
   bright: [1.67, [.45, .70, .74]], ekion: [1.11, [.80, .82, .80]], notice: [.30, [.80, .81, .80]], pink: [.83, [.80, .60, .62]], filament: [.58, [.82, .83, .82]], mannino: [11.2, [.62, .56, .44]],
-  nitro: [.60, [.55, .02, .03]], raspberry: [.36, [.55, .02, .10]], sack: [.55, [.62, .57, .42]], plate: [.15, [.55, .56, .55]], door: [.13, [.78, .78, .75]], bin: [.13, [.60, .64, .58]], carton: [.40, [.45, .27, .11]], gas: [.46, [.045, .20, .175]]
+  nitro: [.60, [.55, .02, .03]], raspberry: [.36, [.55, .02, .10]], sack: [.55, [.62, .57, .42]], plate: [.15, [.55, .56, .55]], door: [.13, [.78, .78, .75]], bin: [.13, [.60, .64, .58]], carton: [.40, [.45, .27, .11]], gas: [.46, [.045, .20, .175]], park: [1, [.78, .78, .77]], picto: [.42, [.11, .085, .07]]
 }
 export function board(name) {
   const [x, y, w, h] = ATLAS[name], [wide, tone] = LIFE[name]
