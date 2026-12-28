@@ -32,6 +32,7 @@ timber bridge (-31.914825, 115.811812), +x is east, +z is south, and y = 0 is th
 | Tools that check | |
 | --- | --- |
 | `birdsong.py` | Cuts the birds' songs out of the recordings, takes off the rumble and the hiss and brings all to one loudness: `data/world/b_*.json`. Which seconds of which recording: `data/recordings.json` |
+| `chorus.mjs` | How often a bird is to be heard, and how long it is quiet in between, over a whole lap, on foot and standing still |
 | `loud.mjs` | Weighs each kind of sound against the others, in decibels: feet, breath, birds, frogs, wind, cups. Run it after changing `src/sound.js` |
 | `play.mjs` | Plays the page in fast time: the lap as a member, the narrator and a guest, on a phone and on a desk, and going where you like. Any warning in the console fails it |
 | `sheet.mjs` | The start screen on a phone while the rest is still on its way: the warehouse first, and the names come up under the finger |

@@ -23,7 +23,8 @@ function roadNoise() {
   }
   const at = (e, near) => 1 / (1 + (Math.sqrt(e) * CELL / near) ** 1.5); return Float32Array.from(far[2], (e, i) => { const x = X0 + (i % NW + .5) * CELL, z = Z0 + ((i / NW | 0) + .5) * CELL; return clamp(Math.max(at(e, 58), .55 * at(far[1][i], 36), .06) + .42 * Math.exp(-(((x + 953) ** 2 + (z + 760) ** 2) ** .5) / 150)) }) // the corner by the warehouse wakes up first
 }
-const BIRDSONG = .3 // how loud a magpie is right beside you
+const BIRDSONG = .17 // how loud a magpie is right beside you
+const PAUSE = [3.5, 7] // seconds without a bird after one has finished: where there is much for birds, and where there is little
 const LEVEL = 2.5 // loud enough for a phone held in one hand, with room left before anything clips
 // Feet come by three times a second for a quarter of an hour, so you should only notice them when you listen for them. `tools/loud.mjs` weighs every sound against the others.
 const FEET = .11, BREATH = .24, AIR = .7 // how much is left of every step, and of your breath, which goes with them; and of what never stops: wind, leaves, roads
@@ -106,13 +107,13 @@ export class Sound {
   /** A bird takes up a perch somewhere ahead: in the trees, or where the reeds and the water are. It sings from there while you go past. */
   perch(kind, seen, at = seen?.(BIRDS[kind].seen ?? kind)) {
     const B = BIRDS[kind], {me} = this; if (at && Math.hypot(at.x - me.x, at.z - me.z) > 75) at = null
-    for (let i = 0; i < 14 && !at; i++) { const on = 4 + Math.random() * 56 + this.v * 2.5, off = (Math.random() < .5 ? -1 : 1) * (6 + Math.random() * 34), x = me.x + Math.sin(me.yaw) * on + Math.cos(me.yaw) * off, z = me.z - Math.cos(me.yaw) * on + Math.sin(me.yaw) * off, w = wet(x, z); if (B.wet ? w < 3 : w > .5 && (i > 7 || kind === 'magpie' || canopy(x, z) > 1.5 || lawn(x, z) > .5)) at = {x, z} }
+    for (let i = 0; i < 14 && !at; i++) { const on = 4 + Math.random() * 40 + this.v * 2.5, off = (Math.random() < .5 ? -1 : 1) * (6 + Math.random() * 34), x = me.x + Math.sin(me.yaw) * on + Math.cos(me.yaw) * off, z = me.z - Math.cos(me.yaw) * on + Math.sin(me.yaw) * off, w = wet(x, z); if (B.wet ? w < 3 : w > .5 && (i > 7 || kind === 'magpie' || canopy(x, z) > 1.5 || lawn(x, z) > .5)) at = {x, z} }
     if (at) this.singers.push({kind, x: at.x, z: at.z, left: B.songs[0] + Math.floor(Math.random() * (B.songs[1] - B.songs[0] + 1)), next: Math.random() * .6, own: .98 + Math.random() * .04}); return at
   }
   /** How much thick wood stands between you and a singer, from 0 to 1. */
   between(b, me, d) { let n = 0; if (d > 6) for (let i = 1; i < 6; i++) n += smooth(2.5, 6, canopy(lerp(me.x, b.x, i / 6), lerp(me.z, b.z, i / 6))) / 5; return n }
   sing(b, me) {
-    const list = this.songs[b.kind]; if (!list) return; const n = list.cuts.length, i = (list.last + 1 + Math.floor(Math.random() * Math.max(1, n - 1))) % n, [from, long] = list.cuts[list.last = i], B = BIRDS[b.kind], c = this.c, t = c.currentTime + .03, dx = b.x - me.x, dz = b.z - me.z, d = Math.hypot(dx, dz), pan = Math.sin(Math.atan2(dx, -dz) - me.yaw) * Math.min(.88, d / 7), wood = this.between(b, me, d), near = (b.close ? 1.5 : 1) / (1 + (d / 13) ** 1.35) * (1 - .4 * wood)
+    const list = this.songs[b.kind]; if (!list) return; const n = list.cuts.length, i = (list.last + 1 + Math.floor(Math.random() * Math.max(1, n - 1))) % n, [from, long] = list.cuts[list.last = i], B = BIRDS[b.kind], c = this.c, t = c.currentTime + .03, dx = b.x - me.x, dz = b.z - me.z, d = Math.hypot(dx, dz), pan = Math.sin(Math.atan2(dx, -dz) - me.yaw) * Math.min(.88, d / 7), wood = this.between(b, me, d), near = (b.close ? 1.5 / (1 + (d / 13) ** 1.35) : Math.min(.4, 1 / (1 + (d / 13) ** 1.35))) * (1 - .4 * wood) // none of them shouts in your ear, unless you asked it
     const s = c.createBufferSource(), h = c.createBiquadFilter(), p = c.createStereoPanner(), g = c.createGain(), dry = c.createGain(), far = c.createGain(); s.buffer = list.all; s.playbackRate.value = b.own
     // Air and leaves take the top off a song, and the woods answer it, more so from further off.
     h.type = 'lowpass'; h.frequency.value = Math.max(2600, 15000 * Math.exp(-d / 62)) * (1 - .72 * wood); h.Q.value = .4; g.gain.value = B.loud * BIRDSONG * near; dry.gain.value = 1 - Math.min(.65, d / 85); far.gain.value = (.22 + Math.min(1.1, d / 45)) * (1 - .9 * (this.inside ?? 0)); p.pan.value = pan
@@ -187,15 +188,16 @@ export class Sound {
     }
     if (!this.on) return
     if (Math.abs(s - this.heardAt) > 1800) { this.heardAt = s; this.heard.clear() } // what sings only once does so again a good way on
-    if ((next.bird -= dt) < 0) {
-      const rich = Math.min(1, A.now[0] + A.now[2] + A.now[1] * .5); next.bird = lerp(3.4, 1.7, rich) * (.6 + Math.random() * 1.6) * (1 + inside) * (1.12 - .4 * this.good); let sum = 0
-      for (let i = 0; i < KINDS.length; i++) { const k = KINDS[i], busy = !this.songs[k] || BIRDS[k].once && this.heard.has(k); let v = busy ? 0 : this.want(i); for (const b of this.singers) if (b.kind === k) v = 0; sum += WANT[i] = v }
-      if (this.singers.length < 5 && sum) { let k = Math.random() * sum, i = 0; while (i < KINDS.length - 1 && (k -= WANT[i]) > 0) i++; if (WANT[i] && this.perch(KINDS[i], seen)) this.heard.add(KINDS[i]) }
+    // One bird at a time, here and there, and then nothing for a while: with more of them it never stops, and you no longer hear any. `tools/chorus.mjs` counts.
+    if (!this.singers.length && (next.bird -= dt) < 0) {
+      const rich = Math.min(1, A.now[0] + A.now[2] + A.now[1] * .5); next.bird = lerp(PAUSE[1], PAUSE[0], rich) * (.5 + Math.random()) * (1 + inside) * (1.1 - .2 * this.good); let sum = 0
+      for (let i = 0; i < KINDS.length; i++) { const k = KINDS[i], busy = !this.songs[k] || BIRDS[k].once && this.heard.has(k); sum += WANT[i] = busy ? 0 : this.want(i) }
+      if (sum) { let k = Math.random() * sum, i = 0; while (i < KINDS.length - 1 && (k -= WANT[i]) > 0) i++; if (WANT[i] && this.perch(KINDS[i], seen)) this.heard.add(KINDS[i]) }
     }
     for (let i = this.singers.length - 1; i >= 0; i--) {
-      const b = this.singers[i]; if ((b.next -= dt) > 0) continue; const B = BIRDS[b.kind], long = this.sing(b, me); b.next = (long ?? 1) + B.rest[0] + Math.random() * (B.rest[1] - B.rest[0])
-      if (--b.left <= 0 || Math.hypot(b.x - me.x, b.z - me.z) > 85) this.singers.splice(i, 1)
-      if (b.kind === 'magpie' && !b.second && Math.random() < .4 && this.singers.length < 5 && this.perch('magpie', seen)) { const other = this.singers.at(-1); other.second = true; other.next = (long ?? 1) * .7; other.left = 1 } // another one answers from its own tree
+      const b = this.singers[i]; if ((b.next -= dt) > 0) continue; if (b.sang && Math.hypot(b.x - me.x, b.z - me.z) > 60) { this.singers.splice(i, 1); continue } b.sang = true; const B = BIRDS[b.kind], long = this.sing(b, me); b.next = (long ?? 1) + B.rest[0] + Math.random() * (B.rest[1] - B.rest[0])
+      if (--b.left <= 0) this.singers.splice(i, 1)
+      if (b.kind === 'magpie' && !b.second && Math.random() < .3 && this.perch('magpie', seen)) { const other = this.singers.at(-1); other.second = true; other.next = (long ?? 1) * .7; other.left = 1 } // another one answers from its own tree
     }
     if ((next.frog -= dt) < 0) { next.frog = 2.5 + Math.random() * 5; const loud = Math.min(1, A.now[0] * 1.7 + A.now[1] * .25) * (1 - inside); if (loud > .08) Math.random() < .62 ? this.frog(loud) : this.bonk(loud) }
     if ((next.car -= dt) < 0) { next.car = lerp(60, 7, Math.min(1, A.hum * 1.25)) * (.5 + Math.random()); this.car(Math.min(1, A.hum + .12)) }
