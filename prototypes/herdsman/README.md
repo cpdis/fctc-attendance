@@ -31,6 +31,7 @@ timber bridge (-31.914825, 115.811812), +x is east, +z is south, and y = 0 is th
 
 | Tools that check | |
 | --- | --- |
+| `birdsong.py` | Cuts the birds' songs out of the recordings, takes off the rumble and the hiss and brings all to one loudness: `data/world/b_*.json`. Which seconds of which recording: `data/recordings.json` |
 | `loud.mjs` | Weighs each kind of sound against the others, in decibels: feet, breath, birds, frogs, wind, cups. Run it after changing `src/sound.js` |
 | `play.mjs` | Plays the page in fast time: the lap as a member, the narrator and a guest, on a phone and on a desk, and going where you like. Any warning in the console fails it |
 | `sheet.mjs` | The start screen on a phone while the rest is still on its way: the warehouse first, and the names come up under the finger |
@@ -135,4 +136,5 @@ Nothing may appear, vanish or change shape while you run. So:
 - People: MakeHuman body, clothes and hair, CC0 1.0 (Data Collection AB, Joel Palmius, Jonas Hauquier and the MakeHuman community), by way of ara3d-data 1.4.0, CC0. Prepared with ara3d and meshoptimizer, MIT.
 - The lettering on the club singlet (`data/club-mark.png`) is the club's own, traced from the singlet photo in `fctc-site`.
 - Running stride: the data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. The trunk, arms and width of the track are then adjusted in `src/people.js`.
+- Birds: recordings from iNaturalist, CC BY 4.0 or CC0, cut out, cleaned and levelled by `tools/birdsong.py`. By smathichong, Melvin Xu, Sam Hambly, David Gobbett, Maria Duynisveld, Richard Littauer, Jared Shorma, Millie Brady, Jono, Garry Lydon, i_c_riddell, E. A. and people who gave theirs away. Which one is whose, with a link to each: `data/recordings.json`, and on the page behind the gear.
 - three.js and fflate, MIT.

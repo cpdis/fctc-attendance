@@ -24,6 +24,7 @@ import {drawBook, logbook, page} from './page.js'
 import {pictures} from './pictures.js'
 import {voice} from './people.js'
 import {Sound} from './sound.js'
+import recordings from '../data/recordings.json'
 import {afterBook, along, arrived, atSign, callOf, club, detour, finale as lastWords, inPerson, leftBook, looks, nearSign, script, spotLine, spotted, upside, who} from './story.js'
 
 const turn = (a, b) => { let d = (b - a) % 6.28319; if (d > 3.14159) d -= 6.28319; if (d < -3.14159) d += 6.28319; return d }
@@ -352,6 +353,12 @@ function openSet() {
   $('anew').hidden = run.free ? !trip.waits : run.s < START + 30; $('how').hidden = run.free; paces(); $('b-fast').querySelector('small').textContent = pacer.own < 14 ? 'Smoother, but the fans may come on' : 'This screen shows 60 now'; $('set').hidden = false; $('set').scrollTop = 0; $('set').querySelector('.close').focus({preventScroll: true})
 }
 function closeSet() { const {go: on, moon} = run.then; fold(); if (on) go(true); if (space.on !== moon) { wrist.note('Gravity', space.on ? `${MOON} m/s²` : '9.81 m/s²', 3.5); wrist.raise(3.5) } }
+/** Whose recordings the birds are. The licence asks for their names, and where it was is good to know. */
+$('singers').addEventListener('toggle', () => {
+  const at = $('singers').lastElementChild, link = (to, text) => { const a = el('a', text); a.href = to; a.target = '_blank'; a.rel = 'noopener'; return a }; if (at.firstChild) return; const how = el('p', 'From iNaturalist, under ')
+  how.append(link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0'), '. Cut short here, cleaned of wind and brought to one level. The ones without a name are free for everybody (CC0).'); at.append(how)
+  for (const {name, from} of Object.values(JSON.parse(recordings))) { const list = el('ul'); for (const r of from) { const row = link('https://www.inaturalist.org/observations/' + r.seen, r.by ?? 'No name given'), li = el('li'); row.append(el('small', r.where)); li.append(row); list.append(li) } at.append(el('h3', name), list) }
+})
 function paces() { $('paces').textContent = ''; PACES.forEach((q, k) => { const b = press('', () => { pace(k); paces() }, 'plain'); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', k === run.pace); b.append(el('b', q.name), el('span', rate(k))); $('paces').append(b) }) }
 
 // ---------------------------------------------------------------- each frame

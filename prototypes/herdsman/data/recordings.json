@@ -1,0 +1,55 @@
+{
+  "magpie": {"name": "Australian magpie", "from": [
+    {"file": "2259372.m4a", "seen": 419933847, "where": "Moondine Dr, Wembley", "by": "smathichong", "cuts": [[0.9, 3.2]]},
+    {"file": "2269103.m4a", "seen": 421544527, "where": "Moondine Dr, Wembley", "by": "smathichong", "cuts": [[2.5, 6.2]]},
+    {"file": "1617694.m4a", "seen": 309615843, "where": "Jarrahwood WA", "by": "Melvin Xu", "cuts": [[1.9, 7.0]]}]},
+  "wagtail": {"name": "Willie wagtail", "from": [
+    {"file": "2212200.m4a", "seen": 411369764, "where": "Moondine Dr, Wembley", "by": "smathichong", "cuts": [[4.6, 6.3], [9.0, 10.8], [13.2, 15.2]]},
+    {"file": "2138850.m4a", "seen": 395477334, "where": "Glendinning Rd, Tarcoola Beach WA", "by": "smathichong", "cuts": [[9.8, 11.6]]},
+    {"file": "1286200.wav", "seen": 258563449, "where": "Perth", "by": "Sam Hambly", "cuts": [[1.1, 4.9]]}]},
+  "warbler": {"name": "Australian reed warbler", "from": [
+    {"file": "2141444.m4a", "seen": 396065804, "where": "Greenough WA", "by": "smathichong", "cuts": [[2.1, 5.7], [11.6, 14.4], [14.4, 17.0]]},
+    {"file": "1286198.wav", "seen": 258563505, "where": "Perth", "by": "Sam Hambly", "cuts": [[3.2, 8.3]]},
+    {"file": "2216084.m4a", "seen": 412139369, "where": "Jon Sanders Drive, Osborne Park", "by": "smathichong", "cuts": [[3.3, 5.2], [11.4, 13.8], [19.0, 21.5]]}]},
+  "grassbird": {"name": "Little grassbird", "from": [
+    {"file": "333412.m4a", "seen": 102149654, "where": "Kidman Park SA", "by": "David Gobbett", "cuts": [[2.5, 4.4], [9.2, 11.0], [17.0, 18.9]]}]},
+  "coot": {"name": "Eurasian coot", "from": [
+    {"file": "1731374.wav", "seen": 333276982, "where": "Taroona TAS", "by": "Maria Duynisveld", "cuts": [[2.9, 4.0], [6.6, 7.5]]},
+    {"file": "1620782.m4a", "seen": 310417276, "where": "Yanchep WA", "by": "Richard Littauer", "cuts": [[6.5, 7.0], [10.0, 10.5], [13.6, 14.2]]}]},
+  "swamphen": {"name": "Swamphen", "from": [
+    {"file": "2036148.m4a", "seen": 374207800, "where": "Bundoora VIC", "by": "Jared Shorma", "cuts": [[10.8, 11.6], [14.6, 15.4], [18.7, 19.5]]},
+    {"file": "2071255.m4a", "seen": 381202389, "where": "Woodlands WA", "by": "Millie Brady", "cuts": [[2.8, 3.5]]}]},
+  "wattlebird": {"name": "Red wattlebird", "from": [
+    {"file": "2046641.m4a", "seen": 376086040, "where": "Karrakatta WA", "by": "smathichong", "cuts": [[2.2, 2.6], [8.2, 9.5]]},
+    {"file": "2209525.m4a", "seen": 410941045, "where": "Herdsman Pde, Wembley", "by": "smathichong", "cuts": [[0.5, 5.5], [11.2, 13.9]]},
+    {"file": "2044738.m4a", "seen": 375721005, "where": "Moondine Dr, Wembley", "by": "smathichong", "cuts": [[1.5, 3.0]]}]},
+  "ringneck": {"name": "Australian ringneck (twenty-eight)", "from": [
+    {"file": "2069764.m4a", "seen": 380875419, "where": "North Beach WA", "by": "Millie Brady", "cuts": [[4.0, 5.4], [8.0, 9.7], [12.6, 13.8], [18.9, 20.6]]},
+    {"file": "2250816.m4a", "seen": 418712041, "where": "Baldivis WA", "by": "smathichong", "cuts": [[2.3, 3.9]]}]},
+  "lorikeet": {"name": "Rainbow lorikeet", "from": [
+    {"file": "2064852.m4a", "seen": 379896100, "where": "Western Australia", "by": "Millie Brady", "cuts": [[4.6, 9.4]]},
+    {"file": "1974981.wav", "seen": 364617808, "where": "Fremantle", "by": null, "cuts": [[3.2, 7.2]]},
+    {"file": "1974578.m4a", "seen": 364575824, "where": "Nedlands WA", "by": "smathichong", "cuts": [[1.9, 7.0], [12.5, 17.0]]}]},
+  "corella": {"name": "Little corella", "from": [
+    {"file": "2076788.m4a", "seen": 382501971, "where": "Rosanna VIC", "by": "smathichong", "cuts": [[0.4, 4.7]]},
+    {"file": "1178534.wav", "seen": 237052342, "where": "Lyneham ACT", "by": "Jono", "cuts": [[3.1, 3.6], [4.8, 5.3], [6.7, 7.2]]}]},
+  "peewee": {"name": "Magpie-lark", "from": [
+    {"file": "810634.m4a", "seen": 182858102, "where": "Adelaide", "by": null, "cuts": [[1.6, 6.2]]},
+    {"file": "478748.mp3", "seen": 122880667, "where": "Murray Bridge SA", "by": null, "cuts": [[0.0, 5.3], [8.1, 10.8]]}]},
+  "raven": {"name": "Australian raven", "from": [
+    {"file": "1246584.m4a", "seen": 250876688, "where": "Mounts Bay Rd, Perth", "by": "Garry Lydon", "cuts": [[12.9, 19.8]]},
+    {"file": "2150780.m4a", "seen": 398303804, "where": "Moondine Dr, Wembley", "by": "smathichong", "cuts": [[0.6, 3.3], [7.0, 11.5]]},
+    {"file": "2191130.m4a", "seen": 407148354, "where": "Moondine Dr, Wembley", "by": "smathichong", "cuts": [[11.3, 16.0]]}]},
+  "dove": {"name": "Laughing dove", "from": [
+    {"file": "2004657.wav", "seen": 368877722, "where": "Harare, Zimbabwe", "by": "i_c_riddell", "cuts": [[5.7, 6.4], [7.7, 8.5], [12.0, 12.9]]}]},
+  "swan": {"name": "Black swan", "from": [
+    {"file": "1292572.m4a", "seen": 259569887, "where": "New Zealand", "by": "Richard Littauer", "cuts": [[12.5, 13.1], [14.6, 15.2]]},
+    {"file": "19335.mp3", "seen": 10725549, "where": "Canberra", "by": null, "cuts": [[2.0, 5.2]]},
+    {"file": "1720040.mp3", "seen": 331384889, "where": "New Zealand", "by": "Richard Littauer", "cuts": [[1.6, 2.0]]}]},
+  "duck": {"name": "Mallard, for the Pacific black duck", "from": [
+    {"file": "1299293.m4a", "seen": 260507226, "where": "Austria", "by": "E. A.", "cuts": [[12.7, 15.1]]},
+    {"file": "25589.mp3", "seen": 16238282, "where": "San Diego", "by": null, "cuts": [[0.0, 0.75]]}]},
+  "kookaburra": {"name": "Laughing kookaburra", "from": [
+    {"file": "1893071.m4a", "seen": 354167819, "where": "Moondine Dr, Wembley", "by": "smathichong", "cuts": [[0.0, 9.0]]},
+    {"file": "2081091.m4a", "seen": 383501364, "where": "Gwelup WA", "by": "Millie Brady", "cuts": [[0.7, 5.8]]}]}
+}

@@ -1,21 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BIRDS, HERTZ, even, song} from '../src/birds.js'
+import {readFileSync} from 'node:fs'
+import {BIRDS, songs} from '../src/birds.js'
+const root = new URL('..', import.meta.url), read = name => JSON.parse(readFileSync(new URL(name, root), 'utf8')), taken = read('data/recordings.json'), kinds = Object.keys(BIRDS)
 
-/** The loudest .4 seconds as BS.1770 weighs it, worked out the long way round: high-shelf by its frequency response, one step at a time over whole windows. */
-function loudest(x) {
-  const n = Math.round(HERTZ * .4), N = 1024; let top = -99
-  for (let from = 0; from + n <= Math.max(n, x.length); from += n >> 1) {
-    let sum = 0, of = 0
-    for (let a = from; a + N <= Math.min(from + n, x.length); a += N) { // energy by pitch, in 64 broad bands, with +4 dB from about 1500 Hz up
-      for (let b = 0; b < 64; b++) { const w = 6.28318530718 * (b + .5) * 4 / N, hz = (b + .5) * 4 * HERTZ / N; let re = 0, im = 0; for (let i = 0; i < N; i++) { const v = x[a + i] * (.5 - .5 * Math.cos(6.28318530718 * i / N)); re += v * Math.cos(w * i); im += v * Math.sin(w * i) } sum += (re * re + im * im) * 10 ** (.4 / (1 + (1500 / hz) ** 4)) } of++
-    }
-    if (of) top = Math.max(top, 10 * Math.log10(sum / of))
+test('every bird has songs, each of them whole, and none runs into the next', () => {
+  for (const k of kinds) {
+    const {cuts, mp3} = read(`data/world/b_${k}.json`), long = Buffer.from(mp3, 'base64').length * 8 / 64000; assert.equal(cuts.length, taken[k].from.reduce((n, r) => n + r.cuts.length, 0), k); let end = 0
+    for (const [at, n] of cuts) { assert.ok(at - end > .1 && n > .3 && n < 10, `${k} at ${at}`); end = at + n } assert.ok(end < long, `${k} ends at ${end} of ${long}`)
   }
-  return top
-}
-test('every bird sings as loud as the next, and how far it carries comes on top', () => {
-  const all = Object.keys(BIRDS).map(k => { const x = song(k, 3); let top = 0; for (const v of x) top = Math.max(top, Math.abs(v)); assert.ok(top <= .9001, `${k} clips`); assert.ok(x.every(Number.isFinite), k); return [k, loudest(x)] }), mid = all.map(a => a[1]).sort((a, b) => a - b)[all.length >> 1]
-  for (const [k, v] of all) assert.ok(Math.abs(v - mid) < 5, `${k} is ${(v - mid).toFixed(1)} dB off the others`)
 })
-test('the same song comes out the same however loud it goes in', () => { const a = song('magpie', 3), b = even(a.map(v => v * .1), .09); for (let i = 0; i < a.length; i += 97) assert.ok(Math.abs(a[i] - b[i]) < 1e-3) })
+test('whoever made a recording is named, unless they gave it away, and so is the place', () => {
+  assert.deepEqual(Object.keys(taken).sort(), [...kinds].sort()); for (const k of kinds) { assert.ok(taken[k].name); for (const r of taken[k].from) { assert.ok(r.where && r.seen > 0, r.file); assert.ok(r.by === null || r.by.length > 1, r.file) } }
+})
+test('a song is asked for again when the signal is gone for a moment', async () => {
+  const was = globalThis.fetch; let asked = 0; globalThis.fetch = async url => { if (++asked < 3) throw new Error('no signal'); return {ok: true, text: async () => readFileSync(new URL('data/world/' + String(url).split('/').pop(), root), 'utf8')} }; globalThis.document = {baseURI: 'http://x/'}
+  try { const s = await songs('magpie', {decodeAudioData: async b => b.byteLength}); assert.equal(asked, 3); assert.ok(s.all > 1e4 && s.cuts.length) } finally { globalThis.fetch = was; delete globalThis.document }
+})
