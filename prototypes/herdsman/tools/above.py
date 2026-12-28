@@ -88,6 +88,8 @@ park = lambda trees: [(x, z, h) for x, z, h in trees]  # heights here, for a tre
 PARK = [(-1450, 757), (-1429, 776), (-1424, 800), (-1416, 818), (-1406, 842), (-1403, 880), (-1407, 958), (-1399, 985), (-1377, 1020), (-1367, 1060), (-1360, 1140), (-1357, 1200), (-1350, 1260), (-1337, 1308), (-1318, 1342), (-1302, 1386), (-1279, 1420), (-1251, 1443), (-1216, 1468), (-1186, 1490), (-1152, 1522), (-1140, 1535), (-1112, 1556), (-1099, 1560),
         (-1092, 1552), (-1078, 1546), (-1078, 1531), (-1066, 1520), (-1090, 1490), (-1130, 1455), (-1190, 1425), (-1235, 1330), (-1275, 1240), (-1285, 1100), (-1300, 1040), (-1335, 960), (-1350, 880), (-1355, 800), (-1366, 772), (-1392, 766), (-1410, 752), (-1432, 744)]
 
+PLAY = [(-1392.7, 789.9), (-1385.7, 804.1), (-1392.7, 807.4), (-1393.4, 806.2), (-1397.9, 808.5), (-1404.3, 795.4)]  # the sand under the playground
+
 ABOVE = [
     # ---- the drain, the pond's trees and the island, 0.6 to 1.1 km
     dict(box=box(DRAIN), dig=dict(line=DRAIN, half=4.7)),
@@ -169,4 +171,11 @@ ABOVE = [
                dict(kind='bench', s=7738, side='right', off=5, at=[-730.1, -523.8], turn=282, note='dark slats with a back, facing the lake'),
                dict(kind='gate', s=7785, side='right', off=20, at=[-715.6, -575.8], turn=294, note='two leaves of grey steel pipe, across the sandy track'),
                dict(kind='clubhouse', s=7750, side='right', off=33, at=[-701.45, -536.6], turn=292.4, note='brick house of the pony club, cream iron roof, veranda on posts')]),
+    # ---- the lawn of the park by Lakeside Road had been laid over the trail as well, 2.24 to 3.14 km: the cream path runs through it, its edge sharp against the grass
+    dict(box=box(PARK, room=6), sand=(.9, 2.2)),
+    # The playground there: white sand, 13 by 16 m, with a low edge of timber, 2.4 m clear of the trail. What stands on it is measured too: `playground` in src/sets/along.js.
+    dict(box=(-1424, 776, -1372, 822), grass=[(-1399.5, 786.5), (-1386, 786.5), (-1386, 812.5), (-1399.5, 812.5)], seal=dict(cloth=SAND, into=[PLAY]), level=PLAY, sand=(.9, 2.2),
+         things=[('playground', (-1399.83, 807.58), dict(at=[-1396.8, 799.7], turn=153.8, edge=[[x, z] for x, z in PLAY + PLAY[:1]])), ('fence', (-1393.65, 790.17), dict(path=[[-1392.4, 789.75], [-1385.23, 804.26], [-1392.5, 807.7]]))]),
+    # By the pony club's car park grass had half covered some twenty metres of it.
+    dict(box=(-790, -620, -724, -540), sand=(.9, 2.2)),
 ]

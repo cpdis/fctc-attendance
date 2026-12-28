@@ -73,7 +73,7 @@ function groundMaterial(tex) {
         if(c<.5){float bleached=max(clamp(1.-abs(K.a*255.-26.)*.5,0.,1.),step(.001,strewn));q=mix(mix(vec3(.128,.118,.101),vec3(.190,.188,.160),clamp(old*2.,0.,1.)),vec3(.340,.318,.272),bleached)*(.80+.40*big)*mix(grain,1.,.35*bleached);q=mix(q,vec3(.034),crack*.7);q=mix(q,dust*.75,side_*.40);}
         else if(c<1.5){q=mix(vec3(.186,.106,.076),vec3(.252,.158,.117),clamp(big*1.3-.2+(n-.5)*.4,0.,1.))*grain;q=mix(q,vec3(.050,.034,.028),crack*.75);q=mix(q,dust*vec3(.80,.66,.55),side_*.55);brown=step(.1,old);q=mix(q,mix(vec3(.112,.080,.068),vec3(.215,.158,.134),step(.4,old))*(.80+.34*big)*grain,brown);} // some streets are laid with red-brown bitumen, and one car park, which has faded
         else if(c<2.5)q=vec3(.40,.385,.35)*(.72+.2*n2+.3*big)*mix(1.,grain,.3);
-        else if(c<3.5)q=vec3(.60,.55,.46)*(.8+.25*n2+.2*n);
+        else if(c<3.5){q=vec3(.70,.64,.54)*(.84+.16*n2+.16*big)*mix(1.,(.30+1.96*dot(s0,vec3(.333)))*(.86+.30*T2.b),near*.8+.2);soft=.8;}
         else{q=chips;soft=1.;}
         // Both have a concrete kerb against the path. John Sanders Drive has a white line along it too, and dashes between the lanes.
         float kerb=max(seam*smoothstep(1.70,1.73,d)*smoothstep(2.03,2.0,d),0.);if(drive>.5){q=mix(q,vec3(.60,.60,.57)*(.7+.4*n2),.85*smoothstep(.03,.0,min(abs(d-2.5),abs(d-5.75)+step(.28,fract((p.x*.6+p.y*.8)/12.)))-.05)*step(d,12.)*smoothstep(.2,.5,n+n2*.6+.1));}q=mix(q,vec3(.345,.33,.29)*(.72+.4*n2),kerb);if(kerb>.5)seal=.16;

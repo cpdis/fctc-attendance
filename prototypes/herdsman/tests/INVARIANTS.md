@@ -32,6 +32,7 @@ The judge (`tools/bots.mjs`) finds walls, water and height in its own way and sh
 Each of these was false, and somebody who knows the place saw it.
 | | how it is checked | |
 |---|---|---|
+| The trail can be seen all the way round: grass never lies over it, but for the six places where the run cuts across a verge | way, every metre | Tested. Was false: the lawn of the park by Lakeside Road, measured from above, had been laid over 900 m of it, and the playground's sand over its edge |
 | Along John Sanders Drive the red path has no gap and lies right against the road | way, every metre and every 50 cm across | Tested. Was false: it broke off at the start of the road, and there was grass between |
 | No water on the trail, none right of the inner trails | way | Tested, but for the creek at the timber bridge itself |
 | Nothing joins the red path behind the storage yard, and there is one path beside the pony club | way | Tested. Was false: a road ran from a building across the path, and a path that does not exist left it |

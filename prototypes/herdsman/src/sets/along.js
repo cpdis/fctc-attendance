@@ -189,12 +189,23 @@ const KINDS = {
     }
     loft([[1.50, B + .02, .12, .15, .15], [1.50, B + .30, .12, .13, .12], [1.49, B + .48, .12, .07, .07]], 10); head(1.49, B + .62, .13, .10)
   },
-  playground(K) {
-    const Y = [.58, .40, .04]; K.box(-7.4, -.3, -4.2, 7.4, .02, 4.2, [.40, .34, .25], STONE, [.42, .36, .26], STONE); for (const [x0, z0, x1, z1] of [[-7.5, -4.3, 7.5, -4.15], [-7.5, 4.15, 7.5, 4.3], [-7.5, -4.3, -7.35, 4.3], [7.35, -4.3, 7.5, 4.3]]) K.box(x0, -.3, z0, x1, .14, z1, PINE, WOOD)
-    const deck = (x, z, y) => { K.box(x - .65, y - .06, z - .65, x + .65, y, z + .65, DARK); for (const a of [-.65, .65]) for (const b of [-.65, .65]) K.tube([[x + a, -.1, z + b], [x + a, y + 1.6, z + b]], .05, BLUE, {sides: 9}) }; deck(-2.6, -1.4, 1.3); deck(-.4, -1.4, 1.0); const c = [[-3.5, -2.3], [-1.7, -2.3], [-1.7, -.5], [-3.5, -.5]]; c.forEach((p, i) => { const q = c[(i + 1) % 4]; K.face([[p[0], 2.9, p[1]], [q[0], 2.9, q[1]], [-2.6, 3.5, -1.4]], [.36, .05, .04]) })
-    K.box(-1.95, 1.0, -1.75, -1.05, 1.06, -1.05, DARK); for (const [x0, z0, x1, z1, y] of [[-3.25, -2.05, -1.95, -2.05, 1.3], [-1.05, -2.05, .25, -2.05, 1], [.25, -2.05, .25, -.75, 1], [-1.95, -1.75, -1.05, -1.75, 1.1], [-1.95, -1.05, -1.05, -1.05, 1.1]]) for (const h of [.35, .62, .9]) K.tube([[x0, y + h, z0], [x1, y + h, z1]], .02, BLUE, {sides: 5})
-    K.sheet(Array.from({length: 11}, (_, k) => { const f = k / 10, z = -.75 + f * 2.6, y = 1.3 * (1 - f) ** 1.15 + .22 * Math.min(1, f * 1.4); return [-.3, -.24, -.22, .22, .24, .3].map((x, j) => [-2.6 + x, y + [.18, .18, .02, .02, .18, .18][j], z]) }), () => [Y, SHINY])
-    for (const s of [2.1, 5.3]) for (const z of [-1.1, 1.1]) K.tube([[s, -.1, z], [s, 2.35, 0]], .045, BLUE, {sides: 8}); K.tube([[2.0, 2.35, 0], [5.4, 2.35, 0]], .045, BLUE, {sides: 8}); for (const x of [3.0, 4.4]) { for (const s of [-.23, .23]) K.tube([[x + s, 2.35, 0], [x + s, .5, 0]], .006, STEEL, {sides: 3, caps: false}); K.box(x - .25, .46, -.08, x + .25, .50, .08, DARK) }
+  // Measured from above. x runs toward the trail and z along it, from the middle of the red roof. The white sand is the ground's own (SAND in tools/above.py), and slopes a little.
+  playground(K, t) {
+    const YELLOW = [.58, .40, .04], ROOF = [.36, .05, .04], HIDE = [.17, .095, .05], deep = (x, z) => land(x * K.cos + z * K.sin + K.o[0], z * K.cos - x * K.sin + K.o[2]) - K.o[1], bar = (points, r = .045, sides = 8) => K.tube(points, r, BLUE, {sides})
+    const deck = (x, z, y) => { K.box(x - .65, y - .06, z - .65, x + .65, y, z + .65, DARK); for (const a of [-.65, .65]) for (const b of [-.65, .65]) bar([[x + a, -.4, z + b], [x + a, y + 1.6, z + b]], .05, 9) }; deck(0, 0, 1.3); deck(2.9, .2, 1.0)
+    const c = [[-.9, -.9], [.9, -.9], [.9, .9], [-.9, .9]]; c.forEach((p, i) => { const q = c[(i + 1) % 4]; K.face([[p[0], 2.9, p[1]], [q[0], 2.9, q[1]], [0, 3.5, 0]], ROOF) })
+    K.sheet([[.65, 1.26], [1.2, 1.12], [1.75, 1.03], [2.25, .97]].map(([x, y]) => [[x, y, -.32], [x, y, .42]]), () => [DARK]) // the way across from one to the other
+    for (const [x0, z0, x1, z1, y0, y1] of [[-.65, -.65, .65, -.65, 1.3, 1.3], [-.65, -.65, -.65, .65, 1.3, 1.3], [2.25, -.45, 3.55, -.45, 1, 1], [3.55, -.45, 3.55, .85, 1, 1], [.65, -.32, 2.25, -.32, 1.26, .97], [.65, .42, 2.25, .42, 1.26, .97]]) for (const h of [.35, .62, .9]) bar([[x0, y0 + h, z0], [x1, y1 + h, z1]], .02, 5)
+    K.sheet(Array.from({length: 11}, (_, k) => { const f = k / 10, z = .65 + f * 2.6, y = 1.3 * (1 - f) ** 1.15 + .22 * Math.min(1, f * 1.4); return [-.3, -.24, -.22, .22, .24, .3].map((x, j) => [x, y + [.18, .18, .02, .02, .18, .18][j], z]) }), () => [YELLOW, SHINY])
+    // The net: two hoops that lean apart, and ropes in red and yellow between them.
+    const hoop = (side, k) => { const a = k * Math.PI, u = -Math.cos(a) * 1.35; return [3.0 + u * .45 + side * .45, Math.sin(a) * 1.75 - .1, 2.6 + u + side * .1] }, along = n => Array.from({length: n + 1}, (_, k) => k / n)
+    for (const s of [-1, 1]) bar(along(12).map(k => hoop(s, k))); for (const [i, k] of along(12).entries()) if (i && i < 12) K.tube([hoop(-1, k), hoop(1, k)], .012, i % 2 ? ROOF : YELLOW, {sides: 4, caps: false})
+    for (const f of [-.34, 0, .34]) K.tube(along(12).map(k => { const a = hoop(-1, k), b = hoop(1, k); return a.map((v, i) => v + (b[i] - v) * (f + .5)) }), .012, f ? YELLOW : ROOF, {sides: 4, caps: false})
+    for (const z of [-6.1, -2.8]) for (const x of [-1.1, 1.1]) bar([[.5 + x, -.4, z], [.5, 2.35, z]]); bar([[.5, 2.35, -6.2], [.5, 2.35, -2.7]]); for (const z of [-5.2, -3.8]) { for (const s of [-.23, .23]) K.tube([[.5, 2.35, z + s], [.5, .5, z + s]], .006, STEEL, {sides: 3, caps: false}); K.box(.42, .46, z - .25, .58, .50, z + .25, DARK) }
+    // The seesaw: a beam near the ground with an animal to ride at either end.
+    const X = 3.64, Z = 6.64, g = deep(X, Z); bar([[X, g - .2, Z], [X, g + .42, Z]], .07); K.box(X - 1.6, g + .40, Z - .06, X + 1.6, g + .50, Z + .06, BLUE)
+    for (const s of [-1, 1]) { const x = X + s * 1.2, y = g + .5; K.tube([[x + s * .25, y + .20, Z], [x + s * .10, y + .24, Z], [x - s * .16, y + .22, Z]], .12, HIDE, {sides: 10}); K.tube([[x - s * .12, y + .24, Z], [x - s * .24, y + .50, Z], [x - s * .38, y + .52, Z]], .07, HIDE, {sides: 9}); for (const a of [-.16, .18]) K.box(x + a - .04, y - .02, Z - .08, x + a + .04, y + .2, Z + .08, HIDE); bar([[x - s * .22, y + .40, Z - .19], [x - s * .22, y + .40, Z + .19]], .014, 6) }
+    const rim = stakes(t.edge, 1.6); for (let i = 1; i < rim.length; i++) between(K, rim[i - 1], rim[i], -.04, .12, .24, mix(PINE, .55), PLAIN)
   },
 }
 const TALL = new Set(['lamp', 'shelter', 'wall', 'statue', 'clubhouse'])
