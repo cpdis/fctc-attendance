@@ -47,7 +47,11 @@ class Animal {
   /** How far somebody is from the middle line of its body, and which way: [metres, x, y, z]. */
   off(me) { const S = sin(this.h), C = -cos(this.h), t = clamp((me.x - this.x) * S + (me.z - this.z) * C, -this.long / 2, this.long / 2), x = this.x + S * t - me.x, y = this.y - me.y, z = this.z + C * t - me.z, d = hypot(x, y, z); return d > .01 ? [d, x / d, y / d, z / d] : [0, C, 0, -S] }
   /** It gives way, and never goes through anybody. */
-  clear(dt, me, r) { const [d, x, y, z] = this.off(me); if (d > r) return; const k = min(r - d, dt * 9); this.y += y * k; for (const a of [0, .9, -.9, 1.5, -1.5]) { const c = cos(a) * k, q = sin(a) * k, X = this.x + x * c - z * q, Z = this.z + z * c + x * q; if (bed(X, Z) < SHOAL[this.kind]) { this.x = X; this.z = Z; return } } } // with the shallows behind it, it slips off to one side
+  clear(dt, me, r, low) {
+    let [d, x, y, z] = this.off(me); if (d > r) return; const k = min(r - d, dt * 9), flat = hypot(x, z)
+    if (y < 0 && this.y + y * k < bed(this.x, this.z) + low) { y = 0; [x, z] = flat > .1 ? [x / flat, z / flat] : [-cos(this.h), -sin(this.h)] } // the bottom is there already, so all of the way it gives is to the side
+    this.y += y * k; for (const less of [0, .9]) for (const a of [0, .9, -.9, 1.5, -1.5]) { const c = cos(a) * k, q = sin(a) * k, X = this.x + x * c - z * q, Z = this.z + z * c + x * q; if (bed(X, Z) < SHOAL[this.kind] + less) { this.x = X; this.z = Z; return } }
+  } // with the shallows behind it, it slips off to one side, or over them if they are there too
   /** Not into the bottom, and not out of the water. */
   keep(low, high) { const b = bed(this.x, this.z) + low; if (this.y > -high) this.y = -high; if (this.y < b) this.y = min(b, -high) }
 }
@@ -100,7 +104,7 @@ export class Life {
     const c = this.croc, d = near(c, me.x, me.y, me.z); if (!c.on || d > 34) { const at = this.spot(me.x, me.z, me.h + (this.R() - .5), 17, -2.6); if (at) { c.on = true; [c.x, c.z] = at; c.h = at[2] + PI * .8; c.y = bed(c.x, c.z) + .3; c.state = 'lies'; c.rest = 14; c.v = c.p = 0 } else c.on = false; return }
     if (c.state === 'lies') { c.v *= exp(-dt * 2); c.beat += dt * .25; c.p = lerp(c.p, 0, 1 - exp(-dt * 2)); c.r = lerp(c.r, 0, 1 - exp(-dt * 2)); c.y = lerp(c.y, bed(c.x, c.z) + .30, 1 - exp(-dt * 1.5)); if ((c.rest -= dt) < 0 || d < 4.5) { c.state = 'goes'; c.until = this.time + 16; const side = this.R() < .5 ? 1 : -1, h = atan2(me.x - c.x, c.z - me.z); c.tx = me.x + cos(h) * 3 * side + sin(h) * 11; c.tz = me.z + sin(h) * 3 * side - cos(h) * 11 } }
     else { const b = bed(c.x + sin(c.h) * 3, c.z - cos(c.h) * 3), left = c.to(dt, c.tx, clamp(me.y, b + .8, -.5), c.tz, 1.5, .8); if (b > -1.8) { const at = this.spot(c.x, c.z, c.h + 1.5, 9, -2.8); if (at) [c.tx, c.tz] = at } if (left < 2 || this.time > c.until) { c.state = 'lies'; c.rest = 18 + this.R() * 20 } c.keep(.34, .45) }
-    c.clear(dt, me, .95); c.keep(.28, .45)
+    c.clear(dt, me, .95, .28); c.keep(.28, .45)
     c.gape = c.state === 'lies' ? .06 : smooth(5, 2.5, d) * .36
   }
   /** The shark goes round at the edge of what you can see, a little nearer each time, and every so often comes straight at you, and past. */
@@ -116,6 +120,6 @@ export class Life {
       if (d < 3.1 && facing > .9 || this.time > s.until || d > 3.1 && bed(me.x, me.z) > -2) { // or you have got into the shallows, where there is no room to go past you
         if (d < 4) told = 'rush'; s.state = 'goes'; s.until = this.time + 3.2; s.tx = s.x + sin(s.h) * 14; s.tz = s.z - cos(s.h) * 14 }
     } else { s.to(dt, s.tx, -2.2, s.tz, 3.6, .8); s.gape = lerp(s.gape, .05, 1 - exp(-dt * 3)); if (this.time > s.until || ahead > -2.2) { s.state = 'far'; s.next = this.time + 34 + this.R() * 26; } }
-    s.clear(dt, me, 1.35); s.keep(.75, me.up || s.state === 'comes' ? .9 : 1.15); return told
+    s.clear(dt, me, 1.35, .75); s.keep(.75, me.up || s.state === 'comes' ? .9 : 1.15); return told
   }
 }

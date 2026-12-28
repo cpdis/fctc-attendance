@@ -2,6 +2,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync, readdirSync} from 'node:fs'
+import {inflateSync} from 'node:zlib'
 import {at} from '../tools/still.mjs'
 import * as P from '../src/place.js'
 
@@ -35,5 +36,11 @@ test('no sign stands on the path, in the road or in the water', () => {
 })
 test('no tree stands on the trail', () => {
   assert.equal(P.trees().filter(t => P.pathDistance(t.x, t.z) < .9).map(t => `${t.x.toFixed(0)},${t.z.toFixed(0)}`).join(' '), '')
+})
+test('nothing grows out of a road or a side path, and no post stands where you run', () => {
+  const raw = inflateSync(Buffer.from(JSON.parse(readFileSync(at('data/town.json'), 'utf8')).gardens, 'base64')), g = new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2), n = g.length / 4, planted = Array.from({length: n}, (_, i) => ({x: g[i] / 10, z: g[n + i] / 10}))
+  const near = [...P.trees(), ...planted].filter(t => P.pathDistance(t.x, t.z) < 12.7); assert.ok(near.length > 1000, `${near.length} looked at`)
+  assert.equal(near.filter(t => P.paving(t.x, t.z) < -.45).map(t => `${t.x.toFixed(0)},${t.z.toFixed(0)}`).join(' '), '')
+  const posts = P.lap.things.filter(t => t.kind === 'bollard').flatMap(t => !t.path ? [t.at] : t.path.slice(1).flatMap((b, i) => span(0, 1, .05).map(k => [t.path[i][0] + (b[0] - t.path[i][0]) * k, t.path[i][1] + (b[1] - t.path[i][1]) * k]))); assert.equal(posts.filter(p => P.pathDistance(...p) < 1.6).map(p => p.map(v => v.toFixed(0)).join()).join(' '), '')
 })
 test('there is grass where Aaron stands on his head, straight ahead where the way back to Filament turns off the trail', () => { for (const [s, out] of [[7911, -6.4], [7909, -9.2]]) assert.equal(wrong(right(out - 1, out + 1), d => [-1, 0, 1].some(k => under(s + k, d) !== GRASS)), '', `at ${s}`) })

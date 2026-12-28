@@ -2,9 +2,9 @@
 // face is in lap.things, from the survey. Each kind is made here once, by eye from the club's photographs and the street, out of the same parts
 // as the sets. All of a kind that stand near each other are drawn together, by squares of the map, and each square is left out from afar.
 import * as THREE from 'three'
-import {floor, lap, pathDistance, random, sides, trail} from '../world.js'
+import {floor, lap, paving, pathDistance, random, sides, trail} from '../world.js'
 import {flatDepth} from '../bridge.js'
-import {BRICK, BULB, Kit, PLAIN, POLE, RIBS, SHINY, STONE, WOOD, even, kitMaterial, land} from './kit.js'
+import {BRICK, BULB, GLASS, Kit, PAINT, PLAIN, POLE, RIBS, SHINY, STONE, WOOD, even, kitMaterial, land, paintMaterial} from './kit.js'
 import {thingGround} from './places.js'
 import {Solids} from './solids.js'
 
@@ -63,15 +63,15 @@ const KINDS = {
     for (const s of [-1, 1]) for (const z of [.62, .75]) plank(K, -wide, wide, .445, s * z, .118, .038, tone)
     for (const x of [-.62, .62]) { K.box(x - .035, .04, -.05, x + .035, .72, .05, DARK); K.box(x - .03, .66, -.38, x + .03, .725, .38, DARK); K.box(x - .03, .36, -.78, x + .03, .425, .78, DARK); for (const s of [-1, 1]) K.tube([[x, .04, s * .70], [x, .38, s * .68]], .024, DARK, {sides: 6}); K.box(x - .05, .04, -.74, x + .05, .055, .74, DARK) }
   },
-  bin(K) {
+  bin(K, t) {
     // A wheelie bin on a small slab, held to a steel post.
-    const lid = mix(GREEN, 1.25), body = GREEN, ring = (k, h, d = 0) => [[-.255, -.30], [.255, -.30], [.255, .30], [-.255, .30]].map(([a, b]) => [a * k, h, b * k + d]), rows = [ring(.78, .07, .02), ring(.97, .86), ring(1.04, .87), ring(1.04, .95)]
+    const lid = has(t, 'red lid') ? [.33, .035, .03] : mix(GREEN, 1.25), body = GREEN, ring = (k, h, d = 0) => [[-.255, -.30], [.255, -.30], [.255, .30], [-.255, .30]].map(([a, b]) => [a * k, h, b * k + d]), rows = [ring(.78, .07, .02), ring(.97, .86), ring(1.04, .87), ring(1.04, .95)]
     pad(K, 1.0, 1.0, .03); for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) K.face([rows[j][i], rows[j][(i + 1) % 4], rows[j + 1][(i + 1) % 4], rows[j + 1][i]], body)
     K.sheet([-1, -.6, 0, .6, 1].map(u => [[u * .275, .955, .335], [u * .28, 1.0 - Math.abs(u) ** 6 * .02, .31], [u * .28, 1.055 - Math.abs(u) ** 6 * .03, 0], [u * .27, 1.03, -.28], [u * .26, .98, -.34]]), () => [lid]); for (const s of [-1, 1]) K.face([[s * .275, .955, .335], [s * .28, .98, .31], [s * .28, 1.02, 0], [s * .27, 1.0, -.28], [s * .27, .94, -.31]], lid)
     for (const s of [-1, 1]) K.tube([[s * .19, .11, -.27], [s * .25, .11, -.27]], .10, DARK, {sides: 12}); K.tube([[-.22, .94, -.37], [.22, .94, -.37]], .016, body, {sides: 6}); K.tube([[.42, -.2, -.22], [.42, 1.12, -.22]], .034, STEEL, {sides: 8}); K.tube([[.42, .78, -.22], [.20, .78, -.36], [-.20, .78, -.36]], .010, STEEL, {sides: 4, caps: false})
   },
   bollard(K, t, R) { // short posts that keep cars off the grass: round or squat and square, each a little off its line
-    const h = size(t, 'high', .5), square = has(t, 'square'), r = size(t, 'thick', size(t, 'wide', .16)) / 2, lean = has(t, 'leaning') ? .09 : .02, base = square ? [.15, .12, .095] : PINE, pale = has(t, 'bleached') ? [.40, .37, .32] : has(t, 'dark tops') ? [.10, .085, .07] : null
+    const h = size(t, 'high', .5), square = has(t, 'square'), r = size(t, 'thick', size(t, 'wide', .16)) / 2, lean = has(t, 'leaning') ? .09 : .02, base = square ? [.15, .12, .095] : has(t, 'nearly black') ? [.070, .062, .054] : has(t, 'grey-brown') ? [.150, .130, .108] : has(t, 'yellow') ? [.60, .42, .03] : PINE, pale = has(t, 'bleached') ? [.40, .37, .32] : has(t, 'dark tops') ? [.10, .085, .07] : null
     const one = (x, z, y) => {
       const tone = mix(base, .75 + R() * .5), H = h * (.94 + R() * .12), a = (R() - .5) * 2 * lean, b = (R() - .5) * 2 * lean, top = pale ? mix(pale, .85 + R() * .3) : mix(tone, 1.15); K.at(x, z, R() * (square ? .3 : 6), y); const at = (u, e, v) => [u + a * e, e, v + b * e]
       if (square) { const q = [[-r, -r], [r, -r], [r, r], [-r, r]]; q.forEach((p, i) => { const n = q[(i + 1) % 4]; K.face([at(p[0], -.25, p[1]), at(n[0], -.25, n[1]), at(n[0], H, n[1]), at(p[0], H, p[1])], tone, POLE); K.face([at(p[0], H, p[1]), at(n[0], H, n[1]), at(n[0] * .82, H + .025, n[1] * .82), at(p[0] * .82, H + .025, p[1] * .82)], top, WOOD) }); K.face(q.map(p => at(p[0] * .82, H + .025, p[1] * .82)), top, WOOD) }
@@ -132,7 +132,7 @@ const KINDS = {
     }
     if (has(t, 'heap')) { for (let k = 0; k < 16; k++) { const a = R() * 3.14, l = .35 + R() * .8, x = (R() - .5) * 1.5, z = (R() - .5) * .9, y = .04 + R() * .16 * (1 - Math.abs(x)), c = Math.cos(a) * l / 2, s = Math.sin(a) * l / 2, r = .03 + R() * .05; K.tube([[x - c, y, z - s], [x + c, y + (R() - .4) * .12, z + s]], r, k % 3 ? mix([.29, .215, .14], .7 + R() * .5) : mix(BARK, .8), {sides: 5, kind: POLE}) } return }
     if (has(t, 'squared')) { const L = 2, y = Math.max(land(...t.at), -.02) - land(...t.at); K.box(-L, y - .05, -.09, L, y + .11, .09, mix(GREY, .85), WOOD); return }
-    const P = line(t), tone = mix(has(t, 'reddish') ? [.27, .165, .105] : BARK, .8 + R() * .5), r = has(t, 'big', 'fallen trunk') ? .27 : .21, L = P ?? across(t, has(t, 'fallen trunk') ? 5 : 2.2 + R() * 1.6), S = even(L, .9), one = (S, r) => { K.map(0); K.tube(S.map((p, i) => [p.x, land(p.x, p.z) + r * .82 + Math.sin(i * 2.1 + r * 9) * .015, p.z]), S.map((_, i) => r * (1.06 - i / S.length * .22 + Math.sin(i * 1.7) * .03)), tone, {sides: 10, kind: POLE}); for (const [e, q] of [[0, S[0]], [1, S.at(-1)]]) { const b = S[e ? S.length - 2 : 1], l = Math.hypot(q.x - b.x, q.z - b.z), k = r * (e ? .80 : 1.0), y = land(q.x, q.z) + r * .82; K.face(Array.from({length: 10}, (_, j) => { const w = j * .6283, o = Math.cos(w) * k; return [q.x + (q.x - b.x) / l * .004 + q.rx * o, y + Math.sin(w) * k, q.z + (q.z - b.z) / l * .004 + q.rz * o] }), [.30, .24, .165]) } }
+    const P = line(t), lift = has(t, 'raised') ? .13 : 0, tone = mix(has(t, 'reddish') ? [.27, .165, .105] : lift ? [.135, .118, .098] : BARK, .8 + R() * .5), r = has(t, 'big', 'fallen trunk') ? .27 : .21, L = P ?? across(t, has(t, 'fallen trunk') ? 5 : 2.2 + R() * 1.6), S = even(L, .9), one = (S, r) => { K.map(0); if (lift) for (const p of [S[0], S.at(-2)]) K.tube([[p.x, land(p.x, p.z) - .1, p.z], [p.x, land(p.x, p.z) + lift + r * .6, p.z]], .09, tone, {sides: 7, kind: POLE, caps: false}); K.tube(S.map((p, i) => [p.x, land(p.x, p.z) + lift + r * .82 + Math.sin(i * 2.1 + r * 9) * .015, p.z]), S.map((_, i) => r * (1.06 - i / S.length * .22 + Math.sin(i * 1.7) * .03)), tone, {sides: 10, kind: POLE}); for (const [e, q] of [[0, S[0]], [1, S.at(-1)]]) { const b = S[e ? S.length - 2 : 1], l = Math.hypot(q.x - b.x, q.z - b.z), k = r * (e ? .80 : 1.0), y = land(q.x, q.z) + lift + r * .82; K.face(Array.from({length: 10}, (_, j) => { const w = j * .6283, o = Math.cos(w) * k; return [q.x + (q.x - b.x) / l * .004 + q.rx * o, y + Math.sin(w) * k, q.z + (q.z - b.z) / l * .004 + q.rz * o] }), [.30, .24, .165]) } }
     if (has(t, 'logs')) for (let k = 0; k + 1 < S.length; k += 4) one(S.slice(k, Math.min(S.length, k + 4)), r * .8); else one(S, r)
   },
   footbridge(K, t) { // the red path itself runs over the drain, between two beams, with a pipe rail along each side
@@ -149,6 +149,46 @@ const KINDS = {
     const h = +/(\d+) m\b/.exec(t.note)[1], arm = has(t, 'curved') ? [[0, h - .9, 0], [0, h - .35, .16], [0, h - .06, .62], [0, h, 1.5]] : [[0, h - .5, 0], [0, h - .12, .10], [0, h, .5], [0, +h + .10, 2.2]], [, y, z] = arm.at(-1)
     K.box(-.18, -.1, -.18, .18, .04, .18, CONCRETE, STONE); K.tube([[0, 0, 0], [0, h * .5, 0], arm[0]], [.095, .075, .055], GALV, {sides: 10}); K.tube(arm, [.055, .048, .042, .036], GALV, {sides: 7}); K.box(-.12, y - .05, z - .1, .12, y + .07, z + .55, mix(GALV, .75)); K.face([[-.09, y - .056, z], [.09, y - .056, z], [.09, y - .056, z + .48], [-.09, y - .056, z + .48]], [3.4, 3.0, 2.2], BULB); return [0, y - .1, z + .25]
   },
+  bays(K, t, R, F) { // the white lines of a car park, from its edge into it, but not over the beds that break the row
+    for (let i = 1; i < t.path.length; i++) { const [p, q] = [t.path[i - 1], t.path[i]], w = Math.hypot(q[0] - p[0], q[1] - p[1]), u = [(q[0] - p[0]) / w, (q[1] - p[1]) / w], s = t.slant ?? 0, n = Math.round(w / t.step)
+      for (let k = i > 1 ? 1 : 0; k <= n; k++) { const at = d => [p[0] + u[0] * (w * k / n + s * d) - u[1] * t.deep * d, p[1] + u[1] * (w * k / n + s * d) + u[0] * t.deep * d]; if ([.08, .5, .95].every(d => paving(...at(d)) < -.1)) F.strip([at(.04), at(1)], -.05, .05, .008, WHITE, PAINT) } }
+  },
+  gate(K) { // of steel pipe, in two leaves between three posts, with a small white notice on each
+    for (const x of [-2.7, 0, 2.7]) K.tube([[x, -.3, 0], [x, 1.2, 0], [x, 1.22, 0]], [.05, .05, .01], GALV, {sides: 9}); for (const s of [-1, 1]) { const at = (f, y) => [s * (.12 + f * 2.46), y, 0]; for (const y of [.35, .72, 1.08]) K.tube([at(0, y), at(1, y)], .022, GALV, {sides: 7}); for (const f of [0, .5, 1]) K.tube([at(f, .35), at(f, 1.08)], .022, GALV, {sides: 7}); K.box(s * 1.35 - .3, .74, .025, s * 1.35 + .3, 1.06, .03, WHITE) }
+  },
+  clubhouse(K) {
+    // The pony club's house: brick on one floor under a low roof of cream sheets, hipped at both ends with a small gable let into each hip. The roof runs on over a veranda on the
+    // side to the south and a deeper one to the paddock, on round timber posts. +z is the side to the path and +x the south end, measured from above and on Street View.
+    const L = 11.3, D = 7.55, E = 2.35, T = 3.95, TAN = [.285, .150, .100], CREAM = [.62, .57, .43], POLES = [.20, .175, .145], x0 = .75 - L, x1 = L - 2, z0 = 4.2 - D, z1 = D - .75, h = z => E + (T - E) * (1 - z / D), g = 1.7, m = L - D // the ridge ends m from the middle, and each small gable stands where the roof is g from it
+    K.box(-L + .3, -1.4, -D + .3, L - .3, .06, D - .3, CONCRETE, STONE); const pane = [.035, .045, .05], opening = (a, b, y0, y1, place, door) => { const [p, q, r, s] = [[a, y0], [b, y0], [b, y1], [a, y1]].map(([u, y]) => place(u, y, -.08)); K.face([p, q, r, s], door ? WHITE : pane, door ? PLAIN : GLASS); for (const [u0, u1, v0, v1] of [[a, b, y0 - .04, y0], [a, b, y1 - .04, y1], [a, a + .04, y0, y1], [b - .04, b, y0, y1], ...door || b - a < 1 ? [] : [[(a + b) / 2 - .02, (a + b) / 2 + .02, y0, y1]]]) K.face([place(u0, v0, -.05), place(u1, v0, -.05), place(u1, v1, -.05), place(u0, v1, -.05)], door ? TAN : [.30, .29, .27]) }
+    const south = [[2.35, 3.2, 1.35, 1.95], [5.7, 6.55, .06, 2.1, 1], [8.45, 10.1, .95, 2.0]], west = [[1.8, 2.7, 1.4, 1.95], [3.4, 4.3, 1.4, 1.95], [9.2, 10.1, 1.4, 1.95], [13.4, 15.0, 1.0, 1.95]], east = [[2, 4, .95, 2.0], [6.4, 7.3, .06, 2.1, 1], [10, 12.4, .95, 2.0], [15.6, 16.5, .06, 2.1, 1]]
+    K.wall([x1, z1], [x1, z0], 0, E + .3, TAN, BRICK, south); K.wall([x1, z1], [x0, z1], 0, E + .05, TAN, BRICK, west); K.wall([x1, z0], [x0, z0], 0, E + .7, TAN, BRICK, east); K.wall([x0, z1], [x0, z0], 0, E + .3, TAN, BRICK)
+    for (const [a, b, c, d, e] of south) opening(a, b, c, d, (u, y, o) => [x1 + o, y, z1 - u], e); for (const [a, b, c, d, e] of west) opening(a, b, c, d, (u, y, o) => [x1 - u, y, z1 + o], e); for (const [a, b, c, d, e] of east) opening(a, b, c, d, (u, y, o) => [x1 - u, y, z0 - o], e)
+    for (const s of [-1, 1]) {
+      K.face([[-L, E, s * D], [L, E, s * D], [m + g, h(g), s * g], [m, T, 0], [-m, T, 0], [-m - g, h(g), s * g]], CREAM, RIBS); K.face([[s * L, E, -D], [s * L, E, D], [s * (m + g), h(g), g], [s * (m + g), h(g), -g]], mix(CREAM, .95), RIBS)
+      for (const r of [-1, 1]) K.face([[s * m, T, 0], [s * (m + g + .25), T, 0], [s * (m + g + .25), h(g), r * g], [s * (m + g), h(g), r * g]], CREAM, RIBS); K.face([[s * (m + g), h(g), -g], [s * (m + g), h(g), g], [s * (m + g), T, 0]], mix(CREAM, .45))
+      for (const r of [-1, 1]) K.tube([[s * L, E + .02, r * D], [s * (m + g), h(g) + .02, r * g]], .05, mix(CREAM, 1.05), {sides: 5}); K.box(-L, E - .17, s * D - .05, L, E + .01, s * D + .05, mix(CREAM, .9)); K.box(s * L - .05, E - .17, -D, s * L + .05, E + .01, D, mix(CREAM, .9)) }
+    K.tube([[-m - g, T + .02, 0], [m + g, T + .02, 0]], .06, mix(CREAM, 1.05), {sides: 5}); K.face([[-L + .1, E - .12, -D + .1], [L - .1, E - .12, -D + .1], [L - .1, E - .12, D - .1], [-L + .1, E - .12, D - .1]], mix(CREAM, .5))
+    for (let k = 0; k < 6; k++) K.post(L - .2, D - .35 - k * 2.84, 0, E - .1, .085, POLES, {sides: 9, kind: POLE, caps: false}); for (let k = 1; k < 9; k++) K.post(L - .2 - k * 2.75, -D + .25, 0, E - .1, .085, POLES, {sides: 9, kind: POLE, caps: false})
+  },
+  statue(K) {
+    // The bronze on the island in the first pond: a tall woman in a long robe between two who sit, one with a child, on a white wall with brick piers.
+    // She looks at the houses, so from the path you see her back. Her height is measured against the wall, seven metres long.
+    const W = 3.35, D = 1.9, top = 1.15, E = [.058, .078, .068], PALE = [.150, .200, .175], TERRA = [.27, .095, .058]; K.box(-W, -.6, -D, W, top - .1, D, [.50, .47, .40], STONE); K.box(-W - .06, top - .1, -D - .06, W + .06, top, D + .06, TERRA, BRICK, [.56, .54, .49], STONE)
+    for (const x of [-W, -W / 3, W / 3, W]) for (const z of [-D, D]) K.box(x - .19, -.6, z - .05, x + .19, top - .1, z + .05, TERRA, BRICK); for (const x of [-W, W]) K.box(x - .05, -.6, -.19, x + .05, top - .1, .19, TERRA, BRICK)
+    /** Rings one above the other, [x, y, z, half width, half depth]. `fold` deepens the hollows of a robe, where rain has left them pale. */
+    const loft = (rows, n = 14, fold = 0) => K.sheet(rows.map(([x, y, z, a, b], i) => Array.from({length: n}, (_, j) => { const q = j / n * 6.2832, k = 1 + (j % 2 ? -fold : fold) * (1 - i / rows.length); return [x + Math.cos(q) * a * k, y + top, z + Math.sin(q) * b * k] })), (i, j) => [mix(fold && j % 5 === 1 || i > rows.length - 3 ? PALE : E, .8 + (i * 7 + j * 5) % 6 * .08), PLAIN], {ring: true})
+    const limb = (pts, r) => K.tube(pts.map(([x, y, z]) => [x, y + top, z]), r, E, {sides: 8}), head = (x, y, z, r) => { loft([[x, y - r * 1.5, z, r * .55, r * .6], [x, y - r * .9, z + r * .1, r * .72, r * .85], [x, y, z, r * .92, r * 1.05], [x, y + r * .7, z, r * .8, r * .9], [x, y + r * 1.15, z, r * .3, r * .35]], 10); loft([[x, y - r * .3, z - r * .95, r * .3, r * .2], [x, y + r * .1, z - r * 1.1, r * .45, r * .4], [x, y + r * .55, z - r * .9, r * .2, r * .2]], 8) }
+    loft([[0, 0, 0, 1.98, 1.0], [0, .16, 0, 1.98, 1.0], [0, .17, 0, 1.84, .9], [0, .40, 0, 1.80, .86], [0, .41, 0, .02, .02]], 28)
+    const B = .4; loft([[0, B, 0, .50, .42], [0, B + .5, 0, .41, .35], [0, B + 1.15, 0, .37, .31], [0, B + 1.6, 0, .37, .29], [0, B + 1.95, .02, .30, .24], [0, B + 2.2, .03, .37, .26], [0, B + 2.4, 0, .43, .21], [0, B + 2.5, 0, .20, .15], [0, B + 2.62, 0, .09, .10]], 18, .07); head(0, B + 2.80, .03, .165)
+    limb([[.40, B + 2.36, 0], [.60, B + 1.95, .02], [.80, B + 1.58, .12]], [.115, .095, .06]); limb([[-.40, B + 2.36, 0], [-.55, B + 1.92, -.02], [-.56, B + 1.55, .10]], [.115, .095, .06]); limb([[-.60, B, .06], [-.62, B + .7, .06], [-.56, B + 1.25, .08], [-.50, B + 1.62, .10]], [.10, .15, .17, .21]) // a horn of plenty by one hand
+    limb([[.80, B + 1.62, .12], [1.02, B + 1.36, .16], [1.22, B + 1.14, .18]], [.02, .016, .008]); for (let k = 0; k < 8; k++) for (const s of [-1, 1]) { const f = k / 8, x = .86 + f * .34, y = top + B + 1.55 - f * .40; K.face([[x, y, .13], [x + .16, y - .03 + s * .11, .14], [x + .05, y - .06, .15]], E) } // and a palm in the other
+    for (const s of [-1, 1]) { // the two who sit, with their backs against her and their feet out along the stone
+      const x = s * .86; loft([[x + s * .05, B, 0, .34, .36], [x + s * .02, B + .22, 0, .30, .30], [x - s * .02, B + .55, .02, .235, .20], [x - s * .02, B + .78, .02, .29, .19], [x - s * .01, B + .90, .02, .17, .13], [x, B + 1.0, .02, .075, .08]], 14, s > 0 ? .06 : 0); head(x + s * .03, B + 1.17, .05, .14)
+      limb([[x + s * .08, B + .16, .20], [x + s * .56, B + .36, .30], [x + s * .86, B + .05, .36]], [.16, .12, .07]); limb([[x + s * .08, B + .14, -.14], [x + s * .62, B + .20, -.02], [x + s * 1.02, B + .06, .10]], [.16, .12, .07]); limb([[x + s * .16, B + .80, .14], [x + s * .42, B + .52, .30], [x + s * .60, B + .42, .30]], [.075, .06, .045]); limb([[x + s * .14, B + .80, -.12], [x + s * .40, B + .50, -.24], [x + s * .66, B + .30, -.18]], [.075, .06, .045])
+    }
+    loft([[1.50, B + .02, .12, .15, .15], [1.50, B + .30, .12, .13, .12], [1.49, B + .48, .12, .07, .07]], 10); head(1.49, B + .62, .13, .10)
+  },
   playground(K) {
     const Y = [.58, .40, .04]; K.box(-7.4, -.3, -4.2, 7.4, .02, 4.2, [.40, .34, .25], STONE, [.42, .36, .26], STONE); for (const [x0, z0, x1, z1] of [[-7.5, -4.3, 7.5, -4.15], [-7.5, 4.15, 7.5, 4.3], [-7.5, -4.3, -7.35, 4.3], [7.35, -4.3, 7.5, 4.3]]) K.box(x0, -.3, z0, x1, .14, z1, PINE, WOOD)
     const deck = (x, z, y) => { K.box(x - .65, y - .06, z - .65, x + .65, y, z + .65, DARK); for (const a of [-.65, .65]) for (const b of [-.65, .65]) K.tube([[x + a, -.1, z + b], [x + a, y + 1.6, z + b]], .05, BLUE, {sides: 9}) }; deck(-2.6, -1.4, 1.3); deck(-.4, -1.4, 1.0); const c = [[-3.5, -2.3], [-1.7, -2.3], [-1.7, -.5], [-3.5, -.5]]; c.forEach((p, i) => { const q = c[(i + 1) % 4]; K.face([[p[0], 2.9, p[1]], [q[0], 2.9, q[1]], [-2.6, 3.5, -1.4]], [.36, .05, .04]) })
@@ -157,23 +197,24 @@ const KINDS = {
     for (const s of [2.1, 5.3]) for (const z of [-1.1, 1.1]) K.tube([[s, -.1, z], [s, 2.35, 0]], .045, BLUE, {sides: 8}); K.tube([[2.0, 2.35, 0], [5.4, 2.35, 0]], .045, BLUE, {sides: 8}); for (const x of [3.0, 4.4]) { for (const s of [-.23, .23]) K.tube([[x + s, 2.35, 0], [x + s, .5, 0]], .006, STEEL, {sides: 3, caps: false}); K.box(x - .25, .46, -.08, x + .25, .50, .08, DARK) }
   },
 }
-const TALL = new Set(['lamp', 'shelter', 'wall'])
+const TALL = new Set(['lamp', 'shelter', 'wall', 'statue', 'clubhouse'])
 
 export async function along(stage) {
   const blocks = new Map(), notes = {}, walls = new Solids(), look = kitMaterial(), dark = flatDepth(); let work = 0
   let t0 = performance.now(); await thingGround(stage.W); const wait = performance.now() - t0; t0 = performance.now()
   for (const [n, one] of lap.things.entries()) {
     const {kind} = one, t = {turn: 0, ...one, at: one.at ?? one.path[0]}; if (has(t, 'the same')) t.note += '; ' + notes[kind]; notes[kind] = t.note; if (!KINDS[kind]) continue // the forest has the dead trees
-    if (!line(t) && !['footbridge', 'culvert', 'shelter', 'playground'].includes(kind)) t.at = aside(t.at, {bench: 1.5, table: 1.9, log: 1.4, rock: 1.5}[kind] ?? 1.2)
+    if (!line(t) && !['footbridge', 'culvert', 'shelter', 'playground', 'statue', 'clubhouse', 'gate'].includes(kind)) t.at = aside(t.at, {bench: 1.5, table: 1.9, log: 1.4, rock: 1.5}[kind] ?? 1.2)
     const pts = line(t) ?? [t.at], mid = pts[pts.length >> 1], turn = Math.PI - t.turn * Math.PI / 180
-    const tall = TALL.has(kind) || kind === 'fence' && has(t, 'palisade', 'pier', 'sheet'), key = [Math.floor(mid[0] / BLOCK), Math.floor(mid[1] / BLOCK), +tall].join(), b = blocks.get(key) ?? blocks.set(key, {K: new Kit(), far: tall ? FAR : NEAR}).get(key), {K} = b
+    const tall = TALL.has(kind) || kind === 'fence' && has(t, 'palisade', 'pier', 'sheet'), key = [Math.floor(mid[0] / BLOCK), Math.floor(mid[1] / BLOCK), +tall].join(), b = blocks.get(key) ?? blocks.set(key, {K: new Kit(), F: new Kit(), far: tall ? FAR : NEAR}).get(key), {K, F} = b
     // A slab is laid level, so it lies as high as the highest ground under it. Sand lies between.
-    const wide = {shelter: 2.4, table: 1.3, bench: .9, bin: .4, playground: 5}[kind] ?? 0, low = land(...t.at), under = [[1, 1], [1, -1], [-1, 1], [-1, -1], [0, 0]].map(([a, b]) => land(t.at[0] + a * wide * .8, t.at[1] + b * wide * .8)), y = kind === 'playground' ? under.reduce((a, b) => a + b) / 5 + .06 : wide ? Math.min(low + .3, Math.max(...under) - .01) : low
-    K.at(...t.at, turn, y); let bulb = null; for (const path of line(t) && ['fence', 'wall'].includes(kind) ? apart(t.path) : [t.path]) bulb = KINDS[kind](K, {...t, path}, random(n * 31 + 7)); 
+    const wide = {clubhouse: 8, shelter: 2.4, table: 1.3, bench: .9, bin: .4, playground: 5}[kind] ?? 0, low = land(...t.at), under = [[1, 1], [1, -1], [-1, 1], [-1, -1], [0, 0]].map(([a, b]) => land(t.at[0] + a * wide * .8, t.at[1] + b * wide * .8)), y = kind === 'playground' ? under.reduce((a, b) => a + b) / 5 + .06 : wide ? Math.min(low + .3, Math.max(...under) - .01) : low
+    K.at(...t.at, turn, y); let bulb = null; for (const path of line(t) && ['fence', 'wall'].includes(kind) ? apart(t.path) : [t.path]) bulb = KINDS[kind](K, {...t, path}, random(n * 31 + 7), F)
     if (bulb) { K.at(...t.at, turn); const [x, y, z] = bulb, c = Math.cos(turn), s = Math.sin(turn); stage.lamps.push({at: [t.at[0] + x * c + z * s, land(...t.at) + y, t.at[1] - x * s + z * c], col: [1.0, .86, .62], reach: 9, size: .16, glow: true}) }
     if (performance.now() - t0 > 24) { work += performance.now() - t0; await stage.step(); t0 = performance.now() }
   }
-  const shown = [], box = new THREE.Box3(); for (const {K, far} of blocks.values()) if (!K.empty) {
+  const shown = [], box = new THREE.Box3(), paint = paintMaterial(); for (const {F} of blocks.values()) if (!F.empty) { const m = new THREE.Mesh(F.geometry(), paint); m.name = 'lines'; stage.scene.add(m); m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere(); box.copy(m.geometry.boundingBox); shown.push({m, far: NEAR, x0: box.min.x, x1: box.max.x, z0: box.min.z, z1: box.max.z}) }
+  for (const {K, far} of blocks.values()) if (!K.empty) {
     const g = K.geometry(), m = new THREE.Mesh(g, look), s = new THREE.Mesh(g, dark); m.name = 'along'; m.layers.enable(stage.mirror); stage.scene.add(m); stage.shade.add(s); walls.fill(g); g.computeBoundingBox(); g.computeBoundingSphere(); box.copy(g.boundingBox); shown.push({m, far, x0: box.min.x, x1: box.max.x, z0: box.min.z, z1: box.max.z})
     if (performance.now() - t0 > 24) { work += performance.now() - t0; await stage.step(); t0 = performance.now() }
   }

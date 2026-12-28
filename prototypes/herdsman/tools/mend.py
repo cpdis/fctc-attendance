@@ -14,6 +14,7 @@ from scipy.interpolate import CubicSpline
 from scipy.ndimage import gaussian_filter1d
 from scipy.spatial import cKDTree
 import tiles as Q
+from above import ABOVE, RED
 from world import march, SHADOWS
 
 DATA = Path(__file__).resolve().parent.parent / 'data'
@@ -108,6 +109,8 @@ MENDS = [
     dict(box=(-1000, -668, -800, -540), plant=[(-895.6, -606.4, 7, 3), (-897.6, -604.6, 4.6, 3), (-916, -588.2, 3.8, 3), (-920.6, -587.4, 4.6, 3), (-925, -586, 6.4, 3), (-929.4, -584, 9, 3), (-933, -580.6, 7.4, 3), (-936.4, -579.8, 10.5, 3), (-941.4, -575.2, 10, 3), (-945.8, -569.6, 10.5, 3), (-950.8, -563.6, 10, 3)]),
     # And the shade of the old ones that home.js draws.
     *[dict(box=(-952, -668, -800, -584), great=dict(at=at, high=high, wide=wide, alone=3.2)) for at, high, wide in [((-860.6, -627), 17, 9.5), ((-856.2, -629.6), 16, 11), ((-871.6, -630.8), 16, 8), ((-893.4, -619.6), 16, 7.5), ((-900, -627.8), 13, 8.5), ((-867.6, -598.9), 12, 6.5)]],
+    # Said on 28 December: measure the rest of the lap from above too. What came of it has a file to itself.
+    *ABOVE,
 ]
 
 
@@ -244,25 +247,126 @@ def crown(P, b, x, z, trees):
         P['crown'][b][j] = np.maximum(P['crown'][b][j], np.rint(np.clip(h * np.sqrt(np.clip(1 - r * r, 0, 1)) ** .5 * 10, 0, 255)))
 
 
+REACH, MOST = lambda h, kind: h * .47 if kind == 3 else 1 + h * .28, (11., 15., 11., 8.5)  # how wide a crown is for its height, and how high each kind gets here
+
+
+def bare(P, b, x, z, trees, which, gone):
+    """Takes the crowns of felled trees off the map, but not those of their neighbours."""
+    stay = trees[~gone]
+    for t in trees[which]:
+        tx, tz, w = t[0] / 16, t[1] / 16, 1 + t[3] / 100 * .28; j = np.s_[max(0, int(tz - w - z[0, 0])):int(tz + w - z[0, 0]) + 2, max(0, int(tx - w - x[0, 0])):int(tx + w - x[0, 0]) + 2]
+        if not x[j].size: continue
+        left = {'crown': np.zeros(x[j].shape)}; near = stay[np.hypot(stay[:, 0] / 16 - tx, stay[:, 1] / 16 - tz) < w + 5.5]; crown(left, np.s_[:, :], x[j], z[j], near); on = np.hypot(x[j] - tx, z[j] - tz) < w; P['crown'][b][j] = np.where(on, np.minimum(P['crown'][b][j], left['crown']), P['crown'][b][j])
+
+
+def copse(P, b, x, z, wants, tx, tz, gone, trees):
+    """A tree at each place, or several where the crown seen from above is wider than one of its kind gets. None of them stands on a path, on paving or in the water."""
+    out = []; at = lambda k, px, pz: P[k][b][min(max(int(pz - z[0, 0] + .5), 0), x.shape[0] - 1), min(max(int(px - x[0, 0] + .5), 0), x.shape[1] - 1)]
+    free = lambda px, pz, kind: at('dist', px, pz) / 20 > 2.4 and at('pave', px, pz) / 32 - 4 > .7 and at('wet', px, pz) / 10 - 12.75 > (-1.2 if kind == 0 else .2)
+    for px, pz, r, kind in wants:
+        dice = np.random.default_rng([int(abs(px) * 10), int(abs(pz) * 10)]); spots = [(px, pz)] + [(px + q * math.cos(a * .785), pz + q * math.sin(a * .785)) for q in (.8, 1.6, 2.4) for a in range(8)]; best = next((s for s in spots if free(*s, kind)), None)
+        if best is None: print('no room for a tree at', px, pz, 'dist', at('dist', px, pz) / 20, 'pave', at('pave', px, pz) / 32 - 4, 'wet', at('wet', px, pz) / 10 - 12.75); continue
+        old = (np.hypot(tx - px, tz - pz) < .45 * r + .6) & ~gone; gone |= old
+        if old.any(): bare(P, b, x, z, trees, old, gone)
+        size = lambda r: min(MOST[kind], r / .47 if kind == 3 else max(2.6, (r - 1) / .28)); h = size(r); most = REACH(h, kind); one = [(*best, h * dice.uniform(.94, 1.04))]
+        if r > most + .9:
+            n = round((r / most) ** 2 * 1.7)
+            for k in range(n * 3):
+                a, q = k * 2.4 + dice.uniform(0, .6), (r - most * .75) * math.sqrt((k + 1) / (n * 3)) * dice.uniform(.85, 1.1); s = (px + q * math.cos(a), pz + q * math.sin(a))
+                if len(one) <= n and free(*s, kind) and all(math.dist(s, o[:2]) > 1.9 for o in one): one.append((*s, h * dice.uniform(.62, .95)))
+        out += [(round(a * 16), round(c * 16), 0, round(h * 100), kind) for a, c, h in one]
+    new = np.array(out, trees.dtype).reshape(-1, 5); crown(P, b, x, z, new); print(len(wants), 'places,', len(new), 'trees'); return new
+
+
+def town(todo, ground):
+    """Moves parked cars, and takes away a building that src/sets/ draws itself and the garden plants of ground that was measured anew. They are in town.json, which keeps the light that falls on each thing: a new car gets that of the nearest."""
+    cleared = [p for m in todo for p in [*m.get('seal', {}).get('into', []), *([m['clear']] if 'clear' in m else [])]]
+    if not cleared and not any('cars' in m or 'gone' in m for m in todo): return
+    f = DATA / 'town.json'; T = json.loads(f.read_text()); cars = unpack(T['cars'], '<i2').reshape(8, -1).T.astype(int)
+    for m in todo:
+        q = m.get('cars')
+        if q:
+            x, z = cars[:, 0] / 10, cars[:, 1] / 10; off = np.zeros(len(cars), bool)
+            for p in q['out']: off |= within(list(p), x, z) > -1
+            light = [cars[np.argmin(np.hypot(x - a[0], z - a[1])), 6:] for a in q['at']]; turned = lambda t: math.atan2(math.sin(t), math.cos(t))
+            new = np.array([[round(a * 10), round(c * 10), round(turned(t) * 1000), round(ground(a, c) * 100), kind, paint, *l] for (a, c, t, kind, paint), l in zip(q['at'], light)], int).reshape(-1, 8); print(off.sum(), 'cars gone,', len(new), 'put there'); cars = np.r_[cars[~off], new]
+        for p in m.get('gone', []): k = min(T['blocks'], key=lambda b: math.dist((b[0] / 10, b[1] / 10), p)); T['blocks'].remove(k); print('a building less at', k[0] / 10, k[1] / 10)
+    g = unpack(T['gardens'], '<i2').reshape(4, -1); on = np.any([within(list(p), g[0] / 10, g[1] / 10) > -.4 for p in cleared], 0) if cleared else np.zeros(g.shape[1], bool); T['gardens'] = Q.pack(g[:, ~on], 'int16'); print(on.sum(), 'garden plants gone')
+    T['cars'] = Q.pack(cars.T, 'int16'); f.write_text(json.dumps(T, separators=(',', ':')))
+
+
+def rooted():
+    """Nothing grows out of a road. Trees were found from the air by their crowns, so where a crown hangs over the paving, or new paving was laid beside one, the trunk is moved to the nearest open ground, or left out if there is none within four metres."""
+    path = unpack(RUN['path'], '<i2').reshape(2, -1).T / 16; near = cKDTree(path); f = DATA / 'town.json'; T = json.loads(f.read_text()); step = [(a * .5, c * .5) for a in range(-8, 9) for c in range(-8, 9)]; step.sort(key=lambda q: math.hypot(*q))
+    plants, trees = unpack(T['gardens'], '<i2').reshape(4, -1).T.copy(), unpack(RUN['trees'], '<i2').reshape(5, -1).T.copy(); at = np.r_[plants[:, :2] / 10, trees[:, :2] / 16]; seen = np.flatnonzero(near.query(at)[0] < 120)
+    S = Sheet(sorted({(int((x - X0) // R), int((z - Z0) // R)) for x, z in at[seen]})); shape = S.P['pave'].shape; cell = lambda x, z: (min(shape[0] - 1, max(0, int(z - S.z0))), min(shape[1] - 1, max(0, int(x - S.x0)))); out = []
+    def plane(k, x, z):  # between the middles of the squares, as the page reads it
+        u, v = x - S.x0 - .5, z - S.z0 - .5; i, j = min(shape[1] - 2, max(0, int(u))), min(shape[0] - 2, max(0, int(v))); a, c = u - i, v - j; q = S.P[k][j:j + 2, i:i + 2].astype(float); return float((q[0, 0] * (1 - a) + q[0, 1] * a) * (1 - c) + (q[1, 0] * (1 - a) + q[1, 1] * a) * c)
+    for i in seen:
+        x, z = at[i]
+        if plane('pave', x, z) >= 124: continue
+        spot = next(((x + a, z + c) for a, c in step if plane('pave', x + a, z + c) > 148 and plane('dist', x + a, z + c) > 48 and plane('wet', x + a, z + c) > 130), None); k = i - len(plants)
+        if spot is None: out.append(i)
+        elif k < 0: plants[i, :2] = np.rint(np.array(spot) * 10); plants[i, 2] = round(ground_at(S, cell(*spot)) * 100)
+        else: trees[k, :2] = np.rint(np.array(spot) * 16); trees[k, 2] = round(ground_at(S, cell(*spot)) * 100)
+        if spot is not None: out.append(-1)
+    left = [i for i in out if i >= 0]; keep = np.ones(len(at), bool); keep[left] = False; print(len(out) - len(left), 'trunks moved out of the road,', len(left), 'left out')
+    T['gardens'] = Q.pack(plants[keep[:len(plants)]].T, 'int16'); f.write_text(json.dumps(T, separators=(',', ':'))); RUN['trees'] = Q.pack(trees[keep[len(plants):]].T, 'int16'); (DATA / 'lap.json').write_text(json.dumps(RUN, separators=(',', ':')))
+
+
+def ground_at(S, c):
+    return (int(S.P['high'][c]) << 8 | int(S.P['low'][c])) * Q.FINE + Q.DEEP
+
+
 def main():
-    todo = MENDS[RUN.get('mended', 0):]; 
+    """Neighbours are mended together, a square of the map at a time."""
+    todo = MENDS[RUN.get('mended', 0):]
     if not todo: sys.exit('All of it has been mended already.')
+    cells = lambda ms: [int((f(m['box'][a] for m in ms) - o) // R) for f, a, o in ((min, 0, X0), (min, 1, Z0), (max, 2, X0), (max, 3, Z0))]; size = lambda ms: (lambda c: (c[2] - c[0] + 1) * (c[3] - c[1] + 1))(cells(ms)); part = []
+    for m in todo + [None]:
+        if m is None or part and size(part + [m]) > max(9, size(part)): mend(part); part = []
+        part.append(m)
+    if '--dry' not in sys.argv: rooted()
+
+
+def mend(todo):
     cells = [(int((m['box'][a] - X0) // R), int((m['box'][c] - Z0) // R)) for m in todo for a in (0, 2) for c in (1, 3)]; i, j = zip(*cells)
-    S = Sheet([(a, c) for c in range(min(j), max(j) + 1) for a in range(min(i), max(i) + 1)]); P, before = S.P, {k: S.P[k].copy() for k in S.P}; path = PATH.copy()
+    S = Sheet([(a, c) for c in range(min(j), max(j) + 1) for a in range(min(i), max(i) + 1)]); P, before = S.P, {k: S.P[k].copy() for k in S.P}; path = unpack(RUN['path'], '<i2').reshape(2, -1).T / 16
     trees = unpack(RUN['trees'], '<i2').reshape(5, -1).T.copy(); gone = np.zeros(len(trees), bool)
     for m in todo:
         tx, tz, th = trees[:, 0] / 16, trees[:, 1] / 16, trees[:, 3] / 100
         b = S.box(m['box']); x, z = S.gx[b], S.gz[b]
         if 'trail' in m:
             P['dist'][b] = np.clip(np.rint(to_line(m['trail'], x, z) * 20), 0, 255)
+        if 'swing' in m:  # the lap itself lies elsewhere here: off the old line and on to the one measured, with its metres kept
+            s0, s1, line, half, cloth = m['swing']; old = path.copy(); s = np.arange(s0, s1 + 1); new = walk(line, .1)[0]; w = np.minimum(ease(s0, s0 + 10, s), ease(s1, s1 - 10, s))[:, None]; path[s] = old[s] * (1 - w) + new[cKDTree(new).query(old[s])[1]] * w
+            d = np.r_[0, np.cumsum(np.hypot(*np.diff(path[s], axis=0).T))]; e = np.linspace(0, d[-1], len(s)); path[s] = np.c_[np.interp(e, d, path[s, 0]), np.interp(e, d, path[s, 1])]; print('lap', s0, s1, 'moved by', np.hypot(*(path[s] - old[s]).T).max().round(1), 'a step is', (d[-1] / (len(s) - 1)).round(3))
+            was, now = (cv2_line(l[s0 - 60:s1 + 61], x, z) for l in (old, path)); on = (abs(was - now) > .05) & (np.minimum(was, now) < 14); P['dist'][b] = np.where(on, np.clip(np.rint(now * 20), 0, 255), P['dist'][b])
+            pave = np.where(on & (was < half + 1.2), 9, P['pave'][b] / 32 - 4); laid = on & (now - half < np.minimum(pave, 3.9)); P['cloth'][b] = np.where(laid, cloth, P['cloth'][b]); P['pave'][b] = np.where(on, np.clip(np.rint(np.minimum(pave, now - half) * 32 + 128), 0, 255), P['pave'][b])
+            for k in ('lawn', 'shrub', 'sprout', 'long'): P[k][b] = np.where(on & (now < half + .3), 0, P[k][b])
+            here = np.flatnonzero((cv2_line(path[s], tx, tz) < half + .8) & ~gone); gone[here] = True; print(len(here), 'trees off the new line')
         if 'grass' in m:
             into = within(m['grass'], x, z); was = P['pave'][b] / 32 - 4; now = np.maximum(was, np.minimum(into, 3.9)); P['pave'][b] = np.clip(np.rint(now * 32 + 128), 0, 255); P['lawn'][b] = np.where(into > -.5, 255, P['lawn'][b])
             P['cloth'][b] = np.where(now >= 3.9, 0, P['cloth'][b])
         if 'seal' in m:  # what was paved there goes, and one outline is laid instead of it, with what is left of the road beyond it in the same colour
             q = m['seal']; was = np.where(within(q['wipe'], x, z) > 0 if 'wipe' in q else False, 9, P['pave'][b] / 32 - 4); d = np.min([np.full(x.shape, 9.)] + [-within(p, x, z) for p in q.get('into', [])], 0)
             for p in q.get('out', []): d = np.maximum(d, within(p, x, z))
-            P['cloth'][b] = np.where((d < was) & (d < 3.9) | (P['cloth'][b] == q['old']) & (P['pave'][b] < 160) & (within(q['tone'], x, z) > 0), q['cloth'], np.where(was > 3.9, 0, P['cloth'][b])); P['pave'][b] = np.clip(np.rint(np.minimum(was, d) * 32 + 128), 0, 255)
+            if 'verge' in q: d = np.maximum(d, q['verge'] - P['dist'][b] / 20)  # so far from the middle of the path it ends
+            P['cloth'][b] = np.where((d < was) & (d < 3.9) | ('tone' in q and (P['cloth'][b] == q['old']) & (P['pave'][b] < 160) & (within(q['tone'], x, z) > 0)), q['cloth'], np.where(was > 3.9, 0, P['cloth'][b])); P['pave'][b] = np.clip(np.rint(np.minimum(was, d) * 32 + 128), 0, 255)
             for k in ('lawn', 'shrub', 'sprout', 'long'): P[k][b] = np.where(d < .4, 0, P[k][b])
+        for line, half, cloth in m.get('strip', []):  # a path that leads away, or a slab: a line, half its width, and what it is laid with
+            was, d = P['pave'][b] / 32 - 4, to_line(line, x, z) - half; on = (d < was) & (d < 3.9) | (d < 0) & (P['dist'][b] > 26); P['cloth'][b] = np.where(on, cloth, P['cloth'][b]); P['pave'][b] = np.where(on, np.clip(np.rint(np.minimum(was, d) * 32 + 128), 0, 255), P['pave'][b])
+            for k in ('lawn', 'shrub', 'sprout', 'long'): P[k][b] = np.where(d < .3, 0, P[k][b])
+        if 'level' in m:  # paving has no bumps
+            into = within(m['level'], x, z); y = (P['high'][b].astype(int) << 8 | P['low'][b]) * Q.FINE + Q.DEEP; t = ease(-2.5, .5, into) * ease(1.4, 3, P['dist'][b] / 20); P['high'][b], P['low'][b] = Q.split(y + (cv2.GaussianBlur(y, (0, 0), 5.) - y) * t); P['pool'][b] = np.where(into > -.5, 0, P['pool'][b])
+        if 'flat' in m:  # the floor of a house: an outline, its height, and how far out the ground slopes to it
+            q, floor, run = m['flat']; t = ease(-run, 0, within(q, x, z)); y = (P['high'][b].astype(int) << 8 | P['low'][b]) * Q.FINE + Q.DEEP; P['high'][b], P['low'][b] = Q.split(y + (floor - y) * t)
+        if 'dig' in m:  # open water: the shore goes down to it as it does everywhere, and nothing grows or stands in it
+            q = m['dig']; own = P['dist'][b] / 20; into = np.max([within(p, x, z) for p in q.get('into', [])] + ([q['half'] - to_line(q['line'], x, z)] if 'line' in q else []), 0); into = np.minimum(into, np.where(own < 12, own - 3.2, 99))
+            wet = np.minimum(P['wet'][b] / 10 - 12.75, -into); y = (P['high'][b].astype(int) << 8 | P['low'][b]) * Q.FINE + Q.DEEP; bank = -.75 + 1.25 * ease(-3.5, 3.2, wet) + .35 * ease(3, 40, wet)
+            P['high'][b], P['low'][b] = Q.split(np.where(into > -3.2, np.minimum(y, np.maximum(bank, -.75) + ease(1.5, 4, -into) * 3), y)); P['wet'][b] = np.clip(np.rint(np.where(into > -6, wet, P['wet'][b] / 10 - 12.75) * 10 + 127.5), 0, 255); P['bed'][b] = np.where(into > 0, np.minimum(P['bed'][b], 124), P['bed'][b])
+            for k in ('lawn', 'shrub', 'sprout', 'long', 'pool'): P[k][b] = np.where(into > -.4, 0, P[k][b])
+            cell = (np.clip((tz - z[0, 0] + .5).astype(int), 0, z.shape[0] - 1), np.clip((tx - x[0, 0] + .5).astype(int), 0, x.shape[1] - 1)); here = (tx > x[0, 0]) & (tx < x[0, -1]) & (tz > z[0, 0]) & (tz < z[-1, 0]) & (into[cell] > -.3) & ~gone; print('dug, and', here.sum(), 'trees out of the water'); gone |= here; bare(P, b, x, z, trees, here, gone)
         if 'strewn' in m:  # not paved, but deep in bark and leaves: STREWN in src/place.js
             q = m['strewn']; on = (np.max([within(p, x, z) for p in q['over']], 0) > 0) & (within(q['out'], x, z) <= 0); P['cloth'][b] = np.where(on, 254, P['cloth'][b]); P['lawn'][b] = np.where(on, 0, P['lawn'][b])
         for k, v, p in m.get('grow', []):
@@ -292,12 +396,21 @@ def main():
             on = (P['dist'][b] < 34) & (P['cloth'][b] < 64); P['cloth'][b] = np.where(on, 64, P['cloth'][b]); P['pave'][b] = np.where(on, np.minimum(P['pave'][b], np.rint((P['dist'][b] / 20 - 1.45) * 32 + 128)), P['pave'][b]).clip(0, 255)
         if 'even' in m:
             own = to_line([tuple(p) for p in path[3900:4300]], x, z); P['pave'][b] = np.where(own < 4, np.rint((own - m['even']) * 32 + 128), P['pave'][b]).clip(0, 255); P['cloth'][b] = np.where(own < 2.2, 64, P['cloth'][b])
+        if 'spread' in m:  # a street of one colour, whose edges the picture from the air had left in another. The seam to the path beside it is drawn by how far the middle of the path is, so that has to be true here
+            near = path[(path[:, 0] > x[0, 0] - 20) & (path[:, 0] < x[0, -1] + 20) & (path[:, 1] > z[0, 0] - 20) & (path[:, 1] < z[-1, 0] + 20)]; own = to_line([tuple(p) for p in near], x, z)
+            P['dist'][b] = np.where(own < 6, np.rint(own * 20), P['dist'][b]); street = cv2.dilate((P['cloth'][b] == m['spread']).astype('uint8'), np.ones((5, 5), 'uint8')) > 0; side = beside(path, *m['along'], x, z)[0]; right = (side > 0) & (side < 99)
+            P['cloth'][b] = np.where(own < 1.72, RED, np.where(street & ((own < 6) & right | (P['cloth'][b] < 64)), m['spread'], P['cloth'][b]))
+        if 'nature' in m:  # how it is along a part of the lap: see NATURE in tools/survey.py
+            for n in RUN['nature']: n.update(m['nature'][2] if m['nature'][0] <= n['s'] <= m['nature'][1] else {})
         if 'puddles' in m:
             for n in RUN['nature']: n['puddles'] = 0. if m['puddles'][0] <= n['s'] <= m['puddles'][1] else n['puddles']
             next(q for q in RUN['signs'] if q['s'] == m['sign'][0])['side'] = m['sign'][1]
         if 'dry' in m:  # the hollow is filled to just above the lake, and rushes give way to litter
             into = within(m['dry'], x, z); t = np.clip(into / 3, 0, 1); y = (P['high'][b].astype(int) << 8 | P['low'][b]) * Q.FINE + Q.DEEP; P['high'][b], P['low'][b] = Q.split(y + (np.maximum(y, .55) - y) * t)
             P['wet'][b] = np.where(into > 0, np.maximum(P['wet'][b], np.rint(127.5 + 10 * np.clip(into, 0, 5) + 4)), P['wet'][b]); P['pool'][b] = np.rint(P['pool'][b] * (1 - t))
+        for line, half in m.get('reeds', []):  # they stand with their feet in it
+            d = np.minimum(half - to_line(line, x, z), P['dist'][b] / 20 - 2.6); on = d > np.maximum(P['bed'][b] / 8 - 16, -2); P['bed'][b] = np.where(on, np.clip(np.rint(d * 8 + 128), 0, 255), P['bed'][b]); y = (P['high'][b].astype(int) << 8 | P['low'][b]) * Q.FINE + Q.DEEP
+            P['wet'][b] = np.where(d > 0, np.minimum(P['wet'][b], 130), P['wet'][b]); P['high'][b], P['low'][b] = Q.split(np.where(d > 0, y + (.04 - y) * ease(0, 1.5, d), y)); P['lawn'][b] = np.where(d > -.5, 0, P['lawn'][b])
         if 'deck' in m:
             d = m['deck']; (ax, az), (bx, bz) = d['points']; l = math.hypot(bx - ax, bz - az); a = ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l; o = abs((x - ax) * (bz - az) - (z - az) * (bx - ax)) / l; past = np.maximum(-a, a - l)
             y = (P['high'][b].astype(int) << 8 | P['low'][b]) * Q.FINE + Q.DEEP; off = np.where(P['pave'][b] / 32 - 4 < 3.8, np.minimum(o, np.maximum(P['pave'][b] / 32 - 4 + 1.3, 0)), o)
@@ -313,14 +426,19 @@ def main():
             m['plant_'] = [(round(a * 16), round(c * 16), 0, round(h * 100), k) for a, c, h, k in m.get('plant', [])]
             for k in stay:
                 r = np.hypot(x - tx[k], z - tz[k]) / (1 + th[k] * .28); leaves = np.maximum(leaves, th[k] * np.sqrt(np.clip(1 - r * r, 0, 1)) ** .5)
-            for k in ('shrub', 'sprout', 'long'):
-                P[k][b] = np.rint(P[k][b] * (1 - t))
-            P['crown'][b] = np.rint(P['crown'][b] * (1 - t) + np.clip(leaves * 10, 0, 255) * t); P['lawn'][b] = np.rint(P['lawn'][b] * (1 - t) + 255 * m['lawn'] * t)
+            shore = (P['wet'][b] < 150) | (P['bed'][b] > 112) if m['lawn'] == 'park' else False  # what grows along the water stays
+            for k in ('shrub', 'sprout', 'long') if m['lawn'] is not None else ():
+                P[k][b] = np.where(shore, P[k][b], np.rint(P[k][b] * (1 - t)))
+            P['crown'][b] = np.rint(P['crown'][b] * (1 - t) + np.clip(leaves * 10, 0, 255) * t)
+            if m['lawn'] is not None: P['lawn'][b] = np.where(shore | (m['lawn'] == 'park') & (P['pave'][b] < 134), P['lawn'][b], np.rint(P['lawn'][b] * (1 - t) + 255 * (1 if m['lawn'] == 'park' else m['lawn']) * t))
         if 'sand' in m:
             P['lawn'][b] = np.rint(np.minimum(P['lawn'][b], 255 * ease(*m['sand'], P['dist'][b] / 20)))
         if 'great' in m:
             g = m['great']; r = np.hypot(x - g['at'][0], z - g['at'][1]); here = np.flatnonzero(np.hypot(tx - g['at'][0], tz - g['at'][1]) < g['alone']); gone[here] = True; print(len(here), 'trees made room')
             P['crown'][b] = np.rint(np.maximum(P['crown'][b] * ease(g['alone'] - 2, g['alone'] + 2, r), g['high'] * 10 * np.sqrt(np.clip(1 - (r / g['wide']) ** 2, 0, 1)) ** .5))
+        if 'copse' in m:
+            new = copse(P, b, x, z, m['copse'], tx, tz, gone, trees); trees = np.r_[trees, new]; gone = np.r_[gone, np.zeros(len(new), bool)]
+        RUN['things'] += m.get('more', [])
         if m.get('plant_'):
             crown(P, b, x, z, m['plant_']); trees = np.r_[trees, np.array(m['plant_'], trees.dtype)]; gone = np.r_[gone, np.zeros(len(m['plant_']), bool)]
     # Every tree stands on the ground as it is now, and so does the coarse map that shows the lake from afar.
@@ -345,7 +463,7 @@ def main():
     print({k: int((before[k] != P[k]).sum()) for k in P if (before[k] != P[k]).any()}, gone.sum(), 'trees gone of', len(trees))
     if '--dry' in sys.argv:
         return
-    S.save(); RUN['mended'] = len(MENDS); RUN['trees'] = Q.pack(trees[~gone].T, 'int16'); RUN['path'] = Q.pack(np.rint(path.T * 16), 'int16')
+    town(todo, lambda a, c: ground[int(c - S.z0), int(a - S.x0)]); S.save(); RUN['mended'] = RUN.get('mended', 0) + len(todo); RUN['trees'] = Q.pack(trees[~gone].T, 'int16'); RUN['path'] = Q.pack(np.rint(path.T * 16), 'int16')
     for t in RUN['things']:
         if t['kind'] == 'footbridge': t['path'] = next(d for d in RUN['decks'] if d.get('kind') == 'red')['points']
     (DATA / 'lap.json').write_text(json.dumps(RUN, separators=(',', ':')))

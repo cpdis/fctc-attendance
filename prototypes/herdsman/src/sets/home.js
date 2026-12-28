@@ -10,7 +10,7 @@ import {Rails, railMaterial} from './crafts.js'
 
 // Metres past the pony club's gate: where the old trees close overhead, and where the ground between them never dries. "from()" is that gate, in metres round the lap.
 const TUNNEL = [82, 172], WET = [104, 150], from = () => W.lap.stops.find(s => s.id === 'home').lap
-const PINE = [.25, .215, .17], GREY = [.30, .285, .255]
+const PINE = [.25, .215, .17], GREY = [.30, .285, .255], RAIL = [.185, .165, .14]
 
 // Each old tree is a few stems from one foot, given as points: metres toward the trail, up, and along it, then the thickness at both ends.
 // The first goes up before it leans, so its limbs close over the runners and nobody has to climb through.
@@ -29,7 +29,7 @@ const GUM = {x: -844.3, z: -597.9, s: 1.6}, LIMBS = [
   {line: [[0, 1.6, .1], [.1, 2.6, 1.1], [0, 3.6, 2.6], [-.3, 4.6, 4.4], [-.2, 5.2, 5.9]], r: [.18, .05], kids: 3, from: .55, level: 1}, {line: [[0, 1.9, -.1], [-.3, 3.4, -1.2], [-.2, 4.9, -2.6], [.1, 6.0, -4.0], [0, 6.5, -5.2]], r: [.16, .05], kids: 3, from: .6, level: 1}
 ]
 // The old gums round the car park, from Colin's film of 27 December and the view from above: two that the road down to it bends round, one behind the first bays, two in and behind the
-// bed between the bays, and one by the water. Their bark is rough and grey-brown all the way up. The same measure as the great gum: one that goes straight up, one that parts low.
+// bed between the bays, and one by the water. Three more stand by the trail at the pony club, and four round its house. Their bark is rough and grey-brown all the way up. The same measure as the great gum: one that goes straight up, one that parts low.
 const TALL = [
   {line: [[0, -.35, 0], [.03, 1.0, 0], [-.03, 2.15, .03], [.10, 3.75, .06], [.31, 5.6, 0], [.25, 7.5, .12], [.44, 9.2, .06]], r: [.25, .06], kids: 5, from: .5},
   {line: [[-.02, 1.95, .02], [-.62, 2.9, .2], [-1.4, 4.0, .3], [-2.0, 5.5, .2], [-2.3, 7.0, .3]], r: [.15, .05], kids: 4, from: .5, level: 1}, {line: [[.03, 2.7, 0], [.75, 3.55, -.3], [1.8, 4.55, -.55], [2.75, 5.7, -.7], [3.2, 6.9, -.55]], r: [.13, .045], kids: 4, from: .5, level: 1},
@@ -38,7 +38,14 @@ const TALL = [
   {line: [[0, -.35, 0], [0, .6, 0], [.06, 1.3, 0], [.32, 2.6, -.08], [.55, 4.4, 0], [.62, 6.4, .12], [.85, 8.8, .06]], r: [.255, .055], kids: 5, from: .5}, {line: [[.02, 1.05, 0], [-.22, 1.9, .06], [-.58, 3.2, .2], [-.8, 5.0, .15], [-1.15, 7.2, .3]], r: [.20, .05], kids: 5, from: .5, level: 1},
   {line: [[.05, 1.35, 0], [.35, 2.2, .32], [.65, 3.6, .9], [.9, 5.2, 1.6], [1.1, 6.6, 2.0]], r: [.13, .045], kids: 4, from: .5, level: 1}, {line: [[.36, 2.9, -.08], [1.1, 3.8, -.5], [2.1, 4.9, -.9], [2.9, 6.1, -1.0]], r: [.11, .04], kids: 4, from: .5, level: 1}, {line: [[-.55, 3.1, .18], [-1.3, 3.9, -.3], [-2.2, 4.9, -.8], [-2.8, 6.0, -.9]], r: [.10, .04], kids: 4, from: .5, level: 1}
 ]
-const GUMS = [[TALL, [-860.6, -627, 1.75, .3], [-871.6, -630.8, 1.62, 2.4], [-893.4, -619.6, 1.6, 4.1]], [FORKED, [-856.2, -629.6, 1.7, .2], [-900, -627.8, 1.5, 2.9], [-867.6, -598.9, 1.2, 1.7]]]
+const GUMS = [[TALL, [-860.6, -627, 1.75, .3], [-871.6, -630.8, 1.62, 2.4], [-893.4, -619.6, 1.6, 4.1]], [FORKED, [-856.2, -629.6, 1.7, .2], [-900, -627.8, 1.5, 2.9], [-867.6, -598.9, 1.2, 1.7]], [FORKED, [-730.3, -529, 1.8, 2.2], [-729.6, -566.5, 1.7, .9], [-729, -574.8, 1.45, 4], [-715, -535.6, .95, 1.3], [-686.3, -512.4, 1.6, 5]], [TALL, [-712.8, -547.6, 1.15, 1.9], [-675.4, -530.9, 1.4, .6]]]
+// Three by themselves near the pony club, metres past its gate and to the right of the trail: one on the grass by the water, peeled nearly white; an old one that leans back over the grass,
+// where the trail bends round the car park; and one beside it with white limbs and pale leaves, grown out of two dead grey stumps. Points as for the great gum, at full size.
+const LONE = [
+  {at: [332, -4.6], seed: 77, size: .52, white: true, stems: [{line: [[0, -0.35, 0], [0.13, 1.3, -0.06], [0.15, 3, 0.17], [0.2, 5, -0.24], [-0.11, 7.2, -0.26]], r: [0.25, 0.08], kids: 5, from: 0.45}, {line: [[0, 1, 0], [-0.06, 2.2, -0.67], [-0.1, 3.9, -1.11], [0.03, 5.6, -1.17]], r: [0.15, 0.06], kids: 3, from: 0.5}, {line: [[0.09, 1.9, 0.04], [0.12, 3, 0.8], [0.09, 4.4, 1.43]], r: [0.11, 0.05], kids: 3, from: 0.5}]},
+  {at: [351, 3], seed: 41, size: .5, stems: [{line: [[0, -0.35, 0], [0, 0.8, 0.28], [0.04, 1.7, 0.74], [0.12, 2.5, 1.1], [0.5, 3.7, 1.3], [0.9, 5.2, 1.2], [1.1, 6.9, 1.3]], r: [0.27, 0.07], kids: 5, from: 0.5}, {line: [[0.12, 2.4, 1.05], [1, 3.1, 1.5], [2.3, 3.6, 1.7], [3.7, 3.7, 1.6], [4.6, 3.3, 1.8]], r: [0.16, 0.05], kids: 4, from: 0.5}, {line: [[0.06, 2, 0.88], [-0.5, 3, 0.8], [-1.5, 4.2, 0.5], [-2.3, 5.6, 0.3]], r: [0.15, 0.05], kids: 4, from: 0.5}, {line: [[0.2, 3, 1.2], [0.1, 4.2, 2.2], [0.3, 5.4, 3.2]], r: [0.11, 0.045], kids: 3, from: 0.55}]},
+  {at: [370, 2.7], seed: 58, size: .5, white: true, stems: [{line: [[0, -0.35, 0], [0.15, 1.1, 0.05], [0.05, 2, 0.2], [0.75, 2.9, 0.15], [1.05, 3.8, -0.1], [0.6, 4.6, -0.2], [1.2, 5.8, -0.3]], r: [0.19, 0.06], kids: 5, from: 0.5}, {line: [[-0.1, 0.4, 0], [-0.45, 1.7, -0.1], [-0.8, 3.1, 0.2], [-1.6, 4.4, 0.1], [-2, 5.9, 0.3]], r: [0.17, 0.055], kids: 5, from: 0.5}, {line: [[0.7, 2.9, 0.15], [1.7, 3.2, 0.5], [2.7, 3.9, 0.6]], r: [0.09, 0.04], kids: 4, from: 0.4}]}
+]
 /** The branches come from a grown tree, set on along each stem. */
 function old(seed, stems, size = .46, kind = 0) {
   const sk = {kind, seed, wood: [], tips: [], dead: [], centre: [0, 0, 0], ...kind && {lobes: []}}, R = W.random(seed)
@@ -73,15 +80,16 @@ function veterans(tex, here, shade, forest) {
     make(geometry(m.far), mats.dw, shade); make(leaf, mats.dl, shade, .5)
     for (const t of spots[i]) { const c = Math.cos(t.rot), z = Math.sin(t.rot); forest.extra.push(...sk.wood.map(w => w.pts.map(({p, r}) => [(p[0] * c + p[2] * z) * t.s + t.x, p[1] * t.s + t.y, (-p[0] * z + p[2] * c) * t.s + t.z, r * t.s]))) }
   })
-  // One stands by itself on the grass, its trunk peeled nearly white.
-  const [x, z] = beside(332, -4.6), sk = old(77, [{line: [[0, -.35, 0], [.1, 1.3, .1], [-.1, 3.0, .2], [.3, 5.0, .1], [.2, 7.2, -.2]], r: [.25, .08], kids: 5, from: .45}, {line: [[0, 1.0, 0], [.6, 2.2, -.3], [1.0, 3.9, -.5], [1.1, 5.6, -.4]], r: [.15, .06], kids: 3, from: .5}, {line: [[0, 1.9, .1], [-.7, 3.0, .4], [-1.3, 4.4, .6]], r: [.11, .05], kids: 3, from: .5}], .52), m = meshes(sk, tex.atlas.userData.cut), leaf = geometry(m.leaf), white = [1.75, 1.7, 1.6]
-  const one = [{x, y: height(x, z) - .1, z, rot: 1.2, s: 1, tint: .8}]; stands.push(new Stand(m, barkMaterial(tex.paperbark, tex.bark_n, white, .16), barkMaterial(tex.paperbark, tex.bark_n, white, .16, .05, true), mats.leaves, one, here))
-  for (const [g, mat] of [[geometry(m.far), mats.dw], [leaf, mats.dl]]) batch(g, mat, shade, one)
   const great = old(5, LIMBS, .62, 1), n = meshes(great, tex.atlas.userData.cut), only = [{...GUM, y: height(GUM.x, GUM.z) - .1, rot: 0, tint: .45}]; stands.push(new Stand(n, mats.bark[1], mats.thin[1], mats.leaves, only, here)); batch(geometry(n.far), mats.dw, shade, only); batch(geometry(n.leaf), mats.dl, shade, only, .5)
   forest.extra.push(...great.wood.map(w => w.pts.map(({p, r}) => [p[0] * GUM.s + GUM.x, p[1] * GUM.s + only[0].y, p[2] * GUM.s + GUM.z, r * GUM.s])))
   const rough = distant => barkMaterial(tex.gumbark, tex.bark_n, [3.7, 3.45, 3.15], .14, .05, distant), bark = [rough(false), rough(true)]
+  for (const {at, stems, size, white, seed} of LONE) {
+    const [x, z] = beside(...at), sk = old(seed, stems, size), m = meshes(sk, tex.atlas.userData.cut), leaf = geometry(m.leaf), pale = [1.75, 1.7, 1.6], one = [{x, y: height(x, z) - .1, z, rot: 0, s: 1, tint: .8}]
+    stands.push(new Stand(m, ...white ? [barkMaterial(tex.paperbark, tex.bark_n, pale, .16), barkMaterial(tex.paperbark, tex.bark_n, pale, .16, .05, true)] : bark, mats.leaves, one, here)); for (const [g, mat] of [[geometry(m.far), mats.dw], [leaf, mats.dl]]) batch(g, mat, shade, one)
+    if (seed !== 77) forest.extra.push(...sk.wood.map(w => w.pts.map(({p, r}) => [p[0] + x, p[1] + one[0].y, p[2] + z, r])))
+  }
   GUMS.forEach(([limbs, ...at], i) => {
-    const sk = old(91 + i, limbs, .66, 1), m = meshes(sk, tex.atlas.userData.cut), list = at.map(([x, z, s, rot], k) => ({x, z, y: height(x, z) - .1, s, rot, stout: true, tint: .35 + k * .2})); stands.push(new Stand(m, ...bark, mats.leaves, list, here)); batch(geometry(m.far), mats.dw, shade, list); batch(geometry(m.leaf), mats.dl, shade, list, .5)
+    const sk = old(91 + i, limbs, .66, 1); sk.wood.sort((a, b) => a.level - b.level); const m = meshes(sk, tex.atlas.userData.cut), list = at.map(([x, z, s, rot], k) => ({x, z, y: height(x, z) - .1, s, rot, stout: true, tint: .35 + k * .2})); stands.push(new Stand(m, ...bark, mats.leaves, list, here, .4)); batch(geometry(m.far), mats.dw, shade, list); batch(geometry(m.leaf), mats.dl, shade, list, .5)
     for (const t of list) { const c = Math.cos(t.rot), z = Math.sin(t.rot); forest.extra.push(...sk.wood.map(w => w.pts.map(({p, r}) => [(p[0] * c + p[2] * z) * t.s + t.x, p[1] * t.s + t.y, (-p[0] * z + p[2] * c) * t.s + t.z, r * t.s]))) }
   })
   return stands
@@ -107,16 +115,16 @@ function mire(here) {
   })); m.renderOrder = 1; here.add(m)
 }
 
-/** Post and rail round the paddock, as the map draws it. */
-const YARD = [[-716.5, -508], [-716.5, -576]], PADDOCK = [[-629, -524], [-632, -518], [-639, -503], [-716.5, -505], [-717.8, -503], [-718.6, -316.5]]
+/** Posts with one heavy rail near the top, gone grey: round the paddock as the map draws it, and between the car park and the pony club's house. */
+const YARD = [[-715.6, -505], [-715.6, -570.5]], PADDOCK = [[-629, -524], [-632, -518], [-639, -503], [-716.5, -505], [-717.8, -503], [-718.6, -316.5]]
 /** Its long side runs with the trail, a few steps to the right of it, and never on it. */
 const paddock = () => [...PADDOCK, ...Array.from({length: 19}, (_, i) => beside(7384 - from() - i * 12, 4.9)), PADDOCK[0]]
 function fences(rails, shadow) {
   const R = W.random(8)
   for (const line of [paddock(), YARD]) for (let i = 1; i < line.length; i++) {
     const [ax, az] = line[i - 1], [bx, bz] = line[i], l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l / 2.7)), top = []
-    for (let k = 0; k <= n; k++) { const x = W.lerp(ax, bx, k / n), z = W.lerp(az, bz, k / n), y = W.height(x, z), h = 1.24 + (R() - .5) * .06, dx = (R() - .5) * .05, dz = (R() - .5) * .05, k0 = .8 + R() * .4, tone = GREY.map(c => c * k0); top.push([x, y, z]); if (k || i === 1) for (const g of [rails, shadow]) g.piece([x, y - .3, z], [x + dx, y + h, z + dz], .125, .125, tone, {sides: g === rails ? 7 : 4}) }
-    for (let k = 1; k <= n; k++) for (const h of [.42, .78, 1.12]) { const [a, b] = [top[k - 1], top[k]], sag = () => (R() - .5) * .04, nx = -(bz - az) / l * .075, nz = (bx - ax) / l * .075, from = [a[0] + nx, a[1] + h + sag(), a[2] + nz], to = [b[0] + nx, b[1] + h + sag(), b[2] + nz], k1 = .82 + R() * .36, tone = GREY.map(c => c * k1); for (const g of [rails, shadow]) g.piece(from, to, .038, .105, tone, {cap: false}) }
+    for (let k = 0; k <= n; k++) { const x = W.lerp(ax, bx, k / n), z = W.lerp(az, bz, k / n), y = W.height(x, z), h = 1.06 + (R() - .5) * .07, dx = (R() - .5) * .05, dz = (R() - .5) * .05, k0 = .8 + R() * .4, tone = RAIL.map(c => c * k0); top.push([x, y, z]); if (k || i === 1) for (const g of [rails, shadow]) g.piece([x, y - .3, z], [x + dx, y + h, z + dz], .14, .14, tone, {sides: g === rails ? 7 : 4}) }
+    for (let k = 1; k <= n; k++) { const [a, b] = [top[k - 1], top[k]], sag = () => (R() - .5) * .05, nx = -(bz - az) / l * .085, nz = (bx - ax) / l * .085, from = [a[0] + nx, a[1] + .95 + sag(), a[2] + nz], to = [b[0] + nx, b[1] + .95 + sag(), b[2] + nz], k1 = .82 + R() * .36, tone = RAIL.map(c => c * k1); for (const g of [rails, shadow]) g.piece(from, to, .095, .12, tone, {cap: false, sides: 6}) }
   }
 }
 /** Short timber posts keep cars off the grass, from the pony club's gate to the car park by the lake. */
@@ -184,7 +192,7 @@ function kookaburra() {
 export default async function dress({here, shade, tex, forest, mirror, walls, step}) {
   const rails = new Rails(), shadow = new Rails(), solid = solidMaterial(.14); const stands = forest ? veterans(tex, here, shade, forest) : []; await step(); mire(here); fences(rails, shadow); bollards(rails, shadow); bench(rails, shadow, -751, -309, Math.PI); await step()
   const ponies = [new Pony(here, shade, mirror, solid, [-716.4, -412], -Math.PI / 2 - .25, 'chestnut', {blaze: true, seed: .3}), new Pony(here, shade, mirror, solid, [-706.5, -424], .7, 'grey', {down: true, seed: .6, size: 1.06}), new Pony(here, shade, mirror, solid, [-684, -389], 2.4, 'bay', {down: true, seed: .9, size: .97})]
-  const [kb, kh] = kookaburra(), bird = new THREE.Group(), head = new THREE.Mesh(kh, solid), [bx, bz] = [-717.95, -479.5]; head.position.set(0, .262, .02); bird.add(new THREE.Mesh(kb, solid), head); bird.position.set(bx, W.height(bx, bz) + 1.25, bz); bird.rotation.y = -Math.PI / 2 - .5; bird.scale.setScalar(1.12); here.add(bird); rails.piece([bx, W.height(bx, bz), bz], [bx, W.height(bx, bz) + 1.25, bz], .13, .13, GREY, {sides: 7})
+  const [kb, kh] = kookaburra(), bird = new THREE.Group(), head = new THREE.Mesh(kh, solid), [bx, bz] = [-717.95, -479.5]; head.position.set(0, .262, .02); bird.add(new THREE.Mesh(kb, solid), head); bird.position.set(bx, W.height(bx, bz) + 1.25, bz); bird.rotation.y = -Math.PI / 2 - .5; bird.scale.setScalar(1.12); here.add(bird); rails.piece([bx, W.height(bx, bz), bz], [bx, W.height(bx, bz) + 1.25, bz], .13, .13, RAIL, {sides: 7})
   here.add(new THREE.Mesh(rails.geometry(), railMaterial())); const flat = shadow.geometry(), pos = flat.attributes.position.array, off = flat.attributes.off.array; for (let i = 0; i < pos.length; i++) pos[i] += off[i]; shade.add(new THREE.Mesh(flat, flatDepth())); walls.fill(flat); for (const p of ponies) walls.round(p.at.x, p.at.z, .6)
   return {
     targets: [

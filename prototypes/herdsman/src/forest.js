@@ -122,13 +122,14 @@ export class Batch {
 }
 /** A few great trees of one shape, that never turn into pictures: near ones whole, and the others with fewer corners. `look(eye)` sorts them out as you move. */
 export class Stand {
-  constructor(m, bark, thin, leaves, list, home) {
+  constructor(m, bark, thin, leaves, list, home, limbs) {
+    this.limbs = limbs // past 150 m only this share of the wood is drawn: the limbs, if they come first, and none of the twigs among the leaves
     const box = new THREE.Box3(); this.list = list; for (const t of list) box.expandByPoint(new THREE.Vector3(t.x, t.y + 4, t.z)); this.x = 1e6; this.z = 0
     this.all = [[m.near, bark, 0, SIMPLE + 1.2], [m.far, thin, SIMPLE + 1.2, 1e9], [m.leaf, leaves, 0, CUT + 1.2], [m.thin, leaves, CUT + 1.2, 1e9]].map(([g, mat, from, to], i) => { const b = new Batch(geometry(g), mat, list.length); b.from = from; b.to = to; b.leafy = i > 1; b.geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); b.geo.boundingSphere.radius += 9 * Math.max(1, ...list.map(t => t.s)); b.mesh.frustumCulled = true; home.add(b.mesh); return b })
   }
   look({x, z}) {
     if (Math.hypot(x - this.x, z - this.z) < .5) return; this.x = x; this.z = z
-    for (const b of this.all) { let near = 1e9; b.reset(); for (const t of this.list) { const d = Math.hypot(t.x - x, t.z - z); if (d < b.from || d >= b.to) continue; near = Math.min(near, d); b.push(t.x, t.y, t.z, t.rot, t.s, t.tint, t.stout ? 3 : 2) } if (b.leafy) b.share(Math.min(1, 1.14 / Math.pow(1 + clamp(near - 12, 0, 20) * .06, 1.1) + .02)); b.flush() }
+    for (const b of this.all) { let near = 1e9; b.reset(); for (const t of this.list) { const d = Math.hypot(t.x - x, t.z - z); if (d < b.from || d >= b.to) continue; near = Math.min(near, d); b.push(t.x, t.y, t.z, t.rot, t.s, t.tint, t.stout ? 3 : 2) } if (b.leafy) b.share(Math.min(1, 1.14 / Math.pow(1 + clamp(near - 12, 0, 20) * .06, 1.1) + .02)); else if (this.limbs) b.share(near > 150 ? this.limbs : 1); b.flush() }
   }
 }
 const fresh = (t, n) => { if (!t.updateRanges.length) t.addUpdateRange(0, 0); t.updateRanges[0].start = 0; t.updateRanges[0].count = n * t.itemSize; t.needsUpdate = true }

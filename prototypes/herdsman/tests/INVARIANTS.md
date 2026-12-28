@@ -36,6 +36,7 @@ Each of these was false, and somebody who knows the place saw it.
 | Nothing joins the red path behind the storage yard, and there is one path beside the pony club | way | Tested. Was false: a road ran from a building across the path, and a path that does not exist left it |
 | The mound is steep toward the trail, broad and flat on top and gentle behind | way | Tested |
 | No sign in the road or in the water, no tree on the trail | way | Tested. Was false for the sign at 6,871 m |
+| Nothing grows out of a road or a side path near the trail, and no post stands where you run | way | Tested. Was false for 80 trunks, one of them in the middle of a side street at 3,910 m |
 
 ## In the lake (src/swim.js)
 | | how it is checked | |
