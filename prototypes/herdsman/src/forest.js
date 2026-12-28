@@ -19,14 +19,14 @@ const WIND = /* glsl */`vec3 breeze(vec3 p,float out_){
 const PLACE = /* glsl */`
 in vec4 iA;in vec3 iB,iC;in float tone,rad;in vec3 far;out vec3 vP,vN;out vec2 vUv;out float vS,vT,vUp;
 ${HOLD}
-// A tree placed by hand never hands over to a picture. At the bridge they are single meshes (iB.z of 1), so their distance is taken from the bridge; the rest (iB.z of 2) stand on their own spot.
+// A tree placed by hand never hands over to a picture. At the bridge they are single meshes (iB.z of 1), so their distance is taken from the bridge; the rest (iB.z of 2, or of 3 with a trunk just as thick as it is drawn) stand on their own spot.
 float away(){return iB.z>1.5?min(distance(iA.xz,cameraPosition.xz),30.):iB.z>.5?clamp(length(cameraPosition.xz-vec2(7.,2.))-14.,0.,30.):distance(iA.xz,cameraPosition.xz);}
 vec3 spin(vec3 p){float c=cos(iA.w),s=sin(iA.w);return vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c);}
 // A dome beside the trail is kept clipped like a hedge: what would hang over it is pressed back to a leafy face, up to head height. iC is the way to the trail and how far off it is.
 vec3 clipped(vec3 q){float lim=min(2.3,iC.z-.35),over=lim-iC.z+dot(q.xz,iC.xy);return iC.z>0.&&over>0.?-vec3(iC.x,0.,iC.y)*over*.93*smoothstep(3.7,2.7,q.y):vec3(0.);}
 ${WIND}
 // No two trunks are as thick as each other: most are slim, a few stout. Limbs go with their trunk, and a tall tree is slimmer for its height. The number is a dice thrown by where the tree stands.
-float girth(){if(iB.z>.5&&iB.z<1.5)return 1.;float h=fract(sin(dot(floor(iA.xz*8.),vec2(12.9898,78.233)))*43758.5453);return (.55+.95*h*h*h)*min(1.,inversesqrt(iB.x));}
+float girth(){if(iB.z>.5&&iB.z<1.5||iB.z>2.5)return 1.;float h=fract(sin(dot(floor(iA.xz*8.),vec2(12.9898,78.233)))*43758.5453);return (.55+.95*h*h*h)*min(1.,inversesqrt(iB.x));}
 void place(vec3 p,vec3 n,float sway){
   vN=spin(n);vP=spin(p*iB.x);vUp=p.y;vP+=clipped(vP)+iA.xyz+sway*breeze(p,length(p.xz));
   vUv=uv;vS=tone;vT=iB.y;
@@ -124,11 +124,11 @@ export class Batch {
 export class Stand {
   constructor(m, bark, thin, leaves, list, home) {
     const box = new THREE.Box3(); this.list = list; for (const t of list) box.expandByPoint(new THREE.Vector3(t.x, t.y + 4, t.z)); this.x = 1e6; this.z = 0
-    this.all = [[m.near, bark, 0, SIMPLE + 1.2], [m.far, thin, SIMPLE + 1.2, 1e9], [m.leaf, leaves, 0, CUT + 1.2], [m.thin, leaves, CUT + 1.2, 1e9]].map(([g, mat, from, to], i) => { const b = new Batch(geometry(g), mat, list.length); b.from = from; b.to = to; b.leafy = i > 1; b.geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); b.geo.boundingSphere.radius += 9; b.mesh.frustumCulled = true; home.add(b.mesh); return b })
+    this.all = [[m.near, bark, 0, SIMPLE + 1.2], [m.far, thin, SIMPLE + 1.2, 1e9], [m.leaf, leaves, 0, CUT + 1.2], [m.thin, leaves, CUT + 1.2, 1e9]].map(([g, mat, from, to], i) => { const b = new Batch(geometry(g), mat, list.length); b.from = from; b.to = to; b.leafy = i > 1; b.geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); b.geo.boundingSphere.radius += 9 * Math.max(1, ...list.map(t => t.s)); b.mesh.frustumCulled = true; home.add(b.mesh); return b })
   }
   look({x, z}) {
     if (Math.hypot(x - this.x, z - this.z) < .5) return; this.x = x; this.z = z
-    for (const b of this.all) { let near = 1e9; b.reset(); for (const t of this.list) { const d = Math.hypot(t.x - x, t.z - z); if (d < b.from || d >= b.to) continue; near = Math.min(near, d); b.push(t.x, t.y, t.z, t.rot, t.s, t.tint, 2) } if (b.leafy) b.share(Math.min(1, 1.14 / Math.pow(1 + clamp(near - 12, 0, 20) * .06, 1.1) + .02)); b.flush() }
+    for (const b of this.all) { let near = 1e9; b.reset(); for (const t of this.list) { const d = Math.hypot(t.x - x, t.z - z); if (d < b.from || d >= b.to) continue; near = Math.min(near, d); b.push(t.x, t.y, t.z, t.rot, t.s, t.tint, t.stout ? 3 : 2) } if (b.leafy) b.share(Math.min(1, 1.14 / Math.pow(1 + clamp(near - 12, 0, 20) * .06, 1.1) + .02)); b.flush() }
   }
 }
 const fresh = (t, n) => { if (!t.updateRanges.length) t.addUpdateRange(0, 0); t.updateRanges[0].start = 0; t.updateRanges[0].count = n * t.itemSize; t.needsUpdate = true }

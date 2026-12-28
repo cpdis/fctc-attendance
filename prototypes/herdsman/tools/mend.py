@@ -26,6 +26,17 @@ between = lambda a, b: [tuple(p) for p in PATH[a:b]]
 # The middle of the carriageway of John Sanders Drive on the lake's side, the way you run. It is 7.5 m wide.
 SANDERS = [(435.7, 878), (412.3, 871.4), (391, 862.6), (369.9, 852.9), (349.5, 841.2), (329.2, 827.5), (311.3, 811.8), (293.4, 796.2), (277.3, 778.9), (263.2, 760.5), (250.2, 741), (239.2, 719.9), (230.2, 698.7), (223, 676.2), (215.6, 653.4), (211.1, 629.9), (209, 606), (207.2, 582.1), (206.6, 558.1), (206.4, 534.1), (205.9, 510.1), (206.2, 486.1), (205.6, 462.1), (205.2, 438.1), (204.8, 414.2), (204.2, 390.1), (202.8, 366.1), (201.3, 342.2), (199, 318.3), (195.6, 294.5), (192.1, 270.8), (188, 247.2), (182.2, 223.9), (176.5, 200.8), (169.8, 177.8), (163, 154.8), (155, 132.2), (146.8, 109.7), (137.8, 87.4), (128, 65.4), (118.1, 43.4), (107, 22), (95.8, 0.6), (84.1, -20.3), (72, -41.6), (58.9, -61.8), (45.4, -82.6), (30.8, -101.7), (16.2, -121.1), (1.3, -140.2), (-15.2, -158.6), (-31.4, -176.3), (-48, -194), (-65.3, -210.8), (-82.6, -227.7), (-100.6, -243.8), (-119, -259), (-138.1, -274), (-157.7, -288.6), (-177.3, -302.5), (-197.2, -316.5), (-218.4, -328.6), (-239.1, -340.8), (-259.8, -352.9), (-280.4, -365.3), (-301, -377.6), (-321.6, -389.9), (-342.3, -402.1), (-362.7, -414.7), (-383.4, -426.9), (-403.8, -439.5), (-424.4, -451.9), (-444.8, -464.4), (-465, -477.5), (-485.8, -489.4), (-506.3, -501.9), (-526.8, -514.4), (-547.4, -526.7), (-568, -539), (-588.3, -551.8)]
 
+# The car park by the lake as it is seen from above, round by the road down to it, the bays on the land side, the paving at its far end, the bays by the lake, the corner with the
+# brown sign, the grass, and the lane to the pony club.
+LOT = [(-841.9, -653), (-842.4, -648), (-843.5, -643), (-844.4, -639), (-844.7, -636), (-844.9, -633), (-845.3, -631), (-846.1, -629), (-847.2, -627.2), (-848.7, -625.6), (-850.5, -624.4), (-852.7, -623.4), (-855.2, -622.6), (-858, -622.2), (-861.2, -622), (-863, -622.5), (-863.6, -623.4), (-864.5, -627.6),
+       (-924.5, -614.8), (-924.4, -609), (-925.3, -605), (-924.3, -596.5), (-915.5, -598), (-915.2, -599.9), (-863.4, -610.8), (-861.3, -610.8), (-861.5, -612), (-861.55, -615), (-861.2, -615.9), (-860.5, -616.4), (-859.4, -616.8), (-857, -617.1),
+       (-853.5, -616.9), (-850.5, -616.3), (-847.4, -615.4), (-843.8, -614.6), (-841, -614.3), (-835, -613.7), (-829, -612.8), (-823, -611.7), (-818, -610.6), (-816, -616), (-823, -618.4), (-828.4, -619.8), (-832, -621.4), (-835, -622.9), (-837, -624.6),
+       (-838.3, -626.8), (-839, -629), (-839.2, -632), (-838.8, -635), (-837.6, -639), (-836, -643), (-835, -648), (-834.6, -653)]
+ISLES = [[(-892, -604.2), (-892.2, -606.4), (-893, -609), (-894.4, -609.9), (-898, -609.1), (-899, -608), (-898.6, -602.6)], [(-891.2, -616.8), (-892.2, -616), (-900.4, -614.3), (-901.5, -614.8), (-902.8, -621), (-892.2, -623.2)]]
+
+# Where nothing stands between the path and the water but reeds and long grass.
+REEDY = [(-908, -591.8), (-904, -594.2), (-893, -595.6), (-880, -597.6), (-873.6, -598), (-871.4, -591), (-877, -588.4), (-889, -589), (-897, -587.4), (-906, -589)]
+
 # Said by Colin on 25 December 2026, with pictures, and held against the aerial he sent the day before. `box` is x0, z0, x1, z1.
 MENDS = [
     # The trail does not turn up to the car park. It goes straight on along the shore, and you cross grass to get to it.
@@ -67,6 +78,36 @@ MENDS = [
     # great spreading gum with nothing but reeds and low bushes round it. src/sets/home.js draws the tree itself; here is only its shade.
     dict(box=(-950, -626, -816, -578), sand=(.9, 2.6)),
     dict(box=(-876, -632, -812, -566), great=dict(at=(-844.3, -597.9), high=18, wide=11.5, alone=8.6)),
+    # Said on 27 December with a film of the car park, and measured on the satellite view and in that film, where both agree to half a metre. It is one long lot of old pale
+    # asphalt with a row of bays on each side. The road down to it bends round two great gums that stand in sand, and at the brown sign the lot steps eight metres toward the
+    # lake. LOT is all of that in one outline, the lane to the pony club included; ISLES are the two beds where trees break the rows. src/sets/door.js puts everything on it.
+    dict(box=(-952, -668, -800, -584), seal=dict(cloth=26, wipe=[(-932, -640), (-848, -651), (-832, -651), (-832, -626), (-819, -620.5), (-819, -609), (-842, -611), (-860, -606), (-926, -593), (-932, -604)],
+         into=[LOT], out=ISLES, old=30, tone=[(-852, -659.4), (-843, -659.4), (-833, -659.4), (-830, -636), (-852, -636)])),
+    # Nothing of the slim wood that stood round it is there.
+    dict(box=(-952, -668, -800, -584), clear=[(-927.5, -633), (-926.6, -612), (-926.6, -597), (-905, -601), (-864, -610), (-861, -617), (-849.5, -616.5), (-844, -628), (-844, -640), (-843, -649.5), (-900, -649.5), (-912, -640)], lawn=0),
+    dict(box=(-952, -668, -800, -584), clear=[(-834, -650.5), (-837.4, -637), (-838.6, -629), (-835.6, -623.6), (-826, -620.4), (-812, -618.6), (-801, -617.2), (-801, -645), (-820, -650)], lawn=0),
+    # Mown grass under the tall trees at its far end, and trodden earth round the posts at the corner.
+    dict(box=(-952, -668, -800, -584), clear=[(-926.5, -616.8), (-902.8, -621.2), (-891, -623.8), (-873, -627.6), (-874.5, -634), (-876, -648), (-899, -648.6), (-908, -641), (-926.8, -631)], lawn=.8),
+    dict(box=(-952, -668, -800, -584), clear=[(-850, -617.4), (-862, -618), (-862.2, -610.4), (-859.4, -610.2), (-859.6, -613.6), (-857.4, -615.1), (-850.8, -614.9)], lawn=0),
+    # Between the sand and the drive lies a damp strip of tall green grass, with old dark paperbarks and wattles in it. By the water there are only reeds, so you see the lake.
+    dict(box=(-952, -668, -800, -584), clear=REEDY, lawn=0),
+    dict(box=(-952, -668, -800, -584), grow=[('long', .85, [(-846.5, -646), (-847, -636), (-852, -633.4), (-863, -632.6), (-874, -634), (-874, -647)]), ('shrub', .9, [(-862, -633.8), (-874, -634.4), (-874, -641), (-862, -639.5)]), ('shrub', .45, [(-830, -647), (-832, -637), (-829.6, -630), (-821, -625.4), (-811, -625), (-803, -620.6), (-802, -644), (-814, -643)]),
+         ('shrub', .22, REEDY), ('sprout', .3, REEDY), ('long', .62, REEDY)],
+         plant=[(-853.4, -635.6, 8.5, 0), (-849.6, -637.4, 7.2, 0), (-857.6, -637.6, 9, 0), (-862.2, -640.2, 8.6, 0), (-866.4, -636, 6.6, 3), (-870.4, -638.4, 8.2, 3), (-864.6, -644, 9, 3), (-856.4, -644.4, 8.2, 0), (-850.2, -643.4, 7.4, 3), (-849.4, -639.8, 4.2, 3), (-851.6, -637.8, 3.8, 3), (-855.6, -638.6, 4.4, 3), (-859.6, -637, 4, 3), (-860.8, -641.4, 5.2, 3), (-868.2, -641.6, 6, 3), (-853.6, -641.8, 5, 3), (-863.8, -637.6, 4.2, 3), (-857.8, -641.4, 4.8, 3), (-846.9, -644.6, 4.6, 3), (-871.6, -644.6, 9, 3), (-877.6, -640.4, 11, 1), (-884, -643.4, 9, 3), (-890.4, -640, 10.4, 0), (-896.4, -643.4, 9.4, 3),
+                (-877, -629.4, 15.5, 1), (-883.2, -627.4, 16.5, 1), (-887.6, -632.2, 15, 1), (-896.4, -624.6, 16.5, 1), (-906.2, -621.8, 16, 1), (-912.4, -620.4, 15, 1), (-918.6, -619, 15.5, 1), (-924, -617.6, 14, 1), (-908.2, -629.4, 15, 1), (-915.4, -627, 15.5, 1), (-922, -625.6, 15, 1), (-892.4, -637, 14, 1), (-903.4, -636, 14, 1), (-880.4, -635.4, 13, 1), (-897, -618, 13, 1),
+                (-835.6, -628.2, 12.5, 1), (-831.6, -632.4, 10, 3), (-834.8, -636.4, 11, 1), (-829.4, -626.6, 9.4, 3), (-826.4, -633.6, 10.5, 0), (-833.4, -642.4, 9, 3), (-828, -639.4, 11, 1), (-822.4, -625, 10.4, 3), (-818.4, -631.8, 11, 1), (-815, -623.4, 9.4, 3), (-809.4, -628, 10.4, 0), (-805, -622.6, 9.4, 3), (-811.4, -634.6, 9.6, 3), (-804, -632, 11, 1)]),
+    # The lane to the pony club is the same old seal all the way.
+    dict(box=(-834, -626, -730, -574), seal=dict(cloth=26, old=0, tone=[(-824, -623), (-800, -617), (-766, -607), (-745, -599), (-734, -592), (-734, -583), (-750, -586), (-780, -597), (-822, -608)])),
+    # Leaves and bark lie thick along both sides of the road down to it, under the gums, and in the bed at the corner.
+    dict(box=(-952, -668, -800, -584), strewn=dict(out=LOT, over=[[(-847.5, -647), (-841, -647), (-843, -630), (-850, -622), (-862.5, -621.5), (-865.5, -628), (-864, -632.4), (-852, -633), (-849.4, -636), (-848.6, -642)], [(-841, -641), (-834.6, -641), (-834.4, -632), (-832, -625.4), (-836, -620), (-841, -626)],
+         [(-849.6, -618), (-849.8, -615.2), (-853, -615.6), (-857.6, -615.2), (-859.2, -613.8), (-859.3, -610.3), (-862.5, -610.3), (-862.5, -618)]])),
+    # Between the great gum by the water and the old paperbarks east of it the bank is open, but for one small round tree.
+    dict(box=(-952, -668, -800, -584), clear=[(-840, -600.6), (-834, -600), (-829.6, -600.4), (-829, -593), (-828, -584.6), (-840, -584.6)], lawn=0),
+    dict(box=(-952, -668, -800, -584), grow=[('shrub', .2, [(-840, -599), (-829, -599.4), (-828, -586), (-840, -586)]), ('long', .7, [(-840, -599), (-829, -599.4), (-828, -586), (-840, -586)])], plant=[(-832.6, -595.6, 5.4, 3)]),
+    # One round tree fills the bed between the bays by the lake, and past the end of the car park a belt of them stands between the path and the water.
+    dict(box=(-1000, -668, -800, -540), plant=[(-895.6, -606.4, 7, 3), (-897.6, -604.6, 4.6, 3), (-916, -588.2, 3.8, 3), (-920.6, -587.4, 4.6, 3), (-925, -586, 6.4, 3), (-929.4, -584, 9, 3), (-933, -580.6, 7.4, 3), (-936.4, -579.8, 10.5, 3), (-941.4, -575.2, 10, 3), (-945.8, -569.6, 10.5, 3), (-950.8, -563.6, 10, 3)]),
+    # And the shade of the old ones that home.js draws.
+    *[dict(box=(-952, -668, -800, -584), great=dict(at=at, high=high, wide=wide, alone=3.2)) for at, high, wide in [((-860.6, -627), 17, 9.5), ((-856.2, -629.6), 16, 11), ((-871.6, -630.8), 16, 8), ((-893.4, -619.6), 16, 7.5), ((-900, -627.8), 13, 8.5), ((-867.6, -598.9), 12, 6.5)]],
 ]
 
 
@@ -217,6 +258,16 @@ def main():
         if 'grass' in m:
             into = within(m['grass'], x, z); was = P['pave'][b] / 32 - 4; now = np.maximum(was, np.minimum(into, 3.9)); P['pave'][b] = np.clip(np.rint(now * 32 + 128), 0, 255); P['lawn'][b] = np.where(into > -.5, 255, P['lawn'][b])
             P['cloth'][b] = np.where(now >= 3.9, 0, P['cloth'][b])
+        if 'seal' in m:  # what was paved there goes, and one outline is laid instead of it, with what is left of the road beyond it in the same colour
+            q = m['seal']; was = np.where(within(q['wipe'], x, z) > 0 if 'wipe' in q else False, 9, P['pave'][b] / 32 - 4); d = np.min([np.full(x.shape, 9.)] + [-within(p, x, z) for p in q.get('into', [])], 0)
+            for p in q.get('out', []): d = np.maximum(d, within(p, x, z))
+            P['cloth'][b] = np.where((d < was) & (d < 3.9) | (P['cloth'][b] == q['old']) & (P['pave'][b] < 160) & (within(q['tone'], x, z) > 0), q['cloth'], np.where(was > 3.9, 0, P['cloth'][b])); P['pave'][b] = np.clip(np.rint(np.minimum(was, d) * 32 + 128), 0, 255)
+            for k in ('lawn', 'shrub', 'sprout', 'long'): P[k][b] = np.where(d < .4, 0, P[k][b])
+        if 'strewn' in m:  # not paved, but deep in bark and leaves: STREWN in src/place.js
+            q = m['strewn']; on = (np.max([within(p, x, z) for p in q['over']], 0) > 0) & (within(q['out'], x, z) <= 0); P['cloth'][b] = np.where(on, 254, P['cloth'][b]); P['lawn'][b] = np.where(on, 0, P['lawn'][b])
+        for k, v, p in m.get('grow', []):
+            t = ease(-.6, 1.6, within(p, x, z)); P[k][b] = np.rint(P[k][b] * (1 - t) + 255 * v * t)
+        if 'plant' in m and 'clear' not in m: m['plant_'] = [(round(a * 16), round(c * 16), 0, round(h * 100), k) for a, c, h, k in m['plant']]
         for kind, at, new in m.get('things', []):
             k = next(k for k, t in enumerate(RUN['things']) if t['kind'] == kind and math.dist(t.get('at') or t['path'][0], at) < 2); RUN['things'][k:k + 1] = [{**RUN['things'][k], **new}] if new else []
         if 'beside' in m:

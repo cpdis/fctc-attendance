@@ -15,13 +15,13 @@ export class Branches {
     this.limbs = limbs; const n = this.count = Math.ceil(trail.length / STEP); this.lines = []; this.talls = []; this.done = new Uint8Array(n); this.posts = new Map(); this.job = null; this.solids = []; this.kept = new Uint8Array(n * COLS) // for you: how many centimetres down each place across each row takes you, and 255 where there is no way under
     // Every row of the grid: where it is and which way is right.
     const g = this.grid = new Float32Array(n * 4); for (let i = 0; i < n; i++) { const [x, z] = trail.at(i * STEP), h = trail.heading(i * STEP); g[i * 4] = x; g[i * 4 + 1] = z; g[i * 4 + 2] = Math.cos(h); g[i * 4 + 3] = Math.sin(h) }
-    // Which row is nearest to each square of four metres beside the trail. Zero is nowhere near.
-    const c = this.near = new Int32Array(CW * CH), d = new Float32Array(CW * CH).fill(1e9); for (let i = 0; i < n; i += 2) { const a = (g[i * 4] - X0) / CELL, b = (g[i * 4 + 1] - Z0) / CELL; for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const u = (a | 0) + p, v = (b | 0) + q, k = v * CW + u, e = (u + .5 - a) ** 2 + (v + .5 - b) ** 2; if (e < d[k]) { d[k] = e; c[k] = i + 1 } } }
+    // Which row is nearest to each square of four metres beside the trail. Zero is nowhere near. Where the way out and the way home lie side by side, `twice` has the nearest row of the other one.
+    const c = this.near = new Int32Array(CW * CH), d = new Float32Array(CW * CH).fill(1e9), more = this.twice = new Map(), apart = new Map(), other = (k, i, e) => { if (e < (apart.get(k) ?? 1e9)) { apart.set(k, e); more.set(k, i) } }; for (let i = 0; i < n; i += 2) { const a = (g[i * 4] - X0) / CELL, b = (g[i * 4 + 1] - Z0) / CELL; for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const u = (a | 0) + p, v = (b | 0) + q, k = v * CW + u, e = (u + .5 - a) ** 2 + (v + .5 - b) ** 2; const pass = c[k] && i + 1 - c[k] > 60; if (e < d[k]) { if (pass) other(k, c[k], d[k]); d[k] = e; c[k] = i + 1 } else if (pass) other(k, i + 1, e) } }
   }
   wrap(i) { return (i % this.count + this.count) % this.count }
   /** The row a place belongs to and how far right of the trail it is, or nothing if nobody can touch it. */
-  spot(x, z) {
-    const k = this.near[((z - Z0) / CELL | 0) * CW + ((x - X0) / CELL | 0)]; if (!k) return -1; const g = this.grid; let i = k - 1
+  spot(x, z, again = false) {
+    const q = ((z - Z0) / CELL | 0) * CW + ((x - X0) / CELL | 0), k = again ? this.twice.get(q) : this.near[q]; if (!k) return -1; const g = this.grid; let i = k - 1
     for (let t = 0; t < 4; t++) { const o = i * 4, along = (x - g[o]) * g[o + 3] - (z - g[o + 1]) * g[o + 2]; if (Math.abs(along) <= STEP * .55) break; i = this.wrap(i + Math.round(along / STEP)) }
     const o = i * 4, u = (x - g[o]) * g[o + 2] + (z - g[o + 1]) * g[o + 3]; this.u = u; return Math.abs(u) < WIDE + .6 && Math.abs((x - g[o]) * g[o + 3] - (z - g[o + 1]) * g[o + 2]) < .8 ? i : -1
   }
@@ -35,7 +35,7 @@ export class Branches {
       const at = i => [A[i * w], A[i * w + 1], A[i * w + 2]]
       for (let i = 0; i < I.length; i += 3) for (let k = 0; k < 3; k++) {
         const m = I[i + k], q = I[i + (k + 1) % 3]; if (!close[m] && !close[q]) continue; const a = at(m), b = at(q), e = key(a) + key(b); if (done.has(e)) continue; done.add(e)
-        const l = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / .15)); if (l > 400) continue; for (let t = 0; t < l; t++) { const f = t / l, i = this.spot(lerp(a[0], b[0], f), lerp(a[2], b[2], f)); if (i >= 0) { let r = posts.get(i); if (!r) posts.set(i, r = []); const y = lerp(a[1], b[1], f), e = (i * 128 + Math.round((this.u + 2) * 30)) * 4096 + Math.round((y % 100 + 5) * 30); if (dots.has(e)) continue; dots.add(e); r.push(this.u, y, .03, .16) } }
+        const l = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / .15)); if (l > 400) continue; for (const again of [false, true]) for (let t = 0; t < l; t++) { const f = t / l, i = this.spot(lerp(a[0], b[0], f), lerp(a[2], b[2], f), again); if (i >= 0) { let r = posts.get(i); if (!r) posts.set(i, r = []); const y = lerp(a[1], b[1], f), e = (i * 128 + Math.round((this.u + 2) * 30)) * 4096 + Math.round((y % 100 + 5) * 30); if (dots.has(e)) continue; dots.add(e); r.push(this.u, y, .03, .16) } }
       }
     })
   }

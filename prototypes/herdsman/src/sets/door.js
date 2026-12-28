@@ -71,40 +71,60 @@ export const PARKED = {
   shed: [[-943.77, -741.49, 92.8, 'van', WHITEPAINT], [-950.5, -741.12, 89, 'sedan', [.018, .021, .028], 1]],
   yard: [
     [-910.95, -715.42, -90, 'sedan', SILVER, 1], [-905.55, -715.5, -90, 'hatch', [.012, .035, .095], 1], [-894.75, -715.6, 90, 'hatch', [.25, .016, .014], 2], [-883.95, -715.4, -90, 'sedan', [.26, .26, .255], 2],
-    [-913.65, -705.15, 90, 'hatch', [.17, .175, .18], 1], [-908.25, -705.49, 90, 'ute', [.20, .205, .21], 1], [-900.15, -705.1, 90, 'wagon', WHITEPAINT, 2], [-878.55, -705.05, 90, 'sedan', [.010, .024, .060], 2],
-    [-872.23, -620.88, -78.2, 'wagon', [.15, .16, .15], 1]
+    [-913.65, -705.15, 90, 'hatch', [.17, .175, .18], 1], [-908.25, -705.49, 90, 'ute', [.20, .205, .21], 1], [-900.15, -705.1, 90, 'wagon', WHITEPAINT, 2], [-878.55, -705.05, 90, 'sedan', [.010, .024, .060], 2]
+  ],
+  // By the lake, where they stand in Colin's film of 27 December: all of them with their nose to the water.
+  lake: [
+    [-865.25, -624.7, -78, 'wagon', [.098, .108, .118], 1], [-870.75, -623.5, -78, 'ute', [.165, .183, .205], 1], [-890.1, -619.3, -78, 'sedan', [.14, .008, .013], 1], [-909.1, -615.4, -78, 'van', WHITEPAINT, 1],
+    [-879.95, -609.5, -78, 'hatch', WHITEPAINT, 1], [-890.95, -607.3, -78, 'wagon', [.10, .13, .165], 1]
   ]
 }
 /** Metres to the line you run, out or home, which also crosses paving, where `pathDistance` knows of no path. */
 let near = null
 const offTrail = (x, z) => { near ??= lap.path.filter(p => p[0] > -935 && p[0] < -840 && p[1] > -640 && p[1] < -585); let d = 1e9; for (const p of near) d = Math.min(d, Math.hypot(p[0] - x, p[1] - z)); return d }
-const POLES = [.098, .094, .078], CREAM = [.60, .60, .545], RUST = [.022, .015, .012]
-/** The lake's side of the lane, from the pony club's gate to the corner of the car park, as it is on Street View: a row of short round posts keeps the cars off the grass.
- *  Before the corner there is one low gate, wide enough for a mower, and the park's sign beside it. A tall brown one stands at the corner itself. */
-const LANE = [[-741, -587.2], [-749, -590.4], [-765, -596.4], [-777, -600.2], [-801, -606.7], [-817, -611], [-838.9, -616.3]], GATE = [[-840.3, -616.7], [-843.7, -617.6]], CORNER = [[-845.1, -618], [-848.9, -617.7], [-853, -616], [-862.4, -612.7]], ACROSS = [[-832.9, -622.4], [-836.1, -623.1]]
-/** Places at equal steps along a line, whatever its corners, the first of them `from` metres along it. */
-function row(line, from, step) { const out = []; let d = from; for (let i = 1; i < line.length; i++) { const [a, b] = [line[i - 1], line[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); for (; d <= l; d += step) out.push({x: a[0] + (b[0] - a[0]) * d / l, z: a[1] + (b[1] - a[1]) * d / l}); d -= l } return out }
+const POLES = [.098, .094, .078], CREAM = [.60, .60, .545], RUST = [.022, .015, .012], RAIL = [.165, .148, .118]
+/** The lake's side of the lane, from the pony club's gate to the corner of the car park, as it is on Street View and from above: a row of short round posts keeps the cars off
+ *  the grass. Halfway along the grass there is one low gate, wide enough for a mower, and the park's sign beside it. The run goes through between the first two posts past that
+ *  gate, and there is no opening for it, so those two are set by the trail. At the brown sign the row turns to the lake, round a bed of bark. */
+const LANE = [[-741, -587.2], [-749, -590.4], [-765, -596.4], [-777, -600.2], [-801, -606.7], [-817, -610.2], [-830, -612.4], [-841.4, -613.9]], GATE = [[-843.9, -614.3], [-847.2, -615]]
+const CORNER = [[-848.62, -615.34], [-850.17, -615.64], [-851.65, -615.78], [-853.15, -615.86], [-854.65, -615.94], [-856.15, -615.98], [-857.65, -615.8], [-860.5, -615.25], [-860.62, -613.75], [-860.5, -612.3], [-860.1, -610.95]]
+/** The land's side: down the road from the drive and round the two great gums to the first bay, and across the road the ones that lead to a second gate, before a track of sand. */
+const LANDSIDE = [[-843.4, -646.5], [-844, -645.1], [-844.4, -643.6], [-844.8, -642.2], [-845.1, -640.7], [-845.3, -639.2], [-845.4, -637.7], [-845.5, -636.3], [-845.5, -635], [-845.6, -633.6], [-845.8, -632.3], [-846.2, -630.9], [-846.8, -629.5], [-847.5, -628.2], [-848.4, -627.1], [-849.5, -626.2], [-850.7, -625.4], [-852, -624.6], [-853.4, -624.1], [-854.8, -623.7], [-855.9, -623.4], [-857.3, -623.2], [-858.8, -623], [-860.3, -622.9], [-861.8, -623], [-863, -625.4], [-863.3, -626.8], [-863.6, -628.1]]
+const OVER = [[-837.4, -636.6], [-838, -635.1], [-838.2, -633.6], [-838.3, -632.1], [-838.3, -630.6], [-838.1, -629.1], [-837.8, -627.7], [-837.1, -626.3], [-836.4, -625.2]], ACROSS = [[-832.4, -622.2], [-835.5, -624.2]]
+/** The rows of bays: where the first line of each meets the edge, the way along the row and the way across it, and at which `x` there is a line. */
+const ALONG = [.9785, -.2065], NORTH = [-.2065, -.9785], BAYS = [
+  {z: x => -610.6 - (x + 864) * .211, lines: [-864, -866.8, -869.6, -872.4, -875.2, -878.1, -880.9, -883.6, -886.4, -889.1, -898.7, -901.5, -904.2, -907, -909.7, -912.4]},
+  {z: x => -620.5 - (x + 871.6) * .211, lines: [-866.1, -868.9, -871.6, -874.4, -877.2, -880, -882.8, -885.5, -888.2, -904.4, -907.2, -909.9, -912.7, -915.5, -918.2, -920.9]}
+]
 function verge(K, B) {
   const R = random(41), post = (x, z) => { const y = land(x, z), h = .60 + R() * .07, k = .75 + R() * .5, dx = (R() - .5) * .05, dz = (R() - .5) * .05; K.map(0); K.tube([[x, y - .1, z], [x + dx, y + h - .02, z + dz], [x + dx, y + h, z + dz]], [.082, .082, .062], POLES.map(v => v * k), {sides: 10, kind: ROUND}) }
-  // The run goes through between the gate and the corner, and there is no opening for it: everybody runs between two of the posts. So they are set out from the middle of the trail.
-  const posts = [...even(LANE, 1.45), ...row(CORNER, .09, 1.5)]; for (const p of posts) post(p.x, p.z)
+  const posts = [...even(LANE, 1.45), ...[...CORNER, ...LANDSIDE, ...OVER].map(([x, z]) => ({x, z}))]; for (const p of posts) post(p.x, p.z)
   for (const [a, b] of [GATE, ACROSS]) { // one frame of pale pipe between two posts, round at the end that swings, and a chain
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]), rise = land(...b) - land(...a), at = (x, y) => [x, y + rise * x / l, 0]; K.at(...a, Math.atan2(a[1] - b[1], b[0] - a[0]))
     for (const x of [0, l]) K.tube([at(x, -.1), at(x, .64)], .045, CREAM, {sides: 9}); K.tube([at(.2, .10), at(.2, .40), at(.225, .47), at(.28, .515), at(.36, .53), at(l - .07, .53), at(l - .07, .07), at(.2, .07), at(.2, .12)], .026, CREAM, {sides: 8, caps: false})
     for (const k of [.36, .68]) K.tube([at(l * k, .07), at(l * k, .53)], .024, CREAM, {sides: 7, caps: false}); for (const y of [.2, .42]) K.tube([at(l - .09, y), at(l, y)], .02, CREAM, {sides: 6}); K.tube([at(0, .34), at(.08, .28), at(.21, .30)], .012, [.09, .06, .04], {sides: 5})
   }
   const board = (x, z, turn, name, u, y) => B.map(land(x, z)).add(name, x + Math.cos(turn) * u + Math.sin(turn) * .004, y, z - Math.sin(turn) * u + Math.cos(turn) * .004, {turn})
-  const [x, z, t] = [-839.3, -615.6, 2.9]; K.at(x, z, t); for (const u of [-.37, .37]) K.tube([[u, -.1, -.032], [u, 1.87, -.032]], .028, STEEL, {sides: 8}); board(x, z, t, 'park', -.5, 1.03)
-  const [cx, cz, turn] = [-858.9, -613.4, 1.82], h = 1.34; K.at(cx, cz, turn); K.box(-.275, -.1, -.03, .275, h, 0, RUST); K.at(cx + Math.cos(turn) * .275, cz - Math.sin(turn) * .275, turn - .34); K.box(-.55, -.1, -.03, 0, h, 0, RUST); board(cx, cz, turn, 'picto', -.21, .46)
+  const [x, z, t] = [-842.4, -613.3, 2.9]; K.at(x, z, t); for (const u of [-.37, .37]) K.tube([[u, -.1, -.032], [u, 1.87, -.032]], .028, STEEL, {sides: 8}); board(x, z, t, 'park', -.5, 1.03)
+  const [cx, cz, turn] = [-859.2, -615.2, 1.82], h = 1.34; K.at(cx, cz, turn); K.box(-.275, -.1, -.03, .275, h, 0, RUST); K.at(cx + Math.cos(turn) * .275, cz - Math.sin(turn) * .275, turn - .34); K.box(-.55, -.1, -.03, 0, h, 0, RUST); board(cx, cz, turn, 'picto', -.21, .46)
   return posts.filter(p => offTrail(p.x, p.z) < 1.5)
 }
 function park(K, F, P) { // the lake car park and the playground
-  const lake = [[-924.8, -597.7], [-905, -603.9], [-880, -608.3], [-863.4, -612.4]], land_ = [[-926.6, -612.6], [-861.6, -626.2]], R = random(77)
-  // Pine logs on short stumps keep the cars off the grass, with a gap where the path goes through.
-  for (const l of [lake, land_]) for (const s of parts(l, (x, z) => Math.min(pathDistance(x, z), offTrail(x, z)) > 1.6)) { const q = even(s, .5); for (let k = 0; k + 6 < q.length; k += 7) { const a = q[k], b = q[Math.min(q.length - 1, k + 6)], ya = land(a.x, a.z) + .30, yb = land(b.x, b.z) + .30, k0 = .7 + R() * .4; K.map(0); K.tube([[a.x, ya, a.z], [b.x, yb, b.z]], .10 + R() * .015, LOG.map(v => v * k0), {sides: 9, kind: ROUND}); for (const p of [q[k + 1], q[k + 5]]) K.post(p.x, p.z, land(p.x, p.z) - .1, land(p.x, p.z) + .24, .085, LOG.map(v => v * .7), {sides: 8}) } }
-  for (const [l, s] of [[lake, -1], [land_, 1]]) { const q = even(l, 2.6); for (let k = 1; k < q.length; k++) { const p = q[k], a = [p.x + p.rx * s * .5, p.z + p.rz * s * .5], b = [p.x + p.rx * s * 5.3, p.z + p.rz * s * 5.3]; F.strip([a, b], -.05, .05, .008, WHITE, PAINT) } }
-  for (const p of even([[-926.8, -611.4], [-925.2, -598.6]], 1.6)) { K.map(0); K.post(p.x, p.z, land(p.x, p.z) - .1, land(p.x, p.z) + .78, .075, [.10, .085, .07], {sides: 10}) }
-  for (const [x, z, t] of [[-898.6, -604.9, .3], [-873.4, -609.2, .2], [-834.2, -641, 1.4], [-912.6, -616.4, 3.4]]) { K.at(x, z, t); K.tube([[0, -.1, 0], [0, 2.1, 0]], .026, STEEL, {sides: 6}); K.box(-.2, 1.6, .02, .2, 2.05, .035, WHITE); K.box(-.17, 1.9, .036, .17, 2.02, .038, [.03, .16, .07]) }
+  const R = random(77), run = (from, to) => { const l = Math.hypot(to[0] - from[0], to[1] - from[1]); return [l, d => [from[0] + (to[0] - from[0]) * d / l, from[1] + (to[1] - from[1]) * d / l]] }
+  // Weathered logs, low on two stumps each, with a gap after every one, stand at the head of the bays on both sides.
+  for (const q of [[[-861.9, -610], [-914.9, -599.2]], [[-864.7, -628.4], [-890.6, -622.9]], [[-903.4, -620.1], [-924, -615.7]]]) { const [l, at] = run(...q); K.map(0)
+    for (let d = 0; d + 1.6 < l; d += 2.98) { const k0 = .75 + R() * .5, e = Math.min(l, d + 2.5), r = .095 + R() * .015, [a, b] = [at(d), at(e)], up = .29 + R() * .03; K.tube([[a[0], land(...a) + up, a[1]], [b[0], land(...b) + up, b[1]]], [r, r * .9], RAIL.map(v => v * k0), {sides: 9, kind: ROUND}); for (const p of [at(d + .5), at(e - .5)]) K.post(p[0], p[1], land(...p) - .1, land(...p) + up - r * .6, .085, RAIL.map(v => v * k0 * .7), {sides: 8, kind: ROUND}) } }
+  for (const {z, lines} of BAYS) for (const x of lines) F.strip([[x, z(x)], [x + NORTH[0] * 5.2, z(x) + NORTH[1] * 5.2]], -.05, .05, .008, WHITE, PAINT)
+  // Room for two wheelchairs at the far end, a hatched strip between them, and pale paving from there to the path.
+  const spot = (u, v) => [-920.35 + ALONG[0] * u - NORTH[0] * v, -604.6 + ALONG[1] * u - NORTH[1] * v], YELLOW = [.42, .29, .07], line = (u0, v0, u1, v1, w = .05) => F.strip([spot(u0, v0), spot(u1, v1)], -w, w, .008, YELLOW, PAINT)
+  line(5, 0, 5, 5.2); for (const [a, b, c, d] of [[0, 0, 2.5, 0], [0, 5.2, 2.5, 5.2], [0, 0, 0, 5.2], [2.5, 0, 2.5, 5.2]]) line(a, b, c, d); for (let v = .5; v < 7.4; v += .5) { const a = Math.max(0, v - 5.2), b = Math.min(2.5, v); line(a, v - a, b, v - b) }
+  for (const u of [-1.35, 3.72]) { const [x, z] = spot(u, 1), t = Math.atan2(-ALONG[1], ALONG[0]), at = (a, b) => { const c = Math.cos(t), s = Math.sin(t); return [x + a * c + b * s, z - a * s + b * c] }, mark = (q, w) => F.strip(q.map(p => at(...p)), -w, w, .013, WHITE, PAINT)
+    F.strip([at(0, -.55), at(0, .55)], -.55, .55, .009, BLUE, PAINT); mark([[-.08, -.36], [-.08, -.30]], .05); mark([[-.08, -.24], [-.06, .06], [.20, .06], [.30, .32], [.38, .30]], .035); mark(Array.from({length: 11}, (_, k) => [-.02 + Math.cos(.9 + k * .42) * .25, .14 + Math.sin(.9 + k * .42) * .25]), .032) }
+  for (const [q, w] of [[[[-924.3, -604.9], [-923.05, -597.9]], .85], [[[-924, -597.4], [-915.7, -598.9]], .8]]) F.strip(q, -w, w, .007, [.40, .355, .265], STONE)
+  for (const [x, z] of [[-924.9, -609.4], [-924.8, -607.8], [-925.2, -606.3], [-925.7, -604.9], [-925.6, -603.4], [-925.4, -601.9], [-925.2, -600.4], [-925, -598.9], [-924.8, -597.5], [-924.8, -596], [-919.5, -595.9], [-918.1, -596.2], [-916.8, -596.6]]) { K.map(0); K.post(x, z, land(x, z) - .1, land(x, z) + .72, .075, [.19, .135, .085], {sides: 10, kind: ROUND}) }
+  // The corner by the brown sign has a flat kerb, with a dab of yellow for whoever cuts it, round a bed of bark.
+  const kerb = [[-861.15, -610.6], [-861.4, -611.6], [-861.5, -613.4], [-861.5, -614.9], [-861.25, -615.7], [-860.75, -616.2], [-860.1, -616.35], [-859.3, -616.3]]; F.strip(kerb, -.15, .15, .012, [.225, .225, .215], STONE); F.strip([[-861.52, -614.75], [-861.42, -615.25]], -.13, .11, .017, [.52, .40, .06], PAINT)
+  for (const [x, z, t, h] of [[-870.4, -607.9, .2, 2.95], [-879.4, -606, .2, 2.95], [-874.1, -626.9, 3.35, 2.5], [-885.7, -624.5, 3.35, 2.5], [-912.9, -619, 3.35, 2.5]]) { K.at(x, z, t); K.tube([[0, -.1, 0], [0, h, 0]], .03, STEEL, {sides: 7}); K.box(-.15, h - .5, .03, .15, h - .04, .045, WHITE); K.box(-.12, h - .30, .046, .12, h - .08, .048, [.03, .16, .07]) }
   // The information boards by the trail: three panels between steel posts on a low wall, one thick wall at the end, and a flat roof over it all.
   K.map(0); K.at(-968.4, -560.2, .913); const DARK = [.105, .108, .118], WALL = [.21, .21, .225]
   K.box(-4.3, -.1, -1.2, 5.5, .05, 1.3, [.36, .35, .32], STONE); K.box(-3.7, .05, -.24, 3.6, .46, .24, DARK, STONE); K.box(3.6, .05, -.95, 5.2, 2.72, .75, WALL, STONE); K.box(-4.3, 2.72, -1.15, 5.5, 2.90, 1.05, DARK)

@@ -47,7 +47,7 @@ class Animal {
   /** How far somebody is from the middle line of its body, and which way: [metres, x, y, z]. */
   off(me) { const S = sin(this.h), C = -cos(this.h), t = clamp((me.x - this.x) * S + (me.z - this.z) * C, -this.long / 2, this.long / 2), x = this.x + S * t - me.x, y = this.y - me.y, z = this.z + C * t - me.z, d = hypot(x, y, z); return d > .01 ? [d, x / d, y / d, z / d] : [0, C, 0, -S] }
   /** It gives way, and never goes through anybody. */
-  clear(dt, me, r) { const [d, x, y, z] = this.off(me); if (d > r) return; const k = min(r - d, dt * 9); this.y += y * k; if (bed(this.x + x * k, this.z + z * k) < SHOAL[this.kind]) { this.x += x * k; this.z += z * k } }
+  clear(dt, me, r) { const [d, x, y, z] = this.off(me); if (d > r) return; const k = min(r - d, dt * 9); this.y += y * k; for (const a of [0, .9, -.9, 1.5, -1.5]) { const c = cos(a) * k, q = sin(a) * k, X = this.x + x * c - z * q, Z = this.z + z * c + x * q; if (bed(X, Z) < SHOAL[this.kind]) { this.x = X; this.z = Z; return } } } // with the shallows behind it, it slips off to one side
   /** Not into the bottom, and not out of the water. */
   keep(low, high) { const b = bed(this.x, this.z) + low; if (this.y > -high) this.y = -high; if (this.y < b) this.y = min(b, -high) }
 }
@@ -113,7 +113,8 @@ export class Life {
       if (this.time > s.next && d < 17 && bed(me.x, me.z) < -2.6) { s.state = 'comes'; s.side = this.R() < .5 ? 1 : -1; s.until = this.time + 14 }
     } else if (s.state === 'comes') { // at you, and a man's length to one side at the last moment
       const h = atan2(me.x - s.x, s.z - me.z), off = 1.45 * s.side, facing = abs(turn(s.h, h)); s.to(dt, me.x + cos(h) * off + sin(h) * 2, me.up ? -1.35 : clamp(me.y + .15, bed(me.x, me.z) + 1, -1.05), me.z + sin(h) * off - cos(h) * 2, facing < .7 ? 4.6 : 2, d < 4 ? .5 : 1.5); s.gape = lerp(s.gape, smooth(7.5, 3.4, d) * smooth(1.2, .5, facing) * .8, 1 - exp(-dt * 7))
-      if (d < 3.1 && facing > .9 || this.time > s.until) { if (d < 4) told = 'rush'; s.state = 'goes'; s.until = this.time + 3.2; s.tx = s.x + sin(s.h) * 14; s.tz = s.z - cos(s.h) * 14 }
+      if (d < 3.1 && facing > .9 || this.time > s.until || d > 3.1 && bed(me.x, me.z) > -2) { // or you have got into the shallows, where there is no room to go past you
+        if (d < 4) told = 'rush'; s.state = 'goes'; s.until = this.time + 3.2; s.tx = s.x + sin(s.h) * 14; s.tz = s.z - cos(s.h) * 14 }
     } else { s.to(dt, s.tx, -2.2, s.tz, 3.6, .8); s.gape = lerp(s.gape, .05, 1 - exp(-dt * 3)); if (this.time > s.until || ahead > -2.2) { s.state = 'far'; s.next = this.time + 34 + this.R() * 26; } }
     s.clear(dt, me, 1.35); s.keep(.75, me.up || s.state === 'comes' ? .9 : 1.15); return told
   }

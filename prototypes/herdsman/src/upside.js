@@ -150,4 +150,4 @@ export class Act {
 }
 /** Where each of them has their place, both left of the way home once it has turned: the one who stays up by the posts, and the other a few steps nearer the lake. `gap` is the middle between the two posts
  *  that each goes through on the way home, as metres along the trail and metres right of it. */
-export const PLACES = [{how: 'head', at: GRASS, out: -6.4, turn: -.07, gap: [7912.15, -5.38]}, {how: 'hand', at: GRASS - 2, out: -9.2, turn: .6, gap: [7911.6, -8.24]}]
+export const PLACES = [{how: 'head', at: GRASS, out: -6.4, turn: -.07, gap: [7912.45, -6.28]}, {how: 'hand', at: GRASS - 2, out: -9.2, turn: .6, gap: [7912.4, -7.78]}]

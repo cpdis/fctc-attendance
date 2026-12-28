@@ -45,12 +45,16 @@ function groundMaterial(tex) {
       vec3 chips=lit*vec3(.98,.80,.63)*mix(1.,.50+1.05*stone,.55*near)*(.72+.60*n2)*mix(1.18,.82,smoothstep(.35,.65,M.g));lit*=mix(1.,T2.r*T2.r*2.,.30);
       // The shoulder: trodden earth and flattened grass, with stones kicked out of the path. Litter lies only where there are trees to drop it.
       float shed=mix(1.,smoothstep(2.,7.5,crown)*smoothstep(1.2,2.4,d+(n2-.5)*1.2),turf);
+      // Round the car park bark and dead leaves lie thick right up to the seal, and between them the pale sand shows.
+      float strewn=0.;if(K.a>.1025&&pv>-2.){vec2 f=fract(p-.5);for(int k=0;k<4;k++){vec2 o=vec2(k&1,k>>1),w=mix(1.-f,f,o);strewn+=w.x*w.y*step(abs(texelFetch(tKind,cellOf(p+o-.5),0).a*255.-254.),.5);}}
+      vec3 under=mix(mix(lit,chips,.35),vec3(.40,.365,.30)*(.62+.34*n2+.22*big)*mix(1.,.75+.55*stone,near),smoothstep(.535,.66,M.r*.42+N.r*.30+n2*.28-(stone-.45)*.30*near-high*.25*near+.03));
       vec3 earth=mix(dot(s0,vec3(.35,.45,.2))*vec3(1.02,.80,.55)*(.70+.5*n2),turfTone(.92,T.g,.35)*sheen*.95,smoothstep(.30,.62,T.b*.6+n*.4+.06));earth=mix(earth,vec3(.46,.42,.35)*(.5+stone),step(.80,stone)*step(.45,T2.a)*near*smoothstep(2.4,1.3,d));
       float drop=smoothstep(.30,.62,shed*(.45+.75*n2)+(T2.b-.47)*.5);lit=mix(earth,lit,mix(1.,drop,turf));
       vec3 g=turfTone(dryness,T.g,mix(.5,n2,.7))*sheen;
       float fall=smoothstep(.62,.80,N.b*.55+M.g*.55)*.55*shed;
       float grown=max(cov.r*(1.-(1.-turf)*.55*smoothstep(.44,.66,M.g*.45+N.g*.55)),lawn);grown=smoothstep(.34,.66,grown+high*.8+(n2-.5)*.25);
       vec3 a=mix(mix(lit,g,grown),mix(s,lit,fall*(1.-worn*.75)),path);
+      a=mix(a,under,smoothstep(.05,.55,strewn+(n2-.5)*.3));
       float mud=cov.g*(1.-path);a=mix(a,mix(vec3(.050,.046,.037)*(.6+.8*n2)*(.75+.5*T2.b),turfTone(.75,T.g,n2)*.42,smoothstep(.42,.66,T.b*.5+n*.3+N.g*.3)*.8),mud*.9);
       a*=1.-.55*cov.b*(1.-path*.6);
       // Open, sandy land dries off in patches as summer comes, and where it is steep the sand slides through.
@@ -60,13 +64,13 @@ function groundMaterial(tex) {
       a=mix(a,vec3(.050,.045,.028)*(.6+.8*n2),smoothstep(-.8,.5,bed));
       // Long grass seen from above, or from too far off for its blades.
       if(cov.a>.02){vec3 q=turfTone(dryness*.9,T2.g,mix(M.g,N.g,.4))*mix(1.,T2.r*T2.r*2.,.7)*(.62+.5*n2);a=mix(a,mix(q*.62,q*1.05,smoothstep(12.,45.,l)),smoothstep(.1,.7,cov.a)*(1.-path));}
-      float seal=0.,brown=0.,soft=0.;if(laid>0.){float cl=texelFetch(tKind,cellOf(p),0).a*255.,seam=0.;
+      float seal=0.,brown=0.,soft=0.;if(laid>0.){float cl=texelFetch(tKind,cellOf(p),0).a*255.,seam=0.;if(abs(cl-254.)<.5)cl=26.;
         // Two kinds of paving side by side are only known by the metre, so where the red path lies against John Sanders Drive the seam is drawn by how far the middle of the path is.
         if(d<4.){float red=0.,road=0.;for(int k=0;k<4;k++){float o=texelFetch(tKind,cellOf(p+vec2(k&1,k>>1)-.5),0).a*255.;if(abs(o-64.)<1.)red=1.;else if(abs(o-4.)<1.){road=1.;cl=o;}}if(red>.5){seam=road;if(d<1.72||road<.5)cl=64.;}}
         float drive=step(abs(cl-4.),.5),c=floor(cl/64.+.5),old=fract(cl/32.),grain=mix(1.,.45+1.25*stone,near*.8+.1);vec3 q;
         // Sun and tyres take the black off asphalt, and the lake path is laid with red stone that has gone a dull brown. Sand and leaves gather along the sides.
         float line=abs(M.g-.5+(n2-.5)*.035+(T2.b-.47)*.05+(T.b-.47)*.012),crack=smoothstep(.0075,.0015,line)*smoothstep(.62,.80,M.r+n*.25)*near,side_=smoothstep(-.42,.0,pv+(n-.5)*.34+(n2-.5)*.2)*(.55+.45*stone);vec3 dust=dot(s0,vec3(.35,.45,.2))*vec3(1.10,.94,.70);
-        if(c<.5){q=mix(vec3(.128,.118,.101),vec3(.190,.188,.160),clamp(old*2.,0.,1.))*(.80+.40*big)*grain;q=mix(q,vec3(.034),crack*.7);q=mix(q,dust*.75,side_*.40);}
+        if(c<.5){float bleached=max(clamp(1.-abs(K.a*255.-26.)*.5,0.,1.),step(.001,strewn));q=mix(mix(vec3(.128,.118,.101),vec3(.190,.188,.160),clamp(old*2.,0.,1.)),vec3(.340,.318,.272),bleached)*(.80+.40*big)*mix(grain,1.,.35*bleached);q=mix(q,vec3(.034),crack*.7);q=mix(q,dust*.75,side_*.40);}
         else if(c<1.5){q=mix(vec3(.186,.106,.076),vec3(.252,.158,.117),clamp(big*1.3-.2+(n-.5)*.4,0.,1.))*grain;q=mix(q,vec3(.050,.034,.028),crack*.75);q=mix(q,dust*vec3(.80,.66,.55),side_*.55);brown=step(.1,old);q=mix(q,vec3(.112,.080,.068)*(.80+.34*big)*grain,brown);} // some streets are laid with red-brown bitumen
         else if(c<2.5)q=vec3(.40,.385,.35)*(.72+.2*n2+.3*big)*mix(1.,grain,.3);
         else if(c<3.5)q=vec3(.60,.55,.46)*(.8+.25*n2+.2*n);

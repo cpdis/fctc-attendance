@@ -28,6 +28,17 @@ const GUM = {x: -844.3, z: -597.9, s: 1.6}, LIMBS = [
   {line: [[-.1, 1.4, 0], [-1.0, 2.5, .1], [-2.2, 3.9, .2], [-3.5, 5.6, -.1], [-4.6, 7.4, -.3]], r: [.23, .06], kids: 3, from: .55, level: 1}, {line: [[-1.0, 2.5, .1], [-2.6, 3.05, .4], [-4.4, 3.4, .6], [-6.0, 3.8, .7], [-7.1, 3.8, .9]], r: [.14, .045], kids: 3, from: .5, level: 1},
   {line: [[0, 1.6, .1], [.1, 2.6, 1.1], [0, 3.6, 2.6], [-.3, 4.6, 4.4], [-.2, 5.2, 5.9]], r: [.18, .05], kids: 3, from: .55, level: 1}, {line: [[0, 1.9, -.1], [-.3, 3.4, -1.2], [-.2, 4.9, -2.6], [.1, 6.0, -4.0], [0, 6.5, -5.2]], r: [.16, .05], kids: 3, from: .6, level: 1}
 ]
+// The old gums round the car park, from Colin's film of 27 December and the view from above: two that the road down to it bends round, one behind the first bays, two in and behind the
+// bed between the bays, and one by the water. Their bark is rough and grey-brown all the way up. The same measure as the great gum: one that goes straight up, one that parts low.
+const TALL = [
+  {line: [[0, -.35, 0], [.03, 1.0, 0], [-.03, 2.15, .03], [.10, 3.75, .06], [.31, 5.6, 0], [.25, 7.5, .12], [.44, 9.2, .06]], r: [.25, .06], kids: 5, from: .5},
+  {line: [[-.02, 1.95, .02], [-.62, 2.9, .2], [-1.4, 4.0, .3], [-2.0, 5.5, .2], [-2.3, 7.0, .3]], r: [.15, .05], kids: 4, from: .5, level: 1}, {line: [[.03, 2.7, 0], [.75, 3.55, -.3], [1.8, 4.55, -.55], [2.75, 5.7, -.7], [3.2, 6.9, -.55]], r: [.13, .045], kids: 4, from: .5, level: 1},
+  {line: [[.07, 3.3, .06], [.2, 4.1, .9], [.12, 5.1, 1.9], [.25, 6.3, 2.6]], r: [.12, .045], kids: 4, from: .5, level: 1}, {line: [[.13, 4.0, 0], [.06, 4.9, -.95], [-.2, 5.9, -1.9], [-.12, 6.9, -2.5]], r: [.11, .04], kids: 4, from: .5, level: 1}
+], FORKED = [
+  {line: [[0, -.35, 0], [0, .6, 0], [.06, 1.3, 0], [.32, 2.6, -.08], [.55, 4.4, 0], [.62, 6.4, .12], [.85, 8.8, .06]], r: [.255, .055], kids: 5, from: .5}, {line: [[.02, 1.05, 0], [-.22, 1.9, .06], [-.58, 3.2, .2], [-.8, 5.0, .15], [-1.15, 7.2, .3]], r: [.20, .05], kids: 5, from: .5, level: 1},
+  {line: [[.05, 1.35, 0], [.35, 2.2, .32], [.65, 3.6, .9], [.9, 5.2, 1.6], [1.1, 6.6, 2.0]], r: [.13, .045], kids: 4, from: .5, level: 1}, {line: [[.36, 2.9, -.08], [1.1, 3.8, -.5], [2.1, 4.9, -.9], [2.9, 6.1, -1.0]], r: [.11, .04], kids: 4, from: .5, level: 1}, {line: [[-.55, 3.1, .18], [-1.3, 3.9, -.3], [-2.2, 4.9, -.8], [-2.8, 6.0, -.9]], r: [.10, .04], kids: 4, from: .5, level: 1}
+]
+const GUMS = [[TALL, [-860.6, -627, 1.75, .3], [-871.6, -630.8, 1.62, 2.4], [-893.4, -619.6, 1.6, 4.1]], [FORKED, [-856.2, -629.6, 1.7, .2], [-900, -627.8, 1.5, 2.9], [-867.6, -598.9, 1.2, 1.7]]]
 /** The branches come from a grown tree, set on along each stem. */
 function old(seed, stems, size = .46, kind = 0) {
   const sk = {kind, seed, wood: [], tips: [], dead: [], centre: [0, 0, 0], ...kind && {lobes: []}}, R = W.random(seed)
@@ -45,8 +56,8 @@ function old(seed, stems, size = .46, kind = 0) {
 }
 /** Trees of one shape, standing where the list says. */
 function batch(g, mat, home, list, share) {
-  const b = new Batch(g, mat, list.length, share), box = new THREE.Box3(); for (const t of list) { b.push(t.x, t.y, t.z, t.rot, t.s, t.tint, 2); box.expandByPoint(new THREE.Vector3(t.x, t.y + 4, t.z)) }
-  b.flush(); b.geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); b.geo.boundingSphere.radius += 9; b.mesh.frustumCulled = true; home.add(b.mesh)
+  const b = new Batch(g, mat, list.length, share), box = new THREE.Box3(); for (const t of list) { b.push(t.x, t.y, t.z, t.rot, t.s, t.tint, t.stout ? 3 : 2); box.expandByPoint(new THREE.Vector3(t.x, t.y + 4, t.z)) }
+  b.flush(); b.geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); b.geo.boundingSphere.radius += 9 * Math.max(1, ...list.map(t => t.s)); b.mesh.frustumCulled = true; home.add(b.mesh)
 }
 function veterans(tex, here, shade, forest) {
   const {height} = W, R = W.random(64), spots = SHAPES.map(() => []), mats = forest.materials, late = s => s > TUNNEL[1] + 20 ? 1 : 0
@@ -68,6 +79,11 @@ function veterans(tex, here, shade, forest) {
   for (const [g, mat] of [[geometry(m.far), mats.dw], [leaf, mats.dl]]) batch(g, mat, shade, one)
   const great = old(5, LIMBS, .62, 1), n = meshes(great, tex.atlas.userData.cut), only = [{...GUM, y: height(GUM.x, GUM.z) - .1, rot: 0, tint: .45}]; stands.push(new Stand(n, mats.bark[1], mats.thin[1], mats.leaves, only, here)); batch(geometry(n.far), mats.dw, shade, only); batch(geometry(n.leaf), mats.dl, shade, only, .5)
   forest.extra.push(...great.wood.map(w => w.pts.map(({p, r}) => [p[0] * GUM.s + GUM.x, p[1] * GUM.s + only[0].y, p[2] * GUM.s + GUM.z, r * GUM.s])))
+  const rough = distant => barkMaterial(tex.gumbark, tex.bark_n, [3.7, 3.45, 3.15], .14, .05, distant), bark = [rough(false), rough(true)]
+  GUMS.forEach(([limbs, ...at], i) => {
+    const sk = old(91 + i, limbs, .66, 1), m = meshes(sk, tex.atlas.userData.cut), list = at.map(([x, z, s, rot], k) => ({x, z, y: height(x, z) - .1, s, rot, stout: true, tint: .35 + k * .2})); stands.push(new Stand(m, ...bark, mats.leaves, list, here)); batch(geometry(m.far), mats.dw, shade, list); batch(geometry(m.leaf), mats.dl, shade, list, .5)
+    for (const t of list) { const c = Math.cos(t.rot), z = Math.sin(t.rot); forest.extra.push(...sk.wood.map(w => w.pts.map(({p, r}) => [(p[0] * c + p[2] * z) * t.s + t.x, p[1] * t.s + t.y, (-p[0] * z + p[2] * c) * t.s + t.z, r * t.s]))) }
+  })
   return stands
 }
 /** A point beside the trail: metres along it, and metres to the right. */

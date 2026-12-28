@@ -51,7 +51,7 @@ export function sow(tile) {
   t = tile; for (const k in KINDS) (bins[k] ??= new Bin(KINDS[k])).clear(t)
   const {x: tx, z: tz, land, cover, dist, crown, wet, lawn, bed, pave, cloth, long, shrub, sprout} = t, B = bins
   const height = (x, z) => inside ? read(land) : P.height(x, z), path = () => read(dist) * .05, water = () => read(wet) * .1 - 12.75, paved = () => read(pave) / 32 - 4
-  const grass = (x, z) => cover[(((z - tz) * 2 | 0) * T * 2 + ((x - tx) * 2 | 0)) * 4] / 255, mulch = (x, z) => cloth[(z - tz | 0) * N + (x - tx | 0)] >= 224 && paved() < 0
+  const grass = (x, z) => cover[(((z - tz) * 2 | 0) * T * 2 + ((x - tx) * 2 | 0)) * 4] / 255, mulch = (x, z) => { const c = cloth[(z - tz | 0) * N + (x - tx | 0)]; return c === P.STREWN ? paved() > 0 : c >= 224 && paved() < 0 }
   // What is said of this part of the lap: a number at each corner of the tile, and in between by how near they are.
   const said = P.lap.nature?.[0] ?? {}, own = (key, usual) => { if (said[key] == null) return () => usual; const [p, q, r, s] = [[0, 0], [T, 0], [0, T], [T, T]].map(([a, b]) => P.natural(key, tx + a, tz + b)); return p === q && p === r && p === s ? () => p : (x, z) => lerp(lerp(p, q, (x - tx) / T), lerp(r, s, (x - tx) / T), (z - tz) / T) }
   const turf = own('turf', 1), gold = own('gold', 0), edge = own('edge', 0), bare = own('bare', 0), limbs = own('limbs', .2)

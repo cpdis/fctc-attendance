@@ -25,8 +25,12 @@ test('the grass where two of them go upside down is clear, and so is their way t
   const [a, b] = PLACES.map(p => at(p.at, p.out)); assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > 2.4, 'in each other’s way')
 })
 test('the wood posts by the car park stand in one row, and there is room between them right where the trail goes through', () => {
-  const h = W.trail.heading(7914.3), [x, z] = W.trail.at(7914.3), hits = o => [-.4, -.2, 0, .2, .4].some(d => S.solids().some(q => q.solid(x + Math.cos(h) * o + Math.sin(h) * d, z + Math.sin(h) * o - Math.cos(h) * d, .1)))
-  for (let o = -.3; o <= .4; o += .1) assert.ok(!hits(o), `a post in the way ${o} m right of the middle`); assert.ok([.5, .6, .7, .8, .9].some(hits) && [-.5, -.6, -.7, -.8].some(hits), 'the row has a hole in it')
+  const h = W.trail.heading(7912.1), [x, z] = W.trail.at(7912.1), hits = o => [-.4, -.2, 0, .2, .4].some(d => S.solids().some(q => q.solid(x + Math.cos(h) * o + Math.sin(h) * d, z + Math.sin(h) * o - Math.cos(h) * d, .1)))
+  for (let o = -.7; o <= .3; o += .1) assert.ok(!hits(o), `a post in the way ${o} m right of the middle`); assert.ok([.4, .5, .6, .7].some(hits) && [-.9, -1, -1.1, -1.2].some(hits), 'the row has a hole in it')
+})
+test('a post between the way out and the way home is seen from both', () => {
+  const {Branches, THREE} = S.M, ways = new Branches(() => []), y = W.height(-850, -615.5) + .4; ways.learn(new THREE.Mesh(new THREE.BoxGeometry(.18, .8, .18).translate(-850, y, -615.5)))
+  const seen = [...ways.posts.keys()].map(i => i / 2); assert.ok(seen.some(s => s < 400), 'not on the way out'); assert.ok(seen.some(s => s > 7800), 'not on the way home')
 })
 test('the lap and its detours are clear from end to end', () => {
   const w = walker(); for (let s = L.START; s <= L.END; s += 1) { const [x, z] = W.trail.at(s); assert.ok(!F.deep(x, z), `in the water at ${s}`); const [a, b] = w.spot(x, z); assert.ok(Math.hypot(a - x, b - z) <= 1, `the nearest place to ${s} m is ${Math.hypot(a - x, b - z).toFixed(2)} m off`) }

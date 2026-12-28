@@ -91,10 +91,12 @@ export const lawn = (x, z) => find(x, z) ? mix(ct.lawn) / 255 : 0
 export const reeds = (x, z) => find(x, z) ? mix(ct.bed) / 8 - 16 : known(x, z) === 2 ? 8 : -16
 export const paving = (x, z) => find(x, z) ? mix(ct.pave) / 32 - 4 : 4
 /** What the paving is made of, and whether that is concrete or pavers. Otherwise it is asphalt. */
+/** What `cloth` says of ground that is not paved but lies deep in bark and leaves. */
+export const STREWN = 254
 export const cloth = (x, z) => { const t = over(x - X0, z - Z0); return t ? t.cloth[Math.floor(z - t.z) * N + Math.floor(x - t.x)] : 0 }
 export const concrete = (x, z) => cloth(x, z) >= 96
 /** Whether this is a bed of bark mulch: paved on the map, soft underfoot. */
-export const mulch = (x, z) => paving(x, z) < 0 && cloth(x, z) >= 224
+export const mulch = (x, z) => paving(x, z) < 0 && cloth(x, z) >= 224 && cloth(x, z) !== STREWN
 /** Where puddles gather, from 0 to 1. How much of that is under water is up to the weather: see `pool` in src/ground.js. */
 export const hollow = (x, z) => find(x, z) ? mix(ct.pool) / 255 : 0
 /** What the baker asks for, from 0 to 1 at each metre: long grass, low shrubs and leafy cover. */
@@ -176,7 +178,7 @@ export function buildCover(t, list) {
     const edge = smooth(1.35, 2.1, p) * smooth(6.5, 2.6, p) * smooth(.36, .56, n + green)
     const damp = smooth(.1, .8, w) * smooth(7, 2.2, w) * smooth(.25, .45, n) * smooth(1.2, 1.9, p)
     const open = smooth(4, 1.5, u) * lerp(smooth(.3, .5, n), 1, rough) * smooth(1.3, 2, p), long = grows.long(x, z) * smooth(1.2, 1.7, p) * smooth(-.4, .1, w), sprout = grows.cover(x, z)
-    c[k] = 255 * clamp(Math.max(edge, damp, open, long, sprout)) * bare
+    c[k] = cloth(x, z) === STREWN ? 0 : 255 * clamp(Math.max(edge, damp, open, long, sprout)) * bare
     c[k + 1] = 255 * smooth(1.2, -.2, w)
     c[k + 3] = 255 * long * bare
   }
