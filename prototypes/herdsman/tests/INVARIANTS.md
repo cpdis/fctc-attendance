@@ -8,6 +8,7 @@ The judge (`tools/bots.mjs`) finds walls, water and height in its own way and sh
 ## On foot (src/free.js)
 | | how it is checked | |
 |---|---|---|
+| Never in water deeper than half a metre, also where the bank falls away within a step of the edge | swarm, walk, every step | Tested. Was false at one place by the drain (`deep-94317418`): only how far it is from the shore was asked |
 | Never more than 3 cm inside anything solid | swarm, walk, every step | Tested. `land` takes only places where `push` finds nothing, so it is as true as `solid` is. That was false for clumps of trunks wider than 2.2 m on the next tile (`inside-77132606`) |
 | Never through a wall or fence between two steps | swarm, walk: segment against every shape | Proven, if `solid` tells the truth: both ends of a stride are .3 m clear and it is at most .3 m long, so its middle is still .15 m clear of any line |
 | Never in water deeper than the knee off the boards | swarm, walk | Proven for where a stride ends (`land` refuses it), tested in between |
@@ -66,6 +67,9 @@ Each of these was false, and somebody who knows the place saw it.
 ## The lap while it is run (src/main.js)
 | | how it is checked | |
 |---|---|---|
+| The picture goes by twice as fast as the finger, a flick runs out softly and turns you 46 degrees further at most, and a finger that comes down stops it | `tests/look.test.mjs` | Tested at 30, 60 and 120 pictures a second. Was four and a half times as fast, and stopped dead |
+| Turning by itself, to a bird, a sign or back to the way ahead, starts and ends without a jolt | `tests/look.test.mjs` | Proven: what `drift` gives is smooth in where you look and in how fast you turn, wherever it is called to on the way |
+| Every bird sings as loud as the next, and only `loud` says how far it carries | `tests/birds.test.mjs`, `tools/loud.mjs` | Tested. Was false: a thin whistle was up to five times as loud as a caw |
 | Nothing is counted twice: animals, signs, places, lines | rats, every fifth second and at the end | Proven: only `mark` adds to these lists, and it looks first |
 | Each line is said at most once in a lap | rats | Proven by the same `mark`: lines of the way, small talk, side paths, birds, the speech and what comes after the hug. Was false for birds (every coot had the same line) and for the speech (leave the last scene and come back). What is said about a sign in its own page is not a line |
 | Nobody is cut short by the game | rats, every step: what was up, and what was waiting, before and after | Tested. Was false: a bird, the top of the mound and the last scene each cut whatever was being said. Going somewhere yourself, by a skip, the map or back from a side path, still cuts it |

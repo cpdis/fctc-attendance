@@ -14,6 +14,7 @@ import {MEETS} from './dive.js'
 import {Body, LATE as LINGER, going} from './body.js'
 import {Splash} from './splash.js'
 import {MOON, space} from './hop.js'
+import {Look, drift} from './look.js'
 import {Spotter} from './spotter.js'
 import {Chart} from './map.js'
 import {Wrist} from './watch.js'
@@ -30,7 +31,7 @@ const turn = (a, b) => { let d = (b - a) % 6.28319; if (d > 3.14159) d -= 6.2831
 for (const p of club.people) p.call = callOf(p.name)
 const sound = new Sound(), canvas = $('view')
 let world, me = null, mate, plan = [], courses = [], ready = false, busy = false, loading = true
-const run = {mode: 'title', free: false, s: START, v: 0, a: 0, go: false, held: false, pace: 1, route: 'trail', side: null, h: 0, dir: 1, foot: 0, head: 0, look: 0, tilt: 0, yaw: 0, touched: -9, blend: null, time: 0}
+const run = {mode: 'title', free: false, s: START, v: 0, a: 0, go: false, held: false, pace: 1, route: 'trail', side: null, h: 0, dir: 1, foot: 0, head: 0, look: 0, tilt: 0, yaw: 0, touched: -9, blend: null, time: 0, spin: 0, nod: 0}
 /** What this lap has seen so far. It is what gets saved, so you can put the phone away and carry on later. Until you set off nothing is: who pressed “Start again” by mistake still has the old lap. */
 const fresh = () => ({legs: [[0, run.pace]], moving: 0, seen: [], passed: [], read: [], ran: [], skipped: [], said: [], been: [], book: false, animals: {}})
 let trip = fresh()
@@ -78,6 +79,10 @@ function speak(dt) {
  *  right of the way you run, or 'sun'. A list looks from one to the next. */
 const SEEK = 6
 function glance(to, seconds) { if (run.seek?.t.person) run.seek = null; if (!calm) run.glance = {list: [].concat(to), from: run.time, each: seconds / [].concat(to).length} }
+// Where a finger wants the picture to go: see look.js.
+const look = new Look(), still = () => { run.spin = run.nod = 0 }
+/** Your head turns by itself: `off` radians across and `up` radians up are left to go. */
+function turnTo(off, up, quick, dt) { const [a, v] = drift(off, run.spin, quick, dt), [b, w] = drift(up, run.nod, quick, dt); if (run.mode === 'free') run.yaw += a; else run.look += a; run.tilt += b; run.spin = v; run.nod = w }
 function gaze() {
   if (run.seek) { const {t, until, from} = run.seek, a = t.at(), c = cam.p; if (run.time < until && (t.person || spotter.now === t) && t.live() && run.touched < from) { run.up = clamp(Math.atan2(a.y - c.y, Math.hypot(a.x - c.x, a.z - c.z)), -.6, .8); return clamp(turn(run.head, Math.atan2(a.x - c.x, c.z - a.z)), -2.5, 2.5) } run.seek = null }
   // While something is pointed out your head turns with it, just enough to keep it in the picture.
@@ -266,7 +271,7 @@ function wandering(dt) {
   goesOn(dt)
   // Never long without anything to look at, wherever you go.
   if (spotter.now) run.met = run.time; else if (run.v > .8 && run.time > run.met + 5 && run.time > run.sent + 1.5) { run.sent = run.time; const L = trail.length, s = lapNear(roam.x, roam.z), on = Math.cos(trail.heading(s) - way), along = Math.abs(on) > .6 && pathDistance(roam.x, roam.z) < 5; if (world.stage.creatures.meet(d => along ? trail.at((s + Math.sign(on) * d + L) % L) : [roam.x + Math.sin(way) * d, roam.z - Math.cos(way) * d], run.v, t => view.known(t) || run.time - (t.told ?? -99) < 40, run.time > Math.max(run.met, run.due) + 14) && run.time > run.met + 14) run.due = run.time }
-  if (run.seek && !run.drag) { const {t, until, from} = run.seek, a = t.at(), c = cam.p; if (run.time > until || !t.person && spotter.now !== t || !t.live() || run.touched > from) run.seek = null; else { const e = 1 - Math.exp(-dt * (calm ? 50 : 3)); run.yaw += turn(run.yaw, Math.atan2(a.x - c.x, c.z - a.z)) * e; run.tilt = lerp(run.tilt, clamp(Math.atan2(a.y - c.y, Math.hypot(a.x - c.x, a.z - c.z)), -.6, .8), e) } }
+  if (run.seek && !run.drag) { const {t, until, from} = run.seek, a = t.at(), c = cam.p; if (run.time > until || !t.person && spotter.now !== t || !t.live() || run.touched > from) run.seek = null; else { turnTo(turn(run.yaw, Math.atan2(a.x - c.x, c.z - a.z)), clamp(Math.atan2(a.y - c.y, Math.hypot(a.x - c.x, a.z - c.z)), -.6, .8) - run.tilt, calm ? 50 : 2.2, dt) } } else still()
 }
 
 /** The hour goes on by itself. The mist and the haze belong to the nearest part of the lap and change little by little as you cross the lake. */
@@ -367,7 +372,7 @@ function lapping(dt) {
   } else { const was = run.h; run.h += d * run.dir; if (run.dir > 0) for (const l of along[side.kind]?.(me) ?? []) if (was < l.at && run.h >= l.at && mark(trip.said, side.kind + l.at)) say(l.say); if (run.dir > 0 && run.h > side.length - (side.kind === 'hide' ? 2.2 : .4)) arrive(); else if (run.dir < 0 && run.h <= 0) { run.route = 'trail'; run.side = null; run.s = Math.max(run.s, side.junction + .5); blendFrom(.7); prompts() } }
   if (run.mode !== 'run') return
   const target = run.route === 'trail' ? leads(run.s, run.v) : side.heading(clamp(run.h + 2 * run.dir, 0, side.length)) + (run.dir < 0 ? Math.PI : 0); run.head += turn(run.head, target) * (1 - Math.exp(-dt * 3.2))
-  if ((run.seek || run.v > 1 && run.time - run.touched > 1.8) && !run.drag) { const to = gaze(), k = Math.exp(-dt * (run.seek ? calm ? 50 : 3 : to === null ? 1.3 : spotter.now ? 2.6 : 1.1)); run.look = lerp(to ?? 0, run.look, k); run.tilt = lerp(run.seek ? run.up : lerp(-.035, .01, smooth(8, 18, run.v)), run.tilt, k) }
+  if ((run.seek || run.v > 1 && run.time - run.touched > 1.8) && !run.drag) { const to = gaze(); turnTo((to ?? 0) - run.look, (run.seek ? run.up : lerp(-.035, .01, smooth(8, 18, run.v))) - run.tilt, run.seek ? calm ? 50 : 2.2 : to === null ? 1.3 : spotter.now ? 2.6 : 1.1, dt) } else still()
 }
 /** Eye height at a place on the trail, `u` metres right of its middle. */
 const eye = (s, v, u = bunch().mine.side(s)) => { const h = trail.heading(s), [x, z] = middle(s, v), X = x + Math.cos(h) * u, Z = z + Math.sin(h) * u; return [X, floor(X, Z) + 1.64, Z] }
@@ -378,7 +383,7 @@ function headroom(t) {
 }
 function update(dt) {
   run.time += dt; const {camera} = world; let roll = 0
-  world.U.time.value = run.time
+  world.U.time.value = run.time; const [across, up] = look.step(dt); if (run.mode === 'free') run.yaw += across; else run.look += across; if (up) run.tilt = clamp(run.tilt + up, -1.15, 1.25)
   if (run.mode === 'title') { const t = run.time * .05; cam.p.set(...eye(START + .7 + Math.sin(t) * .6, 0)); cam.yaw = trail.heading(START + 6) + Math.sin(t * 1.3) * .08 - (!loaded.small.matches ? .34 : win.w < win.h ? .13 : .02); run.rise = calm ? 0 : lerp(run.rise ?? 0, loaded.up, 1 - Math.exp(-dt * 9)); cam.pitch = win.w < 820 && win.h > 500 ? lerp(-.05, -.22, run.rise) : loaded.small.matches ? lerp(-.05, -.16, run.rise) : .03 } // on a phone those who wait go up as the names come up from below, and on anything wider they stand beside them
   else {
     if (run.mode === 'run') lapping(dt); else if (run.mode === 'free') wandering(dt)
@@ -393,7 +398,7 @@ function update(dt) {
     if (run.mode === 'sign') { const g = run.sign, v = g.board.view(camera.aspect, camera.fov, beside()), [a, b] = face2(v.p, v.look); cam.p.copy(v.p); cam.yaw = a + run.look * .4; cam.pitch = b + (run.free ? 0 : run.tilt * .4) }
     else if (run.mode === 'finale') {
       // On a phone the words are at the bottom, so everyone goes a little higher, except in a photo.
-      const F = finale(); embrace(dt); F.meet(!run.hug.on && Math.abs(run.look) > .3); if (!run.drag && run.glance && !run.hug.on) { run.look = lerp(gaze() ?? 0, run.look, Math.exp(-dt * 1.5)); run.home = 2.5 } else if (run.home > 0 && !run.drag && run.touched < run.time - 2) { run.home -= dt; run.look *= Math.exp(-dt * 1.8) } const words = win.w > win.h * .8 || run.shooting ? 0 : .13 * (1 - smooth(.08, .3, run.hug.k)) + ($('end').hidden && quiet() ? .06 : .17) * smooth(.8, 1, run.hug.k); run.low = lerp(run.low ?? words, words, calm ? 1 : 1 - Math.exp(-dt * 3))
+      const F = finale(); embrace(dt); F.meet(!run.hug.on && Math.abs(run.look) > .3); if (!run.drag && run.glance && !run.hug.on) { turnTo((gaze() ?? 0) - run.look, 0, 1.5, dt); run.home = 2.5 } else if (run.home > 0 && !run.drag && run.touched < run.time - 2) { run.home -= dt; turnTo(-run.look, 0, 1.8, dt) } else still(); const words = win.w > win.h * .8 || run.shooting ? 0 : .13 * (1 - smooth(.08, .3, run.hug.k)) + ($('end').hidden && quiet() ? .06 : .17) * smooth(.8, 1, run.hug.k); run.low = lerp(run.low ?? words, words, calm ? 1 : 1 - Math.exp(-dt * 3))
       const {k, on, done} = run.hug, v = F.view(k), [a, b] = face2(v.p, v.look), free = on && !done ? 0 : 1; cam.p.copy(v.p); cam.yaw = a + run.look * free; cam.pitch = b + run.tilt * free - run.low; roll = v.roll
     }
     else if (run.mode === 'there') { const {side} = run, [x, z] = side.at(side.length), h = part('hide'); if (side.kind === 'hide') { cam.p.copy(h.eye); cam.yaw = h.dir + run.look; cam.pitch = run.tilt - .05 } else { cam.p.set(x, floor(x, z) + 1.64, z); cam.yaw = facing(side) + run.look; cam.pitch = run.tilt - .04 } }
@@ -516,7 +521,7 @@ const WIDTH = 62, LOW = .74, DOUBLE = 350; let thumb = null // dots to a metre, 
 canvas.addEventListener('pointerdown', e => {
   if (run.mode === 'title') return // there a finger brings up the names: see src/index.html
   if (touch && !thumb && run.mode === 'run' && run.go && e.clientY > win.h * LOW) thumb = {id: e.pointerId, x: e.clientX, x0: e.clientX, y0: e.clientY, t: performance.now(), at: run.time}
-  else if (!grab) { grab = {id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), at: run.time}; run.drag = true } else return
+  else if (!grab) { grab = {id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), at: run.time}; run.drag = true; look.hold() } else return
   try { canvas.setPointerCapture(e.pointerId) } catch { /* already released */ }
 })
 canvas.addEventListener('pointermove', e => {
@@ -525,9 +530,9 @@ canvas.addEventListener('pointermove', e => {
   body.steer(thumb.from + (e.clientX - thumb.x) / WIDTH, run.time)
 })
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(t, e => { if (thumb?.id !== e.pointerId) return; const h = thumb; thumb = null; $('lane').classList.remove('on'); if (t === 'pointerup' && h.from === undefined && performance.now() - h.t < DOUBLE) tap(e.clientX, e.clientY, h.at) })
-canvas.addEventListener('pointermove', e => { if (!grab || e.pointerId !== grab.id) return; const k = world.camera.fov / 62 * (touch ? .0062 : .0042), dx = (e.clientX - grab.x) * k; if (run.mode === 'free') run.yaw -= dx; else run.look -= dx; run.tilt = clamp(run.tilt + (e.clientY - grab.y) * k, -1.15, 1.25); grab.x = e.clientX; grab.y = e.clientY; run.touched = run.time; if (!known.has('look') && Math.abs(e.clientX - grab.x0) > 40) learn('look') })
+canvas.addEventListener('pointermove', e => { if (!grab || e.pointerId !== grab.id) return; const k = Look.dot(world.camera.fov, win.h); look.pull((grab.x - e.clientX) * k, (e.clientY - grab.y) * k); grab.x = e.clientX; grab.y = e.clientY; run.touched = run.time; if (!known.has('look') && Math.abs(e.clientX - grab.x0) > 40) learn('look') })
 canvas.addEventListener('pointerup', e => { if (grab?.id === e.pointerId && Math.hypot(e.clientX - grab.x0, e.clientY - grab.y0) < 9 && performance.now() - grab.t < 350) tap(e.clientX, e.clientY, grab.at) })
-for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(t, e => { if (grab && e.pointerId !== grab.id) return; grab = null; run.drag = false; run.touched = run.time })
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(t, e => { if (grab && e.pointerId !== grab.id) return; if (grab) look.let(calm); grab = null; run.drag = false; run.touched = run.time })
 /** What a tap is for: moving on what is being said, a bird, a sign, and if it is for none of them, your wrist: up it comes. Once it is up, a tap stops you, and the next sets you off again. */
 function tap(x, y, since = run.time) {
   if (performance.now() - run.turned < DOUBLE) return

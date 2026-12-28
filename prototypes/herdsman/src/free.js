@@ -24,7 +24,8 @@ function room_(x, z) {
     const a = X0 + i * T, b = Z0 + j * T, p = clamp(x, a, a + T), q = clamp(z, b, b + T), d = Math.hypot(p - x, q - z); if (d < least) least = Math.min(least, known(clamp(p, a + 4, a + T - 4), clamp(q, b + 4, b + T - 4)) ? d + MARGIN - LAKE : d)
   } return least
 }
-export const deep = (x, z) => wet(x, z) < KNEE && !onDeck(x, z, -.12, .5)
+/** Too far out, or too far down: in a few places the bank falls away within a step of the edge. */
+export const deep = (x, z) => (wet(x, z) < KNEE || floor(x, z) < -.48) && !onDeck(x, z, -.12, .5)
 
 export class Walker {
   /** `solids()` gives the parts of the world that something can be bumped into: solid(x, z, r) is null, or the step [x, z] that takes you out of it. */

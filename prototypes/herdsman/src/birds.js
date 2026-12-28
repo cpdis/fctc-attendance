@@ -118,6 +118,15 @@ export const BIRDS = {
 /** Works out one song. The same number always gives the same song. */
 export function song(kind, seed) {
   let s = seed * 2654435761 >>> 0 || 7; const R = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296 }, B = BIRDS[kind], out = new Float32Array(Math.ceil((B.long + .1) * HERTZ)); for (let i = 0; i < 9; i++) R(); B.sing(out, R)
-  let top = 0, end = 0; for (let i = 0; i < out.length; i++) { const a = Math.abs(out[i]); if (a > top) top = a; if (a > .002) end = i } const k = .9 / (top || 1); for (let i = 0; i < end; i++) out[i] *= k
-  return out.subarray(0, Math.min(out.length, end + 400))
+  let top = 0, end = 0; for (let i = 0; i < out.length; i++) { const a = Math.abs(out[i]); if (a > top) top = a; if (a > .002) end = i } return even(out.subarray(0, Math.min(out.length, end + 400)), top)
+}
+const EVEN = .1, PEAK = .9 // how loud every song is at its loudest, to an ear, and what no sample goes beyond
+/**
+ * Brings a song to the loudness that all of them have. A thin whistle and a harsh caw with the same peaks are far apart to an ear, up to five times as loud, so
+ * what counts is the loudest .4 seconds, weighed the way broadcasters do it (BS.1770): the high part of a sound counts for more. How far each bird carries is `loud`, and comes later.
+ */
+export function even(x, top) {
+  const w = 9424.778 / HERTZ, A = 10 ** .1, c = Math.cos(w), q = Math.sin(w) * Math.SQRT2 * Math.sqrt(A), a0 = A + 1 - (A - 1) * c + q, b0 = A * (A + 1 + (A - 1) * c + q) / a0, b1 = -2 * A * (A - 1 + (A + 1) * c) / a0, b2 = A * (A + 1 + (A - 1) * c - q) / a0, a1 = 2 * (A - 1 - (A + 1) * c) / a0, a2 = (A + 1 - (A - 1) * c - q) / a0, n = Math.round(HERTZ * .4), z = new Float32Array(x.length)
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0, sum = 0, most = 0; for (let i = 0; i < x.length; i++) { const v = x[i], y = b0 * v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = v; y2 = y1; y1 = y; z[i] = y * y; sum += z[i]; if (i >= n) sum -= z[i - n]; if (sum > most) most = sum }
+  const k = Math.min(EVEN / (Math.sqrt(most / n) || 1), PEAK / (top || 1)); for (let i = 0; i < x.length; i++) x[i] *= k; return x
 }

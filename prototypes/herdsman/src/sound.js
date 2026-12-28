@@ -24,7 +24,7 @@ function roadNoise() {
   }
   const at = (e, near) => 1 / (1 + (Math.sqrt(e) * CELL / near) ** 1.5); return Float32Array.from(far[2], (e, i) => { const x = X0 + (i % NW + .5) * CELL, z = Z0 + ((i / NW | 0) + .5) * CELL; return clamp(Math.max(at(e, 58), .55 * at(far[1][i], 36), .06) + .42 * Math.exp(-(((x + 953) ** 2 + (z + 760) ** 2) ** .5) / 150)) }) // the corner by the warehouse wakes up first
 }
-const SONGS = 3, BIRDSONG = .34 // how many ways each bird has of singing its song, and how loud a magpie is right beside you
+const SONGS = 3, BIRDSONG = .24 // how many ways each bird has of singing its song, and how loud a magpie is right beside you
 const LEVEL = 2.5 // loud enough for a phone held in one hand, with room left before anything clips
 // Feet come by three times a second for a quarter of an hour, so you should only notice them when you listen for them. `tools/loud.mjs` weighs every sound against the others.
 const FEET = .11, BREATH = .24, AIR = .7 // how much is left of every step, and of your breath, which goes with them; and of what never stops: wind, leaves, roads
