@@ -20,9 +20,13 @@ test('wherever you are put, you can stand and get away: also off the map, in the
   const w = walker(), watch = new Watch(judge, w); w.place(...W.trail.at(300)); for (const p of [[NaN, 0], [0, NaN], [Infinity, -Infinity], [1e9, -1e9], [-1e300, 1e300], ...Array.from({length: 150}, around), ...Array.from({length: 60}, () => pick([H.cars, H.corners, H.lake, H.decks, H.pairs, H.reeds][Math.floor(R() * 6)]))]) { assert.equal(say(watch.place(...p)), '', p.join()); assert.ok(F.room(w.x, w.z) >= 220, `${p}: too near the edge of the map`); assert.ok(wayOut(S, watch.state()), `${p}: no way out from ${w.x}, ${w.z}`) }
 })
 test('the grass where two of them go upside down is clear, and so is their way there', () => {
-  const {EDGE, PLACES, over} = S.M.UP, hits = (p, r) => S.solids().some(q => q.solid(...p, r)), at = (s, o) => { const h = W.trail.heading(s), [x, z] = W.trail.at(s); return [x + Math.cos(h) * o, z + Math.sin(h) * o] }
-  for (const {how, at: end, out} of PLACES) { for (let s = 7800; s < end; s += .25) assert.ok(!hits(at(s, over(s, EDGE, out, end)), .25), `${how}, on the way at ${s}`); for (let a = 0; a < 6.3; a += .4) for (const r of [.4, .8, 1.1]) { const [x, z] = at(end, out), p = [x + Math.cos(a) * r, z + Math.sin(a) * r]; assert.ok(!hits(p, .1), `${how}, beside the place`); } }
+  const {EDGE, PLACES, back, over} = S.M.UP, hits = (p, r) => S.solids().some(q => q.solid(...p, r)), at = (s, o) => { const h = W.trail.heading(s), [x, z] = W.trail.at(s); return [x + Math.cos(h) * o, z + Math.sin(h) * o] }
+  for (const spot of PLACES) { const {how, at: end, out} = spot; for (let s = 7800; s < end; s += .25) assert.ok(!hits(at(s, over(s, EDGE, out, end)), .25), `${how}, on the way at ${s}`); for (let s = end; s < end + 14; s += .1) assert.ok(!hits(at(s, back(s, EDGE, spot)), .25), `${how}, on the way home at ${s}`); for (let a = 0; a < 6.3; a += .4) for (const r of [.4, .8, 1.1]) { const [x, z] = at(end, out), p = [x + Math.cos(a) * r, z + Math.sin(a) * r]; assert.ok(!hits(p, .1), `${how}, beside the place`); } }
   const [a, b] = PLACES.map(p => at(p.at, p.out)); assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > 2.4, 'in each other’s way')
+})
+test('the wood posts by the car park stand in one row, and there is room between them right where the trail goes through', () => {
+  const h = W.trail.heading(7914.3), [x, z] = W.trail.at(7914.3), hits = o => [-.4, -.2, 0, .2, .4].some(d => S.solids().some(q => q.solid(x + Math.cos(h) * o + Math.sin(h) * d, z + Math.sin(h) * o - Math.cos(h) * d, .1)))
+  for (let o = -.3; o <= .4; o += .1) assert.ok(!hits(o), `a post in the way ${o} m right of the middle`); assert.ok([.5, .6, .7, .8, .9].some(hits) && [-.5, -.6, -.7, -.8].some(hits), 'the row has a hole in it')
 })
 test('the lap and its detours are clear from end to end', () => {
   const w = walker(); for (let s = L.START; s <= L.END; s += 1) { const [x, z] = W.trail.at(s); assert.ok(!F.deep(x, z), `in the water at ${s}`); const [a, b] = w.spot(x, z); assert.ok(Math.hypot(a - x, b - z) <= 1, `the nearest place to ${s} m is ${Math.hypot(a - x, b - z).toFixed(2)} m off`) }

@@ -120,7 +120,13 @@ export function car(K, kind, paint, {on = false, far = 0} = {}) {
   return lamps
 }
 /** A parked car: `deg` turns it like rotation.y, `paint` is its colour and `up` how high its floor lies above the land. */
-export function park(K, x, z, deg, kind, paint, far = 0, up = 0) { const t = deg * Math.PI / 180; K.at(x, z, t, land(x, z) + up); car(K, kind, paint, {far}); const h = bodies()[kind]; K.feet.push({x, z, t, up, a: h.tail, b: h.nose, w: h.half}) }
+export function park(K, x, z, deg, kind, paint, far = 0, up = 0) {
+  const t = deg * Math.PI / 180, c = Math.cos(t), s = Math.sin(t), first = K.p.length, high = (u, v) => land(x + u * c + v * s, z - u * s + v * c), h = bodies()[kind]
+  // Whoever parks on a slope leans with it: the ground under the four wheels says how much.
+  const [a, b, d, e] = [high(1.35, -.75), high(1.35, .75), high(-1.35, -.75), high(-1.35, .75)], along = (a + b - d - e) / 5.4, over = (b + e - a - d) / 3, lean = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-along * c - over * s, 1, along * s - over * c).normalize()), y = (a + b + d + e) / 4 + up, q = new THREE.Vector3()
+  K.at(x, z, t, y); car(K, kind, paint, {far}); for (let i = first; i < K.p.length; i += 3) { q.set(K.p[i] - x, K.p[i + 1] - y, K.p[i + 2] - z).applyQuaternion(lean); K.p[i] = q.x + x; K.p[i + 1] = q.y + y; K.p[i + 2] = q.z + z; q.fromArray(K.n, i).applyQuaternion(lean).toArray(K.n, i) }
+  K.feet.push({x, z, t, up, a: h.tail, b: h.nose, w: h.half})
+}
 
 const VERTEX = /* glsl */`in vec3 tone;in vec4 skin;out vec3 vP,vN,vC;out vec2 vU;flat out float vK;void main(){vP=(modelMatrix*vec4(position,1.)).xyz;vN=mat3(modelMatrix)*normal;vC=tone;vU=skin.xy;vK=skin.z;gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}`
 /** What paint and glass show again: the sky down to a dark, uneven line of roofs and trees, and the asphalt below it. */

@@ -82,10 +82,12 @@ const POLES = [.098, .094, .078], CREAM = [.60, .60, .545], RUST = [.022, .015, 
 /** The lake's side of the lane, from the pony club's gate to the corner of the car park, as it is on Street View: a row of short round posts keeps the cars off the grass.
  *  Before the corner there is one low gate, wide enough for a mower, and the park's sign beside it. A tall brown one stands at the corner itself. */
 const LANE = [[-741, -587.2], [-749, -590.4], [-765, -596.4], [-777, -600.2], [-801, -606.7], [-817, -611], [-838.9, -616.3]], GATE = [[-840.3, -616.7], [-843.7, -617.6]], CORNER = [[-845.1, -618], [-848.9, -617.7], [-853, -616], [-862.4, -612.7]], ACROSS = [[-832.9, -622.4], [-836.1, -623.1]]
+/** Places at equal steps along a line, whatever its corners, the first of them `from` metres along it. */
+function row(line, from, step) { const out = []; let d = from; for (let i = 1; i < line.length; i++) { const [a, b] = [line[i - 1], line[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); for (; d <= l; d += step) out.push({x: a[0] + (b[0] - a[0]) * d / l, z: a[1] + (b[1] - a[1]) * d / l}); d -= l } return out }
 function verge(K, B) {
   const R = random(41), post = (x, z) => { const y = land(x, z), h = .60 + R() * .07, k = .75 + R() * .5, dx = (R() - .5) * .05, dz = (R() - .5) * .05; K.map(0); K.tube([[x, y - .1, z], [x + dx, y + h - .02, z + dz], [x + dx, y + h, z + dz]], [.082, .082, .062], POLES.map(v => v * k), {sides: 10, kind: ROUND}) }
-  // The run cuts through between the gate and the corner, so there they stand further apart.
-  for (const p of [...even(LANE, 1.45), ...even(CORNER, 1.4)]) if (offTrail(p.x, p.z) > 2.1) post(p.x, p.z)
+  // The run goes through between the gate and the corner, and there is no opening for it: everybody runs between two of the posts. So they are set out from the middle of the trail.
+  const posts = [...even(LANE, 1.45), ...row(CORNER, .09, 1.5)]; for (const p of posts) post(p.x, p.z)
   for (const [a, b] of [GATE, ACROSS]) { // one frame of pale pipe between two posts, round at the end that swings, and a chain
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]), rise = land(...b) - land(...a), at = (x, y) => [x, y + rise * x / l, 0]; K.at(...a, Math.atan2(a[1] - b[1], b[0] - a[0]))
     for (const x of [0, l]) K.tube([at(x, -.1), at(x, .64)], .045, CREAM, {sides: 9}); K.tube([at(.2, .10), at(.2, .40), at(.225, .47), at(.28, .515), at(.36, .53), at(l - .07, .53), at(l - .07, .07), at(.2, .07), at(.2, .12)], .026, CREAM, {sides: 8, caps: false})
@@ -94,6 +96,7 @@ function verge(K, B) {
   const board = (x, z, turn, name, u, y) => B.map(land(x, z)).add(name, x + Math.cos(turn) * u + Math.sin(turn) * .004, y, z - Math.sin(turn) * u + Math.cos(turn) * .004, {turn})
   const [x, z, t] = [-839.3, -615.6, 2.9]; K.at(x, z, t); for (const u of [-.37, .37]) K.tube([[u, -.1, -.032], [u, 1.87, -.032]], .028, STEEL, {sides: 8}); board(x, z, t, 'park', -.5, 1.03)
   const [cx, cz, turn] = [-858.9, -613.4, 1.82], h = 1.34; K.at(cx, cz, turn); K.box(-.275, -.1, -.03, .275, h, 0, RUST); K.at(cx + Math.cos(turn) * .275, cz - Math.sin(turn) * .275, turn - .34); K.box(-.55, -.1, -.03, 0, h, 0, RUST); board(cx, cz, turn, 'picto', -.21, .46)
+  return posts.filter(p => offTrail(p.x, p.z) < 1.5)
 }
 function park(K, F, P) { // the lake car park and the playground
   const lake = [[-924.8, -597.7], [-905, -603.9], [-880, -608.3], [-863.4, -612.4]], land_ = [[-926.6, -612.6], [-861.6, -626.2]], R = random(77)
@@ -184,7 +187,7 @@ class Crossing {
 
 export default async function dress(stage) {
   const {here, shade, step, walls} = stage, P = lap.props, K = new Kit(), Q = new Kit(), F = new Kit(), B = new Boards(), lamps = [], lane = await filament(stage); await step()
-  roads(K, F, P); furniture(K, P, lamps); yard(K, F); await step(); park(Q, F, P); verge(Q, B); await step()
+  roads(K, F, P); furniture(K, P, lamps); yard(K, F); await step(); park(Q, F, P); for (const p of verge(Q, B)) walls.round(p.x, p.z, .08); await step() // the posts beside the trail count too, though all else that touches it does not
   palm(K, -958.2, -735.8, 7.4); for (let k = 0; k < 7; k++) agave(K, -920.4 + k * 1.6, -737.6 + k * .55 + (k % 2) * .5, .55 + (k * 7 % 4) * .1, k + 3); for (let k = 0; k < 5; k++) agave(K, -960.6 + k * 1.15, -734.2 + (k % 2) * .8, .5, k + 20)
   dressCars(stage.tex); for (const lot of Object.values(PARKED)) { const C = new Cars(); for (const c of lot) parkCar(C, ...c); const cars = C.meshes(); here.add(...cars); walls.fill(cars[0].geometry); shade.add(new THREE.Mesh(cars[0].geometry, flatDepth())) }
   bike(K, -942.62, -748.4, Math.PI / 2); await step()

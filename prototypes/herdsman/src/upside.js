@@ -85,7 +85,7 @@ export function handstand(rig, k, t, time) {
 }
 
 // ---------------------------------------------------------------- who does it, and when
-const COMES = 200, SHORT = 54, PAST = 9, STAYS = 115, BACK = 5 // metres before the place where they get going, how far you still have to go when they are there, how far past it you are when they may leave, seconds on the head, and metres along the trail in which they are back on it
+const COMES = 200, SHORT = 54, PAST = 9, STAYS = 115, BACK = 8 // metres before the place where they get going, how far you still have to go when they are there, how far past it you are when they may leave, seconds on the head, and metres along the trail in which they are back on it from between the posts
 const ASIDE = 3.8 // metres right of the middle, where they get past the trees at 7852 and 7858
 export const EDGE = 1.1 // metres right of the middle, where they run past the others
 const turned = a => Math.atan2(Math.sin(a), Math.cos(a))
@@ -93,16 +93,18 @@ const turned = a => Math.atan2(Math.sin(a), Math.cos(a))
  *  where you like they are there whenever you come by. It is always the one figure, so nobody is ever in two places. */
 /** How far right of the middle of the trail you get to a place on the grass: along the edge, round two trees, and straight on where the way home bends off to the right. */
 export const over = (s, edge, out, end) => lerp(lerp(edge, ASIDE, smooth(7838, 7849, s) * smooth(7873, 7861, s)), out, smooth(end - 26, end - 1, s))
+/** The same on the way home: between two posts, `gap`, and over the road to the others. */
+export const back = (s, edge, {at, out, gap: [g, u]}) => s < g ? lerp(out, u, smooth(at, g - .3, s)) : lerp(u, edge, smooth(g + .3, g + BACK, s))
 export class Act {
-  constructor(r, {how, at: s, out, turn}) {
-    Object.assign(this, {r, how, head: how === 'head', s, out, home: false, mid: V(), state: 'off', u: 0, k: 0, t: 0, rest: 0, up: true, go: 0}); const h = trail.heading(s), [x, z] = trail.at(s); this.x = x + Math.cos(h) * out; this.z = z + Math.sin(h) * out; this.face = Math.PI - h - turn
+  constructor(r, spot) {
+    const {how, at: s, out, turn} = spot; Object.assign(this, {r, how, head: how === 'head', s, out, spot, home: false, mid: V(), state: 'off', u: 0, k: 0, t: 0, rest: 0, up: true, go: 0}); const h = trail.heading(s), [x, z] = trail.at(s); this.x = x + Math.cos(h) * out; this.z = z + Math.sin(h) * out; this.face = Math.PI - h - turn
   }
   get on() { return this.state === 'on' }
   /** Whether there is anything to see: up on the head, or in the middle of trying. */
   get shows() { return this.on && this.r.mesh.visible && (!this.head || this.k > 1) }
-  /** Their way there and back: along the edge of the trail and straight on over the grass to the spot, and from there to where there are no posts. */
+  /** Their way there and back: along the edge of the trail and straight on over the grass to the spot, and from there between the nearest two posts to the road. */
   set way(edge) {
-    const {r, s: end, out} = this, way = s => this.state !== 'back' ? over(s, edge.side(s), out, end) : this.home ? lerp(edge.side(s), out, smooth(end + BACK, end, s)) : edge.side(s)
+    const {r, s: end, out} = this, way = s => this.state !== 'back' ? over(s, edge.side(s), out, end) : this.home ? back(s, edge.side(s), this.spot) : edge.side(s)
     this.line = {side: s => lerp(r.way.side(s), way(s), smooth(0, 1, this.u)), drop: s => Math.max(r.way.drop(s) * clamp(2 - 2 * this.u), edge.drop(s) * clamp(2 * this.u))}
   }
   /** Where to look: halfway up whoever is on their head there. */
@@ -128,7 +130,7 @@ export class Act {
   /** How fast they run: there ahead of you, and home until they are back in their place. */
   want(me, speed, s) {
     if (this.state === 'go') { const left = this.s - s; if (left < .1) { this.leave('on'); this.k = this.t = 0; this.rest = this.head ? .8 : 1.6; this.up = true; this.going = false; return 0 } return Math.min(Math.max(2.8, speed + (this.keep(me) - (s - me)) * .5), Math.sqrt(5 * left) + .1) }
-    this.ahead = s - me; if (this.home && s < this.s + BACK) return 1.8; return Math.max(speed, 2.6) + 3.4 * smooth(this.r.gap + 1, this.r.gap - 5, this.ahead)
+    this.ahead = s - me; if (this.home && s < this.spot.gap[0] + BACK) return 1.8; return Math.max(speed, 2.6) + 3.4 * smooth(this.r.gap + 1, this.r.gap - 5, this.ahead)
   }
   /** What they do on the grass, for one picture. `pal` is the other one, whom they look at in between. */
   play(dt, eye, seen, pal) {
@@ -146,5 +148,6 @@ export class Act {
     rig.write(r.root.makeRotationY(r.yaw).setPosition(this.x, y + (space.on ? .2 * w : 0), this.z)); r.face.show(r.mesh, rig, dt, eye, {glad: .25 + .3 * w}); r.suit(eye); r.blot.position.set(this.x + sx * on * w, y + .02, this.z + sz * on * w); r.blot.rotation.y = r.yaw; r.blot.scale.set(lerp(.75, .85, w), 1, lerp(.7, .95, w))
   }
 }
-/** Where each of them has their place, both left of the way home once it has turned: the one who stays up by the posts, and the other a few steps nearer the lake. */
-export const PLACES = [{how: 'head', at: GRASS, out: -6.4, turn: -.07}, {how: 'hand', at: GRASS - 2, out: -9.2, turn: .6}]
+/** Where each of them has their place, both left of the way home once it has turned: the one who stays up by the posts, and the other a few steps nearer the lake. `gap` is the middle between the two posts
+ *  that each goes through on the way home, as metres along the trail and metres right of it. */
+export const PLACES = [{how: 'head', at: GRASS, out: -6.4, turn: -.07, gap: [7912.15, -5.38]}, {how: 'hand', at: GRASS - 2, out: -9.2, turn: .6, gap: [7911.6, -8.24]}]
