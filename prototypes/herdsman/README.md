@@ -59,6 +59,7 @@ timber bridge (-31.914825, 115.811812), +x is east, +z is south, and y = 0 is th
 | `signs.mjs` | Reads every sign and every page of the logbook in the finished page and holds them against the sheet, counted a second time (`tests/recount.mjs`). Run it after each new sheet |
 | `mend.py` | Puts right by hand what is wrong in the finished ground, square by square: the way past the carpark, trees that are not there. The ground cannot be baked again exactly, so corrections go in here, at the end of its list. Each is done once: `mended` in `data/lap.json` counts them. Then `birds.mjs`, `roof.mjs` and `sights.mjs`, and `npm test`, which knows what has to be so along the way (`tests/way.test.mjs`) |
 | `above.py` | What was measured from above on 28 December, place by place round the lap: outlines of the car parks, single trees, posts, side paths, the pony club's house. `mend.py` reads it |
+| `cards.mjs` | A picture of everybody's sign, into `private/cards/`, for the links that open the lap at one sign. Two minutes or so. **Run it again whenever the attendance sheet has changed**, then `site.mjs`. Names behind it do only those |
 | `title.mjs` | The still that stands behind the title until the lake is up. Run it again when the start has changed, then build again |
 
 The bakes need the map layers and the recorded Cup track, which are not in this folder. `python3 -I tools/people.py <ara3d-data>/assets <ara3d>/dist/index.js data/` rebuilds the runners
@@ -71,8 +72,8 @@ stops with a message if the two do not match. It needs numpy, Pillow, embreex an
 node tools/room.mjs /tmp/room && RAYS=144 python3 tools/room.py /tmp/room .
 ```
 
-Everybody on the list needs a sign: `signs` in `data/lap.json` has to be at least as many as `node build.mjs --club` counts. Your own is the first one past the paperbark tunnel, and
-whoever tells the story has the last. A lap in progress is kept in the browser (`lap-progress`) and offered again next time. Nothing leaves the page.
+Everybody on the list needs a sign: `signs` in `data/lap.json` has to be at least as many as `node build.mjs --club` counts. Your own is the one at the end of the paperbark tunnel, and
+whoever tells the story has the last. The button at the door goes straight to yours, and neither it nor Skip ever puts you down past it (`door` in `src/director.js`). A lap in progress is kept in the browser (`lap-progress`) and offered again next time. Nothing leaves the page.
 
 ## The bar while it loads
 
@@ -112,6 +113,13 @@ Exploring, whoever keeps walking into open water goes in head first and swims wh
 picture; `src/dive.js` paints it, as a scene of its own that is only made once somebody explores, so it costs the lap nothing; `src/beasts.js` has the shapes
 and the skins. The minnows, pygmy
 perch, nightfish, cobbler, oblong turtle and tiger snakes belong to the fresh waters round Perth. The crocodile and the great white do not, and nobody is hurt.
+What the creatures and plants keep off the bottom is drawn once a picture from straight up the beams (`shade` in `src/dive.js`), with smaller copies for the soft edges. `src/undersound.js`
+is what you hear down there: nothing is recorded, all of it is worked out from what makes the sound, such as the size of a bubble.
+
+## Sending a sign
+
+"Send your sign" on somebody's page makes a picture of their board out on the trail (`src/send.js`) and a link that ends in their name. Whoever opens that link sees the sign in the chat and is put down in front
+of it. For the chat, `tools/site.mjs` writes one small page for each sign, with the picture from `tools/cards.mjs`. Nothing is sent by itself: the phone's own share sheet does it, or the link goes on the clipboard.
 
 ## Drawing it
 

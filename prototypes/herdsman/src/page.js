@@ -1,23 +1,25 @@
 // The logbook: a page for each runner, and the sheet left open in the bird hide.
 import {random} from './world.js'
 import {book, callOf, club, day, list, month, results, word} from './story.js'
-import {$, el} from './dom.js'
+import {$, el, press} from './dom.js'
 
-const tallies = n => { const d = el('div', null, 'tally'), NS = 'http://www.w3.org/2000/svg'; for (let left = n, k = 0; left > 0; left -= 5, k++) { const g = document.createElementNS(NS, 'svg'), c = Math.min(5, left), R = random(k * 7 + n); g.setAttribute('viewBox', '0 0 38 34'); g.setAttribute('aria-hidden', 'true'); let p = ''; for (let i = 0; i < Math.min(4, c); i++) p += `M${5 + i * 8 + R() * 2} ${6 + R() * 3}l${R() * 3 - 1.5} ${19 + R() * 4}`; if (c === 5) p += `M0 ${23 + R() * 4}L36 ${8 + R() * 4}`; const e = document.createElementNS(NS, 'path'); e.setAttribute('d', p); g.append(e); d.append(g) } return d }
+/** The strokes of the `k`th five of `n`, drawn by hand in a box of 38 by 34. */
+export function tallyPath(n, k) { const c = Math.min(5, n - k * 5), R = random(k * 7 + n); let p = ''; for (let i = 0; i < Math.min(4, c); i++) p += `M${5 + i * 8 + R() * 2} ${6 + R() * 3}l${R() * 3 - 1.5} ${19 + R() * 4}`; if (c === 5) p += `M0 ${23 + R() * 4}L36 ${8 + R() * 4}`; return p }
+const tallies = n => { const d = el('div', null, 'tally'), NS = 'http://www.w3.org/2000/svg'; for (let k = 0; k * 5 < n; k++) { const g = document.createElementNS(NS, 'svg'), e = document.createElementNS(NS, 'path'); g.setAttribute('viewBox', '0 0 38 34'); g.setAttribute('aria-hidden', 'true'); e.setAttribute('d', tallyPath(n, k)); g.append(e); d.append(g) } return d }
 const count = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`
 /** Names and numbers. Where more people are level than fit on a line, it says how many. */
 function most(mates) {
   const all = mates.filter(w => w[1] > 1), last = all.at(-1)?.[1], level = all.filter(w => w[1] === last), named = all.length > 5 ? all.filter(w => w[1] > last) : all
   return [...named.map(([n, c]) => `${callOf(n)} ${c}`), ...named === all ? [] : [`${word(level.length)} people ${last} each`]].join(', ')
 }
-/** One runner’s year. */
-export function page(p, note) {
+/** One runner’s year. On your own there is a button to send it with. */
+export function page(p, note, send = null) {
   const root = $('page'); root.textContent = ''; const h = el('h2', p.call); h.id = 'book-name'; root.append(h); const dl = el('dl'), row = (t, ...d) => { const dd = el('dd'); dd.append(...d); dl.append(el('dt', t), dd) }
   row('All runs this year', `${p.runs} ${p.runs === 1 ? 'run' : 'runs'}, ${p.km.toLocaleString('en-AU')} km`)
   // Every run of the year is on one of these, so they add up to the number above. The day somebody comes most stands first: some of the club are Monday people.
   for (const [n, title] of [[p.lake, `Lake Wednesdays: ${p.lake} of ${club.wednesdays}`], [p.mondays, `Mondays: ${p.mondays}`], [p.fridays, `Fridays: ${p.fridays}`]].sort((a, b) => b[0] - a[0])) if (n) row(title, tallies(n))
   if (p.away + p.weekend) row(`Other runs: ${p.away + p.weekend}`, tallies(p.away + p.weekend), el('small', list([p.away && `${count(p.away, 'Wednesday')} away from the lake`, p.weekend && `${p.weekend} at the weekend`].filter(Boolean))))
-  dl.append(el('dd', note.join(' '), 'note'))
+  dl.append(el('dd', note.join(' '), 'note')); if (send) { const d = el('dd', null, 'send'); d.append(press('Send your sign', send, 'main')); dl.append(d) }
   const dated = rows => rows.flatMap(([t, d], i) => [...i ? [el('br')] : [], t + ' ', el('small', /^\d{4}-\d\d-\d\d$/.test(d) ? day(d) : d, 'date')])
   if (results(p).length) row('PBs and races', ...dated(results(p)))
   if (p.passed.length) row('Milestones since January 2025', ...dated(p.passed.map(([n, d]) => [`${n}th run`, d])))

@@ -6,7 +6,7 @@ import {at, program} from '../tools/still.mjs'
 import {dice} from '../tools/bots.mjs'
 import {SAVES} from './saves.mjs'
 const box = new Map(); globalThis.localStorage = {getItem: k => box.get(k) ?? null, setItem: (k, v) => { box.set(k, String(v)) }, removeItem: k => { box.delete(k) }}
-const {key, M: {L}} = await program(), KEY = 'lap-progress', tab = async n => (await import(pathToFileURL(at('dist', `still-${key}.mjs`)) + '?' + n)).L, // the same page in another tab
+const {key, M: {L, D}} = await program(), KEY = 'lap-progress', tab = async n => (await import(pathToFileURL(at('dist', `still-${key}.mjs`)) + '?' + n)).L, // the same page in another tab
    LISTS = ['seen', 'passed', 'read', 'said', 'been'], SEED = +(process.env.SEED ?? Date.now() % 1e8), R = dice(SEED)
 const sound = (p, why) => {
   if (p === null) return; assert.ok(p.s >= L.START && p.s <= L.END, why); assert.ok([0, 1, 2].includes(p.pace), why); assert.ok(p.moving >= 0 && Number.isFinite(p.moving), why); assert.equal(typeof p.book, 'boolean', why); assert.equal(p.legs[0][0], 0, why); assert.ok(p.legs.every(([a, b], i) => a >= (p.legs[i - 1]?.[0] ?? 0) && a <= L.END && [0, 1, 2].includes(b)), why)
@@ -60,4 +60,10 @@ test('your own time goes on with the metres, whatever pace you change to, and wh
     const sun = L.sunny(legs, 1373); assert.ok(Math.abs(sun - 1373) < 1e-6) // where the narrator says that the sun is up, it is, at every pace
   } }
   assert.ok(Math.abs(L.mine([[0, 1]], 8000) - L.mine([[0, 1]], 0) - 38) < 1e-9)
+})
+test('on the way home nobody is put down past their own sign, or past what is said there', () => {
+  const people = Array.from({length: 31}, (_, i) => ({name: 'p' + i, runs: 100 - i})), home = L.stops.at(-1); for (const me of people) for (const words of [9, 22, 40]) {
+    const teller = people[me === people[2] ? 3 : 2], plan = L.seats(people, me, people.find(p => p !== me && p !== teller), teller), own = plan.find(q => q.person === me), o = L.outline({plan, me, mate: null, lines: [], nearSign: p => p === me ? [Array(words).fill('word').join(' ')] : [], detour: () => [], grass: true})
+    for (const pace of D.PACES) { const {beats} = D.plan(o, pace), line = beats.find(b => b.key === 'sign ' + me.name), s = D.door(home, beats, [], 'sign ' + me.name); assert.ok(s < own.s - 20 && s < line.place, `${me.name}, ${pace.name}: put down at ${s}, the sign is at ${own.s} and the line at ${line.place}`) }
+  }
 })

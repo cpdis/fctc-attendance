@@ -41,7 +41,7 @@ const SLOW = [[START, START + 40], [bridgeAt - 34, bridgeAt + 20], [...TUNNEL, t
 
 /**
  * Who has which sign. Everybody has a place of their own, dealt out like cards, busiest first, one part of the lap after another. Then a few change
- * places: the narrator gets the last one before the door, you get the one near the end once you are through the paperbark tunnel, and the friend you ran
+ * places: the narrator gets the last one before the door, you get the one at the end of the paperbark tunnel, and the friend you ran
  * most with the first. So whoever is running, everyone else stands where they always do.
  * If there is a sign more than there are people, it is the last of all, and it waits for whoever turns up next.
  */

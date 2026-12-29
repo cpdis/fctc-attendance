@@ -62,6 +62,7 @@ loaded.drag = function () {
     <h1 id="name">The Wednesday Lap</h1>
     <p>Herdsman Lake at half past five in the morning. Eight kilometres then a cold brew.</p>
     <div id="load" role="progressbar" aria-label="Getting the lake ready" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i><i></i></i><span>Loading 0%</span></div>
+    <button id="theirs" class="main" hidden></button>
   </div>
   <div class="pick">
     <button id="lip" type="button" aria-expanded="false" aria-controls="names" aria-label="The names"><i></i></button>
@@ -118,7 +119,7 @@ loaded.drag = function () {
   <div class="frame" aria-hidden="true"></div>
   <div class="row"><button id="c-close" class="plain">Back</button><button id="shutter" aria-label="Take the photo"></button><label id="zoom">Zoom<input type="range" min="0" max="1" step="0.010" value="0"></label></div>
 </div>
-<div id="print" hidden role="dialog" aria-label="Your photo"><img alt=""><div class="row"><button id="p-save" class="main">Save photo</button><button id="p-close" class="plain">Close</button></div><p id="p-note"></p></div>
+<div id="print" hidden role="dialog" aria-label="Your photo"><img alt=""><div class="row"><button id="p-link" class="main" hidden>Send the link</button><button id="p-send" class="plain" hidden>Send the picture</button><button id="p-save" class="main">Save photo</button><button id="p-close" class="plain">Close</button></div><p id="p-note"></p></div>
 
 <section id="end" hidden aria-labelledby="end-name"><h2 id="end-name">That’s the lap</h2><dl id="end-facts"></dl><div class="row"><button id="again" class="main">Run it again</button><button id="end-lake" class="plain">Explore the lake</button><button id="end-photo" class="plain">Take a photo</button><button id="end-look" class="plain">Stay a while</button></div></section>
 

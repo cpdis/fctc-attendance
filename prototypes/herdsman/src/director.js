@@ -54,6 +54,8 @@ function pave({base, things, start}, done) {
   const speed = new Float32Array(n); let sum = 0, count = 0; for (let i = -ROUND; i < n; i++) { if (i + ROUND < n) { sum += cap[i + ROUND]; count++ } if (i - ROUND - 1 >= 0) { sum -= cap[i - ROUND - 1]; count-- } if (i >= 0) speed[i] = sum / count }
   return speed
 }
+/** Where you come out at one of the named places: a little early if something is said on the way to it. `own` is what is said at your own sign, which counts from further off, so that nobody is put down past the one board they came for. */
+export const door = (t, beats, said = [], own = '') => Math.min(t.from, ...beats.filter(b => !b.small && b.place > t.from - (b.key === own ? 120 : 60) && b.place < t.from + 20 && !said.includes(b.key)).map(b => b.place - 6))
 /** The whole lap at one of the three paces: how fast at every metre, where each beat has its place, and what there is to slow down for. */
 export function plan({start, end, beats = [], maybe = [], things = [], shows = [], slow = [], bend = null}, pace) {
   const {brief} = pace, v = speeds(pace), soon = b => ({...b, secs: b.secs * brief, first: b.first * brief}), n = Math.ceil(end) + 2, base = new Float32Array(n).fill(v.quiet), hold = (a, b, most) => { for (let i = Math.max(0, Math.floor(a)); i <= Math.min(n - 1, Math.ceil(b)); i++) if (base[i] > most) base[i] = most }

@@ -44,7 +44,7 @@ h2,#watch b,#gait b{font-family:var(--rail);letter-spacing:0}#run{font-family:va
 #title>*{pointer-events:auto}#title.gone{opacity:0;visibility:hidden;pointer-events:none}#title.gone *{pointer-events:none}
 .mast{padding:calc(var(--safe-t) + 12px) var(--side) 0;max-width:560px}
 .mast h1{font-size:clamp(34px,12vw,76px);letter-spacing:-.015em;text-shadow:0 2px 22px rgba(0,0,0,.45)}
-.mast p{margin-top:10px;max-width:34ch;text-shadow:0 1px 10px rgba(0,0,0,.9),0 0 3px rgba(0,0,0,.6)}
+#theirs{margin-top:16px;padding:0 22px}.mast p{margin-top:10px;max-width:34ch;text-shadow:0 1px 10px rgba(0,0,0,.9),0 0 3px rgba(0,0,0,.6)}
 #load{margin-top:14px;max-width:270px;font-size:15px;font-variant-numeric:tabular-nums;transition:opacity .6s .2s}#load.off{opacity:0}
 #load>i,#fade div>i{display:block;height:4px;border-radius:2px;background:rgba(241,232,212,.22);overflow:hidden}#load>i>i,#fade i i{display:block;height:100%;background:var(--pink);transform:scaleX(0);transform-origin:0 50%}#fade i i{transition:transform .25s}#load span{display:block;margin-top:6px;min-height:1.42em;text-shadow:0 1px 6px #000}
 .pick{background:var(--night);box-shadow:0 var(--under,0px) 0 var(--night);border-radius:14px 14px 0 0;padding:18px var(--side) var(--safe-b);display:flex;flex-direction:column;max-height:58%;min-height:0}.pick>*,.mast{flex:none}
@@ -135,7 +135,7 @@ aside{position:absolute;overflow-y:auto;overscroll-behavior:contain}
 #book .close{position:sticky;float:right;top:0;margin:-6px -6px 0 0}
 .close{font-weight:700;font-size:17px;line-height:1;min-height:44px;padding:0 14px;border-radius:22px;background:var(--ink);color:var(--paper)}
 #page h2{font:400 50px/68px "Reenie Beanie",cursive;text-transform:none}
-#page dd.note{color:#a33a53}
+#page dd.note{color:#a33a53}#page dd.send{margin:2px 0 8px}#page dd.send .main{min-height:44px;padding:0 20px;font-size:18px}
 #page dl{display:grid;grid-template-columns:1fr}
 #page dt{color:#6b5a48}#page dd{margin:0 0 34px;color:#1d2f52}#page dd:last-child{margin-bottom:0}
 #page dd small{font-size:25px;color:#4d4336}.date{white-space:nowrap}

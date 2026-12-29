@@ -7,7 +7,7 @@ import {fetchOpening, get, lap as text, used} from './files.js'
 import {canopy, clamp, concrete, floor, grass, hollow, lap as lake, lapNear, lawn, lerp, mulch, onDeck, pathDistance, paving, reeds, smooth, trail} from './world.js'
 import {$, buzz, calm, el, figures, pause, press, touch, glass, win} from './dom.js'
 import {END, START, above, clock, covered, detours, done, hour, keep, km, metresAt, mine, minutes, outline, saved, seats, shift, stopAt, stops, store, sunny, take} from './lap.js'
-import {PACES, follow, loosen, plan as course, reading, speed} from './director.js'
+import {PACES, door as doorOf, follow, loosen, plan as course, reading, speed} from './director.js'
 import {GAITS, TOP, Walker, gait, leverAt, paceOf, speedAt} from './free.js'
 import {Swimmer, per100, strokes} from './swim.js'
 import {MEETS} from './dive.js'
@@ -22,6 +22,7 @@ import {Wrist} from './watch.js'
 import {Pacer} from './pacer.js'
 import {Meter} from './meter.js'
 import {drawBook, logbook, page} from './page.js'
+import {asked, canSend, file, linkTo, portrait, postcard, send, slug} from './send.js'
 import {pictures} from './pictures.js'
 import {voice} from './people.js'
 import {Sound} from './sound.js'
@@ -186,8 +187,12 @@ function travel(s, {skipping = false, name = stopAt(s).name, back = null} = {}) 
 }
 /** A slip of the thumb costs nothing, on the button or on the map: for a while there is a way back, and what was being said there is said after all. */
 function slip(leap) { run.slip = {s: run.s, go: run.go, leap, left: [...radio.asked ? [radio.asked] : radio.open && radio.until > .8 ? [radio.now] : [], ...radio.queue], until: run.time + (leap ? 9 : 20)} }
-/** Where you come out at one of the named places: a little early if something is said on the way to it. */
-const door = t => Math.min(t.from, ...(courses[run.pace]?.beats ?? []).filter(b => !b.small && b.place > t.from - 60 && b.place < t.from + 20 && !trip.said.includes(b.key)).map(b => b.place - 6))
+const ownBeat = () => me && courses[run.pace]?.beats.find(b => b.key === 'sign ' + me.name)
+const door = t => doorOf(t, courses[run.pace]?.beats ?? [], trip.said, 'sign ' + me?.name)
+/** Straight to your own sign, for whoever has five minutes: a few strides before the line that is said there, with the last stretch, the crates and the hug still to come. */
+const mySign = () => boards.find(g => g.person === me)
+const before = g => g.person === me ? Math.min(g.s - 30, (ownBeat()?.place ?? g.s) - 6) : g.s - 26
+function toMySign() { const g = mySign(); if (!g || busy) return; go(true); travel(before(g), {skipping: true, name: 'Your sign'}) }
 const next = () => stops.find(t => t.from > run.s + 70) // not the one you are nearly at: Skip puts you down up to 66 m before a place, and from there it goes on to the one after
 /** On to the next named place, or to the last scene. */
 function skip() {
@@ -196,7 +201,7 @@ function skip() {
 }
 
 function openSign(g) {
-  if (!g.person || busy) return; if (!$('set').hidden) closeSet(); fold(); learn('sign'); buzz(25); wrist.lower(); const running = run.free ? ride.v > 0 : run.go || run.v > 1; blendFrom(1.1); run.kept = running ? run.v : 0; run.v = run.a = 0; run.mode = 'sign'; run.sign = g; go(false); run.resume = running; const mine = g.person === me, note = atSign(g.person, mine, me); page(g.person, note); showBook(running ? 'Keep running' : 'Close')
+  if (!g.person || busy) return; if (!$('set').hidden) closeSet(); fold(); learn('sign'); buzz(25); wrist.lower(); const running = run.free ? ride.v > 0 : run.go || run.v > 1; blendFrom(1.1); run.kept = running ? run.v : 0; run.v = run.a = 0; run.mode = 'sign'; run.sign = g; go(false); run.resume = running; const mine = g.person === me, note = atSign(g.person, mine, me); page(g.person, note, mine ? () => sendSign(g, note) : null); showBook(running ? 'Keep running' : 'Close')
   mark(trip.passed, g.person.name); const first = mark(trip.read, g.person.name); ease(); if (first && !run.free) { radio.said.push(...note.map(t => [t, false])); crackle(true) } prompts()
 }
 function showBook(close) { run.shown = performance.now(); $('book').querySelector('.close').textContent = close; $('book').hidden = false; $('book').scrollTop = 0; $('book').querySelector('.close').focus({preventScroll: true}); sound.page() }
@@ -293,12 +298,12 @@ function ashore() {
 function swimming(dt, want) {
   const {gone} = roam, {up} = swim, back = run.dir2 ?? 0, D = part('dive'); roam.gone += swim.step(dt, want, run.yaw + back, run.tilt * Math.cos(back)); roam.x = swim.x; roam.z = swim.z; run.v = swim.v; splits(gone, roam.gone); if (up !== swim.up) sound.plunge(0, .3)
   const {met, rush} = D.step(dt, {x: swim.x, y: swim.y, z: swim.z, h: run.yaw, v: swim.v, up: swim.up})
-  if (rush) { run.jolt = 1; sound.rush(); buzz(90, 40, 160); D.blow(50, 1.4, .012) }
+  if (rush) { run.jolt = 1; sound.sea?.rush(run.ears?.side ?? 1); buzz(90, 40, 160); D.blow(50, 1.4, .012) }
   if (met && (run.time > (run.told ?? 0) || met === 'shark') && !run.blend) { D.seen.add(met); run.told = run.time + 4.5; wrist.note(MEETS[met][0], MEETS[met][1], 4); wrist.raise(4); sound.page(); buzz(35, 40, 35) }
   // One long stroke after another, and every few seconds a breath let go.
-  const beat = Math.floor(run.stroke ?? 0); if (run.v > .2) run.stroke = (run.stroke ?? 0) + dt * (.34 + run.v * .16); if (Math.floor(run.stroke ?? 0) !== beat) sound.stroke(Math.min(1.4, run.v))
-  if (!swim.up && (run.breath -= dt) < 0) { run.breath = 5 + Math.random() * 3; D.blow(16, .16, .009); sound.bubbles(9) }
-  sound.dread(D.dread); if (swim.shore > .5) ashore()
+  const beat = Math.floor(run.stroke ?? 0); if (run.v > .2) run.stroke = (run.stroke ?? 0) + dt * (.34 + run.v * .16); if (Math.floor(run.stroke ?? 0) !== beat) sound.sea?.stroke(Math.min(1.4, run.v))
+  if (!swim.up && (run.breath -= dt) < 0) { run.breath = 5 + Math.random() * 3; D.blow(16, .16, .009); sound.sea?.breathe() }
+  sound.sea?.tick(dt, run.ears = D.ears(run.yaw)); if (swim.shore > .5) ashore()
 }
 
 let shown = ''
@@ -309,7 +314,10 @@ function prompts() {
     for (const g of boards) if (run.s > g.s - 32 && run.s < g.s + late) sign(g)
     for (const d of detours) if (run.s > d.junction - 40 && run.s < d.junction + late) p.push([(d.ask ?? 'Turn left to the bird hide') + (d.length > 120 ? `, ${Math.max(1, Math.round(d.length / sideSpeed(d) / 60))} min` : ''), () => turnOff(d)])
   }
+  // At the door, before you set off, and never again: from there on it is on the map.
+  if (run.mode === 'run' && run.route === 'trail' && $('hud').classList.contains('first') && run.s < START + 2 && mySign()) p.push([`Straight to your sign, ${km(mySign().s)}`, toMySign])
   const lost = () => { if (run.slip && run.time < run.slip.until) p.push(['Back to where you were', () => { if (busy || !run.slip) return; const {s, leap, was} = run.slip, back = run.slip; run.slip = null; if (was) return begin(me, was).then(() => go(back.go)); trip.skipped = trip.skipped.filter(q => q !== leap); travel(s, {back}) }]) }
+  if (run.mode === 'run' && run.visit && run.route === 'trail') p.push(['Find your own sign', () => { run.visit = false; title() }])
   if (run.mode === 'run' && !p.length) lost()
   if (run.mode === 'free' && !swim.on) {
     let near = null, far = 7; for (const g of boards) { const d = Math.hypot(g.x - roam.x, g.z - roam.z); if (d < far) far = d, near = g } if (near) sign(near)
@@ -335,7 +343,7 @@ function places() {
   const dot = el('i', null, 'dot'); dot.append(el('i')); dot.firstChild.style.transform = `rotate(${(cam.yaw * 57.2958).toFixed(0)}deg)`; chart.put(cam.p.x, cam.p.z, dot)
   for (const t of stops) {
     const box = el('section'), h = el('h3'), b = press('', () => visit(door(t), t.name)); b.append(el('b', `${t.i + 1}. ${t.name}`), el('small', run.free ? km(t.from) : `${km(t.from)}, ${oclock(t.from)}`)); if (t === at && !run.free) b.classList.add('on'); h.append(b); box.append(h); const row = el('div', null, 'chips')
-    for (const g of boards) if (g.stop === t) { const {name, call} = g.person, c = press(g.person === me ? 'You' : call, () => visit(g.s - 26, g.person === me ? 'Your sign' : `${call}’s sign`), (trip.passed.includes(name) ? 'been' : '') + (g.person === me ? ' me' : '')); c.setAttribute('aria-label', (g.person === me ? 'Your sign' : `${call}’s sign`) + (trip.passed.includes(name) ? ', passed' : '')); row.append(c) }
+    for (const g of boards) if (g.stop === t) { const {name, call} = g.person, c = press(g.person === me ? 'You' : call, () => visit(before(g), g.person === me ? 'Your sign' : `${call}’s sign`), (trip.passed.includes(name) ? 'been' : '') + (g.person === me ? ' me' : '')); c.setAttribute('aria-label', (g.person === me ? 'Your sign' : `${call}’s sign`) + (trip.passed.includes(name) ? ', passed' : '')); row.append(c) }
     for (const d of detours) if (stopAt(d.junction) === t) { const name = d.name ?? {hide: 'Bird hide', mound: 'Top of the mound', boardwalk: 'Boardwalk'}[d.kind] ?? 'Side path'; row.append(press(name, () => { if (!run.free) return visit(d.junction - 30, name); fold(); const [x, z] = d.at(d.length); goTo(x, z, name, facing(d)) }, 'spot')) } if (row.children.length) box.append(row); list.append(box)
   }
   $('tally').textContent = run.free ? 'Tap anywhere on the map to go there.' : `${trip.passed.length} of ${plan.length} signs passed`
@@ -520,11 +528,21 @@ let shot = null
 async function shutter() {
   sound.click(); const {renderer, camera} = world, W = win.w, H = win.h, old = renderer.getPixelRatio(), k = Math.min(2.5, 1800 / Math.max(W, H)); world.resize(W, H, k); camera.fov = lerp(baseFov(), 16, Math.pow(run.zoom ?? 0, .8)); world.settle(24)
   const c = document.createElement('canvas'), w = canvas.width, h = canvas.height, b = Math.round(Math.min(w, h) * .035), foot = Math.round(b * 3.1); c.width = w + b * 2; c.height = h + b + foot; const g = c.getContext('2d'); g.fillStyle = '#f6f0e2'; g.fillRect(0, 0, c.width, c.height); g.drawImage(canvas, b, b); g.fillStyle = '#1d2f52'; g.font = `${Math.round(b * 1.75)}px "Reenie Beanie"`; g.textBaseline = 'middle'; g.fillText(`${me ? me.call + ', ' : ''}Herdsman Lake, 14 October 2026`, b * 1.2, h + b + foot / 2, w * .96)
-  world.resize(W, H, old, win.under); zoom(run.zoom ?? 0); const url = c.toDataURL('image/jpeg', .92); shot = url; $('print').querySelector('img').src = url; $('print').querySelector('img').alt = 'Your photo of Herdsman Lake'; $('p-note').textContent = ''; $('print').hidden = false
+  world.resize(W, H, old, win.under); zoom(run.zoom ?? 0); develop(c, 'herdsman-lake.jpg', 'Your photo of Herdsman Lake')
 }
+/** Shows a picture that is ready, with what can be done with it on this phone. */
+function develop(c, name, alt, link = null) {
+  shot = {...file(c, name), name, link}; const P = $('print'), can = canSend(shot.file); P.querySelector('img').src = shot.url; P.querySelector('img').alt = alt; P.setAttribute('aria-label', alt); $('p-note').textContent = ''; $('p-link').hidden = !link; $('p-send').hidden = !can; $('p-save').hidden = !!link && can; $('p-save').textContent = link ? 'Save the picture' : 'Save photo'; $('p-save').className = link ? 'plain' : 'main'; $('p-send').textContent = link ? 'Send the picture' : 'Send'; P.hidden = false; (link ? $('p-link') : $('p-save')).focus({preventScroll: true})
+}
+/** Your own sign, to send to somebody: a picture of it, and a link that puts whoever opens it in front of it. */
+function sendSign(g, note) {
+  const photo = portrait(world, g.board, 1240, 930), W = win.w, H = win.h; world.resize(W, H, dpr(), win.under); zoom(run.zoom ?? 0); world.render.fresh = world.steady.fresh = true
+  develop(postcard(photo, g.person, note.join(' '), who(me)), `${linkTo(g.person).split('/').at(-1)}.jpg`, 'A picture of your sign', linkTo(g.person))
+}
+async function pass(what) { const how = await send(what); $('p-note').textContent = how === 'copied' ? 'The link is copied. Paste it wherever you like.' : how === 'no' ? what.url ? what.url : touch ? 'Press and hold the picture to send it.' : 'Right-click the picture to copy it.' : '' }
 async function keepPhoto() {
-  const blob = new Blob([Uint8Array.from(atob(shot.split(',')[1]), c => c.charCodeAt(0))], {type: 'image/jpeg'}), name = 'herdsman-lake.jpg' // fetch() of a data URL is blocked where the page is served
-  try { const d = window.claude?.use ? await Promise.race([saver, new Promise(r => setTimeout(() => r(null), 2500))]) : null; if (d) { await d.save({filename: name, data: blob}); $('p-note').textContent = 'Saved.'; return } if (!window.claude) { const a = el('a'); a.href = shot; a.download = name; a.click(); return } } catch { /* declined or not allowed here */ }
+  const {name, file: blob} = shot
+  try { const d = window.claude?.use ? await Promise.race([saver, new Promise(r => setTimeout(() => r(null), 2500))]) : null; if (d) { await d.save({filename: name, data: blob}); $('p-note').textContent = 'Saved.'; return } if (!window.claude) { const a = el('a'); a.href = shot.url; a.download = name; a.click(); return } } catch { /* declined or not allowed here */ }
   $('p-note').textContent = touch ? 'Press and hold the photo to save it.' : 'Right-click the photo to save it.'
 }
 
@@ -610,8 +628,9 @@ for (const b of document.querySelectorAll('.space')) b.onclick = () => { sound.s
 function fast(to) { store.set('lap-fast', to ? '1' : null); pacer.hurry(to); $('b-fast').setAttribute('aria-checked', to) }
 on('b-fast', () => fast(!pacer.fast)); on('b-rush', () => { thrill = !thrill; store.set('lap-rush', thrill ? '1' : '0'); $('b-rush').setAttribute('aria-checked', thrill) }); $('b-rush').setAttribute('aria-checked', thrill); spaceman(store.get('lap-space') === '1'); on('anew', afresh); on('other', () => { fold(); if (run.free) rejoin(); else explore() }); on('hands', () => { store.set('lap-lever', left() ? 'right' : 'left'); hands() })
 $('when').addEventListener('input', e => { roam.when = metresAt(+e.target.value); tell() })
-on('change', () => { if (busy) return; leave(); go(false); hush(); fold(); $('pop').hidden = true; radio.open = false; save(); hop('The warehouse', '', ...trail.at(START), () => { run.free = false; run.side = null; run.route = 'trail'; run.mode = 'title'; run.s = START; run.v = 0; gather(false); const b = bunch(); b.free(false); b.show(true); hud(); loaded.sheet(true); $('title').classList.remove('gone') }); choose(me) })
-on('c-close', () => photo(false)); on('shutter', shutter); $('zoom').querySelector('input').addEventListener('input', e => zoom(+e.target.value)); on('p-close', () => { $('print').hidden = true }); on('p-save', keepPhoto)
+const title = () => { if (busy) return; leave(); go(false); hush(); fold(); $('pop').hidden = true; radio.open = false; save(); hop('The warehouse', '', ...trail.at(START), () => { run.free = false; run.side = null; run.route = 'trail'; run.mode = 'title'; run.s = START; run.v = 0; gather(false); const b = bunch(); b.free(false); b.show(true); hud(); loaded.sheet(true); $('title').classList.remove('gone') }); choose(me) }
+on('change', title)
+on('c-close', () => photo(false)); on('shutter', shutter); $('zoom').querySelector('input').addEventListener('input', e => zoom(+e.target.value)); on('p-close', () => { $('print').hidden = true }); on('p-save', keepPhoto); on('p-link', () => pass({title: 'The Wednesday Lap', url: shot.link})); on('p-send', () => pass({files: [shot.file]}))
 on('again', () => begin(me)); on('end-lake', explore); on('end-photo', () => { $('end').dataset.back = '1'; photo(true) }); on('end-look', () => { $('end').hidden = true; $('end').dataset.back = ''; go(false); shown = ''; prompts() })
 const RUN = new Set(['KeyW', 'ArrowUp']), KEYS = {KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', KeyD: 'right', ArrowLeft: 'tl', ArrowRight: 'tr', ShiftLeft: 'fast', ShiftRight: 'fast'}
 addEventListener('keydown', e => {
@@ -646,7 +665,7 @@ function meet(p) {
 }
 /** Starts a lap, or carries on with the one that was put down. */
 async function begin(p, was = null) {
-  if (busy) return; meet(p); take(p?.name, !was); trip = fresh(); if (was) { for (const k in trip) trip[k] = was[k] ?? trip[k]; for (const k of ['passed', 'read']) trip[k] = trip[k].filter(n => plan.some(q => q.person.name === n)) } run.pace = was?.pace ?? run.pace; pace(); const s = was?.s ?? START
+  if (busy) return; run.visit = false; meet(p); take(p?.name, !was); trip = fresh(); if (was) { for (const k in trip) trip[k] = was[k] ?? trip[k]; for (const k of ['passed', 'read']) trip[k] = trip[k].filter(n => plan.some(q => q.person.name === n)) } run.pace = was?.pace ?? run.pace; pace(); const s = was?.s ?? START
   const set = moving => { $('hud').classList.toggle('first', s === START); seat(); animals(); dressed(); direct(); gather(s > FAR); put(s, moving); if (was) run.entered = Math.min(run.entered, (trip.ran.at(-1)?.[0] ?? s) - 12) /* the lines find new places when a lap is taken up again, and one may now lie behind you */; $('title').classList.add('gone') }
   if (ready && run.mode === 'title' && s === START) { set(); blendFrom(1.4) } else if (!await hop(was ? stopAt(s).name : 'The warehouse', `${km(s)}, ${oclock(s)}`, ...trail.at(s), () => set())) return
   if (!run.go) go(false); hint(''); if (s === START) satellites(); canvas.focus({preventScroll: true})
@@ -657,10 +676,17 @@ async function afresh() { const old = trip, was = {...trip, waits: null, s: Math
 async function satellites() { wrist.note('GPS', 'Finding satellites'); await pause(calm ? 300 : 1700); if (!$('hud').classList.contains('first') || busy) return; wrist.note('Start', touch ? 'Tap to run' : 'Space, or click'); $('watch').classList.add('set'); sound.beep(1); buzz(120); await pause(9000); if ($('hud').classList.contains('first') && !busy) { sound.beep(1); buzz(120) } }
 /** Goes to the lake without a lap to run. */
 async function setOut() {
-  if (busy) return; const p = me; meet(p); trip = fresh(); pace(); const [x, z] = trail.at(FIRST)
+  if (busy) return; run.visit = false; const p = me; meet(p); trip = fresh(); pace(); const [x, z] = trail.at(FIRST)
   await hop('Herdsman Lake', clock(metresAt(DAYBREAK)), x, z, () => { seat(); animals(); dressed(); direct(); gather(false); wander(x, z, trail.heading(FIRST) - .12, metresAt(DAYBREAK)); roam.gone = 0; $('title').classList.add('gone') }); canvas.focus({preventScroll: true})
 }
-addEventListener('storage', () => { if (run.mode === 'title' && me) choose(me) }) // another tab has gone on with it
+/** Somebody has come by a link that was sent to them: they see that sign first, as a guest, and pick their own name after that. */
+async function visit(p) {
+  if (busy) return; meet(null); trip = fresh(); pace(); const s = plan.find(q => q.person === p).s - 9
+  if (!await hop(`${p.call}’s sign`, `${km(s)}, ${oclock(s)}`, ...trail.at(s), () => { seat(); animals(); dressed(); direct(); gather(s > FAR); put(s); run.visit = true; $('title').classList.add('gone') })) return
+  openSign(boards.find(g => g.person === p)); run.resume = false; $('book').querySelector('.close').textContent = 'Close'; canvas.focus({preventScroll: true})
+}
+function callers() { const p = asked(club.people), b = $('theirs'); b.hidden = !p; if (p) { b.textContent = `See ${p.call}’s sign`; b.onclick = () => visit(p) } }
+addEventListener('hashchange', callers); addEventListener('storage', () => { if (run.mode === 'title' && me) choose(me) }) // another tab has gone on with it
 on('start', () => begin(me, me && saved(me.name))); on('over', () => begin(me)); on('guest', () => choose(null, true)); on('roam', setOut); hands()
 
 // ---------------------------------------------------------------- start up
@@ -683,7 +709,7 @@ function frame(t) {
   const dt = pacer.even(ms); update(dt); if (unseen()) world.steady.fresh = true; else world.render(dt); if (glass) brow(t); if (meter.live) meter.frame(ms, performance.now() - t0)
 }
 function broken(e) { console.error(e); $('fade').classList.add('off'); $('title').hidden = $('hud').hidden = true; $('fail').hidden = false; $('fail').textContent = 'This phone or browser couldn’t start the 3D view. Try the latest Chrome or Safari.' }
-names()
+names(); callers()
 /** The whole lake goes up while you pick a name. */
 const opening = (async () => {
   const quality = (navigator.deviceMemory ?? 8) < 4 ? .6 : 1; loaded.step('ready'); fetchOpening(loaded.ground); pictures(quality > .6 ? 1024 : 512)
@@ -691,7 +717,7 @@ const opening = (async () => {
   world = await createScene(canvas, {lap: text, get, at: START, quality, progress: (name, share) => name ? loaded.step(name) : loaded.share(share)}); deal(me); seat(); body = new Body(solids, bunch().branches); splash = new Splash(world.scene); rush = new Rush(world.scene)
   drawBook(part('hide')); dressed(); gather(false); run.head = trail.heading(START); fit()
   update(.016); await world.warm(); loaded.step('last'); await pause(0); world.settle(); if (!world.steady.check()) world.settle(); ready = true; loaded.done(); $('load').classList.add('off'); if (!busy) loading = false
-  window.lap = {used, spaceman, above, run, body, who, script, nearSign, finale: lastWords, detour, arrived, atSign, world, sound, update, begin, club, travel, radio, pacer, meter, openSign, turnOff, arrive, photo, shutter, spot, page, skip, stops, seats, lastScene, places, hop, goTo, explore, rejoin, roam, swim, ride, throttle, setOut, detours, START, END, PACES, goal, clock: oclock, tick: dt => { update(dt); world.render(dt) }, get courses() { return courses }, get boards() { return boards }, get plan() { return plan }, get trip() { return trip }, get at() { return stopAt(run.s) }, get busy() { return busy }, get me() { return me }, get mate() { return mate }}
+  window.lap = {used, portrait: (g, w, h, o) => portrait(world, g.board, w, h, o), slug, spaceman, above, run, body, who, script, nearSign, finale: lastWords, detour, arrived, atSign, world, sound, update, begin, club, travel, radio, pacer, meter, openSign, turnOff, arrive, photo, shutter, spot, page, skip, stops, seats, lastScene, places, hop, goTo, explore, rejoin, roam, swim, ride, throttle, setOut, detours, START, END, PACES, goal, clock: oclock, tick: dt => { update(dt); world.render(dt) }, get courses() { return courses }, get boards() { return boards }, get plan() { return plan }, get trip() { return trip }, get at() { return stopAt(run.s) }, get busy() { return busy }, get me() { return me }, get mate() { return mate }}
   $('fade').classList.add('off'); requestAnimationFrame(frame); setTimeout(() => $('still').classList.add('off'), 120); setTimeout(() => $('still').remove(), 1600)
 })()
 opening.catch(broken)
