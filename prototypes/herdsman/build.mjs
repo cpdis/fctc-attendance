@@ -57,6 +57,7 @@ else {
   const css = (await transform(readFileSync(at('src/style.css'), 'utf8'), {loader: 'css', minify: true})).code
   const bar = (await build({stdin: {contents: "import {bar} from './progress.js'; window.loaded = bar()", resolveDir: at('src')}, bundle: true, write: false, minify: true, format: 'iife', target: 'es2020', logLevel: 'warning'})).outputFiles[0].text.trim()
   const page = readFileSync(at('src/index.html'), 'utf8').replace('/* style */', () => css + still + fonts + lettering).replace('/* progress */', () => bar).replace('<!-- names -->', () => names), all = parts.reduce((s, p) => s + p[1].length, page.length + js.length); let sent = page.length
+  parts.sort(([a], [b]) => a < b ? -1 : 1) // files are read in any order: the same source has to give the same page
   const tags = parts.map(([name, text]) => { sent += text.length; return `<script>loaded.part[${JSON.stringify(name)}]=${quote(text)};loaded.page(${sent},${all})</script>` }).join('\n')
   writeFileSync(at('dist/index.html'), page.replace('<!-- script -->', () => `${tags}\n<script type="module">${js}</script>`))
 }
