@@ -76,9 +76,9 @@ const runnerMaterial = (bones, look, tex) => material({uniforms: {bones: {value:
   void main(){mat4 m=bones[int(bone.x)]*weight.x+bones[int(bone.y)]*weight.y+bones[int(bone.z)]*weight.z+bones[int(bone.w)]*weight.w;
     vR=position*1e-4;vM=int(tone.x+.5);vec3 free=vec3(0.);
     // The last hand of a shirt and of shorts hangs free: it stands off the body, its edge is not quite level, and it comes after the legs and the wind of running.
-    if(vM==1||vM==3){float hem=vM==1?loose.x:loose.y,w=smoothstep(hem+(vM==1?.13:.10),hem,vR.y);if(w>0.){float turn=atan(vR.x,vR.z),beat=6.2832*loose.z,side=sign(vR.x),back=smoothstep(.2,-.8,normal.z);
-      float out_=.010+.004*sin(turn*5.+loose.x*90.)+loose.w*(vM==1?back*(.010+.007*sin(beat*2.+turn*2.)):.006+.006*sin(beat*2.+side));
-      free=w*(vec3(normal.x,0.,normal.z)*out_+vec3(loose.w*.006*sin(beat+.8),.006*sin(turn*3.+loose.y*70.)+loose.w*.006*sin(beat*2.+1.9),vM==3?loose.w*side*.012*sin(beat+1.2):0.));}}
+    if(vM==1||vM==3){float hem=vM==1?loose.x:loose.y,w=smoothstep(hem+(vM==1?.15:.11),hem,vR.y);if(w>0.){float turn=atan(vR.x,vR.z),beat=6.2832*loose.z,side=sign(vR.x),back=smoothstep(.2,-.8,normal.z);
+      float out_=.009+.002*sin(turn*3.+loose.x*90.)+loose.w*(vM==1?back*(.008+.005*sin(beat*2.+turn)):.005+.005*sin(beat*2.+side));
+      free=w*(vec3(normal.x,0.,normal.z)*out_+vec3(loose.w*.006*sin(beat+.8),.002*sin(turn*3.+loose.y*70.)+loose.w*.006*sin(beat*2.+1.9),vM==3?loose.w*side*.012*sin(beat+1.2):0.));}}
     vP=(m*vec4(vR+free+blink.xyz*steps.x*mood.x+grin.xyz*steps.y*mood.y+jaw.xyz*steps.z*mood.z,1.)).xyz;vN=mat3(m)*normal;vO=vec4(mat3(m)*open.xyz,open.w);vT=mat3(m)*way.xyz;int k=vM==7?0:vM==10||vM==9||vM==13?5:min(vM,6);vC=vec3(tint[k*3],tint[k*3+1],tint[k*3+2]);
     vD=vM==4?vec3(tint[18],tint[19],tint[20]):vM==7?vec3(tint[15],tint[16],tint[17]):vec3(tint[6],tint[7],tint[8]);vK=vec2(way.w,tone.y/255.);vec4 t=tile[vM];vUv=t.xy+uv*t.zw;gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}`,
   fragment: /* glsl */`in vec3 vP,vN,vC,vD,vR,vT;in vec4 vO;in vec2 vUv,vK;flat in int vM;uniform sampler2D sheet;uniform vec4 beard,strap;uniform float grey,plain;uniform vec2 club,gaze;uniform vec3 headAt,wrist,along,iris,mood;uniform vec4 loose;

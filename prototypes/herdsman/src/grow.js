@@ -81,7 +81,7 @@ export function skeleton(kind, seed, shape = {}) {
 /** On a paperbark a twig all on its own over the crown is left off, spray and all, and dead ones stay down where there is shade. */
 export function prune(sk) {
   if (sk.kind !== 0 || !sk.tips.length) return sk
-  const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), alone = new Set(sk.tips.filter(t => sk.tips.filter(o => far(o.p, t.p) < 1.6).length < 4)), bare = new Set([...alone].map(t => t.w)), top = Math.max(...sk.tips.map(t => t.p[1]))
+  const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), alone = new Set(sk.tips.filter(t => sk.tips.filter(o => far(o.p, t.p) < 1.6).length < 5)), bare = new Set([...alone].map(t => t.w)), top = Math.max(...sk.tips.map(t => t.p[1]))
   sk.tips = sk.tips.filter(t => !alone.has(t)); for (const t of sk.tips) bare.delete(t.w); for (const w of sk.wood) bare.delete(w.up); const leafy = new Set(sk.tips.map(t => t.w)); sk.dead = sk.dead.filter(t => { if (t.p[1] < top * .68 && !bare.has(t.w)) return true; if (!leafy.has(t.w)) bare.add(t.w); return false }); sk.wood = sk.wood.filter(w => w.stays || !w.level || !bare.has(w))
   // What is left of a bough ends where its last twig or its last spray is, and one that carries nothing goes, from the thinnest up.
   const ends = [...sk.tips, ...sk.dead].map(t => t.p)
@@ -139,11 +139,12 @@ export function meshes(sk, cut, solid) {
   const led = new Set()
   for (const t of sk.tips) {
     // Here and there a twig has lost its lower sprays, but none is bare to its end.
-    if (led.has(t.w) ? R() < .32 : !t.w && R() < .16) continue; led.add(t.w)
+    if (led.has(t.w) ? R() < .25 : !t.w && R() < .16) continue
     // A twig that sticks out on its own carries smaller sprays, or it would stand over the crown like a flag.
     const far = Math.hypot(...add(t.p, sk.centre, -1)), shade = clamp(.55 + far * .17, .55, 1.05), lone = sk.tips.filter(o => Math.hypot(...add(o.p, t.p, -1)) < 1.25).length < 5
-    // A spray grows out of its twig: the foot of the stem painted on it stands on the last half metre of the twig, and from there it goes its own way.
-    for (let k = 0; k < (!gum ? 3 : sk.lobes ? 0 : 3); k++) { const j = [R() - .5, R() - .5 - (gum ? .2 : 0), R() - .5], d = norm(add(t.d, [(R() - .5) * 1.7, R() * .9 - (gum ? .55 : .1), (R() - .5) * 1.7])), sz = size * (.75 + R() * .5) * (lone ? .62 : 1), foot = add(add(t.p, t.d, -(j[0] + .5) * (gum ? .6 : .45)), j, .12); card(add(foot, d, sz * .24), d, sz, gum ? 1 : 0, shade, undefined, !!t.w?.gone) }
+    // A spray grows out of its twig: the foot of the stem painted on it stands on the twig, all along it from a quarter of the way to its end, so that a twig is no bare pole with a ball on it.
+    const first = !led.has(t.w) || !t.w; led.add(t.w)
+    for (let k = 0; k < (!gum ? 3 : sk.lobes ? 0 : 3); k++) { const j = [R() - .5, R() - .5 - (gum ? .2 : 0), R() - .5], on = !gum && t.w && t.w.pts.length > 2 ? t.w.pts[Math.round((first ? 1 - k * .15 : .52 - k * .15) * (t.w.pts.length - 1))] : t, d = norm(add(on.d, [(R() - .5) * 1.7, R() * .9 - (gum ? .55 : .1), (R() - .5) * 1.7])), sz = size * (.75 + R() * .5) * (lone ? .62 : 1), foot = add(add(on.p, on.d, -(j[0] + .5) * (gum ? .6 : on === t ? .45 : .18)), j, .12); card(add(foot, d, sz * .24), d, sz, gum ? 1 : 0, shade, undefined, !!t.w?.gone) }
   }
   for (const t of sk.dead) card(t.p, t.d, 1.05 + R() * .5, 2, .8, undefined, !!t.w?.gone)
   // Billows: leaves over the outside of each, where no other billow covers it, and a dark lumpy inside so that no sky shows through.

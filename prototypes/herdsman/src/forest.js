@@ -84,6 +84,8 @@ export const leafMaterial = map => material({
       float by=smoothstep(.022,.008,length(fwidth(c)));if(by>0.){vec2 g=c*1.15,h=c.yx*vec2(1.5,-1.5)+.37;vec4 s=textureGrad(map,fract(g)*.38+.06,dFdx(g)*.38,dFdy(g)*.38),r=textureGrad(map,fract(h)*.38+.06,dFdx(h)*.38,dFdy(h)*.38);t.rgb=mix(t.rgb,mix(mix(t.rgb*.16,r.rgb*.5,r.a),s.rgb*1.15,s.a),by);leafy=mix(leafy,1.25,by);}}
     // A spray is flat, and seen from its edge it would be one long smear. So it thins out as it turns its edge to you, and the ones behind it show.
     if(vIn<.5){vec3 e=cameraPosition-vP;a*=smoothstep(.09,.34,abs(dot(g,e))/max(length(g)*length(e),1e-9));}
+    // Far off a spray is a veil, and a veil hides nothing: every spray behind it is painted too, in full, though little of it shows. So the thick of a spray is closed, and hides what is behind it. Its feathered edge stays as it was, and no dot is lost.
+    if(vIn<.5)a=mix(a,max(a,smoothstep(.45,.7,a)),smoothstep(.6,2.4,lod));
     if(a<.12)discard;
     // The light and dark painted into a spray is sun on it. Before the sun is up leaves differ far less from one another.
     if(vIn<.5)t.rgb*=1.+max(.55*smoothstep(.035,-.02,sun.y),vUv.x>.5&&vUv.y<.5?.30:.12)*(.11/max(dot(t.rgb,vec3(.3,.6,.1)),.03)-1.);
@@ -201,8 +203,8 @@ const flatMaterial = ([A, B], edge, K) => material({
     // Most of the time one picture is enough. Two are mixed only while the angle passes from one to the next.
     vec4 a=vUv.w<=0.?texture(A,vUv.xz):vUv.w>=1.?texture(A,vUv.yz):mix(texture(A,vUv.xz),texture(A,vUv.yz),vUv.w);float raw=a.a,soft=max(fwidth(raw),.16);if(raw<.02)discard;
     // One dot of the picture is as wide as a hand. Finer than that the edge is broken up into leaves, and light and dark among them, as fine as you can see from where you are.
-    vec2 g=vec2(fract(vUv.x*${VIEWS}.)*${(BOX.r * 2).toFixed(2)},vUv.z*${K}.*${(BOX.y1 - BOX.y0).toFixed(2)});vec4 N=texture(tNoise,g*.37);float bits=(N.b*.65+texture(tNoise,g.yx*.81+.3).g*.35-.5)*smoothstep(0.,.25,raw);
-    float cut=mix(1.05,.42,vSee),al=clamp((raw+bits*.62-cut)/soft+.5,0.,1.);if(al<.12)discard; // where the picture changes fast, in the mirror, even an empty dot can pass, and has no colour to give
+    vec2 g=vec2(fract(vUv.x*${VIEWS}.)*${(BOX.r * 2).toFixed(2)},vUv.z*${K}.*${(BOX.y1 - BOX.y0).toFixed(2)});vec4 N=texture(tNoise,g*vec2(1.7,.62));float bits=(N.b*.65+N.g*.35-.5)*smoothstep(0.,.25,raw); // the leaves of all these trees hang, so the noise does
+    float cut=mix(1.05,.42,vSee),al=clamp((raw+bits*.52-cut)/soft+.5,0.,1.);if(al<.12)discard; // where the picture changes fast, in the mirror, even an empty dot can pass, and has no colour to give
     vec3 b=(vUv.w<=0.?texture(B,vUv.xz):vUv.w>=1.?texture(B,vUv.yz):mix(texture(B,vUv.xz),texture(B,vUv.yz),vUv.w)).rgb/raw,c=a.rgb/raw;c*=c*2.;c*=1.+bits*1.1*smoothstep(.1,.5,b.z);b.xy=b.xy*2.-1.;
     vec3 n=normalize(vec3(b.x,sqrt(max(0.,1.-dot(b.xy,b.xy)))*b.z,b.y));float thru=b.z*.75;
     c*=mix(vec3(.74+.52*vT),mix(vec3(.52,.62,.42),vec3(.86,.90,.56),vT),smoothstep(.1,.5,b.z));
@@ -250,6 +252,7 @@ export class Forest {
     const geos = this.geos = Array.from({length: PAPER + GUM + ROUND + CLEAR}, (_, k) => { const kind = k < PAPER ? 0 : k < PAPER + GUM ? 1 : k < PAPER + GUM + ROUND ? 2 : 3, sk = skeleton(kind, k + 1, k === PAPER + GUM - 1 ? {stems: 4, tilt: .26, r: .15} : {}), m = meshes(sk, tex.atlas.userData.cut, tex.atlas.userData.solid); return {kind, wood: sk.wood, near: geometry(m.near), far: geometry(m.far), leaf: geometry(m.leaf), thin: geometry(m.thin)} })
     this.kinds = geos.map(g => {
       const k = g.kind > 1, near = new Batch(g.near, bark[g.kind], 80, 1, k), sw = new Batch(g.far, dw, 320, 1, k), o = {near, full: new Batch(g.leaf, leaves, 80, 1, k), far: new Batch(g.far, thin[g.kind], 160, 1, k), some: new Batch(g.thin, leaves, 130, 1, k), few: new Batch(g.thin, leaves, 120, 1, k), sw, sl: new Batch(g.thin, dl, 320, .35, k, sw)}
+      o.full.mesh.renderOrder = .5; o.some.mesh.renderOrder = .51; o.few.mesh.renderOrder = .52 // the leaves of every kind of tree near you are painted before any further off, so they can hide them
       scene.add(o.near.mesh, o.far.mesh, o.full.mesh, o.some.mesh, o.few.mesh); for (const b of [o.sw, o.sl]) { b.mesh.userData.roams = true; shadow.scene.add(b.mesh) } return o
     })
     // Every tree also has a picture, cut to its outline in bands, so light and haze can change with height. The lake mirrors nothing but pictures, near trees included.
