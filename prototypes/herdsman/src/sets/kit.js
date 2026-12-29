@@ -70,7 +70,7 @@ export class Kit {
     }), o = this.p.length / 3; let l = 0
     rows.forEach((row, k) => { if (k) l += Math.hypot(...sub(points[k], points[k - 1])); row.forEach((q, j) => this.put(q.at, q.n, tone, j / sides * rad(k) * 6.28, l, kind, rad(k) < .09 ? rad(k) : 0)) })
     for (let k = 0; k < n - 1; k++) for (let j = 0; j < sides; j++) { const a = o + k * sides + j, b = o + k * sides + (j + 1) % sides; this.i.push(a, b, b + sides, a, b + sides, a + sides) }
-    if (caps) for (const k of [0, n - 1]) if (rad(k) > .02) this.face(rows[k].map(q => q.at), tone, kind); return this
+    if (caps) for (const k of [0, n - 1]) if (rad(k) > .02) this.face(rows[k].map(q => q.at), kind === POLE ? tone.map(v => v * 1.5) : tone, kind === POLE ? PLAIN : kind); return this // a sawn end has no grain along it, and is paler
   }
   post(x, z, y0, y1, r, tone, more) { return this.tube([[x, y0, z], [x, y1, z]], r, tone, more) }
   /** A cable that hangs between two points. */

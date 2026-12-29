@@ -129,7 +129,7 @@ async function wholeLap() {
       await run(() => T.wake()); const was = await run(() => lap.run.s); await p.click('#skip'); await run(async () => { await T.nap(20); await T.free(); T.step(); T.step(); T.step(); T.step() }); const back = await run(async () => { const b = T.prompt('Back to where you were'); if (!b) return -1; b.click(); await T.nap(20); await T.free(); return lap.run.s }); check(Math.abs(back - was) < 3 && await run(() => lap.run.go), `no way back after a skip (${back}, was ${was})`)
       await run(() => T.wake()); await p.click('#skip'); await run(async () => { await T.nap(20); await T.free() }); check(await run(to => Math.abs(lap.run.s - to) < 60 && lap.run.go, to), 'skipping does not take you to the next place at a run'); notes.push('skipped') } }
   }
-  if (half) await ending(); else check(read === plan, `${read} of ${plan} signs were read`); notes.push(`${read} signs`)
+  if (half !== 'a' && half !== 'b') await headstand(); if (half) await ending(); else check(read === plan, `${read} of ${plan} signs were read`); notes.push(`${read} signs`)
 }
 
 async function mapAndPhoto() {
@@ -166,6 +166,13 @@ async function standIn() {
     const f = lap.world.stage.sets?.finale; if (f) { const {set} = f; f.set = k => { window.hugged = k; set?.(k) }; return }
     const {W, camera} = lap.world, at = lap.END - 20, V = camera.position.constructor, spot = (s, y) => { const [x, z] = W.trail.at(s); return new V(x, W.floor(x, z) + y, z) }; lap.world.stage.sets = {...lap.world.stage.sets, finale: {at, stand: true, view: k => ({p: spot(at + 2 * k, 1.64), look: spot(at + 5, 1.7)}), set(k) { window.hugged = k }, dress() {}}}
   }); if (await run(() => !!lap.world.stage.sets.finale.stand) && !notes.includes('stand-in for the last scene')) notes.push('stand-in for the last scene')
+}
+/** Your own go on the grass: up, held for a while, down again, and on with the run from where you left it. */
+async function headstand() {
+  await run(async () => { await T.till(() => T.prompt('headstand'), 'the headstand'); T.at = lap.run.s; T.prompt('headstand').click(); T.step(); await T.till(() => lap.run.over?.up, 'being upside down', 6); await T.nap(450) }); await look('upside down')
+  const up = await run(async () => { const h = lap.run.over.hold; let k = 0; await T.till(() => { if (k++ % 2 === 0 && lap.run.over.up) h.push(-(1.6 * h.lean + .8 * h.v) * .08); return h.time > 6 || !lap.run.over.up }, 'six seconds', 12); const held = h.time, deck = T.seen(T.$('#deck')); await T.till(() => lap.run.over.done, 'the fall', 30); await T.nap(450); return {held, deck, s: lap.run.s - T.at, words: T.$('#hint').textContent} })
+  check(up.held > 6 && !up.deck && up.s < 3 && /You \d+ s/.test(up.words), `the headstand went wrong: ${JSON.stringify(up)}`); await look('after the headstand')
+  check(await run(async () => { T.prompt('Back to the run').click(); for (let k = 0; k < 40; k++) T.step(); return lap.run.mode === 'run' && lap.run.go && lap.run.s > T.at && !T.$('#hud').classList.contains('flipped') }), 'the run does not go on after the headstand'); notes.push('headstand')
 }
 async function ending(once = false) {
   await run(async () => { await T.nap(20); await T.till(() => lap.run.mode === 'finale', 'the last scene'); for (let k = 0; k < 30; k++) T.step() }); await look('last scene')

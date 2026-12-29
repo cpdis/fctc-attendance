@@ -109,6 +109,8 @@ export class Act {
   }
   /** Where to look: halfway up whoever is on their head there. */
   get middle() { const x = this.x + Math.sin(this.face) * .64, z = this.z + Math.cos(this.face) * .64; return this.mid.set(x, floor(x, z) + .95, z) }
+  /** Somebody else is having a go beside them: up, and up for a good while. */
+  join() { if (!this.on) return; this.up = true; this.going = false; this.t = Math.min(this.t, 4); this.rest = Math.min(this.rest, 0) }
   leave(state) { this.state = state; this.r.line = state === 'off' ? null : this.line; if (state === 'off') this.u = 0 }
   /** In the middle of it, as if they had been at it for a while. */
   steady() { this.leave('on'); this.k = this.head ? UP : 0; this.t = this.head ? 3 + Math.random() * 20 : 0; this.rest = 1; this.up = true; this.going = false; this.r.yaw = this.face; this.r.up = null }
@@ -151,3 +153,5 @@ export class Act {
 /** Where each of them has their place, both left of the way home once it has turned: the one who stays up by the posts, and the other a few steps nearer the lake. `gap` is the middle between the two posts
  *  that each goes through on the way home, as metres along the trail and metres right of it. */
 export const PLACES = [{how: 'head', at: GRASS, out: -6.4, turn: -.07, gap: [7912.45, -6.28]}, {how: 'hand', at: GRASS - 2, out: -9.2, turn: .6, gap: [7912.4, -7.78]}]
+/** Your own place beside the one on their head, for whoever wants a go: a step back towards the posts, looking over both of them and the lake. */
+export const BESIDE = (() => { const {at: s, out} = PLACES[0], h = trail.heading(s), [x, z] = trail.at(s); return {x: x + Math.cos(h) * out - .9, z: z + Math.sin(h) * out - 2.1, yaw: 3} })()
