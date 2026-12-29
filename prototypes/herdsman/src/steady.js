@@ -31,7 +31,7 @@ float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract
 void main(){vec2 q=gl_FragCoord.xy*size/screen;
   #define T(x,y) texture(past,clamp(q+vec2(x,y),vec2(.5),size-.5)/full).rgb
   vec3 c=T(0,0),n=T(0,1),s=T(0,-1),e=T(1,0),w=T(-1,0),lo=min(c,min(min(n,s),min(e,w))),hi=max(c,max(max(n,s),max(e,w)));
-  o=vec4(clamp(c+(c*4.-n-s-e-w)*.14,lo,hi)+(hash(gl_FragCoord.xy)-.5)*.004,1.);}`
+  o=vec4(clamp(c+(c*4.-n-s-e-w)*.08,lo,hi)+(hash(gl_FragCoord.xy)-.5)*.004,1.);}`
 
 export class Steady {
   constructor(renderer) {

@@ -8,6 +8,7 @@ import {Hop, space} from './hop.js'
 import {Helmet} from './helmet.js'
 import {above} from './lap.js'
 import {Act, EDGE, PLACES} from './upside.js'
+import {Cast} from './cast.js'
 
 // Each has their own way of running (see STYLE in people.js), and `pace` is how quick their steps are.
 // Colours laid over the cloth and hair pictures: skin, top, trim, shorts, shoes, hair, socks.
@@ -130,7 +131,7 @@ const runnerMaterial = (bones, look, tex) => material({uniforms: {bones: {value:
     }
     ${OUT}outColor.a=a;}`.replace('MARK', () => { const [x, y, w, h] = SHEET.mark; return `vec2(${x}+m.x*${w},${y}+m.y*${h})` })})
 // Soft shade under the feet: red, green, blue and how much of it, at `vUv` from the middle.
-export const blot = shade => material({transparent: true, depthWrite: false, vertex: 'out vec2 vUv;void main(){vUv=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragment: `in vec2 vUv;void main(){outColor=vec4(${shade});}`}), BLOT = {}
+export const blot = shade => material({transparent: true, depthWrite: false, vertex: 'out vec2 vUv;void main(){vUv=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragment: `in vec2 vUv;void main(){outColor=vec4(${shade});}`})
 
 /**
  * A head torch, for the part of the lap that is run before the sun is up. It is a spark you see when they look your way, and a pool of
@@ -159,7 +160,6 @@ class Runner {
   constructor(look, tex, scene, phase, lane, gap) {
     this.body = look.body; this.head = look.head; this.face = new Face(phase * 97 + gap); this.phase = this.phase0 = phase; this.lane = lane; this.gap = gap; this.v = 0; this.yaw = null; this.look = this.out = this.clap = 0; this.time = phase * 7; this.legs = 0; this.at = this.duck = null; this.yield = this.over = 0; this.hop = new Hop(.86 + (phase * 7.3 + .4) % 1 * .3); this.root = new THREE.Matrix4(); this.up = null
     this.rig = new Rig(look.body, look.style, look.head); this.pace = look.pace; this.mesh = figure(this.rig.mats, look, tex); scene.add(this.mesh)
-    this.blot = new THREE.Mesh(BLOT.geo ??= new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), BLOT.mat ??= blot('0.,0.,0.,.5*pow(max(0.,1.-length(vUv)*2.),1.5)')); this.blot.name = 'runner blot'; this.blot.renderOrder = 2; scene.add(this.blot)
   }
   /** Puts the helmet on them, or takes it off. From afar nobody can see it. */
   suit(eye) {
@@ -185,7 +185,7 @@ class Runner {
     const glad = pal && eye && noise(this.time * .23, this.phase0 * 17 + 5) > .6 ? Math.atan2(eye.x - X, eye.z - Z) : face; const chat = this.gap < 0 && this.pal?.x !== undefined && noise(this.time * .21, this.phase0 * 13 + 2) > .45 ? clamp(turn(Math.atan2(this.pal.x - X, this.pal.z - Z) - this.yaw), -.8, .8) : 0 // the two at the back are here to talk
     this.look = lerp(this.look, wait > .5 ? clamp(turn(glad - this.yaw), -.9, .9) : chat, 1 - Math.exp(-dt * 4))
     this.rig.pose({t: this.phase, run, walk, reach: Math.min(1, reach), time: this.time, look: this.look, bend: this.rig.crouch(low * smooth(.05, .8, v)), tip: this.tip, lope, ahead: hop.n % 2 === 0, lean: lope * .10}); if (this.clap > .01) this.rig.clap(this.time * 1.9 + this.phase0, this.clap); this.rig.write(this.root.makeRotationY(this.yaw).setPosition(X, this.up + high, Z)); this.face.show(this.mesh, this.rig, dt, eye, {glad: wait * .7 + .12, puff: smooth(1.5, 3, v), beat: this.phase, talk: this.talks && voice.on ? 1 : 0})
-    this.suit(eye); this.blot.position.set(X, ground + .02, Z); this.blot.rotation.y = this.yaw; this.blot.scale.set(.75, 1, lerp(.7, 1.15, run)).multiplyScalar(1 - .45 * clamp(high))
+    this.suit(eye)
   }
 }
 const LAMP = new THREE.Vector3(), AIM = new THREE.Vector3(), PACE = 2.7 // metres a second when they run on without you
@@ -203,7 +203,7 @@ export class Bunch {
     this.list.forEach((r, i) => { r.pal = this.list[i ^ 1] ?? this.list[i - 1] })
     // Not everybody owns a head torch, and nobody needs eleven of them on a phone.
     for (const i of [0, 2, 5, 10]) if (this.list[i]) this.list[i].torch = new Torch(scene); this.torch = new Torch(scene, .6)
-    this.branches = new Branches(limbs); this.mine = this.branches.line(0, 1.78); this.ways(); this.me = 0; company.list = this.list; this.s = this.list.map(r => r.gap); this.roam = false
+    this.cast_ = new Cast(scene); this.branches = new Branches(limbs); this.mine = this.branches.line(0, 1.78); this.ways(); this.me = 0; company.list = this.list; this.s = this.list.map(r => r.gap); this.roam = false
   }
   /** While you wander off on your own, they run on along the trail at their own pace, round and round. You meet them now and then, and they give way. */
   free(on) { if (this.roam === on) return; this.roam = on; this.huddle = null; if (on) { this.lead = this.me; for (const r of this.list) r.gone = false } }
@@ -211,9 +211,15 @@ export class Bunch {
    * The one call the game makes for every picture. `how`: title (they stand about at `s`), run (with you, at `v` metres a second), side (they wait while you
    * are off at a detour), free (they go their own way) or finale (they are out of the picture). `way` is where you run, `yaw` where you look.
    */
-  tell({dt, how, s, v, eye, yaw, way}) {
-    if (how === 'finale') { this.light(eye, way); return } this.free(how === 'free')
+  tell({dt, how, s, v, eye, yaw, way, mine = null}) {
+    this.cast_.begin(); if (how === 'finale') { this.light(eye, way); this.cast_.end(); return } this.free(how === 'free')
     if (how === 'title') this.wait(dt, s, eye); else this.run(dt, s, v, eye, yaw); this.light(eye, way)
+    for (const r of this.list) if (r.mesh.visible) this.cast_.add(r.rig, r.root, eye); this.own(dt, eye, way, mine); this.cast_.end()
+  }
+  /** Your own shadow: nobody sees your body, but it stands in the sun like anybody's. `mine`: how far along in your stride you are, and at how many metres a second. It comes and goes softly. */
+  own(dt, eye, way, mine) {
+    this.lit_ = lerp(this.lit_ ?? 0, mine && sunAt.alt > .25 ? 1 : 0, 1 - Math.exp(-dt * 5)); if (this.lit_ < .02 || !mine) return; const v = legsAt(mine.v), run = smooth(1.7, 2.5, v), y = floor(eye.x, eye.z)
+    const rig = this.me_ ??= new Rig(PACK[0][0].body, PACK[0][0].style, PACK[0][0].head); rig.pose({t: mine.phase / 2, run, walk: smooth(.08, .55, v) * (1 - run), time: this.time_ = (this.time_ ?? 0) + dt, lope: mine.high ? .8 : 0}); rig.place(); this.root_ ??= new THREE.Matrix4(); this.cast_.add(rig, this.root_.makeRotationY(Math.PI - way).setPosition(eye.x, y + mine.high, eye.z), eye, 0, this.lit_)
   }
   /** Goes on with the lines past whatever is ahead. */
   update({position: p}) { const on = onWay(this.me); if (Math.hypot(on.x - p.x, on.z - p.z) < 340) this.branches.work(this.me) }
@@ -226,7 +232,7 @@ export class Bunch {
     const dx = a.x - p.x, dz = a.z - p.z, D = Math.hypot(dx, dz) || 1
     return this.list.some(r => { if (!r.mesh.visible || r.x === undefined || who && r === this.acts.find(q => q.how === who)?.r) return false; const u = ((r.x - p.x) * dx + (r.z - p.z) * dz) / D; if (u < .3 || u > D - .3) return false; const off = Math.abs((r.x - p.x) * dz - (r.z - p.z) * dx) / D, y = p.y + (a.y - p.y) * u / D; return off < .34 && y < r.up + 1.9 })
   }
-  see(r, on) { if (r.mesh.visible !== on) r.mesh.visible = r.blot.visible = on; if (!on && r.helmet) r.helmet.visible = false }
+  see(r, on) { if (r.mesh.visible !== on) r.mesh.visible = on; if (!on && r.helmet) r.helmet.visible = false }
   /** Lights the torches while the sun is below the horizon. You carry one too: `me` is where your eyes are and `yaw` where you run. */
   light(me, yaw) {
     const dark = sunAt.alt < -.4 && !this.off
@@ -253,12 +259,14 @@ export class Bunch {
   run(dt, me, speed, eye, yaw) {
     const {roam} = this, n = trail.length; if (roam) { this.lead += PACE * dt; if (this.lead > n) { this.lead -= n; for (let i = 0; i < this.s.length; i++) this.s[i] -= n } me = this.lead; speed = PACE } else if (Math.abs(me - this.me) > n / 2) for (let i = 0; i < this.s.length; i++) this.s[i] += me - this.me // past the start again
     // They set off and pick up speed as you do, or you would run up their backs.
-    const was = this.last ?? speed, more = speed - was, push = more * (more < 0 ? smooth(2.2, 4, was) : roam ? 0 : smooth(.1, 1.2, speed)); this.last = speed; this.me = me; if (this.off) return; if (speed > .3) this.huddle = null; const {list, s} = this, apart = roam ? 1 : 1 + .45 * smooth(7, 17, speed), sx = Math.sin(yaw), sz = -Math.cos(yaw)
+    const was = this.last ?? speed, more = speed - was, push = more * (more < 0 ? smooth(2.2, 4, was) : roam ? 0 : smooth(.1, 1.2, speed)); this.last = speed; this.me = me; if (this.off) return; if (speed > .3) this.huddle = null; const {list, s} = this, sx = Math.sin(yaw), sz = -Math.cos(yaw)
+    // Where the picture opens up for speed everybody in it would get smaller. So those ahead come nearer by as much as it takes to keep the first of them the size they were. That is a trick of the lens and not of their legs.
+    const nearer = roam ? 0 : 1 - (this.near ?? 1), more_ = nearer - (this.drawn ?? 0); this.drawn = nearer; if (more_) for (const r of list) if (r.gap > 0 && !r.act?.on && s[r.i] > me) s[r.i] = Math.max(Math.min(s[r.i], me + 2.4), s[r.i] - more_ * (r.talks ? BESIDE : PACK[0][1]))
     for (const a of this.acts) { const back = a.think(dt, roam ? null : me, eye); if (back !== undefined) { s[a.r.i] = back; a.r.v = speed + 3 } }
     for (const r of list) {
       if (r.act?.on) { const {act} = r, dx = act.x - eye.x, dz = act.z - eye.z, d = Math.hypot(dx, dz), seen = d < 130 && (d < 1.6 || dx * sx + dz * sz > -.6 - d * .1); if (roam) s[r.i] = me + r.gap; this.see(r, seen); act.play(dt, eye, seen, this.acts.find(a => a !== act && a.on)); continue }
       if (r.talks) r.over += clamp(this.hides(me) - r.over, -dt * .5, dt * .5)
-      const i = r.i, gap = (s[i] - me) / apart, act = !roam && r.act?.state !== 'off' ? r.act : null, race = !act && this.races(r, me); let want
+      const i = r.i, gap = s[i] - me + (r.gap > 0 ? nearer * (r.talks ? BESIDE : PACK[0][1]) : 0), act = !roam && r.act?.state !== 'off' ? r.act : null, race = !act && this.races(r, me); let want
       // Those just ahead of you stop short of the corner, one pair on each side, and clap you in.
       if (push) r.v = push < 0 ? Math.max(0, r.v + push) : Math.max(r.v, Math.min(r.v + push, speed + 2)); const post = !race && !roam && r.gap > 0 && r.i < STAY ? this.home - 11 - 3.2 * (r.i >> 1) : 1e9, near = smooth(post - 16, post - 3, s[i]); r.out = near * (r.lane > 0 ? 1.25 : -1.25) + (roam || r.yield ? this.aside(r, eye, dt) : 0); r.clap = lerp(r.clap, s[i] > post - .6 ? 1 : 0, 1 - Math.exp(-dt * 2))
       const keep = r.gap + (r.roams ? 1.1 * Math.sin(r.time * .13) + .7 * Math.sin(r.time * .31 + 1) : 0) // some never settle
@@ -289,7 +297,7 @@ export class Bunch {
   /** Puts them round you. `speed` is how fast you are going already, when you come out of the map card at a run. Before the start they
    *  stand about in a huddle instead. */
   place(me, eye, speed = 0, huddle = false) {
-    if (huddle && this.huddle === me && !speed) return; this.huddle = huddle ? me : null; this.me = me; this.last = speed; this.roam = false; for (const r of this.list) r.over = this.hides(me); const acts = new Map(this.acts.map(a => [a.r, huddle ? a.leave('off') : a.place(me)])); if (!this.branches.ready(me) || !this.branches.ready(me + 60)) this.branches.finish(me)
+    if (huddle && this.huddle === me && !speed) return; this.huddle = huddle ? me : null; this.me = me; this.last = speed; this.drawn = 0; this.roam = false; for (const r of this.list) r.over = this.hides(me); const acts = new Map(this.acts.map(a => [a.r, huddle ? a.leave('off') : a.place(me)])); if (!this.branches.ready(me) || !this.branches.ready(me + 60)) this.branches.finish(me)
     this.s = this.list.map(r => { if (acts.get(r) !== undefined) return acts.get(r); let s = me + (huddle && r.gap > 6 ? 5 + (r.gap - 10) * .42 : r.gap); if (r.gap > 0) while (r.way.drop(s) > .01 && s < me + r.gap + 12) s += .5; return s })
     for (const r of this.list) { r.v = speed; r.legs = legsAt(speed); r.yaw = r.up = r.at = r.duck = null; r.out = r.clap = r.yield = 0; r.hop.rest(); r.stuck = false; r.x = undefined; r.gone = this.races(r, me) && me > this.home - RACE + 60; const on = !this.off && !r.gone; this.see(r, on); if (on) if (r.act?.on) r.act.play(.001, eye, on); else r.pose(.001, this.s[r.i], eye) }
   }

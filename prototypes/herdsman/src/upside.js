@@ -145,7 +145,7 @@ export class Act {
     if (this.k > .001) (head ? headstand : handstand)(rig, this.k, this.t, r.time)
     // The ground under the feet at first, then under the head or the hands.
     const on = (head ? rig.crownAt : rig.palmAt) ?? .8, w = smooth(.9, 1.7, this.k), sx = Math.sin(r.yaw), sz = Math.cos(r.yaw), y = lerp(floor(this.x, this.z), floor(this.x + sx * on, this.z + sz * on), w); r.up = y
-    rig.write(r.root.makeRotationY(r.yaw).setPosition(this.x, y + (space.on ? .2 * w : 0), this.z)); r.face.show(r.mesh, rig, dt, eye, {glad: .25 + .3 * w}); r.suit(eye); r.blot.position.set(this.x + sx * on * w, y + .02, this.z + sz * on * w); r.blot.rotation.y = r.yaw; r.blot.scale.set(lerp(.75, .85, w), 1, lerp(.7, .95, w))
+    rig.write(r.root.makeRotationY(r.yaw).setPosition(this.x, y + (space.on ? .2 * w : 0), this.z)); r.face.show(r.mesh, rig, dt, eye, {glad: .25 + .3 * w}); r.suit(eye)
   }
 }
 /** Where each of them has their place, both left of the way home once it has turned: the one who stays up by the posts, and the other a few steps nearer the lake. `gap` is the middle between the two posts

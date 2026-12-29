@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import * as W from './world.js'
-import {CUT_OUT, Shadow, U, bindMaps, mood, noiseTexture, opened} from './light.js'
+import {CUT_OUT, Shadow, U, bindMaps, mood, noiseTexture, opened, sunAt} from './light.js'
 import {groundRings, water} from './ground.js'
 import {pictures} from './pictures.js'
 import {sky} from './scenery.js'
@@ -51,7 +51,7 @@ export async function createScene(canvas, {quality = 1, lap, get, at = 0, progre
   const held = {age: 0, yaw: 9, pitch: 9, fov: 0, p: new THREE.Vector3(1e6, 0, 0)}, aim = (y, p, roll = 0) => { yaw = y; pitch = p; camera.rotation.set(p, -y, roll, 'YXZ'); camera.updateMatrixWorld() }
   function exposure(dt) { // the eye, or a phone, opens up under the trees
     if (under) { U.exposure.value = W.lerp(U.exposure.value, stage.dive.eye * opened, 1 - Math.exp(-dt * 5)); return }
-    const {x, z} = camera.position, c = [[0, .2], [8, .3], [17, .3], [28, .2]].reduce((s, [d, w]) => s + w * W.canopy(x + Math.sin(yaw) * d, z - Math.cos(yaw) * d), 0), open = W.smooth(7, 2, c), e = W.lerp(2.2, .86, open) * opened
+    const {x, z} = camera.position, c = [[0, .2], [8, .3], [17, .3], [28, .2]].reduce((s, [d, w]) => s + w * W.canopy(x + Math.sin(yaw) * d, z - Math.cos(yaw) * d), 0), open = W.smooth(7, 2, c), e = W.lerp(W.lerp(1.7, 1.45, W.smooth(-1, 1, sunAt.alt)), .86, open) * opened
     U.exposure.value = W.lerp(U.exposure.value, e, 1 - Math.exp(-dt * 1.8))
   }
   const frustum = new THREE.Frustum()

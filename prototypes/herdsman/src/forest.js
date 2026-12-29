@@ -82,7 +82,11 @@ export const leafMaterial = map => material({
       float rim=smoothstep(.88,.30,abs(dot(normalize(vN),normalize(cameraPosition-vP))));a=clamp((e+vF*1.5-1.05-rim*1.02)/.12,0.,1.);leafy=mix(2.1,.2+6.5*e*e*e+2.*e*e,near);
       // From a few steps away it is leaves too: two layers of the same sprays that hang in front of it, the back one in the dark.
       float by=smoothstep(.022,.008,length(fwidth(c)));if(by>0.){vec2 g=c*1.15,h=c.yx*vec2(1.5,-1.5)+.37;vec4 s=textureGrad(map,fract(g)*.38+.06,dFdx(g)*.38,dFdy(g)*.38),r=textureGrad(map,fract(h)*.38+.06,dFdx(h)*.38,dFdy(h)*.38);t.rgb=mix(t.rgb,mix(mix(t.rgb*.16,r.rgb*.5,r.a),s.rgb*1.15,s.a),by);leafy=mix(leafy,1.25,by);}}
+    // A spray is flat, and seen from its edge it would be one long smear. So it thins out as it turns its edge to you, and the ones behind it show.
+    if(vIn<.5){vec3 g=cross(dFdx(vP),dFdy(vP)),e=cameraPosition-vP;a*=smoothstep(.09,.34,abs(dot(g,e))/max(length(g)*length(e),1e-9));}
     if(a<.12)discard;
+    // The light and dark painted into a spray is sun on it. Before the sun is up leaves differ far less from one another.
+    if(vIn<.5)t.rgb*=1.+max(.55*smoothstep(.035,-.02,sun.y),vUv.x>.5&&vUv.y<.5?.30:.12)*(.11/max(dot(t.rgb,vec3(.3,.6,.1)),.03)-1.);
     vec3 alb=mix(vec3(dot(t.rgb,vec3(.3,.6,.1))),t.rgb,.74)*mix(vec3(.52,.62,.42),vec3(.86,.90,.56),vT)*leafy;
     outColor=vec4(film(mix(alb*vL,vH.rgb,vH.a)),a);}`
 })
@@ -159,7 +163,7 @@ function portraits(renderer, geos, tex, barks) {
   const mat = (vs, fs, uniforms) => new THREE.RawShaderMaterial({glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: {turn: {value: 0}, ...uniforms}, vertexShader: head + vs, fragmentShader: 'precision highp float;' + out + 'in vec3 vN;in vec2 vUv;in float vS,vY;uniform sampler2D map;' + fs})
   // Stored as the square root of half the colour, which keeps the darks clean.
   const save = thru => `A=vec4(sqrt(clamp(c*.5,0.,1.)),1.);B=vec4(n.xz*.5+.5,${thru},1.);}`
-  const wood = barks.map(({map, tint, sat, pale = 0}) => mat('void main(){vN=normal;vUv=uv;vS=tone;vY=position.y;gl_Position=projectionMatrix*(viewMatrix*vec4(spin(position-normal*rad*.17),1.));}', `uniform vec3 tint;uniform float sat,pale;uniform sampler2D tNoise;${BARK}void main(){vec3 n=normalize(vN);vec3 c=barkTone(vUv*vec2(1.,1.35),vY)*min(vS,1.);c=mix(c*vec3(.42,.38,.33),c,smoothstep(-.05,.9,vY));${save('0.')}`, {map: {value: map}, tint: {value: new THREE.Vector3(...tint)}, sat: {value: sat}, pale: {value: pale}, tNoise: U.tNoise}))
+  const wood = barks.map(({map, tint, sat, pale = 0}) => mat('void main(){vN=normal;vUv=uv;vS=tone;vY=position.y;gl_Position=projectionMatrix*(viewMatrix*vec4(spin(position+normal*max(-rad*.17,.026-rad)),1.));}', `uniform vec3 tint;uniform float sat,pale;uniform sampler2D tNoise;${BARK}void main(){vec3 n=normalize(vN);vec3 c=barkTone(vUv*vec2(1.,1.35),vY)*min(vS,1.);c=mix(c*vec3(.42,.38,.33),c,smoothstep(-.05,.9,vY));${save('0.')}`, {map: {value: map}, tint: {value: new THREE.Vector3(...tint)}, sat: {value: sat}, pale: {value: pale}, tNoise: U.tNoise}))
   const leaf = mat(`void main(){vN=normal;vUv=uv;vS=tone;vY=position.y;vec3 p=position+far*${GROW.toFixed(3)}*smoothstep(rad,rad+.12,${(KEEP * 1.12).toFixed(4)});gl_Position=projectionMatrix*(viewMatrix*vec4(spin(p),1.));}`, `void main(){vec4 t=texture(map,vUv);vec2 h=fract(floor(vUv*38.)*vec2(.754877,.569841));if(t.a<(vUv.x>.5&&vUv.y<.5?.34:.26)+.46*fract(h.x+h.y*7.))discard;vec3 n=normalize(vN),c=mix(vec3(dot(t.rgb,vec3(.3,.6,.1))),t.rgb,.74)*vS;${save('vUv.x<.5&&vUv.y>.5?.2:1.')}`, {map: {value: tex.atlas}})
   const cam = new THREE.OrthographicCamera(-BOX.r, BOX.r, BOX.y1, BOX.y0, .1, 60); cam.position.set(0, 0, 30); cam.updateMatrixWorld()
   const s = new THREE.Scene(), a = new THREE.Mesh(), b = new THREE.Mesh(); a.frustumCulled = b.frustumCulled = false; s.add(a, b)
@@ -195,8 +199,11 @@ const flatMaterial = ([A, B], edge, K) => material({
   fragment: /* glsl */`in vec3 vP;in vec4 vUv,vH;flat in vec3 vSun,vE;in vec3 vW,vLm;in float vSv,vSl;flat in float vT,vSee;uniform sampler2D A,B;
   void main(){
     // Most of the time one picture is enough. Two are mixed only while the angle passes from one to the next.
-    vec4 a=vUv.w<=0.?texture(A,vUv.xz):vUv.w>=1.?texture(A,vUv.yz):mix(texture(A,vUv.xz),texture(A,vUv.yz),vUv.w);float cut=mix(1.05,.42,vSee),al=clamp((a.a-cut)/max(fwidth(a.a),.16)+.5,0.,1.);if(al<.12||a.a<.02)discard; // where the picture changes fast, in the mirror, even an empty dot can pass, and has no colour to give
-    vec3 b=(vUv.w<=0.?texture(B,vUv.xz):vUv.w>=1.?texture(B,vUv.yz):mix(texture(B,vUv.xz),texture(B,vUv.yz),vUv.w)).rgb/a.a,c=a.rgb/a.a;c*=c*2.;b.xy=b.xy*2.-1.;
+    vec4 a=vUv.w<=0.?texture(A,vUv.xz):vUv.w>=1.?texture(A,vUv.yz):mix(texture(A,vUv.xz),texture(A,vUv.yz),vUv.w);
+    // One dot of the picture is as wide as a hand. Finer than that the edge is broken up into leaves, and light and dark among them, as fine as you can see from where you are.
+    vec2 g=vec2(fract(vUv.x*${VIEWS}.)*${(BOX.r * 2).toFixed(2)},vUv.z*${K}.*${(BOX.y1 - BOX.y0).toFixed(2)});vec4 N=texture(tNoise,g*.37);float bits=(N.b*.65+texture(tNoise,g.yx*.81+.3).g*.35-.5)*smoothstep(0.,.25,a.a);a.a=max(a.a,1e-3);float raw=a.a;
+    float cut=mix(1.05,.42,vSee),al=clamp((raw+bits*.62-cut)/max(fwidth(a.a),.16)+.5,0.,1.);if(al<.12||raw<.02)discard; // where the picture changes fast, in the mirror, even an empty dot can pass, and has no colour to give
+    vec3 b=(vUv.w<=0.?texture(B,vUv.xz):vUv.w>=1.?texture(B,vUv.yz):mix(texture(B,vUv.xz),texture(B,vUv.yz),vUv.w)).rgb/raw,c=a.rgb/raw;c*=c*2.;c*=1.+bits*1.1*smoothstep(.1,.5,b.z);b.xy=b.xy*2.-1.;
     vec3 n=normalize(vec3(b.x,sqrt(max(0.,1.-dot(b.xy,b.xy)))*b.z,b.y));float thru=b.z*.75;
     c*=mix(vec3(.74+.52*vT),mix(vec3(.52,.62,.42),vec3(.86,.90,.56),vT),smoothstep(.1,.5,b.z));
     float sv=vSv,nl=max(dot(n,vSun),0.);vec3 sky=mix(horizon*.55,zenith*.9+horizon*.35,n.y*.5+.5)+glow*warm()*pow(max(dot(n,vE)*.6+.4,0.),2.);sky*=mix(vec3(1.10,1.02,.88),vec3(1.),sv*sv);

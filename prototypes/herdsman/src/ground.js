@@ -50,7 +50,8 @@ function groundMaterial(tex) {
       vec3 under=mix(mix(lit,chips,.35),vec3(.40,.365,.30)*(.62+.34*n2+.22*big)*mix(1.,.75+.55*stone,near),smoothstep(.535,.66,M.r*.42+N.r*.30+n2*.28-(stone-.45)*.30*near-high*.25*near+.03));
       vec3 earth=mix(dot(s0,vec3(.35,.45,.2))*vec3(1.02,.80,.55)*(.70+.5*n2),turfTone(.92,T.g,.35)*sheen*.95,smoothstep(.30,.62,T.b*.6+n*.4+.06));earth=mix(earth,vec3(.46,.42,.35)*(.5+stone),step(.80,stone)*step(.45,T2.a)*near*smoothstep(2.4,1.3,d));
       float drop=smoothstep(.30,.62,shed*(.45+.75*n2)+(T2.b-.47)*.5);lit=mix(earth,lit,mix(1.,drop,turf));
-      vec3 g=turfTone(dryness,T.g,mix(.5,n2,.7))*sheen;
+      // Blade against blade shows at your feet. Farther off the eye takes a lawn as one even nap.
+      float even=.55*smoothstep(5.,30.,l);vec3 g=turfTone(dryness,mix(T.g,.5,even),mix(.5,n2,.7*(1.-even)))*mix(sheen,1.,even);
       float fall=smoothstep(.62,.80,N.b*.55+M.g*.55)*.55*shed;
       float grown=max(cov.r*(1.-(1.-turf)*.55*smoothstep(.44,.66,M.g*.45+N.g*.55)),lawn);grown=smoothstep(.34,.66,grown+high*.8+(n2-.5)*.25);
       vec3 a=mix(mix(lit,g,grown),mix(s,lit,fall*(1.-worn*.75)),path);
@@ -85,6 +86,8 @@ function groundMaterial(tex) {
       float pool=wetness>0.?smoothstep(.42,.56,place.a*(.55+.9*wetness)+(n-.5)*.5-(1.-wetness)*.25)*(1.-laid)*(1.-path):0.;a*=1.-.45*smoothstep(0.,.5,pool);
       float lit_=sunlight4(vP,vec3(0.,1.,0.),vBase,smoothstep(40.,30.,l));vec3 col=shadeFast(a,nn,vP,1.-.35*cov.b,lit_,mix(max(.02,seal*laid),.35,mud));
       col+=a*throughGrass(normalize(cameraPosition-vP),lit_)*(1.-vHaze.a)*max(grown,smoothstep(.1,.7,cov.a))*(1.-path)*(1.-laid);
+      // Looked at along the ground, grass shows the tops of its blades, wet with dew, and they hold the sky that stands low behind them.
+      float dew=max(grown,smoothstep(.1,.7,cov.a))*(1.-path)*(1.-laid)*smoothstep(8.,30.,l);if(dew>.01){vec3 e=normalize(vP-cameraPosition);float k=1.-max(-e.y,0.);col+=(horizon+glow*warm()*pow(max(dot(normalize(e.xz),normalize(sun.xz))*.5+.5,0.),4.))*k*k*k*.07*dew*vSky*(1.-vHaze.a);}
       // Water under trees mirrors the crowns, and the sky where there are holes in them: the gaps are found where the look up passes 8 m.
       if(pool>.01){vec3 v=normalize(cameraPosition-vP),w=normalize(vec3((n2-.5)*.012,1.,(n-.5)*.012)),r=reflect(-v,w);r.y=abs(r.y);vec2 o=p+r.xz/max(r.y,.1)*8.;float f=.03+.97*pow(clamp(1.-dot(w,v),0.,1.),4.);col=mix(col,mix(col*.55,mix(horizon*vec3(.036,.038,.024)*(.6+.9*M.g),skyBase(r),smoothstep(-.10,.14,texture(tNoise,o*.031).b*.65+texture(tNoise,o*.12).g*.35-mix(.80,.30,vSky)-.25*smoothstep(.3,.1,r.y))),f),pool);}
       ${FINISH}}`

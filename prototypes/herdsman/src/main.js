@@ -13,6 +13,7 @@ import {Swimmer, per100, strokes} from './swim.js'
 import {MEETS} from './dive.js'
 import {Body, LATE as LINGER, going} from './body.js'
 import {Splash} from './splash.js'
+import {Rush} from './rush.js'
 import {MOON, space} from './hop.js'
 import {Look, drift} from './look.js'
 import {Spotter} from './spotter.js'
@@ -56,7 +57,7 @@ const goal = () => finale().at
 const gather = on => { const f = finale(); if (f.shown !== on) { f.show(on); f.set(0) } }
 const solids = () => ['town', 'forest', 'bridge', 'hide', 'sets', 'signs', 'along'].map(part)
 /** The body you run with, once the lake is there. */
-let body = null, splash = null
+let body = null, splash = null, rush = null
 
 // ---------------------------------------------------------------- the one who talks, on the radio or running with you
 const radio = {queue: [], until: 0, open: false, asked: null, said: []}
@@ -417,14 +418,14 @@ function update(dt) {
     else {
       const {side} = run, u = body.u + step.u, [x, y, z] = side ? (() => { const [a, b] = side.at(run.h), h = side.heading(run.h), q = u * run.dir, X = a + Math.cos(h) * q, Z = b + Math.sin(h) * q; return [X, floor(X, Z) + 1.64, Z] })() : eye(run.s, run.v, u)
       run.up2 = run.up2 === undefined || Math.abs(run.up2 - y) > 2.5 ? y : lerp(run.up2, y, 1 - Math.exp(-dt * (6 + run.v * 1.5 + (side ? 0 : 900 * smooth(7, 5, run.v) ** 3)))) // small steps in the ground are felt less the faster it goes by
-      run.floor = run.up2 - 1.64;       cam.p.set(x, run.up2 + step.y, z); const rise = side ? Math.atan2(floor(...side.at(clamp(run.h + 3 * run.dir, 0, side.length))) - floor(x, z), 3) : 0; run.rise = lerp(run.rise ?? 0, rise, 1 - Math.exp(-dt * 2.5)); cam.yaw = run.head + run.look + step.yaw; cam.pitch = run.tilt + run.rise * .8 + step.pitch; roll = step.roll; rushing(run.s)
+      run.floor = run.up2 - 1.64; cam.p.set(x, run.up2 + step.y - .34 * (run.fast ?? 0), z); const rise = side ? Math.atan2(floor(...side.at(clamp(run.h + 3 * run.dir, 0, side.length))) - floor(x, z), 3) : 0; run.rise = lerp(run.rise ?? 0, rise, 1 - Math.exp(-dt * 2.5)); cam.yaw = run.head + run.look + step.yaw; cam.pitch = run.tilt + run.rise * .8 + step.pitch; roll = step.roll; rushing(run.s)
     }
   }
   let p = cam.p, yaw = cam.yaw, pitch = cam.pitch
   if (run.blend) { const b = run.blend; b.t += dt / b.T; if (b.t >= 1) run.blend = null; else { const k = b.t * b.t * (3 - 2 * b.t); p = b.p.clone().lerp(cam.p, k); yaw = b.yaw + turn(b.yaw, cam.yaw) * k; pitch = lerp(b.pitch, cam.pitch, k); cam.yaw = yaw; cam.pitch = pitch } }
   camera.position.copy(p); world.aim(yaw, pitch, roll); const under = part('dive').down(p); if (under !== !!run.under) { run.under = under; sound.under(under); if (under) { part('dive').blow(130, 1.3, .011); buzz(50) } }
   const place = run.free ? roam.near : run.s; const sun = run.free ? roam.when : run.mode === 'title' ? START : sunny(trip.legs, place); run.sun = Math.abs(sun - run.sun) < 900 ? lerp(run.sun, sun, 1 - Math.exp(-dt * 2)) : sun; mood(place, run.sun) // an hour that changes a little does so without a jolt
-  company(dt, p, yaw); widen(dt)
+  widen(dt); company(dt, p, yaw)
   if (run.mode !== 'title') {
     if (radio.asked && run.v > .5 && (radio.left -= dt) < 0) answer(null)
     $('pop').classList.toggle('wait', !$('book').hidden); if (!run.shooting && $('book').hidden && !busy) speak(dt)
@@ -440,18 +441,24 @@ function update(dt) {
 /** Trunks and posts close by go past your ear while the ground goes by fast. */
 function rushing(s) {
   const was = run.rushed ?? s; run.rushed = s; if (run.v < 7 || run.route !== 'trail' || s < was || s - was > 6) return; const R = body.rows.get(trail); if (!R) return
-  for (let i = Math.floor(was) + 1; i <= s; i++) for (const side of [0, 1]) { const near = R[i * 4 + 2 + side]; if (near < 2.6 && run.time > (run.whoosh ?? 0)) { run.whoosh = run.time + .13; sound.past(side ? 1 : -1, smooth(2.8, .5, near) * smooth(6, 14, run.v), run.v) } }
+  for (let i = Math.floor(was) + 1; i <= s; i++) for (const side of [0, 1]) { const near = R[i * 4 + 2 + side]; if (near < 3.4 && run.time > (run.whoosh ?? 0)) { run.whoosh = run.time + .14; sound.past(side ? 1 : -1, smooth(3.8, .6, near) * smooth(6, 16, run.v) * 1.35, run.v) } }
 }
-/** The picture is a little wider the faster it goes and the better you run, and the dot under your thumb shows where on the path you are. */
+/** Where the lap goes fast the picture opens up, a good deal, and your eyes come a little lower, as racing games do it: what is at the sides and under your feet then goes by faster than you do. It begins
+ *  with a small push as you pick up speed, and it is gone again before there is anything to see. The better you run the wider it is, too. The dot under your thumb shows where on the path you are. */
+const rushes = () => run.mode === 'run' && run.route === 'trail' && thrill
+let thrill = store.get('lap-rush') ? store.get('lap-rush') === '1' : !calm
 function widen(dt) {
-  const {camera} = world, to = run.mode === 'run' && !calm ? 4 * smooth(6, 19, run.v) + 3.5 * body.good : 0; run.wide = lerp(run.wide ?? 0, to, 1 - Math.exp(-dt * .9)); const fov = lerp(baseFov(), 16, Math.pow(run.zoom ?? 0, .8)) + (run.zoom ? 0 : run.wide); if (Math.abs(fov - camera.fov) > .015) { camera.fov = fov; camera.updateProjectionMatrix() }
+  const {camera} = world, on = rushes(), fast = on ? Math.pow(clamp((run.v - 7) / 17, 0, 1), 1.25) : 0, push = on ? 2.5 * smooth(.5, 2.4, run.a) * smooth(5, 9, run.v) * (1 - fast) : 0, to = (win.w < win.h ? 22 : 16) * fast + push + (run.mode === 'run' && !calm ? 3.5 * body.good * (1 - fast) : 0)
+  const k = 1 - Math.exp(-dt * (to > (run.wide ?? 0) ? 2 : 1.5)); run.wide = lerp(run.wide ?? 0, to, k); run.fast = lerp(run.fast ?? 0, fast, k)
+  const fov = lerp(baseFov(), 16, Math.pow(run.zoom ?? 0, .8)) + (run.zoom ? 0 : run.wide); if (Math.abs(fov - camera.fov) > .015) { camera.fov = fov; camera.updateProjectionMatrix() }
+  const half = a => Math.tan(a * Math.PI / 360); bunch().near = on && !run.zoom ? half(baseFov()) / half(baseFov() + run.wide * run.fast) : 1; rush.step(dt, cam.p, run.v, on)
   sound.good = body.good; sound.talk = radio.open; bunch().beat = run.mode === 'run' && run.v > 2 && !space.on ? [body.phase, body.good] : null
   if (thumb?.from !== undefined && thumb) $('lane').style.setProperty('--x', `${(body.u * WIDTH).toFixed(1)}px`)
 }
 /** Tells the ones who run with you where you are and what you are doing. */
 function company(dt, p, yaw) {
   const b = bunch(), going = run.mode === 'title' ? 'title' : run.free ? 'free' : run.mode === 'finale' ? 'finale' : run.route === 'side' || run.mode === 'there' ? 'side' : 'run'
-  b.home = goal(); b.tell({dt, how: going, s: run.side ? run.side.junction : run.s, v: going === 'run' ? run.v : 0, eye: p, yaw, way: run.free ? run.yaw : run.head})
+  b.home = goal(); b.tell({dt, how: going, s: run.side ? run.side.junction : run.s, v: going === 'run' ? run.v : 0, eye: p, yaw, way: run.free ? run.yaw : run.head, mine: run.mode === 'run' || run.mode === 'free' && !swim.on ? {phase: body.phase, v: run.v, high: space.on ? Math.max(0, p.y - 1.64 - floor(p.x, p.z)) : 0} : null})
   // The others throw up water as well, one foot after the other, and on the moon dust.
   if (space.on || world.U.wetness.value > .1) for (const r of b.list) { const beat = Math.floor(r.phase * 2 + .1); if (beat === r.wet) continue; r.wet = beat; if (r.mesh.visible && r.legs > 1.5 && Math.hypot(r.x - p.x, r.z - p.z) < 16) { const on = underfoot(r.x, r.z); if (on === 'puddle') splash.hit(r.x, r.z, Math.PI - r.yaw, r.legs); else if (space.on && on !== 'deck') splash.dust(r.x, r.z, Math.PI - r.yaw, r.legs) } }
   splash.step(dt)
@@ -601,7 +608,7 @@ const visor = () => { $('visor').hidden = !space.on || run.mode === 'title' || r
 for (const b of document.querySelectorAll('.space')) b.onclick = () => { sound.start(); spaceman(!space.on) }
 /** How often a new picture is painted: 60 a second, or all the screen can show for whoever wants that. */
 function fast(to) { store.set('lap-fast', to ? '1' : null); pacer.hurry(to); $('b-fast').setAttribute('aria-checked', to) }
-on('b-fast', () => fast(!pacer.fast)); spaceman(store.get('lap-space') === '1'); on('anew', afresh); on('other', () => { fold(); if (run.free) rejoin(); else explore() }); on('hands', () => { store.set('lap-lever', left() ? 'right' : 'left'); hands() })
+on('b-fast', () => fast(!pacer.fast)); on('b-rush', () => { thrill = !thrill; store.set('lap-rush', thrill ? '1' : '0'); $('b-rush').setAttribute('aria-checked', thrill) }); $('b-rush').setAttribute('aria-checked', thrill); spaceman(store.get('lap-space') === '1'); on('anew', afresh); on('other', () => { fold(); if (run.free) rejoin(); else explore() }); on('hands', () => { store.set('lap-lever', left() ? 'right' : 'left'); hands() })
 $('when').addEventListener('input', e => { roam.when = metresAt(+e.target.value); tell() })
 on('change', () => { if (busy) return; leave(); go(false); hush(); fold(); $('pop').hidden = true; radio.open = false; save(); hop('The warehouse', '', ...trail.at(START), () => { run.free = false; run.side = null; run.route = 'trail'; run.mode = 'title'; run.s = START; run.v = 0; gather(false); const b = bunch(); b.free(false); b.show(true); hud(); loaded.sheet(true); $('title').classList.remove('gone') }); choose(me) })
 on('c-close', () => photo(false)); on('shutter', shutter); $('zoom').querySelector('input').addEventListener('input', e => zoom(+e.target.value)); on('p-close', () => { $('print').hidden = true }); on('p-save', keepPhoto)
@@ -681,7 +688,7 @@ names()
 const opening = (async () => {
   const quality = (navigator.deviceMemory ?? 8) < 4 ? .6 : 1; loaded.step('ready'); fetchOpening(loaded.ground); pictures(quality > .6 ? 1024 : 512)
   await Promise.all(['500 20px "National Park"', '700 20px "National Park"', '400 20px "Reenie Beanie"', ...['Parkly C', 'Parkly', 'Parkly W', 'Parkly XW', 'Flyrail C', 'Flyrail', 'Flyrail W'].map(f => `20px "${f}"`)].map(f => document.fonts.load(f)).concat(pacer.probe())); if (store.get('lap-fast') === '1') fast(true)
-  world = await createScene(canvas, {lap: text, get, at: START, quality, progress: (name, share) => name ? loaded.step(name) : loaded.share(share)}); deal(me); seat(); body = new Body(solids, bunch().branches); splash = new Splash(world.scene)
+  world = await createScene(canvas, {lap: text, get, at: START, quality, progress: (name, share) => name ? loaded.step(name) : loaded.share(share)}); deal(me); seat(); body = new Body(solids, bunch().branches); splash = new Splash(world.scene); rush = new Rush(world.scene)
   drawBook(part('hide')); dressed(); gather(false); run.head = trail.heading(START); fit()
   update(.016); await world.warm(); loaded.step('last'); await pause(0); world.settle(); if (!world.steady.check()) world.settle(); ready = true; loaded.done(); $('load').classList.add('off'); if (!busy) loading = false
   window.lap = {used, spaceman, above, run, body, who, script, nearSign, finale: lastWords, detour, arrived, atSign, world, sound, update, begin, club, travel, radio, pacer, meter, openSign, turnOff, arrive, photo, shutter, spot, page, skip, stops, seats, lastScene, places, hop, goTo, explore, rejoin, roam, swim, ride, throttle, setOut, detours, START, END, PACES, goal, clock: oclock, tick: dt => { update(dt); world.render(dt) }, get courses() { return courses }, get boards() { return boards }, get plan() { return plan }, get trip() { return trip }, get at() { return stopAt(run.s) }, get busy() { return busy }, get me() { return me }, get mate() { return mate }}

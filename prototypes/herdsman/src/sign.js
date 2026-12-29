@@ -61,7 +61,7 @@ export class Sign {
     const group = this.group = new THREE.Group(), {wood, face: flat, look, dark} = timber(tex); group.position.set(x, y, z); group.rotation.y = Math.PI - face
     group.add(new THREE.Mesh(wood, look)); this.face = new THREE.Mesh(flat, pictureMaterial(roomForOneMore().image, .3)); this.face.position.set(0, 1.24, .0065); group.add(this.face)
     // Your head torch: it comes up on the board you stop to read, and your own name catches the eye from further off.
-    const m = this.face.material; m.uniforms.lamp = {value: 0}; m.fragmentShader = m.fragmentShader.replace('uniform sampler2D map;', 'uniform sampler2D map;uniform float lamp;').replace('+a*.05', '+a*(.05+lamp*(1.15-1.1*dot(vUv-.5,vUv-.5)))')
+    const m = this.face.material; m.side = THREE.FrontSide; m.uniforms.lamp = {value: 0}; m.fragmentShader = m.fragmentShader.replace('uniform sampler2D map;', 'uniform sampler2D map;uniform float lamp;').replace('+a*.05', '+a*(.05+lamp*(1.15-1.1*dot(vUv-.5,vUv-.5)))')
     scene.add(group); group.updateMatrixWorld(true); const s = new THREE.Mesh(wood, dark); s.matrixAutoUpdate = false; s.matrix.copy(group.matrixWorld); shadowScene.add(s)
   }
   /** Paints a name on the board, or room for one more. It goes to the graphics chip at once, so do it before the lap begins and not on the way. */
