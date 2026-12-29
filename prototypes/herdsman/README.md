@@ -52,6 +52,7 @@ timber bridge (-31.914825, 115.811812), +x is east, +z is south, and y = 0 is th
 | `fetch.py`, then `world.py` | The ground: `data/world`, one file for each square, and `data/lap.json`. The six places that were done first, `data/{door,drain,hill,centre,woods,home}.json`, go into it as they are; `stretches/` and `survey.py` say what the maps cannot |
 | `birds.mjs`, `sights.mjs`, `town.py`, `beyond.py`, `map.py` | After the ground has changed: where the birds live, which of them really show from the path (asked of the picture itself), the buildings and parked cars near the trail (`looks.py` says how they look), everything out to 9 km, and the drawn map |
 | `people.py`, `body.py`, `heads.py`, `hair.py`, then `thin.mjs` | The runners: `data/people.bin`, `textures/people.webp` and `data/fewer.bin` |
+| `bare.py` | After `people.py`: the light on the skin round the armholes of the club's singlet, worked out again with the cloth cut where `runners.js` cuts it |
 | `cars.mjs`, `wrist.mjs`, `textures.py`, `surfaces.py` | The cars, your left arm with the watch, and the source textures |
 | `room.mjs`, `room.py` | The light inside the warehouse |
 | `beasts.py` | The great white and the crocodile, sculpted from solid shapes: `data/beasts.bin`. `shark` or `crocodile` makes one of them, `--quick` a rough one to try things out. Needs `pip install numpy scikit-image fast-simplification`; half a minute each |

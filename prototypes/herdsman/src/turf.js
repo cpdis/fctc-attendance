@@ -91,5 +91,11 @@ function nearest(l, x, z) {
   for (let i = 0; i < n; i++) { const p = w[i * 3], a = off((p & 65535) / 128 - x), b = off((p >>> 16) / 128 - z); key[i] = Math.min(4e6, (a * a + b * b) * 64 | 0) * 1024 + i }
   key.subarray(0, n).sort(); spare.set(w.subarray(0, n * 3)); for (let i = 0; i < n; i++) { const o = key[i] % 1024 * 3; w[i * 3] = spare[o]; w[i * 3 + 1] = spare[o + 1]; w[i * 3 + 2] = spare[o + 2] }
 }
-export function cardShape() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); return g }
+/** A card cut close round its tuft, for what lies over the tuft would be worked out for nothing: half of the outline from the foot to the top, across from 0 to 1 and up from 0 to 1. See `round` in cardMaterial. */
+export function cardShape(half) {
+  const g = new THREE.BufferGeometry(), at = [...half.map(([x, y]) => [x / 2, y]), ...half.map(([x, y]) => [-x / 2, y]).reverse()], n = at.length, idx = []; for (let i = 0; i < n / 2 - 1; i++) idx.push(n - 1 - i, i, i + 1, n - 1 - i, i + 1, n - 2 - i)
+  g.setAttribute('position', new THREE.Float32BufferAttribute(at.flatMap(p => [...p, 0]), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(at.flatMap(() => [0, 1, 0]), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(at.flatMap(([x, y]) => [x + .5, y]), 2)); g.setIndex(idx); return g
+}
+/** The half outlines that hold sqrt(1-x*x), and that of the long grass, which goes to a point. */
+export const ROUND = [[1, 0], [1, .43], [.43, 1]], POINTED = [[1, 0], [.60, .63], [.29, 1]]
 export {cardMaterial}

@@ -4,13 +4,13 @@
 import * as THREE from 'three'
 import {COLS, ROWS, SHADOWS, T, X0, Z0, exists, noise, random, trail, trees} from './world.js'
 import {TONE} from './turf.js'
-import {FINISH, LOW_SUN, NEAR, OUT, PIXEL_ALONE, U, material} from './light.js'
+import {FAR_OFF, FINISH, LOW_SUN, NEAR, OUT, PIXEL_ALONE, U, material} from './light.js'
 import {B, MIDDLE, NEARER, SECTORS, atlas, block, columns, drop, known, lie, tones, unfold} from './beyond.js'
 
 /** The part. It gives back `ground(x, z)`, the height of land anywhere with the earth's curve taken off, and what each piece of it is, for counting. */
 export async function far(stage) {
   await unfold(); const {scene, mirror} = stage, own = {}; shades()
-  const add = (name, list) => { own[name] = list; for (const m of list) { m.matrixAutoUpdate = false; m.layers.enable(mirror); m.name = name; scene.add(m) } }
+  const add = (name, list) => { own[name] = list; for (const m of list) { m.matrixAutoUpdate = false; m.layers.enable(mirror); m.name = name; m.renderOrder = FAR_OFF[name]; scene.add(m) } }
   add('land', land()); await stage.step(); add('crowns', crowns(stage.forest)); add('walls', walls()); add('poles', [poles()])
   return {own, ground: (x, z) => lie(x, z) - drop(x, z)}
 }

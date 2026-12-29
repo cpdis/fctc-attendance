@@ -4,6 +4,9 @@ import {BRIDGE, HALF, SHADOWS, SIZE, lay, maps, nature, random} from './world.js
 
 /** What lies behind everything that stands on it, and costs the most to paint, is painted last (renderOrder), so that only what still shows of it is worked out. */
 export const LAST = 1.5, CUT_OUT = .5
+/** Whatever is cut out hides nothing from the chip before it is painted, so all of it goes from near to far: runners, what stands round you (CUT_OUT to 1), the houses along the way, the near ground, and then
+ *  what lies past it. The far land lies under everything, the near ground too, so it comes at the very end, just before the sky. */
+export const RUNNERS = .4, HOUSES = 1.2, FAR_OFF = {crowns: 2.2, poles: 2.2, walls: 2.3, land: 2.5}
 // The light that throws the shadows, looked at along its own beams: across it, up it, and toward the sun. It is the same all round the lake.
 const RAD = Math.PI / 180, AZ = SHADOWS.az * RAD, ALT = SHADOWS.alt * RAD, SUNWARD = [Math.sin(AZ), -Math.cos(AZ)]
 const TO_SUN = [SUNWARD[0] * Math.cos(ALT), Math.sin(ALT), SUNWARD[1] * Math.cos(ALT)], RIGHT = [SUNWARD[1], 0, -SUNWARD[0]], UP = [-Math.sin(ALT) * SUNWARD[0], Math.cos(ALT), -Math.sin(ALT) * SUNWARD[1]]

@@ -5,7 +5,7 @@ import {SIZE, T as TILE, X0, Z0, clamp, floor, lerp, random, smooth} from './pla
 import {CORNER, FINISH, HAND_OVER, NEAR, OUT, PIXEL, U, material} from './light.js'
 import {geometry} from './forest.js'
 import {Mesh, tube} from './grow.js'
-import {STRIP, Swarm, cardMaterial, cardShape, eye, here, many} from './turf.js'
+import {POINTED, ROUND, STRIP, Swarm, cardMaterial, cardShape, eye, here, many} from './turf.js'
 
 /** The near land ends here, and with it all that grows on it: what stands tall sinks into the beds and the scrub of the far land before that. */
 const END = NEAR[1], SINK = [158, NEAR[1]]
@@ -200,8 +200,8 @@ class Casters {
 /** The part that draws all of it: see src/parts.js. Tiles bring what grows on them ready made, so only what is in view has to be copied to the graphics chip. */
 export async function plants({tex, scene, shade, mirror, step, W}) {
   const began = performance.now(); eye.value.set(X0 + W.ground.ci * TILE, 2, Z0 + W.ground.cj * TILE)
-  const T = tex.strips, S = tex.atlas.userData, one = cardShape(), all = [], swarm = (kind, levels, o) => { const s = new Swarm(kind, levels, scene, o); all.push(s); return s }
-  const stand = (kind, map, strip, max, o) => swarm(kind, [{geo: one, mat: cardMaterial(map, strip, o), to: o.reach, max}], {keep: d => 1.12 * Math.min(1, o.from / Math.max(o.from, d * U.sparse.value)) * smooth(o.reach, o.reach * .55, d), tall: 1})
+  const T = tex.strips, S = tex.atlas.userData, one = cardShape(ROUND), pointed = cardShape(POINTED), all = [], swarm = (kind, levels, o) => { const s = new Swarm(kind, levels, scene, o); all.push(s); return s }
+  const stand = (kind, map, strip, max, o) => swarm(kind, [{geo: o.round ? pointed : one, mat: cardMaterial(map, strip, o), to: o.reach, max}], {keep: d => 1.12 * Math.min(1, o.from / Math.max(o.from, d * U.sparse.value)) * smooth(o.reach, o.reach * .55, d), tall: 1})
   const cut = (blades, from) => { const g = new THREE.BufferGeometry(); for (const k in from.attributes) g.setAttribute(k, from.attributes[k]); g.setIndex(Array.from(from.index.array.slice(0, Math.ceil(from.index.count * blades)))); return g }
   stand('lawn', T.lawn, STRIP.lawn, 6000, {from: 5, reach: 25, wind: .10, wide: .42, lawn: 1, foot: .9, rise: .014, lean: '.04'})
   stand('rough', T.rough, STRIP.rough, 9000, {from: 7, reach: 30, wind: .16, wide: .52, lawn: 0, foot: .8})
@@ -215,7 +215,7 @@ export async function plants({tex, scene, shade, mirror, step, W}) {
   swarm('reed', [{geo: reeds, mat: reedLook, to: thinned(.7, 18, 29, .0070), max: 1600}, {geo: cut(.7, reeds), mat: reedLook, to: 32, max: 2400}], {tall: 2.8})
   await step()
   const bed = bedMaterial(tex.atlas), cards = wall(), bush = shrubMaterial(tex.atlas)
-  swarm('reed', [{geo: cards, mat: bed, to: END, max: 12000}], {tall: 3, slack: 3, keep: d => 1.12 * 45 / Math.max(45, d * U.sparse.value)})
+  swarm('reed', [{geo: cards, mat: bed, to: END, max: 12000}], {tall: 3, slack: 3, near: true, keep: d => 1.12 * 45 / Math.max(45, d * U.sparse.value)})
   swarm('shrub', [{geo: shrubShape(S, 1, false, true), mat: bush, to: 6, max: 500}, {geo: shrubShape(S, 1, true), mat: bush, to: 21, max: 900}, {geo: shrubShape(S, .62, true), mat: bush, to: 36, max: 900}, {geo: shrubShape(S, .36, true), mat: bush, to: 66, max: 1400}, {geo: shrubShape(S, .20, true), mat: bush, to: 105, max: 2500}, {geo: shrubShape(S, .123, true), mat: bush, to: END, max: 4000}], {tall: 1.2, slack: 2, near: true})
   swarm('block', [{geo: blockShape(), mat: blockMaterial(), to: END + 2, max: 7000}], {tall: 4, slack: 3, mirror})
   // The lake mirrors only what stands along its edge, and its ripples hide that fewer of them do.
