@@ -125,5 +125,12 @@ Each of these was false, and somebody who knows the place saw it.
 | The list of names fades out where there is more of it | `tools/panels.mjs` | Tested. Was false: in a small window it ended after a whole row, as if that were everybody |
 | No name is too long for its button | `narrow` in `tools/play.mjs` for the names on the list | Tested. Longer ones end in … |
 
+## The numbers on the signs (tools/club.js)
+| | how it is checked | |
+|---|---|---|
+| Runs, kilometres, days of the week, months, streaks, milestones, favourite run and who somebody ran with are what the sheet says | `tests/signs.test.mjs`: counted a second time by `tests/recount.mjs`, which shares no code with the page or the dashboard, and against the totals on the sheet itself | Proven for the sheet that lies in `public/data`: every person, every number |
+| The boards and the logbook show those numbers, down to the strokes of the tallies | `node tools/signs.mjs`, in the finished page | Tested, all of them. The rows of days add up to all the runs. Was false until 28 December: Fridays were on no page, and whoever was level with the third runner was left out |
+| The sheet in `public/data` is today's | | Not checked. It is a copy; the end of each page says up to which day it counts |
+
 ## What nobody checks
 Hand-placed trees at the timber bridge, street lights, bus stops, post boxes and ponies have no shape to bump into, as far as the code shows, so the judge does not know them either. Reeds higher than your eyes are not kept out of. How anything looks.

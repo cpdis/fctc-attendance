@@ -105,6 +105,9 @@ nav{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:cente
 #prompts .known{min-height:44px;padding:0 16px;font-size:16px;background:var(--glass);color:var(--paper);font-weight:500}
 /* The way across the path, under your thumb for as long as it slides. */
 #lane{position:absolute;bottom:calc(max(var(--safe-b),14px) - 4px);width:236px;height:4px;margin-left:-118px;border-radius:3px;background:rgba(241,232,212,.28);box-shadow:0 0 0 1px rgba(0,0,0,.25);opacity:0;transition:opacity .35s}#lane.on{opacity:1;transition:opacity .1s}#lane i{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px;border-radius:50%;border:2px solid var(--paper);background:var(--pink);transform:translateX(var(--x,0))}
+/* What it says each time you go into the lake. */
+#cam{position:absolute;left:var(--side);right:var(--side);top:26%;margin:0 auto;max-width:9.5em;text-align:center;font:700 clamp(44px,13vw,84px)/1 var(--sign);text-transform:var(--caps);text-wrap:balance;color:var(--paper);text-shadow:0 0 3px rgba(0,0,0,.55),0 3px 26px rgba(0,0,0,.65);animation:cam 2.8s var(--out) both}#cam:empty{display:none}
+@keyframes cam{0%{opacity:0;scale:1.12}14%,82%{opacity:1;scale:1}100%{opacity:0;scale:1}}
 #hint{font-size:17px;text-align:center;padding:9px 18px;border-radius:22px;background:var(--glass)}#hint:empty{display:none}
 
 /* going where you like: a lever for the pace, and the hour */

@@ -4,6 +4,9 @@ import {parseRunData} from '../../../src/utils/dataParser.js'
 import {calculateMemberStats} from '../../../src/utils/calculations.js'
 import {buildClubDays, memberClubDays} from '../../../src/utils/clubDays.js'
 
+/** The three somebody ran with most, and whoever is level with the third. The dashboard keeps five and no more. */
+function mates(runs, name) { const n = {}; for (const r of runs) for (const a of r.attendees) if (a !== name) n[a] = (n[a] ?? 0) + 1; const all = Object.entries(n).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])); return all.filter(([, k]) => k >= (all[2]?.[1] ?? 0)) }
+
 export function club(csv, year, morning, earlier = []) {
   const data = parseRunData(readFileSync(csv, 'utf8'), year), days = buildClubDays(data.runs)
   const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -14,15 +17,16 @@ export function club(csv, year, morning, earlier = []) {
   const people = Object.keys(data.memberTotals).map(name => {
     const s = calculateMemberStats(data, name), c = memberClubDays(days, name), runs = data.runs.filter(r => r.attendance[name])
     if (!runs.length) return null
+    const on = day => runs.filter(r => r.dayOfWeek === day).length, kinds = {}; for (const {runType: t} of runs) kinds[t] = (kinds[t] ?? 0) + 1
     const months = Array(12).fill(0); for (const r of runs) months[r.parsedDate.getMonth()]++
     const top = Math.max(...months)
     // Consecutive Wednesdays with the club, wherever it met, for people who only come on Wednesdays.
     let run = 0, wed = 0, end = 0; wednesday.forEach((r, i) => { run = r.attendance[name] ? run + 1 : 0; if (run > wed) { wed = run; end = i } })
     const passed = runs.map((r, i) => [(before[name] ?? 0) + i + 1, iso(r.parsedDate)]).filter(([n]) => n % 50 === 0)
     return {
-      name, passed, runs: s.totalRuns, km: Math.round(s.totalKm), lake: lake.filter(r => r.attendance[name]).length, mondays: runs.filter(r => r.dayOfWeek === 'Mon').length,
+      name, passed, runs: s.totalRuns, km: Math.round(s.totalKm), lake: lake.filter(r => r.attendance[name]).length, mondays: on('Mon'), fridays: on('Fri'), away: on('Wed') - lake.filter(r => r.attendance[name]).length, weekend: on('Sat') + on('Sun'),
       wed, wedFrom: wed ? iso(wednesday[end - wed + 1].parsedDate) : null, wedTo: wed ? iso(wednesday[end].parsedDate) : null, streak: c.best, from: c.bestFrom, to: c.bestTo, months, best: months.flatMap((n, m) => n === top ? [m] : []),
-      type: s.favoriteRunType.type, typeRuns: s.favoriteRunType.count, with: s.topCoRunners.slice(0, 3), met: s.uniqueCoRunners,
+      types: Object.keys(kinds).filter(t => kinds[t] === s.favoriteRunType.count), typeRuns: s.favoriteRunType.count, with: mates(runs, name), met: s.uniqueCoRunners,
       first: iso(runs[0].parsedDate), last: iso(runs.at(-1).parsedDate), here: lake.some(r => iso(r.parsedDate) === morning && r.attendance[name])
     }
   }).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name))

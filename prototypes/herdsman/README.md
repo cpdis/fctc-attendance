@@ -54,6 +54,7 @@ timber bridge (-31.914825, 115.811812), +x is east, +z is south, and y = 0 is th
 | `cars.mjs`, `wrist.mjs`, `textures.py`, `surfaces.py` | The cars, your left arm with the watch, and the source textures |
 | `room.mjs`, `room.py` | The light inside the warehouse |
 | `beasts.py` | The great white and the crocodile, sculpted from solid shapes: `data/beasts.bin`. `shark` or `crocodile` makes one of them, `--quick` a rough one to try things out. Needs `pip install numpy scikit-image fast-simplification`; half a minute each |
+| `signs.mjs` | Reads every sign and every page of the logbook in the finished page and holds them against the sheet, counted a second time (`tests/recount.mjs`). Run it after each new sheet |
 | `mend.py` | Puts right by hand what is wrong in the finished ground, square by square: the way past the carpark, trees that are not there. The ground cannot be baked again exactly, so corrections go in here, at the end of its list. Each is done once: `mended` in `data/lap.json` counts them. Then `birds.mjs`, `roof.mjs` and `sights.mjs`, and `npm test`, which knows what has to be so along the way (`tests/way.test.mjs`) |
 | `above.py` | What was measured from above on 28 December, place by place round the lap: outlines of the car parks, single trees, posts, side paths, the pony club's house. `mend.py` reads it |
 | `title.mjs` | The still that stands behind the title until the lake is up. Run it again when the start has changed, then build again |
