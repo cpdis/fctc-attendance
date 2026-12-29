@@ -1,7 +1,7 @@
 // The trail, the ground, the inside of the reed beds, and water.
 import * as THREE from 'three'
 import {lay} from './world.js'
-import {CORNER, FINISH, HAND_OVER, LAST, OUT, PIXEL, material} from './light.js'
+import {CORNER, FINISH, HAND_OVER, LAST, LOW_SUN, OUT, PIXEL, material} from './light.js'
 import {TILE, TONE} from './turf.js'
 
 const RINGS = 5, N = 48, FINE = .002, DEEP = -4 // rings of ground, the squares from the middle of a ring to its edge, and how heights are written: see src/place.js
@@ -20,7 +20,7 @@ function groundMaterial(tex) {
         float e=max(.7,w);vN=normalize(vec3(landAt(p-vec2(e,0.))-landAt(p+vec2(e,0.)),2.*e,landAt(p-vec2(0.,e))-landAt(p+vec2(0.,e))));vP.y-=uv.y;
         // Long grass too far off for its blades still stands as high as it is.
         vP.y+=texture(tCover,mapUV(vP)).a*uv.x*.42*smoothstep(24.,60.,distance(vP.xz,cameraPosition.xz));corner(vP);gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}`,
-    fragment: /* glsl */`in vec3 vP,vN;${PIXEL}${HAND_OVER}uniform sampler2D sand,sand_n,floor_,litter_n,above;${TONE}
+    fragment: /* glsl */`in vec3 vP,vN;${PIXEL}${HAND_OVER}${LOW_SUN}uniform sampler2D sand,sand_n,floor_,litter_n,above;${TONE}
     vec3 sq(vec3 c){return c*c;}
     void main(){if(handOver(vP)>.5)discard;
       // Everything is laid from above, and would smear down the upright face of the dirt mound, so there it slides along with height.
@@ -34,9 +34,9 @@ function groundMaterial(tex) {
       float dryness=dryAt(p,min(d,pv+1.3),lawn);
       // The edge of the path. Blades that lie high reach in over it, stones lie in the hollows between them, so there is no one line where it ends.
       float edge=d+(n-.5)*.50+(n2-.5)*.24,path=smoothstep(-.10,.42,(1.36-edge)/.5+(stone-.45)*.35*near-high*.75);if(vP.x<deck.x-.35&&vP.x>deck.y+.35&&abs(vP.z-deck.z)<2.2)path=0.;path*=(1.-laid)*(1.-lawn);
-      float worn=smoothstep(1.05,.25,abs(d-.12)+(n-.5)*.5);
+      float worn=smoothstep(.58,.12,abs(d-.50-.16*(M.g-.5))+(n-.5)*.34)*mix(1.,.55+.6*big,turf);
       // Two wheel-wide lines are worn paler by feet and bikes. Litter collects between and beside them.
-      vec3 s0=sq(texture(sand,p*.41).rgb),s=mix(s0,dot(s0,vec3(.35,.45,.2))*vec3(1.66,1.42,1.00),turf*.92)*mix(mix(vec3(.90,.80,.70),vec3(1.02,.98,.90),turf),vec3(1.22,1.18,1.06),worn)*mix(.82+.36*big,.93+.14*big,turf);
+      vec3 s0=sq(texture(sand,p*.41).rgb),s=mix(s0,dot(s0,vec3(.35,.45,.2))*vec3(1.66,1.42,1.00),turf*.92)*mix(mix(vec3(.90,.80,.70),vec3(1.02,.98,.90),turf),vec3(1.18,1.13,1.02),worn)*mix(.82+.36*big,.93+.14*big,turf);
       // Loose grit, and here and there a bigger stone.
       s*=(1.+(stone-.42)*mix(.75,.35,worn)*near)*(1.+(T2.a-.42)*.30*near)*(.90+.20*n2);
       // The painted litter is laid twice, turned, so its repeat does not show.
@@ -51,7 +51,7 @@ function groundMaterial(tex) {
       vec3 earth=mix(dot(s0,vec3(.35,.45,.2))*vec3(1.02,.80,.55)*(.70+.5*n2),turfTone(.92,T.g,.35)*sheen*.95,smoothstep(.30,.62,T.b*.6+n*.4+.06));earth=mix(earth,vec3(.46,.42,.35)*(.5+stone),step(.80,stone)*step(.45,T2.a)*near*smoothstep(2.4,1.3,d));
       float drop=smoothstep(.30,.62,shed*(.45+.75*n2)+(T2.b-.47)*.5);lit=mix(earth,lit,mix(1.,drop,turf));
       // Blade against blade shows at your feet. Farther off the eye takes a lawn as one even nap.
-      float even=.55*smoothstep(5.,30.,l);vec3 g=turfTone(dryness,mix(T.g,.5,even),mix(.5,n2,.7*(1.-even)))*mix(sheen,1.,even);
+      float even=max(.55*smoothstep(5.,30.,l),.36*lawn);vec3 g=turfTone(dryness,mix(T.g,.5,even),mix(.5,n2,.7*(1.-even)))*mix(sheen,1.,even);
       float fall=smoothstep(.62,.80,N.b*.55+M.g*.55)*.55*shed;
       float grown=max(cov.r*(1.-(1.-turf)*.55*smoothstep(.44,.66,M.g*.45+N.g*.55)),lawn);grown=smoothstep(.34,.66,grown+high*.8+(n2-.5)*.25);
       vec3 a=mix(mix(lit,g,grown),mix(s,lit,fall*(1.-worn*.75)),path);
@@ -71,8 +71,8 @@ function groundMaterial(tex) {
         float drive=step(abs(cl-4.),.5),c=floor(cl/64.+.5),old=fract(cl/32.),grain=mix(1.,.45+1.25*stone,near*.8+.1);vec3 q;
         // Sun and tyres take the black off asphalt, and the lake path is laid with red stone that has gone a dull brown. Sand and leaves gather along the sides.
         float line=abs(M.g-.5+(n2-.5)*.035+(T2.b-.47)*.05+(T.b-.47)*.012),crack=smoothstep(.0075,.0015,line)*smoothstep(.62,.80,M.r+n*.25)*near,side_=smoothstep(-.42,.0,pv+(n-.5)*.34+(n2-.5)*.2)*(.55+.45*stone);vec3 dust=dot(s0,vec3(.35,.45,.2))*vec3(1.10,.94,.70);
-        if(c<.5){float bleached=max(clamp(1.-abs(K.a*255.-26.)*.5,0.,1.),step(.001,strewn));q=mix(mix(vec3(.128,.118,.101),vec3(.190,.188,.160),clamp(old*2.,0.,1.)),vec3(.340,.318,.272),bleached)*(.80+.40*big)*mix(grain,1.,.35*bleached);q=mix(q,vec3(.034),crack*.7);q=mix(q,dust*.75,side_*.40);}
-        else if(c<1.5){q=mix(vec3(.186,.106,.076),vec3(.252,.158,.117),clamp(big*1.3-.2+(n-.5)*.4,0.,1.))*grain;q=mix(q,vec3(.050,.034,.028),crack*.75);q=mix(q,dust*vec3(.80,.66,.55),side_*.55);brown=step(.1,old);q=mix(q,mix(vec3(.112,.080,.068),vec3(.215,.158,.134),step(.4,old))*(.80+.34*big)*grain,brown);} // some streets are laid with red-brown bitumen, and one car park, which has faded
+        if(c<.5){grain=mix(1.,grain,.70);float bleached=max(clamp(1.-abs(K.a*255.-26.)*.5,0.,1.),step(.001,strewn));q=mix(mix(vec3(.128,.118,.101),vec3(.190,.188,.160),clamp(old*2.,0.,1.)),vec3(.340,.318,.272),bleached)*(.80+.40*big)*mix(grain,1.,.35*bleached);q=mix(q,vec3(.034),crack*.7);q=mix(q,dust*.75,side_*.40);}
+        else if(c<1.5){grain=mix(1.,grain,.62);q=mix(vec3(.186,.106,.076),vec3(.262,.166,.124),clamp((big*.6+M.r*.55)*1.5-.35+(n-.5)*.4,0.,1.))*grain;q=mix(q,vec3(.050,.034,.028),crack*.75);q=mix(q,dust*vec3(.80,.66,.55),side_*.55);brown=step(.1,old);q=mix(q,mix(vec3(.112,.080,.068),vec3(.215,.158,.134),step(.4,old))*(.80+.34*big)*grain,brown);} // some streets are laid with red-brown bitumen, and one car park, which has faded
         else if(c<2.5)q=vec3(.40,.385,.35)*(.72+.2*n2+.3*big)*mix(1.,grain,.3);
         else if(c<3.5){q=vec3(.70,.64,.54)*(.84+.16*n2+.16*big)*mix(1.,(.30+1.96*dot(s0,vec3(.333)))*(.86+.30*T2.b),near*.8+.2);soft=.8;}
         else{q=chips;soft=1.;}
@@ -82,9 +82,9 @@ function groundMaterial(tex) {
         if(c<.5||brown>.5){float k=smoothstep(-.17,-.14,pv)*step(pv,.06)*step(old,mix(.13,.4,brown));q=mix(q,vec3(.36,.35,.32)*(.75+.4*n2),k);seal=.16;}
         a=mix(a,q,laid);mud*=1.-laid;}
       vec3 m=mix(texture(litter_n,p*.62).xyz,texture(sand_n,p*.41).xyz,path)*2.-1.;
-      vec3 nn=normalize(normalize(vN)+vec3(m.x,0.,m.y)*mix(mix(.95,.45,grown),.5,path)*(.25+.75*near)+vec3(n2-.5,0.,n-.5)*.07*path*near);if(laid>0.)nn=normalize(mix(nn,normalize(vN)+vec3(n2-.5,0.,n-.5)*.10*near,laid*mix(.85,.25,soft)));
+      vec3 nn=normalize(normalize(vN)+vec3(m.x,0.,m.y)*mix(mix(mix(.95,.45,grown),.16,lawn),.5,path)*(.25+.75*near)+vec3(n2-.5,0.,n-.5)*.07*path*near);if(laid>0.)nn=normalize(mix(nn,normalize(vN)+vec3(n2-.5,0.,n-.5)*.10*near,laid*mix(.85,.25,soft)));
       float pool=wetness>0.?smoothstep(.42,.56,place.a*(.55+.9*wetness)+(n-.5)*.5-(1.-wetness)*.25)*(1.-laid)*(1.-path):0.;a*=1.-.45*smoothstep(0.,.5,pool);
-      float lit_=sunlight4(vP,vec3(0.,1.,0.),vBase,smoothstep(40.,30.,l));vec3 col=shadeFast(a,nn,vP,1.-.35*cov.b,lit_,mix(max(.02,seal*laid),.35,mud));
+      vec2 low=lowSun();float lit_=sunlightG(vP,vBase,smoothstep(40.,30.,l),l);vec3 col=shadeFast(a,nn,vP,(1.-.35*cov.b)*low.x,lit_*low.y,mix(max(.02,seal*laid),.35,mud));
       col+=a*throughGrass(normalize(cameraPosition-vP),lit_)*(1.-vHaze.a)*max(grown,smoothstep(.1,.7,cov.a))*(1.-path)*(1.-laid);
       // Looked at along the ground, grass shows the tops of its blades, wet with dew, and they hold the sky that stands low behind them.
       float dew=max(grown,smoothstep(.1,.7,cov.a))*(1.-path)*(1.-laid)*smoothstep(8.,30.,l);if(dew>.01){vec3 e=normalize(vP-cameraPosition);float k=1.-max(-e.y,0.);col+=(horizon+glow*warm()*pow(max(dot(normalize(e.xz),normalize(sun.xz))*.5+.5,0.),4.))*k*k*k*.07*dew*vSky*(1.-vHaze.a);}

@@ -106,12 +106,12 @@ const runnerMaterial = (bones, look, tex) => material({uniforms: {bones: {value:
     }else if(vM==9||vM==10){ // lashes and brows
       vec4 t=texture(sheet,vUv);a=vM==9?t.a*.95:smoothstep(.04,.62,t.a)*.92;if(a<.06)discard;vec3 c=vM==9?vec3(.018,.013,.011):mix(vC*.62,vec3(.10,.085,.075),.25+.35*grey);float s=sunlight(vP,n);col=c*(lightOn(n,v,skyShare(vP,n,max(ao,.5),0.),max(ao,.5),0.,0.)+sunOnSkin()*s*past()*max(dot(n,sun)*.7+.3,0.)*.34+lamps(vP,n,.3));
     }else if(vM==0||vM==7||vM==11||vM==12){
-      vec4 t=texture(sheet,vUv);vec3 c=t.rgb*t.rgb*vC*.80;float gloss=.85,thin=0.;
+      vec4 t=texture(sheet,vUv);vec3 c=t.rgb*t.rgb*vC*.80;float gloss=.55,thin=0.;
       if(vM==11){c=vec3(.16,.036,.032);gloss=1.2;ao=max(ao,.34);}else if(vM==12){c=max(t.rgb*t.rgb,vec3(.55))*vec3(.80,.74,.65);gloss=.5;ao=max(ao,.52);}
       if(vM==7){
         vec3 r=vR-headAt;float close=smoothstep(.00115,.00030,length(fwidth(vR)));
         if(close>0.){float l=dot(t.rgb,vec3(.33));vec3 px=dFdx(vP),py=dFdy(vP),rx=cross(py,n),ry=cross(n,px);float det=dot(px,rx);vec3 gr=sign(det)*(dFdx(l)*rx+dFdy(l)*ry);if(abs(det)>1e-12)n=normalize(n-gr/abs(det)*.0035*close);}
-        c=mix(vD*(.50+.25*vnoise(vR.xz*900.+vR.y*300.)),c,t.a);ao=mix(max(ao,.62),ao,t.a);gloss*=mix(.3,1.,t.a);float lip=smoothstep(.20,.34,t.r-t.g)*step(abs(r.x),.034)*step(abs(r.y+.037),.022);gloss+=lip*.9+.5*smoothstep(.022,.008,abs(r.x))*step(-.02,r.y);thin=smoothstep(.066,.080,abs(r.x))*smoothstep(-.035,-.015,r.y)*smoothstep(.055,.035,r.y);
+        c=mix(vD*(.50+.25*vnoise(vR.xz*900.+vR.y*300.)),c,t.a);ao=mix(max(ao,.62),ao,t.a);gloss*=mix(.3,1.,t.a);float lip=smoothstep(.20,.34,t.r-t.g)*step(abs(r.x),.034)*step(abs(r.y+.037),.022);gloss+=lip*.9+.5*smoothstep(.022,.008,abs(r.x))*step(-.02,r.y);thin=.45*smoothstep(.066,.080,abs(r.x))*smoothstep(-.035,-.015,r.y)*smoothstep(.055,.035,r.y);
         if(beard.a>0.){ // the skin under a short beard: down from the ears along the jaw, round the mouth, and under the chin
           float s=abs(r.x)/.075,up=-.018-.022*smoothstep(.40,.68,s)+.080*smoothstep(.050,.018,r.z),m=smoothstep(up+.007,up-.007,r.y)*smoothstep(-.010,.006,r.y+mix(.052,.102,smoothstep(.010,.085,r.z)))*smoothstep(-.002,.016,r.z)*smoothstep(.80,1.2,length(vec2(r.x/.026,(r.y+.0365)/.0090)));c=mix(c,mix(beard.rgb,vec3(.16,.145,.125),grey*.5),m*.62);gloss*=1.-.7*m;}
       }
@@ -124,6 +124,8 @@ const runnerMaterial = (bones, look, tex) => material({uniforms: {bones: {value:
         float hole=length(vec2(max(club.x+.055-abs(vR.x),0.)/.148,(vR.y-club.y+.005)/.172));if(hole<1.)discard;c*=1.-.16*smoothstep(1.075,1.065,hole)*smoothstep(1.050,1.060,hole);
         float side=smoothstep(.034,.030,abs(vR.z-.004+.10*(vR.y-1.2)))*smoothstep(1.44,1.42,vR.y);c=mix(c,vec3(.030,.031,.036),side);
         vec2 m=vec2(.5-vR.x/.242,.5-(vR.y-1.262)/.121);float on=step(abs(m.x-.5),.491)*step(abs(m.y-.5),.42)*step(vR.z,.0);c=mix(c,vec3(.022,.022,.026),on*smoothstep(.12,.62,texture(sheet,MARK).r));}
+      if(vM==1||vM==3){ // cloth hangs in soft folds, more of them low on the shirt
+        float near=smoothstep(.012,.003,length(fwidth(vR))),low=top?mix(.45,1.,smoothstep(1.35,1.05,vR.y)):.8;if(near>0.){vec2 q=vec2(atan(vR.x,vR.z)*3.2+vR.y*2.,vR.y*11.+3.*sin(vR.x*9.));float e=.18,f=vnoise(q),fx=vnoise(q+vec2(e,0.))-f,fy=vnoise(q+vec2(0.,e))-f;vec3 t=normalize(cross(vec3(0.,1.,0.),n)+1e-4);n=normalize(n-(t*fx+cross(n,t)*fy)*1.5*near*low);c*=1.+(f-.5)*.16*near*low;}}
       if(vM==2&&vR.y>headAt.y){ // a cap: six panels with a double row of stitches, and rows round the peak
         vec3 r=vR-headAt-vec3(0.,.045,.0);float az=atan(r.x,r.z-.004),up=smoothstep(.0,.03,r.y),q=abs(fract(az*.9549+.5)-.5)/.9549*length(r.xz),near=smoothstep(.0016,.0004,length(fwidth(vR)));
         float seam=smoothstep(.0012,.0004,q)+.5*smoothstep(.0009,.0003,abs(q-.0042))*step(.4,fract((r.y+length(r.xz))*260.));c*=1.-.45*clamp(seam,0.,1.)*up*near;c*=1.+.22*near*(vnoise(vec2(az*420.,r.y*2600.))-.5);}

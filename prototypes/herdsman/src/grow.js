@@ -81,9 +81,10 @@ export function skeleton(kind, seed, shape = {}) {
 /** Out in the open a paperbark or a wattle grows into a dome of leaves in billows, down to the grass (kind 2) or on a trunk you can see (kind 3). */
 function dome(kind, seed) {
   const R = random(seed * 7919 + 13), clear = kind === 3, H = 9.3, low = clear ? 3 + R() * .7 : .75 + R() * .5, wide = clear ? 4.5 + R() * .5 : 4.3 + R() * .6, mid = lerp(low, H, .36), lobes = [], wood = []
-  const billow = (a, e, r) => { const up = Math.sin(e) > 0 ? H - mid : mid - low, d = Math.cos(e) * (wide - r * .8), y = mid + Math.sin(e) * (up - r * .72); lobes.push({p: [Math.cos(a) * d, y, Math.sin(a) * d], r}) }
+  const lee = R() * 6.283, billow = (a, e, r) => { // the side the wind comes from stays short, and the skirt hangs unevenly
+    const up = Math.sin(e) > 0 ? H - mid : mid - low, d = Math.cos(e) * (wide - r * .8) * (1 - .24 * Math.max(0, Math.cos(a - lee)) + .10 * Math.max(0, -Math.cos(a - lee))) * (.90 + R() * .2), y = mid + Math.sin(e) * (up - r * .72) + (e < 0 ? R() * .75 : (R() - .6) * .8); lobes.push({p: [Math.cos(a) * d, y, Math.sin(a) * d], r}) }
   billow(0, 1.45, 2.1); lobes.push({p: [0, mid + .4, 0], r: 2.6, core: true})
-  for (const [n, e, r] of [[4, .92, 1.75], [7, .32, 1.72], [clear ? 6 : 7, -.42, clear ? 1.35 : 1.6]]) { const o = R() * 6.283; for (let i = 0; i < n; i++) billow(o + (i + (R() - .5) * .5) / n * 6.283, e + (R() - .5) * .3, r * (.82 + R() * .36)) }
+  for (const [n, e, r] of [[4, .92, 1.75], [7, .32, 1.72], [clear ? 6 : 7, -.42, clear ? 1.35 : 1.6]]) { const o = R() * 6.283; for (let i = 0; i < n; i++) billow(o + (i + (R() - .5) * .5) / n * 6.283, e + (R() - .5) * .3, r * (.68 + R() * .6)) }
   const stems = clear ? 1 + (R() < .5) : 2 + Math.floor(R() * 3), feet = Array.from({length: stems}, (_, i) => { const a = i / stems * 6.283 + R(), t = clear ? .12 : .3; return {a, r: (clear ? .20 : .14) * (.8 + R() * .4), at: [Math.cos(a) * t * (stems > 1), -.42, Math.sin(a) * t * (stems > 1)]} })
   const curve = (a, b, c, r0, r1, n) => Array.from({length: n + 1}, (_, i) => { const t = i / n, q = [0, 1, 2].map(k => a[k] * (1 - t) ** 2 + 2 * b[k] * t * (1 - t) + c[k] * t * t), d = norm([0, 1, 2].map(k => (b[k] - a[k]) * (1 - t) + (c[k] - b[k]) * t)); return {p: [q[0] + Math.sin(t * 9 + seed) * .06 * t, q[1], q[2] + Math.cos(t * 8 + seed * 2) * .06 * t], d, r: lerp(r0, r1, Math.pow(t, .8)), r0} })
   for (const f of feet) { const top = [Math.cos(f.a) * (clear ? .35 : 1.1), low + 1.5, Math.sin(f.a) * (clear ? .35 : 1.1)], pts = curve(f.at, [f.at[0] * 1.2, low * .6, f.at[2] * 1.2], top, f.r, f.r * .6, 6); pts[0].r *= 1.5; pts[1].r *= 1.2; f.top = top; wood.push({pts, level: 0, seed: R() * 9}) }
@@ -135,7 +136,7 @@ export function meshes(sk, cut, solid) {
   for (const [out, way] of [[leaf, 0], [thin, 1]]) {
     out.r = []
     if (!gum) for (const l of sk.lobes ?? []) { // first in the list, so they are drawn however thin the leaves get
-      const m = 7, n = 5, at = [], [u0, v0, w] = solid; for (let j = 0; j <= n; j++) for (let i = 0; i <= m; i++) { const e = Math.PI * (j / n - .5), a = i / m * 6.283, d = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)], k = l.r * (.61 + .08 * Math.sin(a * 3 + l.r * 40) * Math.cos(e * 4) + (l.core ? .22 : 0)), p = add(l.p, d, k); at.push(out.vertex(p, norm(add(d, [0, .3, 0])), u0 + i / m * w, v0 + j / n * w, lerp(.34, .95, j / n), [0, 0, 0])); out.r.push(0) }
+      const m = 7, n = 5, at = [], [u0, v0, w] = solid; for (let j = 0; j <= n; j++) for (let i = 0; i <= m; i++) { const e = Math.PI * (j / n - .5), a = i / m * 6.283, d = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)], k = l.r * (.60 + (.13 * Math.sin(a * 3 + l.r * 40) + .09 * Math.sin(a * 5 + e * 3 + l.r * 17)) * Math.cos(e * 1.3) + (l.core ? .22 : 0)) * (d[1] < 0 ? 1 + .35 * d[1] : 1), p = add(l.p, d, k); at.push(out.vertex(p, norm(add(d, [0, .3, 0])), u0 + i / m * w, v0 + j / n * w, lerp(.34, .95, j / n), [0, 0, 0])); out.r.push(0) }
       for (let j = 0; j < n; j++) for (let i = 0; i < m; i++) { const [a, b, c, d] = [at[j * (m + 1) + i], at[j * (m + 1) + i + 1], at[(j + 1) * (m + 1) + i + 1], at[(j + 1) * (m + 1) + i]]; if (j === 0) out.i.push(a, c, d); else if (j === n - 1) out.i.push(a, b, c); else out.quad(a, b, c, d) }
     }
     out.first = out.i.length

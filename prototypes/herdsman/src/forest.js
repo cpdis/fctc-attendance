@@ -74,7 +74,7 @@ export const leafMaterial = map => material({
     gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}`,
   fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vF;flat in float vIn;uniform sampler2D map;
   void main(){
-    vec4 t=texture(map,vUv);vec2 q=vUv*2048.;float lod=max(0.,.5*log2(max(dot(dFdx(q),dFdx(q)),dot(dFdy(q),dFdy(q)))));
+    vec4 t=texture(map,vUv);vec2 q=vUv*vec2(textureSize(map,0));float lod=max(0.,.5*log2(max(dot(dFdx(q),dFdx(q)),dot(dFdy(q),dFdy(q)))));
     // Close leaves have crisp edges. Farther ones thin out into a veil, as needles do.
     float a=clamp((t.a-.45)/max(fwidth(t.a),.08)+.5,0.,1.);a=mix(a,t.a*1.05,smoothstep(.6,2.4,lod));float leafy=1.;
     if(vIn>.5){vec3 w=abs(vN);vec2 c=w.y>.6?vP.xz:w.x>w.z?vP.zy:vP.xy;float q=texture(tNoise,c*1.9).b*.55+texture(tNoise,c*.61).g*.45,near=smoothstep(.10,.03,length(fwidth(c))),e=mix(q,texture(tNoise,c*4.3).r,.55*near);
@@ -88,7 +88,7 @@ export const leafMaterial = map => material({
     // The light and dark painted into a spray is sun on it. Before the sun is up leaves differ far less from one another.
     if(vIn<.5)t.rgb*=1.+max(.55*smoothstep(.035,-.02,sun.y),vUv.x>.5&&vUv.y<.5?.30:.12)*(.11/max(dot(t.rgb,vec3(.3,.6,.1)),.03)-1.);
     vec3 alb=mix(vec3(dot(t.rgb,vec3(.3,.6,.1))),t.rgb,.74)*mix(vec3(.52,.62,.42),vec3(.86,.90,.56),vT)*leafy;
-    outColor=vec4(film(mix(alb*vL,vH.rgb,vH.a)),a);}`
+    outColor=vec4(film(mix(olive(alb*vL,.42),vH.rgb,vH.a)),a);}`
 })
 export const depthMaterial = map => new THREE.RawShaderMaterial({
   glslVersion: THREE.GLSL3, uniforms: {...U, map: {value: map}}, side: THREE.DoubleSide,
@@ -207,8 +207,8 @@ const flatMaterial = ([A, B], edge, K) => material({
     vec3 n=normalize(vec3(b.x,sqrt(max(0.,1.-dot(b.xy,b.xy)))*b.z,b.y));float thru=b.z*.75;
     c*=mix(vec3(.74+.52*vT),mix(vec3(.52,.62,.42),vec3(.86,.90,.56),vT),smoothstep(.1,.5,b.z));
     float sv=vSv,nl=max(dot(n,vSun),0.);vec3 sky=mix(horizon*.55,zenith*.9+horizon*.35,n.y*.5+.5)+glow*warm()*pow(max(dot(n,vE)*.6+.4,0.),2.);sky*=mix(vec3(1.10,1.02,.88),vec3(1.),sv*sv);
-    vec3 col=c*((sky*sv+bounce*(1.-n.y*.6)*(.35+.65*sv))*1.05+vLm+sunCol*vSl*nl*.34+vec3(.88,1.14,.56)*sunCol*vSl*thru*(.065+.26*pow(max(dot(-vW,sun),0.),5.)));
-    col=mix(col,dot(col,vec3(.25,.6,.15))*vec3(1.05,1.,.92),.38*smoothstep(.4,.1,b.z));outColor=vec4(film(mix(col,vH.rgb,vH.a)),al);}`
+    vec3 col=c*((sky*sv+bounce*(1.-n.y*.6)*(.35+.65*sv))*1.05+vLm+sunCol*vSl*nl*.34+vec3(.88,1.14,.56)*mix(vec3(dot(sunCol,vec3(.3,.55,.15))),sunCol,.5)*vSl*thru*(.065+.26*pow(max(dot(-vW,sun),0.),5.)));
+    col=mix(col,dot(col,vec3(.25,.6,.15))*vec3(1.05,1.,.92),.38*smoothstep(.4,.1,b.z));col=olive(col,.42*smoothstep(.1,.5,b.z));outColor=vec4(film(mix(col,vH.rgb,vH.a)),al);}`
 })
 
 

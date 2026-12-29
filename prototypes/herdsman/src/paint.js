@@ -49,7 +49,7 @@ export function leaves(size) {
   // Bare twigs hold on for years below the living canopy.
   cell(0, 1, () => {
     const grow = (x, y, a, l, w, d) => { const pts = twig(x, y, a, l, w, mixc([84, 62, 48], [150, 126, 104], R())); if (d) for (let i = 2; i < 10; i += 1) if (R() < .72) grow(pts[i][0], pts[i][1], pts[i][2] + (R() < .5 ? -1 : 1) * (.4 + R() * .7), l * (.3 + R() * .3), w * .6, d - 1) }
-    for (let i = 0; i < 7; i++) grow(512 + (R() - .5) * 120, 1000, -Math.PI / 2 + (R() - .5) * 2.1, 560 + R() * 330, 6, 2)
+    for (let i = 0; i < 3; i++) grow(512 + (R() - .5) * 60, 1000, -Math.PI / 2 + (i - 1) * .42 + (R() - .5) * .5, 520 + R() * 370, 9 - i, 2)
   })
   // Bulrushes, close and tall, some bent over. Their colour is laid on where they stand, so here they are only light and dark.
   cell(1, 1, () => {

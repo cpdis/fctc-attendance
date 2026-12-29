@@ -124,6 +124,14 @@ float sunlight4(vec3 p,vec3 n,float base,float far){
   s+=texture(tShadow,vec3(q.xy+vec2(.92,.38)*t,z));s+=texture(tShadow,vec3(q.xy+vec2(-.38,.92)*t,z));s+=texture(tShadow,vec3(q.xy+vec2(-.92,-.38)*t,z));s+=texture(tShadow,vec3(q.xy+vec2(.38,-.92)*t,z));
   return mix(base,s*.25*(.30+.70*base),far);
 }
+// The same for the ground, which throws no shadow itself and may be looked up almost where it lies. At your feet the looks stand closer together, so that a fence shows its pales.
+float sunlightG(vec3 p,float base,float far,float l){
+  if(shadowOn<.5||far<=0.)return base;
+  vec3 q;if(strip(p+vec3(0.,.012,0.)+shSun*.05,q)<.5)return base;
+  vec2 t=shSize.zw*mix(vec2(.55,.42),vec2(1.),smoothstep(5.,23.,l));float z=q.z,s=0.;
+  s+=texture(tShadow,vec3(q.xy+vec2(.92,.38)*t,z));s+=texture(tShadow,vec3(q.xy+vec2(-.38,.92)*t,z));s+=texture(tShadow,vec3(q.xy+vec2(-.92,-.38)*t,z));s+=texture(tShadow,vec3(q.xy+vec2(.38,-.92)*t,z));
+  return mix(base,s*.25*(.30+.70*base),far);
+}
 // The same, for foliage, from a single look.
 float sunlight1(vec3 p){
   float base=farSun(p),far=1.-smoothstep(30.,40.,distance(p,cameraPosition));if(shadowOn<.5||far<=0.)return base;
@@ -135,19 +143,22 @@ vec4 hazeAt(vec3 p){
   vec3 d=p-cameraPosition;float l=length(d);d/=max(l,.001);
   // A thin layer of morning mist sits on the water and the reed beds, and clears within the trees.
   float b=beyond(p),open=b<1.?1.-.75*smoothstep(3.,9.,texture(tPlace,mapUV(p)).g*25.5):1.;if(b>0.)open=mix(open,mix(1.-.75*smoothstep(.75,.3,farMap(p.xz).g),1.,smoothstep(230.,650.,l)),b); // from far off you look mostly through the air between, not through that under the trees
-  float low=exp(-max(p.y,0.)*.28)*mist*open;
+  // It thins out over dry land, a few metres from the water.
+  float low=exp(-max(p.y,0.)*.28)*mist*open*(b<1.?mix(1.,.45,smoothstep(0.,10.,texture(tPlace,mapUV(p)).b*25.5-12.75)*(1.-b)*smoothstep(185.,100.,l)):1.);
   // The damp air of the morning lies over the lake. Past that the air is as clear as it is in spring, when you see some 35 km: the city, 7 km off, keeps half its contrast.
   float damp=170.*(1.-exp(-l/170.))*(l/(l+22.));float f=1.-exp(-damp*(haze+low*haze*3.2)-l*.00007);
   return vec4(skyBase(normalize(vec3(d.x,max(d.y,.015),d.z)))*mix(.30,.92,open),f);
 }
 vec3 hazed(vec3 c,vec3 p){vec4 h=hazeAt(p);return mix(c,h.rgb,h.a);}
+// The bush here is olive and grey-green. Blue sky on green leaves would come out emerald, which nobody sees who has stood under gum trees: the eye takes the blue off again.
+vec3 olive(vec3 c,float k){return mix(c,dot(c,vec3(.30,.55,.15))*vec3(1.06,1.03,.72),k);}
 // Light on a matt surface, before its own colour: sky through the canopy, light off the ground, sun, and sun through leaves.
 vec3 lightOn(vec3 n,vec3 v,float sv,float ao,float s,float thru){
   float nl=max(dot(n,sun),0.);vec3 e=normalize(vec3(sun.x,0.,sun.z));
   vec3 sky=mix(horizon*.55,zenith*.9+horizon*.35,clamp(n.y*.5+.5,0.,1.))+glow*warm()*pow(max(dot(n,e)*.6+.4,0.),2.);
   sky*=mix(vec3(1.10,1.02,.88),vec3(1.),sv*sv);
   vec3 back=bounce*(1.-n.y*.6)*(.35+.65*sv);
-  return (sky*sv+back*ao)*1.05+sunCol*s*nl*.34+vec3(.88,1.14,.56)*sunCol*s*thru*(.065+.26*pow(max(dot(-v,sun),0.),5.));
+  return (sky*sv+back*ao)*1.05+sunCol*s*nl*.34+vec3(.88,1.14,.56)*mix(vec3(dot(sunCol,vec3(.3,.55,.15))),sunCol,.5)*s*thru*(.065+.26*pow(max(dot(-v,sun),0.),5.));
 }
 vec2 opening(vec3 p){float b=beyond(p);if(b>=1.)return vec2(0.);vec2 uv=mapUV(p);float g0=texture(tLand,uv).b;return vec2(texture(tLand,uv+vec2(7./(2.*HALF),0.)).b-g0,texture(tLand,uv+vec2(0.,7./(2.*HALF))).b-g0)*(1.-b);}
 float openSide(vec3 p,vec3 n){float b=beyond(p);if(b>=1.)return 1.;vec2 uv=mapUV(p);return clamp(1.+(texture(tLand,uv+n.xz*(7./(2.*HALF))).b-texture(tLand,uv).b)*5.*(1.-b),.45,1.7);} // light under trees comes in from the side that is more open
@@ -185,6 +196,8 @@ vec3 shadeFast(vec3 alb,vec3 n,vec3 p,float ao,float s,float gloss){
 export const PIXEL = 'in float vSky,vBase;in vec2 vOpen;in vec4 vHaze;' + FAST
 /** The same for a surface whose corners lie too far apart to carry anything: its pixels call `corner` themselves. */
 export const PIXEL_ALONE = CORNER.replaceAll('out ', '') + FAST
+/** How much more of the light on open ground is the sun's own once it is up: blades and grit stand up into it, and the sky has less to say there. Sky, then sun. */
+export const LOW_SUN = /* glsl */`vec2 lowSun(){float k=smoothstep(.005,.095,sun.y);return mix(vec2(1.),vec2(.85,1.4),k);}`
 /** For the near ground and the far land, where one gives way to the other. */
 export const HAND_OVER = /* glsl */`// The near ground gives way to the far land speck by speck. The near ground leaves out the specks where this is above .5, and there the far land shows, which lies whole behind them.
 float handOver(vec3 p){float b=beyond(p);return b<=0.?0.:b>=1.?1.:step(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),b);}`

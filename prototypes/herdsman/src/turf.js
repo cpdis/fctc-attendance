@@ -4,7 +4,7 @@
 import * as THREE from 'three'
 import {SIZE} from './place.js'
 import {rank} from './sow.js'
-import {material} from './light.js'
+import {LOW_SUN, material} from './light.js'
 
 export const TONE = /* glsl */`
 // How dry the grass is at a spot, from 0 to 1. Patches a few metres wide, and a dry line along the worn edge of the path.
@@ -16,18 +16,18 @@ export const TILE = 1.28
 export const STRIP = {lawn: [1, .11], rough: [1.5, .375], long: [2, 1]}
 
 const CARD = /* glsl */`in vec4 iA,iB;out vec3 vP,vL;out vec4 vH;out vec3 vUv;flat out float vDry,vK;
-${TONE}`
+${TONE}${LOW_SUN}`
 /** Grass standing on edge. Each card has its turn (its rank) to sink into the ground as it gets farther off, so nothing is there one moment and gone the next. */
-const cardMaterial = (map, [long, high], {from, reach, wind, wide, lawn, foot = .5, thru = null, round = 'sqrt(1.-e)'}) => here(material({
+const cardMaterial = (map, [long, high], {from, reach, wind, wide, lawn, foot = .5, thru = null, round = 'sqrt(1.-e)', rise = 0, lean = '.25'}) => here(material({
   lit: true, side: THREE.DoubleSide, alphaToCoverage: true, uniforms: {map: {value: map}},
   vertex: `${CARD}void main(){float c=cos(iA.w),s=sin(iA.w),d=distance(iA.xz,cameraPosition.xz),rank=fract(iB.y*7.77),keep=from_/max(from_,d*sparse)*1.12*smoothstep(reach_,reach_*.55,d);
     float k=smoothstep(rank,rank+.12,keep),w=iB.x*${wide.toFixed(2)},x=position.x*w;if(k<=.002){gl_Position=vec4(2.,2.,2.,1.);return;}
-    float h=${high.toFixed(3)}*iB.x*(.75+.5*fract(iB.y*3.1))*k;vP=iA.xyz+vec3(x*c,x*iB.w+position.y*h,-x*s);
+    float h=${high.toFixed(3)}*iB.x*(.75+.5*fract(iB.y*3.1))*k;vP=iA.xyz+vec3(x*c,x*iB.w+position.y*h+${rise.toFixed(3)}*k*smoothstep(13.,6.,d),-x*s);
     vP.xz+=vec2(sin(time*1.7+iA.x*.8+iA.z*.3),cos(time*1.3+iA.z*.7))*position.y*h*${wind.toFixed(3)};
     vUv=vec3(iB.y*13.7+position.x*${(wide / long).toFixed(3)}*(fract(iB.y*5.3)<.5?-1.:1.),position.y,position.x*2.);vK=.25+.5*fract(iB.y*17.1);
     float path=texture(tPlace,mapUV(vP)).r*12.75;vDry=${lawn === null ? 'iB.z' : `dryAt(iA.xz,path,${lawn.toFixed(1)})`};
-    vec3 n=normalize(vec3(s*.25,1.,c*.25)),v=normalize(cameraPosition-vP);float ao=mix(${foot.toFixed(2)},1.,position.y),su=sunlight1(vP+vec3(0.,.04,0.))*mix(${foot.toFixed(2)},1.,position.y);
-    vL=lightOn(n,v,skyShare(vP,n,ao,${((thru ?? 0) * .6).toFixed(2)}),ao,su,${(thru ?? 0).toFixed(2)})+${thru === null ? 'throughGrass(v,su)+' : ''}lamps(vP,n,.6)*ao;vH=hazeAt(vP);gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}`.replaceAll('from_', from.toFixed(1)).replaceAll('reach_', reach.toFixed(1)),
+    vec3 n=normalize(vec3(s*${lean},1.,c*${lean})),v=normalize(cameraPosition-vP);float ao=mix(${foot.toFixed(2)},1.,position.y),su=sunlight1(vP+vec3(0.,.04,0.))*mix(${foot.toFixed(2)},1.,position.y);
+    ${thru === null ? 'vec2 low=lowSun();' : ''}vL=lightOn(n,v,skyShare(vP,n,ao,${((thru ?? 0) * .6).toFixed(2)})${thru === null ? '*low.x' : ''},ao${thru === null ? '*low.x' : ''},su${thru === null ? '*low.y' : ''},${(thru ?? 0).toFixed(2)})+${thru === null ? 'throughGrass(v,su)+' : ''}lamps(vP,n,.6)*ao;vH=hazeAt(vP);gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}`.replaceAll('from_', from.toFixed(1)).replaceAll('reach_', reach.toFixed(1)),
   fragment: `in vec3 vP,vL;in vec4 vH;in vec3 vUv;flat in float vDry,vK;uniform sampler2D map;${TONE}void main(){
     // A card is a tuft: its blades are shorter toward both ends, so no straight side shows.
     float e=vUv.z*vUv.z,up=vUv.y/max(.02,${round});vec4 t=texture(map,vec2(vUv.x,1.-up));float a=clamp((t.a-.42)/max(fwidth(t.a),.16)+.5,0.,1.);a=max(a,t.a*.9*smoothstep(.02,.2,fwidth(vUv.x)*8.)*step(up,1.))*smoothstep(.0,.05,up-.13*t.g*t.g)*mix(1.,smoothstep(.28,.52,t.a),smoothstep(.0007,.0022,fwidth(vUv.x)));if(a<.10)discard; // a lone stalk thinner than a dot would stand over the water as grey steps: farther off only what is thick shows
@@ -53,7 +53,8 @@ const MOST = 8192, STEPS = 128, far = new Float32Array(MOST), square = new Int32
  */
 export class Swarm {
   /** `mirror` is 0, or the layer the lake reflects; `only` leaves it out of the plain view. `keep` says how many of a square still stand at some distance. */
-  constructor(kind, levels, scene, {tall = 1, mirror = 0, only = false, keep = null, slack = 0} = {}) {
+  constructor(kind, levels, scene, {tall = 1, mirror = 0, only = false, keep = null, slack = 0, near = false} = {}) {
+    this.near = near
     this.kind = kind; this.keep = keep; this.slack = slack; this.tall = tall; this.only = only; this.reach = levels.at(-1).to; this.was = new Float64Array(4).fill(1e9)
     this.levels = levels.map(({geo, mat, to, max}) => { const l = many(geo, mat, max); l.to = to; l.mesh.frustumCulled = false; if (mirror) only ? l.mesh.layers.set(mirror) : l.mesh.layers.enable(mirror); scene.add(l.mesh); return l })
   }
@@ -79,8 +80,16 @@ export class Swarm {
       for (const v of levels) if (d < v.end) { l = v; if (v.n + m <= v.max) break } if (!l || !m) continue // where one level is full the next one helps out
       if (m > l.max - l.n) m = l.max - l.n; const to = l.words, src = own.words; for (let c = from * 3, o = l.n * 3, e = c + m * 3; c < e;) to[o++] = src[c++]; l.n += m
     }
+    if (this.near) nearest(levels[0], x, z)
     for (const l of levels) l.sent()
   }
+}
+const key = new Float64Array(1024), spare = new Uint32Array(3072)
+/** Puts the plants of a list in order, nearest first, so that a thick one in front hides those behind it before they are painted. */
+function nearest(l, x, z) {
+  const n = Math.min(l.n, 1024), w = l.words, H = SIZE / 2, off = v => v - SIZE * Math.floor((v + H) / SIZE)
+  for (let i = 0; i < n; i++) { const p = w[i * 3], a = off((p & 65535) / 128 - x), b = off((p >>> 16) / 128 - z); key[i] = Math.min(4e6, (a * a + b * b) * 64 | 0) * 1024 + i }
+  key.subarray(0, n).sort(); spare.set(w.subarray(0, n * 3)); for (let i = 0; i < n; i++) { const o = key[i] % 1024 * 3; w[i * 3] = spare[o]; w[i * 3 + 1] = spare[o + 1]; w[i * 3 + 2] = spare[o + 2] }
 }
 export function cardShape() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); return g }
 export {cardMaterial}

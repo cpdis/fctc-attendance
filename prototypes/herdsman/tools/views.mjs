@@ -10,8 +10,9 @@ import {fileURLToPath} from 'node:url'
 const args = process.argv.slice(2), opt = (k, d) => args.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d, plain = args.filter(a => !a.startsWith('--')), out = plain[0], phone = plain[1] !== 'desk', [w, h, own] = phone ? [402, 673, 3] : [1440, 900, 2], dpr = +opt('dpr', own)
 /** name: metres round the lap, degrees to the right of the way, degrees up, and what else: `off` metres to the right of the path, `high` the height of your eyes, `fov`, `go` metres a second so that everybody is running. */
 const VIEWS = {
-  start: [6, 4, -2], verge: [210, -40, -3], early: [350, 6, -2], bridge: [690, 0, -4], mound: [1790, 28, 2], reeds: [2420, -62, -3], houses: [3000, 38, 0], bunch: [3300, 0, -5, {go: 4}], close: [3300, 0, -4, {go: 4, fov: 22}],
-  storage: [4040, 22, -2], woods: [5020, 0, -2], road: [5800, 12, -2], tunnel: [7210, 0, 1], ponies: [7400, 42, -1], ground: [4720, 8, -48], lot: [7890, 24, -3], sun: [1130, null, 1], fast: [5060, 0, -2, {go: 24}], crates: ['finale'], swim: ['swim']
+  start: [6, 4, -2], verge: [210, -40, -3], early: [350, 6, -2], bridge: [668, 4, -6], mound: [1790, 28, 2], reeds: [2420, -62, -3], houses: [3000, 38, 0], bunch: [3300, 0, -5, {go: 4}], close: [3300, 0, -4, {go: 4, fov: 22}],
+  storage: [4040, 22, -2], woods: [5020, 0, -2], road: [5800, 12, -2], tunnel: [7210, 0, 1], ponies: [7400, 42, -1], ground: [4720, 8, -48], lot: [7890, 24, -3], sun: [1130, null, 1], fast: [5060, 0, -2, {go: 24}], crates: ['finale'], swim: ['swim'],
+  bush: [320, -34, -10], crown: [7420, 34, 24], lake: [1080, -80, -3]
 }
 const [i, n] = opt('part', '1/1').split('/').map(Number), names = (opt('only')?.split(',') ?? Object.keys(VIEWS)).filter((_, k) => k % n === i - 1)
 

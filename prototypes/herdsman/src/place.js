@@ -186,7 +186,7 @@ export function buildCover(t, list) {
     const r = .55 + q.h * .045, i0 = (q.x - t.x) * 2, j0 = (q.z - t.z) * 2, m = Math.ceil(r * 4); if (i0 < -m - 1 || j0 < -m - 1 || i0 > COVER + m + 1 || j0 > COVER + m + 1) continue
     for (let j = -m; j <= m; j++) for (let i = -m; i <= m; i++) {
       const a = Math.round(i0) + i, b = Math.round(j0) + j; if (a < 0 || b < 0 || a >= COVER || b >= COVER) continue
-      const d = Math.hypot(a - i0, b - j0) / 2, k = (b * COVER + a) * 4 + 2; c[k] = Math.max(c[k], 235 * Math.exp(-d * d / (r * r)))
+      const d = Math.hypot(a + .5 - i0, b + .5 - j0) / 2, k = (b * COVER + a) * 4 + 2; c[k] = Math.max(c[k], 235 * Math.exp(-d * d / (r * r)))
     }
   }
 }

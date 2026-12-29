@@ -9,7 +9,7 @@ export function sky(scene, mirror) {
       // High, thin cloud catches the light first.
       float h=max(d.y,.02);vec2 p=d.xz/(h+.16);float c=fbm(p*vec2(.9,2.6)+vec2(time*.002,3.)),e=fbm(p*vec2(2.7,7.)+9.);float k=smoothstep(.47,.80,c*.72+e*.34)*smoothstep(.02,.16,d.y);
       float mu=max(dot(d,sun),0.);col=mix(col,cloud+glow*(.35*pow(mu,3.))+vec3(.22,.08,.05)*cloud.b*1.111*exp(-h*4.),k*.62);
-      col+=sunCol*(smoothstep(.99990,.99996,dot(d,sun))*7.+pow(mu,900.)*.9);
+      col+=sunCol*(smoothstep(.0075,.0050,length(d-sun))*9.+pow(mu,900.)*.9);
       outColor=vec4(film(col)+(hash1(gl_FragCoord.xy)-.5)*.01,1.);}`
   })); m.renderOrder = 10; m.frustumCulled = false; m.layers.enable(mirror); scene.add(m)
 }
