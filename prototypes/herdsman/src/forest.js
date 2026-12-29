@@ -58,11 +58,13 @@ const share = (d, crowd) => Math.min(1, 1.14 / Math.pow(1 + Math.max(0, d - 10) 
 export const leafMaterial = map => material({
   lit: true, uniforms: {map: {value: map}}, side: THREE.DoubleSide, alphaToCoverage: true,
   vertex: `${PLACE}
-  out vec3 vL;out vec4 vH;out float vF;flat out float vIn;
+  in vec3 face;out vec3 vL;out vec4 vH;out float vF;flat out float vIn;
   void main(){float d=away(),gone=iB.z>.5?0.:smoothstep(FLAT.z,FLAT.w,d),thin=iB.z>.5?.06:mix(${THIN[0]},${THIN[1]},iB.z*${(1 / CROWD).toFixed(4)}),keep=1./pow(1.+max(0.,d-10.)*thin,1.1),k=smoothstep(rad,rad+.12,keep*1.12*(1.-gone));vIn=dot(far,far)<1e-6?1.:0.;vF=1.;
     vec3 c=spin(position*iB.x);c+=clipped(c)+iA.xyz;float eye=distance(c,cameraPosition),path=eye>150.?12.75:texture(tPlace,mapUV(c)).r*12.75;
     // Nothing hangs in the runner's face: a spray that comes too near, or that hangs low over the trail, draws back into its twig. It never turns to glass.
     k*=smoothstep(.75,1.8,eye)*(iC.z>0.?1.:mix(1.,smoothstep(1.,2.1,path),smoothstep(3.7,2.8,c.y)));
+    // A spray is flat, and seen from its edge it would be one long smear, or crumbs. So as it turns its edge to you it draws back whole, and the ones behind it show.
+    k*=smoothstep(.17,.30,abs(dot(spin(face),cameraPosition-c))/max(eye,1e-3));
     if(k<=.004&&vIn<.5){gl_Position=vec4(2.,2.,2.,1.);return;}
     vec3 card=spin(far*iB.x)*min(2.15,inversesqrt(keep))*k,q=c+card;
     vN=spin(normal);vP=q+breeze(position,length(position.xz))+vec3(sin(time*2.3+position.x*3.+iA.z),sin(time*2.9+position.z*4.),cos(time*2.1+position.y*3.))*(.008+.045*length(card));vUv=uv;vS=tone;vT=iB.y;vUp=0.;
@@ -74,7 +76,7 @@ export const leafMaterial = map => material({
     gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}`,
   fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vF;flat in float vIn;uniform sampler2D map;
   void main(){
-    vec4 t=texture(map,vUv);vec2 q=vUv*vec2(textureSize(map,0));float soft=max(fwidth(t.a),.08),lod=max(0.,.5*log2(max(dot(dFdx(q),dFdx(q)),dot(dFdy(q),dFdy(q)))));vec3 g=cross(dFdx(vP),dFdy(vP));if(vIn<.5&&t.a<.02)discard; // more than half of a spray is air: be done with that first
+    vec4 t=texture(map,vUv);vec2 q=vUv*vec2(textureSize(map,0));float soft=max(fwidth(t.a),.08),lod=max(0.,.5*log2(max(dot(dFdx(q),dFdx(q)),dot(dFdy(q),dFdy(q)))));if(vIn<.5&&t.a<.02)discard; // more than half of a spray is air: be done with that first
     // Close leaves have crisp edges. Farther ones thin out into a veil, as needles do.
     float a=clamp((t.a-.45)/soft+.5,0.,1.);a=mix(a,t.a*1.05,smoothstep(.6,2.4,lod));if(vUv.x<.5&&vUv.y>.5)a*=smoothstep(2.6,1.4,lod);float leafy=1.;
     if(vIn>.5){vec3 w=abs(vN);vec2 c=w.y>.6?vP.xz:w.x>w.z?vP.zy:vP.xy;float q=texture(tNoise,c*1.9).b*.55+texture(tNoise,c*.61).g*.45,near=smoothstep(.10,.03,length(fwidth(c))),e=mix(q,texture(tNoise,c*4.3).r,.55*near);
@@ -82,8 +84,6 @@ export const leafMaterial = map => material({
       float rim=smoothstep(.88,.30,abs(dot(normalize(vN),normalize(cameraPosition-vP))));a=clamp((e+vF*1.5-1.05-rim*1.02)/.12,0.,1.);leafy=mix(2.1,.2+6.5*e*e*e+2.*e*e,near);
       // From a few steps away it is leaves too: two layers of the same sprays that hang in front of it, the back one in the dark.
       float by=smoothstep(.022,.008,length(fwidth(c)));if(by>0.){vec2 g=c*1.15,h=c.yx*vec2(1.5,-1.5)+.37;vec4 s=textureGrad(map,fract(g)*.38+.06,dFdx(g)*.38,dFdy(g)*.38),r=textureGrad(map,fract(h)*.38+.06,dFdx(h)*.38,dFdy(h)*.38);t.rgb=mix(t.rgb,mix(mix(t.rgb*.16,r.rgb*.5,r.a),s.rgb*1.15,s.a),by);leafy=mix(leafy,1.25,by);}}
-    // A spray is flat, and seen from its edge it would be one long smear. So as it turns its edge to you only its thick parts stay, a dozen degrees off nothing is left, and the ones behind it show. It never turns to glass.
-    if(vIn<.5){vec3 e=cameraPosition-vP;float f=smoothstep(.09,.34,abs(dot(g,e))/max(length(g)*length(e),1e-9));a=clamp((a-1.+.5*f-.6*(1.-smoothstep(.25,.6,f)))/mix(.12,1.,smoothstep(.55,1.,f))+.5,0.,1.);}
     // Far off a spray is a veil, and a veil hides nothing: every spray behind it is painted too, in full, though little of it shows. So the thick of a spray is closed, and hides what is behind it. Its feathered edge stays as it was, and no dot is lost.
     if(vIn<.5)a=mix(a,max(a,smoothstep(.45,.7,a)),smoothstep(.6,2.4,lod));
     if(a<.12)discard;
@@ -99,7 +99,7 @@ export const depthMaterial = map => new THREE.RawShaderMaterial({
   fragmentShader: `precision highp float;in vec3 vP,vN;in vec2 vUv;in float vS,vT;out vec4 o;uniform sampler2D map;void main(){${map ? 'if(texture(map,vUv).a<.5)discard;' : ''}o=vec4(1.);}`
 })
 export function geometry(m) {
-  const g = new THREE.BufferGeometry(), a = (k, v, n) => g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); a('position', m.p, 3); a('normal', m.n, 3); a('uv', m.uv, 2); a('tone', m.a, 1); a('far', m.q, 3); if (m.r) a('rad', m.r, 1); g.setIndex(m.i); g.userData.first = m.first ?? 0
+  const g = new THREE.BufferGeometry(), a = (k, v, n) => g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); a('position', m.p, 3); a('normal', m.n, 3); a('uv', m.uv, 2); a('tone', m.a, 1); a('far', m.q, 3); if (m.r) a('rad', m.r, 1); if (m.f) g.setAttribute('face', new THREE.Int8BufferAttribute(Int8Array.from(m.f, v => Math.round(v * 127)), 4, true)); g.setIndex(m.i); g.userData.first = m.first ?? 0
   return g
 }
 /** An instanced batch whose list of instances is rewritten as the view moves. */
@@ -209,7 +209,7 @@ const flatMaterial = ([A, B], edge, K) => material({
     // Most of the time one picture is enough. Two are mixed only while the angle passes from one to the next.
     vec4 a=vUv.w<=0.?texture(A,vUv.xz):vUv.w>=1.?texture(A,vUv.yz):mix(texture(A,vUv.xz),texture(A,vUv.yz),vUv.w);float raw=a.a,soft=max(fwidth(raw),.2);if(raw<.02)discard;
     // One dot of the picture is as wide as a hand. Finer than that the edge is broken up into leaves, and light and dark among them, as fine as you can see from where you are.
-    vec2 g=vec2(fract(vUv.x*${VIEWS}.),fract(vUv.z*${K}.))*vG;vec4 N=texture(tNoise,g*vec2(.62,.33));float bits=(N.b*.6+N.g*.4-.5)*smoothstep(0.,.25,raw); // the leaves of all these trees hang, so the noise does
+    vec2 g=vec2(fract(vUv.x*${VIEWS}.),fract(vUv.z*${K}.))*vG;vec4 N=texture(tNoise,g*vec2(.62,.33));float bits=(N.b*.6+N.g*.4-.5)*smoothstep(.20,.45,raw); // the leaves of all these trees hang, so the noise does. Where a picture is all but empty nothing is broken up, or crumbs would hang in the sky beside the tree
     float cut=mix(1.05,.42,vSee),al=clamp((raw+bits*1.1-cut)/soft+.5,0.,1.);if(al<.12)discard; // where the picture changes fast, in the mirror, even an empty dot can pass, and has no colour to give
     vec3 b=(vUv.w<=0.?texture(B,vUv.xz):vUv.w>=1.?texture(B,vUv.yz):mix(texture(B,vUv.xz),texture(B,vUv.yz),vUv.w)).rgb/raw,c=a.rgb/raw;c*=c*2.;c*=1.+bits*1.1*smoothstep(.1,.5,b.z);b.xy=b.xy*2.-1.;
     vec3 n=normalize(vec3(b.x,sqrt(max(0.,1.-dot(b.xy,b.xy)))*b.z,b.y));float thru=b.z*.75;

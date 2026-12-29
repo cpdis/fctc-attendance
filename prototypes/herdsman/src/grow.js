@@ -144,7 +144,7 @@ export function meshes(sk, cut, solid) {
     const spin = R() * 6.283, x = turn(d, Math.PI / 2, spin), out = face ?? norm(add(p, sk.centre, -1)), n = norm(add(add(out, [0, .45, 0]), cross(d, x), .35)), u = cell % 2 * .5, v = (cell >> 1) * .5
     const c = add(p, d, size * .2), h = size * .5, o = (a, b) => add([0, 0, 0].map((_, i) => d[i] * a * h), x, b * h)
     const fit = rows => rows.flatMap(q => [q.a, q.b].map(x => [c, n, u + x * .5, v + q.v * .5, shade * lerp(1, .72, q.v), o(1 - 2 * q.v, 2 * x - 1)])), rows = cut[cell], lo = Math.min(...rows.map(q => q.a)), hi = Math.max(...rows.map(q => q.b))
-    cards.push([fit(rows), fit([{v: rows[0].v, a: lo, b: hi}, {v: rows.at(-1).v, a: cell ? lo : Math.max(lo, .15), b: hi}]), late])
+    cards.push([fit(rows), fit([{v: rows[0].v, a: lo, b: hi}, {v: rows.at(-1).v, a: cell ? lo : Math.max(lo, .15), b: hi}]), late, cross(d, x)])
   }
   const size = .76
   const led = new Set()
@@ -173,13 +173,13 @@ export function meshes(sk, cut, solid) {
   for (let i = cards.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [cards[i], cards[j]] = [cards[j], cards[i]] }
   cards.sort((a, b) => (a[2] ? 1 : 0) - (b[2] ? 1 : 0)) // the sprays of a twig that is left out far off are the first to go, so none is left hanging in the air
   for (const [out, way] of [[leaf, 0], [thin, 1]]) {
-    out.r = []
+    out.r = []; out.f = [] // when its turn comes to go, and which way the flat of the spray faces
     if (!gum) for (const l of sk.lobes ?? []) { // first in the list, so they are drawn however thin the leaves get
-      const m = 7, n = 5, at = [], [u0, v0, w] = solid; for (let j = 0; j <= n; j++) for (let i = 0; i <= m; i++) { const e = Math.PI * (j / n - .5), a = i / m * 6.283, d = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)], k = l.r * (.60 + (.13 * Math.sin(a * 3 + l.r * 40) + .09 * Math.sin(a * 5 + e * 3 + l.r * 17)) * Math.cos(e * 1.3) + (l.core ? .22 : 0)) * (d[1] < 0 ? 1 + .35 * d[1] : 1), p = add(l.p, d, k); at.push(out.vertex(p, norm(add(d, [0, .3, 0])), u0 + i / m * w, v0 + j / n * w, lerp(.34, .95, j / n), [0, 0, 0])); out.r.push(0) }
+      const m = 7, n = 5, at = [], [u0, v0, w] = solid; for (let j = 0; j <= n; j++) for (let i = 0; i <= m; i++) { const e = Math.PI * (j / n - .5), a = i / m * 6.283, d = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)], k = l.r * (.60 + (.13 * Math.sin(a * 3 + l.r * 40) + .09 * Math.sin(a * 5 + e * 3 + l.r * 17)) * Math.cos(e * 1.3) + (l.core ? .22 : 0)) * (d[1] < 0 ? 1 + .35 * d[1] : 1), p = add(l.p, d, k); at.push(out.vertex(p, norm(add(d, [0, .3, 0])), u0 + i / m * w, v0 + j / n * w, lerp(.34, .95, j / n), [0, 0, 0])); out.r.push(0); out.f.push(0, 0, 0, 0) }
       for (let j = 0; j < n; j++) for (let i = 0; i < m; i++) { const [a, b, c, d] = [at[j * (m + 1) + i], at[j * (m + 1) + i + 1], at[(j + 1) * (m + 1) + i + 1], at[(j + 1) * (m + 1) + i]]; if (j === 0) out.i.push(a, c, d); else if (j === n - 1) out.i.push(a, b, c); else out.quad(a, b, c, d) }
     }
     out.first = out.i.length
-    cards.forEach((c, i) => { const v = c[way].map(q => out.vertex(...q)); for (let k = 0; k + 3 < v.length; k += 2) out.quad(v[k], v[k + 1], v[k + 3], v[k + 2]); for (const _ of v) out.r.push(i / cards.length) })
+    cards.forEach((c, i) => { const v = c[way].map(q => out.vertex(...q)); for (let k = 0; k + 3 < v.length; k += 2) out.quad(v[k], v[k + 1], v[k + 3], v[k + 2]); for (const _ of v) { out.r.push(i / cards.length); out.f.push(...c[3], 0) } })
   }
   return {near, far, leaf, thin}
 }

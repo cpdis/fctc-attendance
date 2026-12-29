@@ -4,9 +4,8 @@ import {lay} from './world.js'
 import {CORNER, FINISH, HAND_OVER, LAST, LOW_SUN, OUT, PIXEL, material} from './light.js'
 import {TILE, TONE} from './turf.js'
 
-const RINGS = 5, INNER = 3, N = 48, FINE = .002, DEEP = -4 // rings of ground, the squares from the middle of a ring to its edge, and how heights are written: see src/place.js
-/** `inner` is for the squares that lie wholly on this side of the hand-over. They never leave a dot out, and a chip that knows so can put off painting them until it knows what stands in front. */
-function groundMaterial(tex, inner = false) {
+const RINGS = 5, N = 48, FINE = .002, DEEP = -4 // rings of ground, the squares from the middle of a ring to its edge, and how heights are written: see src/place.js
+function groundMaterial(tex) {
   const u = {rings: {value: Array.from({length: RINGS}, () => new THREE.Vector4())}, sand: {value: tex.track}, sand_n: {value: tex.sand_n}, floor_: {value: tex.floor}, litter_n: {value: tex.litter_n}, above: {value: tex.above}}
   return material({
     uniforms: u,
@@ -23,7 +22,7 @@ function groundMaterial(tex, inner = false) {
         vP.y+=texture(tCover,mapUV(vP)).a*uv.x*.42*smoothstep(24.,60.,distance(vP.xz,cameraPosition.xz));corner(vP);gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}`,
     fragment: /* glsl */`in vec3 vP,vN;${PIXEL}${HAND_OVER}${LOW_SUN}uniform sampler2D sand,sand_n,floor_,litter_n,above;${TONE}
     vec3 sq(vec3 c){return c*c;}
-    void main(){${inner ? '' : 'if(handOver(vP)>.5)discard;'}
+    void main(){if(handOver(vP)>.5)discard;
       // Everything is laid from above, and would smear down the upright face of the dirt mound, so there it slides along with height.
       vec2 p=vP.xz,hill=clamp((vec2(92.,48.)-abs(p-vec2(-1385.,376.)))/8.,0.,1.);p.y-=.9*hill.x*hill.y*max(vP.y-1.,0.);float l=length(vP-cameraPosition),near=smoothstep(26.,5.,l);
       vec4 cov=texture(tCover,mapUV(vP)),place=texture(tPlace,mapUV(vP));float d=place.r*12.75,crown=place.g*25.5;
@@ -111,23 +110,23 @@ function groundMaterial(tex, inner = false) {
 /** The bare ground, always round you, in two strokes: the same small square of it many times over, and the seams between one ring and the next. Give it to
  *  the scene once, call `follow` every frame, and `lists` when the view has turned: it leaves out the squares that are out of sight. */
 export function groundRings(tex, scene, mirror) {
-  const mat = groundMaterial(tex), solid = groundMaterial(tex, true), U = mat.uniforms.rings.value, C = 8, H = N / 2; solid.uniforms.rings = mat.uniforms.rings
-  const shape = (cells, most, rise = 1, down = 0, look = mat) => {
+  const mat = groundMaterial(tex), U = mat.uniforms.rings.value, C = 8, H = N / 2
+  const shape = (cells, most, rise = 1, down = 0) => {
     const p = [], uv = [], idx = [], at = new Map(), corner = (x, z) => { const k = x * 512 + z; if (!at.has(k)) { at.set(k, p.length / 3); p.push(x, 0, z); uv.push(rise, down) } return at.get(k) }
     for (const [x, z] of cells) { const a = corner(x, z), b = corner(x, z + 1), c = corner(x + 1, z), d = corner(x + 1, z + 1); idx.push(a, b, c, c, b, d) }
     const g = new THREE.InstancedBufferGeometry(), where = new THREE.InstancedBufferAttribute(new Float32Array(most * 3), 3); where.setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(p.length), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('iG', where); g.setIndex(idx); g.instanceCount = 0
-    const m = new THREE.Mesh(g, look); m.name = 'ground'; m.matrixAutoUpdate = m.frustumCulled = false; m.renderOrder = LAST; scene.add(m); return {m, g, where, put(...q) { where.array.set(q, g.instanceCount++ * 3) }}
+    const m = new THREE.Mesh(g, mat); m.name = 'ground'; m.matrixAutoUpdate = m.frustumCulled = false; m.renderOrder = LAST; scene.add(m); return {m, g, where, put(...q) { where.array.set(q, g.instanceCount++ * 3) }}
   }
   const box = (x0, z0, x1, z1) => { const out = []; for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) out.push([x, z]); return out }
   // Where a ring begins it has one row more than the finer one inside it may leave open: that one stands up to a square off its middle.
-  const all = [], squares = shape(box(0, 0, C, C), RINGS * (2 * N / C) ** 2), inside = shape(box(0, 0, C, C), RINGS * (2 * N / C) ** 2, 1, 0, solid), seams = shape([...box(-H, -H, H, 1 - H), ...box(-H, 1 - H, 1 - H, H)], RINGS); for (let r = 1; r < RINGS; r++) seams.put(0, 0, r)
+  const all = [], squares = shape(box(0, 0, C, C), RINGS * (2 * N / C) ** 2), seams = shape([...box(-H, -H, H, 1 - H), ...box(-H, 1 - H, 1 - H, H)], RINGS); for (let r = 1; r < RINGS; r++) seams.put(0, 0, r)
   for (let r = 0; r < RINGS; r++) { const from = all.length; for (let j = -N; j < N; j += C) for (let i = -N; i < N; i += C) if (!r || i < -H || i >= H || j < -H || j >= H) all.push([i, j, r]); const mid = q => Math.hypot(q[0] + C / 2, q[1] + C / 2); all.push(...all.splice(from).sort((a, b) => mid(a) - mid(b))) }
   const still = shape(box(-30, -30, 30, 30), 1, .7, .16); still.put(0, 0, RINGS - 1); still.m.layers.set(mirror) // the lake mirrors a plain copy
   return {material: mat, follow(x, z) { for (let r = 0; r < RINGS; r++) { const w = .5 * 2 ** r, two = w * 2; U[r].set(Math.floor(x / two) * two, Math.floor(z / two) * two, w, 0) } },
     /** `planes` are the left, the right and the near side of the view. */
     lists(planes) {
-      squares.g.instanceCount = inside.g.instanceCount = 0; for (const q of all) { const w = .5 * 2 ** q[2], x = U[q[2]].x + (q[0] + C / 2) * w, z = U[q[2]].y + (q[1] + C / 2) * w, r = -Math.hypot(C * w * .71 + 2 * w, 2.5), y = lay(x, z); let out = false; for (const p of planes) if (p.normal.x * x + p.normal.y * y + p.normal.z * z + p.constant < r) { out = true; break } if (!out) (q[2] < INNER ? inside : squares).put(q[0], q[1], q[2]) }
-      for (const s of [inside, squares]) { s.where.clearUpdateRanges(); s.where.addUpdateRange(0, s.g.instanceCount * 3); s.where.needsUpdate = true }
+      squares.g.instanceCount = 0; for (const q of all) { const w = .5 * 2 ** q[2], x = U[q[2]].x + (q[0] + C / 2) * w, z = U[q[2]].y + (q[1] + C / 2) * w, r = -Math.hypot(C * w * .71 + 2 * w, 2.5), y = lay(x, z); let out = false; for (const p of planes) if (p.normal.x * x + p.normal.y * y + p.normal.z * z + p.constant < r) { out = true; break } if (!out) squares.put(q[0], q[1], q[2]) }
+      squares.where.clearUpdateRanges(); squares.where.addUpdateRange(0, squares.g.instanceCount * 3); squares.where.needsUpdate = true
     }}
 }
 

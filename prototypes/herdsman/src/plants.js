@@ -159,12 +159,12 @@ const limbMaterial = tex => here(material({
     vec3 col=shadeFast(c,n,vP,min(vS,1.),sunlight4(vP,normalize(vN),vBase,1.),.05);col=mix(col,dot(col,vec3(.25,.6,.15))*vec3(1.05,1.,.92),.38);${FINISH}}`
 }))
 /** The inside of the reed beds: a solid block a little lower than the reeds that stand singly in front of it and stick out of its top. One square of 4 m is one instance, with a height for each corner. */
-const blockMaterial = (inner = false) => material({
+const blockMaterial = () => material({
   lit: true, uniforms: {eye},
   vertex: `in vec4 iP;uniform vec3 eye;out vec3 vP,vN;${CORNER}void main(){vec2 o=iP.xy/128.,g=position.xz;o+=${SIZE}.*floor((eye.xz-o)/${SIZE}.+.5);vec2 a=vec2(floor(iP.z/256.),mod(iP.z,256.)),b=vec2(floor(iP.w/256.),mod(iP.w,256.)),h=(g.y<.5?a:b)/110.-.4;
     vP=vec3(o.x+g.x*4.,g.x<.5?h.x:h.y,o.y+g.y*4.);vN=vec3((vnoise(vP.xz*.4)-.5)*.6,1.,(vnoise(vP.xz*.4+vec2(9.,0.))-.5)*.6);corner(vP);gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}`,
   fragment: `in vec3 vP,vN;${PIXEL}${HAND_OVER}
-  void main(){vec3 fn=normalize(cross(dFdx(vP),dFdy(vP)));fn*=fn.y<0.?-1.:1.;${inner ? '' : 'if(handOver(vP)>.5)discard;'}vec2 p=vP.xz;float l=length(vP-cameraPosition),near=smoothstep(260.,40.,l),steep=smoothstep(.985,.86,fn.y),by=smoothstep(30.,12.,l);vec4 M=texture(tNoise,p*.013),N=texture(tNoise,p*.21);
+  void main(){vec3 fn=normalize(cross(dFdx(vP),dFdy(vP)));fn*=fn.y<0.?-1.:1.;if(handOver(vP)>.5)discard;vec2 p=vP.xz;float l=length(vP-cameraPosition),near=smoothstep(260.,40.,l),steep=smoothstep(.985,.86,fn.y),by=smoothstep(30.,12.,l);vec4 M=texture(tNoise,p*.013),N=texture(tNoise,p*.21);
     float tuft=mix(.5,N.b*.6+N.r*.4,near);vec3 a=reedTone(M.a)*mix(.62,.30+.95*tuft,near)*mix(.62,1.06,smoothstep(.06,1.47,vP.y+.52*(N.r-.5)+.24*(N.b-.5)));if(by>0.&&steep>0.){float f=texture(tNoise,p*vec2(.83,.71)+vP.y*.2).r*.55+texture(tNoise,p*2.3+vP.y*.5).g*.45;a=mix(a,vec3(.150,.126,.088)*(.70+.30*smoothstep(0.,1.3,vP.y))*(.55+.9*f),.8*by*steep);}vec3 col=shadeFast(a,normalize(normalize(mix(normalize(vN),fn,.45*steep))+vec3(N.r-.5,0.,N.g-.5)*.8*near),vP,1.,vBase*standing(cameraPosition-vP,.85),.02);
     // Between the stalks in front of you it is the brown shade inside the bed that shows, never the blue of the sky.
     by=smoothstep(22.,9.,l);col=mix(col,dot(col,vec3(.3,.5,.2))*vec3(.92,.74,.50),.85*by);${FINISH}}`
@@ -217,7 +217,7 @@ export async function plants({tex, scene, shade, mirror, step, W}) {
   const bed = bedMaterial(tex.atlas), cards = wall(), bush = shrubMaterial(tex.atlas)
   swarm('reed', [{geo: cards, mat: bed, to: END, max: 12000}], {tall: 3, slack: 3, near: true, keep: d => 1.12 * 45 / Math.max(45, d * U.sparse.value)})
   swarm('shrub', [{geo: shrubShape(S, 1, false, true), mat: bush, to: 6, max: 500}, {geo: shrubShape(S, 1, true), mat: bush, to: 21, max: 900}, {geo: shrubShape(S, .62, true), mat: bush, to: 36, max: 900}, {geo: shrubShape(S, .36, true), mat: bush, to: 66, max: 1400}, {geo: shrubShape(S, .20, true), mat: bush, to: 105, max: 2500}, {geo: shrubShape(S, .123, true), mat: bush, to: END, max: 4000}], {tall: 1.2, slack: 2, near: true})
-  swarm('block', [{geo: blockShape(), mat: blockMaterial(true), to: NEAR[0] - 36, max: 7000}, {geo: blockShape(), mat: blockMaterial(), to: END + 2, max: 7000}], {tall: 4, slack: 3, mirror})
+  swarm('block', [{geo: blockShape(), mat: blockMaterial(), to: END + 2, max: 7000}], {tall: 4, slack: 3, mirror})
   // The lake mirrors only what stands along its edge, and its ripples hide that fewer of them do.
   swarm('reedMirror', [{geo: cards, mat: bed, to: END, max: 5000}], {tall: 3, slack: 3, mirror, only: true})
   swarm('shrubMirror', [{geo: shrubShape(S, .3, true), mat: bush, to: 160, max: 1200}], {tall: 1.2, slack: 3, mirror, only: true})
