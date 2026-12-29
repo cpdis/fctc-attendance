@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import {BRIDGE, DECK, height, random, lerp} from './world.js'
 import {material, OUT} from './light.js'
-import {skeleton, meshes} from './grow.js'
+import {above, skeleton, meshes} from './grow.js'
 import {Batch, geometry} from './forest.js'
 import {places} from './sets/places.js'
 
@@ -70,9 +70,10 @@ async function dress({tex, here: scene, shade: shadowScene, forest, walls, step}
     stems.forEach((s, n) => {
       const pts = smoothLine(s.line, s.r[0], s.r[1]); if (s.root) { pts[0].r *= 1.35; pts[1].r *= 1.12 } sk.wood.push({pts, level: s.level ?? 0, seed: n * 2.3 + seed})
       for (let k = 0; k < (s.kids ?? 0); k++) { // borrow branching from a grown tree
-        const d = pts[Math.round(lerp(s.from ?? .45, 1, k / Math.max(1, s.kids - 1)) * (pts.length - 1))], g = skeleton(kind, seed * 13 + n * 7 + k), f = (s.size ?? .42) * (.8 + q() * .4), a = q() * 6.283, c = Math.cos(a), z = Math.sin(a), tr = p => [d.p[0] + (p[0] * c + p[2] * z) * f, d.p[1] + Math.max(-.3, p[1] - 3) * f, d.p[2] + (-p[0] * z + p[2] * c) * f], td = p => [p[0] * c + p[2] * z, p[1], -p[0] * z + p[2] * c]
-        for (const w of g.wood.filter(w => w.level > 0 && w.pts[0].p[1] > 3)) { const from = w.level === 1; const list = w.pts.map(o => ({p: tr(o.p), d: td(o.d), r: Math.min(o.r * f, d.r * .7), r0: o.r0 * f})); if (from) list.unshift({p: d.p, d: list[0].d, r: Math.min(d.r * .7, list[0].r * 1.2), r0: list[0].r0}); sk.wood.push({pts: list, level: 2, seed: k}) }
-        for (const t of g.tips) if (t.p[1] > 3) sk.tips.push({p: tr(t.p), d: td(t.d)})
+        const d = pts[Math.round(lerp(s.from ?? .45, 1, k / Math.max(1, s.kids - 1)) * (pts.length - 1))], g = skeleton(kind, seed * 13 + n * 7 + k), f = (s.size ?? .42) * (.8 + q() * .4), a = q() * 6.283, c = Math.cos(a), z = Math.sin(a), {kept, low, crown} = above(g), now = new Map(), tr = p => [d.p[0] + (p[0] * c + p[2] * z) * f, d.p[1] + Math.max(-.3, p[1] - 3) * f, d.p[2] + (-p[0] * z + p[2] * c) * f], td = p => [p[0] * c + p[2] * z, p[1], -p[0] * z + p[2] * c]
+        const set = o => ({p: tr(o.p), d: td(o.d), r: Math.min(o.r * f, d.r * .7), r0: o.r0 * f}); for (const pts of [...crown.length > 1 ? [crown] : [], ...low.map(l => l.pts)]) sk.wood.push({pts: [{...set(pts[0]), p: d.p}, ...pts.map(set)], level: 2, seed: k, stays: true})
+        for (const w of kept) { const from = w.level === 1; const list = w.pts.map(o => ({p: tr(o.p), d: td(o.d), r: Math.min(o.r * f, d.r * .7), r0: o.r0 * f})); if (from) list.unshift({p: d.p, d: list[0].d, r: Math.min(d.r * .7, list[0].r * 1.2), r0: list[0].r0}); const limb = {pts: list, level: 2, seed: k, stays: from}; now.set(w, limb); sk.wood.push(limb) }
+        for (const t of g.tips) if (now.has(t.w)) sk.tips.push({p: tr(t.p), d: td(t.d), w: now.get(t.w)})
       }
     })
     for (const t of sk.tips) for (let i = 0; i < 3; i++) sk.centre[i] += t.p[i] / sk.tips.length

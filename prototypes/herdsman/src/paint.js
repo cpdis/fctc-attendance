@@ -20,30 +20,43 @@ export function leaves(size) {
     g.stroke(); return pts
   }
   // Foliage hangs in pads a hand or two across, each light on top and dark beneath. This is what still shows once the leaves themselves are too small to see.
-  const pads = (x, y, f = 105) => clamp(.80 + 1.9 * (noise(x / f, (y + 34) / f) - noise(x / f, (y - 34) / f)) + .55 * (noise(x / 210 + 9, y / 210) - .5), .34, 1.42)
-  // Paperbark: soft, narrow leaves about 3 cm long, packed around fine twigs.
+  const pads = (x, y, f = 120) => clamp(.90 + 1.25 * (noise(x / f, (y + 34) / f) - noise(x / f, (y - 34) / f)) + .45 * (noise(x / 210 + 9, y / 210) - .5), .50, 1.34)
+  const wood = [98, 78, 62]
+  // Paperbark: twigs that fork, bare below, and at the end of each a foxtail of soft narrow leaves some 2 cm long that all lean forward along it.
   cell(0, 0, () => {
-    for (let layer = 0; layer < 3; layer++) for (let n = 0; n < 13; n++) {
-      const a = -Math.PI / 2 + (R() - .5) * 2.6, pts = twig(512 + (R() - .5) * 90, 960 - R() * 120, a, 420 + R() * 440, 4.5 - layer, [92, 74, 58])
-      for (const [x, y, d] of pts.slice(2)) if (R() < .72) for (let k = 0; k < 11; k++) {
-        const e = d + (R() - .5) * 2.7, l = 24 + R() * 30, shade = .42 + layer * .24 + R() * .26, b = mixc([74, 88, 60], [132, 138, 92], R() * R())
-        g.strokeStyle = rgb(b, shade); g.lineWidth = 3.4 + R() * 2.2; const px = x + (R() - .5) * 52, py = y + (R() - .5) * 52; g.strokeStyle = rgb(b, shade * pads(px, py))
-        g.beginPath(); g.moveTo(px, py); g.quadraticCurveTo(px + Math.cos(e) * l * .5, py + Math.sin(e) * l * .5 + 3, px + Math.cos(e + .2) * l, py + Math.sin(e + .2) * l); g.stroke()
+    const foxtail = (pts, from, tone) => {
+      const own = mixc([76, 90, 58], [120, 128, 82], R())
+      for (let i = from; i < pts.length; i++) for (let u = 0; u < 4; u++) {
+        const o = pts[i], q = pts[Math.max(0, i - 1)], f = u / 5, px = lerp(q[0], o[0], f), py = lerp(q[1], o[1], f), t = (i - from + f) / (pts.length - from), young = t > .8
+        for (const side of [-1, 1]) for (let k = 0; k < 2; k++) { if (R() < .42) continue
+          const e = o[2] + side * (.12 + R() * 1.15), l = (14 + R() * 24) * (1.1 - .35 * t), dx = Math.cos(e), dy = Math.sin(e), up = -dy, c = young ? mixc(own, [142, 150, 94], .45) : own
+          g.strokeStyle = rgb(c, tone * pads(px, py) * (1 + .24 * up) * (.88 + R() * .24)); g.lineWidth = 1.9 + R() * 1.1; g.beginPath(); g.moveTo(px, py); g.quadraticCurveTo(px + dx * l * .5 + (R() - .5) * 6, py + dy * l * .5 + (R() - .5) * 6, px + dx * l + Math.cos(o[2]) * 4, py + dy * l + Math.sin(o[2]) * 4); g.stroke()
+        }
+      }
+    }
+    for (let layer = 0; layer < 3; layer++) for (let n = 0; n < 2 + (layer > 0); n++) {
+      const tone = [.62, .82, .99][layer], main = twig(512 + (R() - .5) * 70, 985, -Math.PI / 2 + (n - (layer > 0 ? 1 : .5)) * .62 + (R() - .5) * .3, 640 + R() * 220, 6 - layer, wood); foxtail(main, 6, tone)
+      for (let k = 0; k < 9; k++) {
+        if (R() < .2) continue; const f = .16 + .8 * k / 9, i = Math.min(8, Math.floor(f * 9.99)), side = k % 2 ? 1 : -1, [x, y, d] = main[i], a = twig(x, y, d + side * (.55 + R() * .5), (330 - 190 * f) * (.75 + R() * .5), 3.4, wood); foxtail(a, 4, tone * (.82 + R() * .3))
+        for (let j = 0; j < 2; j++) { const [u, v, w] = a[3 + j * 3], b = twig(u, v, w + (j ? 1 : -1) * (.5 + R() * .4), 80 + R() * 80, 2.4, wood); foxtail(b, 2, tone * (.82 + R() * .3)) }
       }
     }
   })
-  // Flooded gum: hanging sickle leaves, 8 to 12 cm.
+  // Flooded gum: sickle leaves of 7 to 11 cm that hang in bunches from the ends of drooping twigs.
   cell(1, 0, () => {
-    // One stem through the middle, and drooping twigs off it at every height, so the outline is ragged and has holes in it.
-    const stem = twig(512, 1000, -Math.PI / 2, 900, 6, [104, 72, 56])
-    for (let layer = 0; layer < 3; layer++) for (let n = 0; n < 15; n++) {
-      const [x0, y0] = stem[1 + Math.floor(R() * 8.99)], up = (1000 - y0) / 900, pts = twig(x0, y0, -Math.PI / 2 + (R() < .5 ? -1 : 1) * (.35 + R() * 1.25), (170 + R() * 330) * (1.15 - up * .55), 4 - layer, [104, 72, 56])
-      for (const [x, y] of pts.slice(2)) for (let k = 0; k < 2; k++) {
-        const e = Math.PI / 2 + (R() - .5) * 1.5, l = 66 + R() * 54, w = 8 + R() * 6, b = mixc([74, 92, 62], [138, 142, 92], R() * R()), sh = (.45 + layer * .25 + R() * .2) * pads(x, y, 130)
-        g.save(); g.translate(x + (R() - .5) * 60, y + (R() - .5) * 50); g.rotate(e); g.fillStyle = rgb(b, sh)
-        g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * .4, -w * 1.2, l, 8); g.quadraticCurveTo(l * .4, w, 0, 0); g.fill()
-        g.strokeStyle = rgb(b, sh * 1.3); g.lineWidth = 1.6; g.beginPath(); g.moveTo(4, 0); g.quadraticCurveTo(l * .45, 1, l - 6, 7); g.stroke(); g.restore()
-      }
+    const leaf = (x, y, e, l, w, b, sh) => { // each half of it at its own tilt to the sky
+      const s = R() < .5 ? 1 : -1, sweep = w * .55 * s; g.save(); g.translate(x, y); g.rotate(e)
+      for (const h of [-1, 1]) { g.fillStyle = rgb(b, sh * (h * s > 0 ? 1.14 : .84)); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * .36, h * w * .95 + sweep, l, sweep * 1.4); g.quadraticCurveTo(l * .5, sweep * .95, 0, 0); g.fill() }
+      g.strokeStyle = rgb(b, sh * 1.3); g.lineWidth = 1.5; g.beginPath(); g.moveTo(2, 0); g.quadraticCurveTo(l * .5, sweep * .95, l * .92, sweep * 1.3); g.stroke(); g.restore()
+    }
+    // One drooping spray: side twigs of every length and angle, twigs on those, and leaves one by one along them, each on its own stalk, hanging as the weight takes it.
+    const stem = twig(512 + (R() - .5) * 40, 1000, -Math.PI / 2, 860, 7, [104, 78, 62]), from = (pts, f) => { const i = Math.min(pts.length - 2, Math.floor(f * (pts.length - 1))), t = f * (pts.length - 1) - i; return [lerp(pts[i][0], pts[i + 1][0], t), lerp(pts[i][1], pts[i + 1][1], t), pts[i][2]] }
+    const bend = (x, y, a, len, w, sag, sh) => { const pts = [[x, y, a]]; g.strokeStyle = rgb([112, 82, 62], sh); g.lineWidth = w; g.beginPath(); g.moveTo(x, y); for (let i = 0; i < 8; i++) { a += Math.cos(a) * sag * (.6 + R() * .8) + (R() - .5) * .22; x += Math.cos(a) * len / 8; y += Math.sin(a) * len / 8; g.lineTo(x, y); pts.push([x, y, a]) } g.stroke(); return pts }
+    const hang = (pts, n, own, tone) => { for (let k = 0; k < n; k++) { const [u, v] = from(pts, .16 + .84 * (k + R()) / n), e = Math.PI / 2 + (R() - .5) * (R() < .3 ? 2.5 : 1.3), p = 10 + R() * 14, x = u + Math.cos(e) * p, y = v + Math.sin(e) * p; g.strokeStyle = rgb([118, 104, 62], tone); g.lineWidth = 1.8; g.beginPath(); g.moveTo(u, v); g.lineTo(x, y); g.stroke(); leaf(x, y, e + (R() - .5) * .3, 74 + R() * 66, 9.5 + R() * 7, own, tone * pads(u, v + 40, 140) * (.88 + R() * .24) * (R() < .10 ? 1.35 : 1)) } }
+    for (let n = 0; n < 20; n++) {
+      const back = n / 20, f = .06 + R() * .94, [x, y] = from(stem, f), side = R() < .5 ? 1 : -1, tone = .62 + .40 * back, own = mixc([76, 92, 64], [124, 131, 88], R())
+      const twigs = bend(x, y, -Math.PI / 2 + side * (.25 + R() * 1.25), (170 + R() * 330) * (1.12 - .5 * f), 4, .05 + R() * .16, tone); hang(twigs, 5, own, tone)
+      for (let k = 0; k < 3; k++) { const [u, v, a] = from(twigs, .3 + R() * .68), t = bend(u, v, a + (R() < .5 ? 1 : -1) * (.35 + R() * .8), 80 + R() * 130, 2.6, .10 + R() * .16, tone); hang(t, 6, own, tone) }
     }
   })
   // Bare twigs hold on for years below the living canopy.
@@ -55,10 +68,10 @@ export function leaves(size) {
   cell(1, 1, () => {
     const N = 300; for (let i = 0; i < N; i++) {
       const back = i / N, x = 26 + R() * 972, h = (560 + R() * 430) * (1 - .12 * back), lean = (R() - .5) * 190, w = 5 + R() * 7, sh = .34 + back * .62 + (R() - .5) * .18, b = mixc([150, 138, 120], [150, 150, 118], R())
-      const q = g.createLinearGradient(0, 1024, 0, 1024 - h); q.addColorStop(0, rgb(b, sh * .38)); q.addColorStop(.55, rgb(b, sh * .95)); q.addColorStop(1, rgb(b, sh * 1.25)); g.fillStyle = q
+      const q = g.createLinearGradient(0, 1024, 0, 1024 - h); q.addColorStop(0, rgb(b, sh * .56)); q.addColorStop(.37 + .36 * R(), rgb(b, sh * .95)); q.addColorStop(1, rgb(b, sh * 1.25)); g.fillStyle = q
       const bent = R() < .16, tx = x + lean + (bent ? (lean < 0 ? -1 : 1) * 70 : 0), ty = 1024 - h * (bent ? .72 : 1), mx = x + lean * .25, my = 1024 - h * (bent ? .92 : .6)
       g.beginPath(); g.moveTo(x - w / 2, 1024); g.quadraticCurveTo(mx - w * .5, my, tx, ty); g.quadraticCurveTo(mx + w * .5, my, x + w / 2, 1024); g.fill()
-      if (R() < .07) { g.fillStyle = rgb([92, 64, 46], sh); g.beginPath(); g.ellipse(x + lean * .9, 1024 - h * .95, 9, 44, lean / 900, 0, 7); g.fill() }
+      if (R() < .07) { g.strokeStyle = rgb([124, 88, 62], sh); g.lineWidth = 11; const u = x + lean * .9, v = 1024 - h * .95, k = lean / 900; g.beginPath(); g.moveTo(u + k * 34, v - 34); g.lineTo(u - k * 34, v + 34); g.stroke(); g.lineWidth = 3; g.beginPath(); g.moveTo(u, v); g.lineTo(u + k * 74, v - 74); g.stroke() }
     }
   })
   // Fill the gaps with a leafy average so smaller mip levels do not pick up black fringes.

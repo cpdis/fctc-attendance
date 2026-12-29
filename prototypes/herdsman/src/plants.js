@@ -51,7 +51,7 @@ export const blades = (alb, wide, a, b, most = FATTEST.broad, dense = false, spr
 export const shades = (...q) => { const [dark, light, tip] = q.map(c => `vec3(${c.map(v => v.toFixed(4)).join()})`); return `return mix(${dark},mix(${light},${tip},k*k),smoothstep(0.,1.,t));` }
 // Fringe grass is bright and soft where it stands by water and goes to gold where it is dry.
 const LONG = 'vec3 c=mix(vec3(.030,.052,.012),mix(vec3(.085,.155,.024),vec3(.190,.245,.060),k*k),smoothstep(0.,.85,t));return mix(c,mix(vec3(.105,.100,.045),vec3(.36,.325,.180),smoothstep(.1,1.,t))*(.75+.5*k),dry);'
-const REED = 'if(t>1.4)return vec3(.070,.040,.024);return mix(vec3(.05,.042,.034),reedTone(dry+(k-.5)*.55)*1.3,smoothstep(-.1,.8,t));'
+const REED = 'if(t>1.4)return vec3(.070,.040,.024);return mix(vec3(.066,.055,.043),reedTone(dry+(k-.5)*.55)*1.3,smoothstep(-.1,.8,t));'
 const LEAFY = 'return mix(vec3(.022,.044,.014),mix(vec3(.066,.118,.030),vec3(.125,.172,.056),k),smoothstep(.2,1.,t));'
 
 const litterMaterial = () => here(material({
@@ -61,28 +61,32 @@ const litterMaterial = () => here(material({
 // Reed beds far off are pictures on crossed cards. They are in place before the real blades in front of them shrink away.
 const bedMaterial = map => here(material({
   lit: true, uniforms: {map: {value: map}}, side: THREE.DoubleSide, alphaToCoverage: true,
-  vertex: `${PLANT}out vec2 vUv;out vec3 vL;out vec4 vH;out float vD;void main(){float d=distance(iA.xz,cameraPosition.xz),k=reflecting>.5?1.:smoothstep(12.,18.,d),keep=45./max(45.,d*sparse),rank=fract(iB.y*7.77);
+  vertex: `${PLANT}out vec2 vUv;out vec3 vL;out vec4 vH;out float vD;void main(){float d=distance(iA.xz,cameraPosition.xz),k=reflecting>.5?1.:smoothstep(3.,6.,d),keep=45./max(45.,d*sparse),rank=fract(iB.y*7.77);
     // Farther off fewer stand, each of them wider.
-    k*=reflecting>.5?1.:smoothstep(rank,rank+.12,keep*1.12);k*=smoothstep(${SINK[1]}.,${SINK[0]}.,d);float w=reflecting>.5?1.5:min(1.9,inversesqrt(keep));if(k<=.002){gl_Position=vec4(2.,2.,2.,1.);return;}
+    k*=reflecting>.5?1.:smoothstep(rank,rank+.12,keep*1.12);k*=smoothstep(${SINK[1]}.,${SINK[0]}.,d);float w=reflecting>.5?1.5:min(1.9,inversesqrt(keep))*smoothstep(-6.,13.,d);if(k<=.002){gl_Position=vec4(2.,2.,2.,1.);return;}
     stand(position*iB.x*vec3(w,k*(.82+.36*fract(iB.y*3.3)),w));vUv=uv;vD=iB.z;vec3 n=normalize(vN);vec3 v=normalize(cameraPosition-vP);vL=lightOn(n,v,skyShare(vP,n,vS,.75),vS,sunlight1(vP)*standing(v,vS*.9),.75)+lamps(vP,n,.4)*vS;vH=hazeAt(vP);gl_Position=k<=0.?vec4(2.,2.,2.,1.):projectionMatrix*(viewMatrix*vec4(vP,1.));}`,
-  fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vD;uniform sampler2D map;void main(){float e=abs(vUv.x*4.-3.),f=vUv.x*2.+vT*9.,up=(2.-vUv.y*2.)/(1.-.55*e*e*e*e-.13*(.5+.5*sin(f*7.3))-.09*(.5+.5*sin(f*17.+vT*5.)));if(up>1.)discard; // lower toward both ends, so that a clump on its own is no box
+  fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vD;uniform sampler2D map;void main(){float e=abs(vUv.x*4.-3.),f=vUv.x*2.+vT*9.,up=(2.-vUv.y*2.)/(1.-.55*e*e*e*e-.13*(.5+.5*sin(f*7.3))-.09*(.5+.5*sin(f*17.+vT*5.)));if(up>1.||up<.10*(.5+.5*sin(f*43.)*sin(f*17.+1.)))discard; // lower toward both ends, so that a clump on its own is no box, and its stalks don't all start on one line
     vec4 t=texture(map,vec2(vUv.x,1.-up*.5));float a=clamp((t.a-.40)/max(fwidth(t.a),.12)+.5,0.,1.);if(a<.12)discard;
-    vec3 alb=mix(vec3(dot(t.rgb,vec3(.3,.5,.2))),t.rgb,.3)*4.2*reedTone(vD+(vT-.5)*.35);outColor=vec4(film(mix(alb*vL,vH.rgb,vH.a)),a);}`
+    vec3 alb=mix(vec3(dot(t.rgb,vec3(.3,.5,.2))),t.rgb,.3)*4.9*reedTone(vD+(vT-.5)*.35);outColor=vec4(film(mix(alb*vL,vH.rgb,vH.a)),a);}`
 }))
 /** Low shrubs of the shore: saltbush, silver or green (iB.z). */
 const shrubMaterial = map => here(material({
   lit: true, uniforms: {map: {value: map}}, side: THREE.DoubleSide, alphaToCoverage: true,
-  vertex: `${PLANT}out vec2 vUv;out vec3 vL;out vec4 vH;out float vD;in vec3 mid;in float rank;void main(){float d=distance(iA.xz,cameraPosition.xz),keep=1./(1.+max(0.,d*sparse-12.)*.086),k=smoothstep(rank,rank+.1,keep*1.1)*smoothstep(${SINK[1]}.,${SINK[0]}.,d);if(k<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}stand(mid*iB.x*vec3(1.,.8+.4*fract(iB.y*5.1),1.));vec3 lit=vP;
+  vertex: `${PLANT}out vec2 vUv;out vec3 vL;out vec4 vH;out float vD;flat out float vCore;in vec3 mid;in float rank;void main(){vCore=rank<0.?1.:0.;float d=distance(iA.xz,cameraPosition.xz),keep=1./(1.+max(0.,d*sparse-12.)*.086),k=smoothstep(rank,rank+.1,keep*1.1)*smoothstep(${SINK[1]}.,${SINK[0]}.,d);if(k<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}stand(mid*iB.x*vec3(1.,.8+.4*fract(iB.y*5.1),1.));vec3 lit=vP;
     stand((mid+(position-mid)*k*min(1.8,inversesqrt(keep)))*iB.x*vec3(1.,.8+.4*fract(iB.y*5.1),1.));vUv=uv;vD=iB.z;lit=mix(vP,lit,smoothstep(7.,12.,d));vec3 n=normalize(vN);vL=lightOn(n,normalize(cameraPosition-vP),skyShare(vP,n,vS,.3),vS,sunlight1(lit)*smoothstep(.1,.8,vS),.3)+lamps(vP,n,.3)*vS;vH=hazeAt(vP);gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}`,
-  fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vD;uniform sampler2D map;void main(){vec4 t=texture(map,vUv);float a=clamp((t.a-.45)/max(fwidth(t.a),.14)+.5,0.,1.);if(a<.12)discard;
-    float l=dot(t.rgb,vec3(.3,.6,.1));vec3 alb=l*mix(mix(vec3(.62,.86,.34),vec3(1.05,1.16,.52),vT),mix(vec3(1.35,1.48,1.22),vec3(1.95,2.0,1.72),vT),vD);outColor=vec4(film(mix(olive(alb*vL,.40),vH.rgb,vH.a)),a);}`
+  fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vD;flat in float vCore;uniform sampler2D map;void main(){vec4 t=texture(map,vUv);float a=clamp((t.a-.45)/max(fwidth(t.a),.14)+.5,0.,1.);
+    float l=dot(t.rgb,vec3(.3,.6,.1));l=mix(l,.078,.38);
+    // The inside of a bush is a dark lump. From a few steps away it is leaves too: two layers of the same sprays, the back one in the dark, and its edge is as ragged as they are.
+    if(vCore>.5){vec3 w=abs(vN);vec2 c=w.y>.7?vP.xz:w.x>w.z?vP.zy:vP.xy;float by=smoothstep(.020,.007,length(fwidth(c)));if(by>0.){vec2 g=c*1.5,h=c.yx*vec2(1.9,-1.9)+.37;vec4 s=textureGrad(map,fract(g)*.36+.07,dFdx(g)*.36,dFdy(g)*.36),r=textureGrad(map,fract(h)*.36+.07,dFdx(h)*.36,dFdy(h)*.36);
+      l=mix(l,max(mix(mix(l*.85,dot(r.rgb,vec3(.3,.6,.1))*1.05,r.a),dot(s.rgb,vec3(.3,.6,.1))*1.3,s.a),l*.8),by);a*=1.-.65*(1.-s.a)*by*smoothstep(.6,.2,abs(dot(normalize(vN),normalize(cameraPosition-vP))));}}
+    if(a<.12)discard;vec3 alb=l*mix(mix(vec3(.62,.86,.34),vec3(1.05,1.16,.52),vT),mix(vec3(1.35,1.48,1.22),vec3(1.95,2.0,1.72),vT),vD);outColor=vec4(film(mix(olive(alb*vL,.40),vH.rgb,vH.a)),a);}`
 }))
 /** `part` keeps the first of the sprays, in the order they stay. `plain` has simpler lumps behind the sprays. `close` cuts the sprays along their outline: near ones cover most of the screen, and most of what a loose cut paints is nothing. */
 function shrubShape({cut, solid}, part = 1, plain = false, close = false) {
   const m = new Mesh(), R = random(8), rank = [], sprays = [], lumps = [[0, .34, 0, .40], [.34, .26, .12, .30], [-.30, .28, .20, .31], [.05, .24, -.36, .30], [-.26, .22, -.24, .27]], [u0, v0, w] = solid, unit = v => { const l = Math.hypot(...v) || 1; return v.map(a => a / l) }
   const rows = close ? cut[0] : [{v: cut[0][0].v, a: Math.min(...cut[0].map(q => q.a)), b: Math.max(...cut[0].map(q => q.b))}, {v: cut[0].at(-1).v, a: .15, b: Math.max(...cut[0].map(q => q.b))}]
   for (const [x, y, z, r] of lumps) {
-    const at = [], n = plain ? 2 : 4, k = plain ? 4 : 6; for (let j = 0; j <= n; j++) for (let i = 0; i <= k; i++) { const e = Math.PI * (j / n - .5), a = i / k * 6.283, d = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)], full = close ? .56 : .62, q = r * (d[1] < 0 ? full - .12 : full); at.push(m.vertex([x + d[0] * q, Math.max(-.05, y + d[1] * r * full), z + d[2] * q], unit([d[0], Math.max(.1, d[1]) + .3, d[2]]), u0 + i / k * w, v0 + j / n * w, lerp(.30, .5, j / n))); rank.push(-1) }
+    const at = [], n = plain ? 2 : 4, k = plain ? 4 : 6; for (let j = 0; j <= n; j++) for (let i = 0; i <= k; i++) { const e = Math.PI * (j / n - .5), a = i / k * 6.283, d = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)], full = close ? .56 : .62, q = r * (d[1] < 0 ? full - .12 : full); at.push(m.vertex([x + d[0] * q, Math.max(-.05, y + d[1] * r * full), z + d[2] * q], unit([d[0], Math.max(.1, d[1]) + .3, d[2]]), u0 + i / k * w, v0 + j / n * w, lerp(.55, .80, j / n))); rank.push(-1) }
     for (let j = 0; j < n; j++) for (let i = 0; i < k; i++) { const [a, b, c, d] = [at[j * (k + 1) + i], at[j * (k + 1) + i + 1], at[(j + 1) * (k + 1) + i + 1], at[(j + 1) * (k + 1) + i]]; if (j === 0) m.i.push(a, c, d); else if (j === n - 1) m.i.push(a, b, c); else m.quad(a, b, c, d) }
     for (let i = 0; i < 27; i++) {
       const e = Math.asin(R() * 1.25 - .25), a = R() * 6.283, d = [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)], g = unit([d[0] + R() - .5, d[1] + .5, d[2] + R() - .5]), s = unit([g[2], 0, -g[0]].map(v => v + (R() - .5) * .5)), c = [x + d[0] * r * .74, Math.max(.05, y + d[1] * r * .74), z + d[2] * r * .74], h = .25 + R() * .11
@@ -154,8 +158,9 @@ const blockMaterial = () => material({
   lit: true, uniforms: {eye},
   vertex: `in vec4 iP;uniform vec3 eye;out vec3 vP,vN;${CORNER}void main(){vec2 o=iP.xy/128.,g=position.xz;o+=${SIZE}.*floor((eye.xz-o)/${SIZE}.+.5);vec2 a=vec2(floor(iP.z/256.),mod(iP.z,256.)),b=vec2(floor(iP.w/256.),mod(iP.w,256.)),h=(g.y<.5?a:b)/110.-.4;
     vP=vec3(o.x+g.x*4.,g.x<.5?h.x:h.y,o.y+g.y*4.);vN=vec3((vnoise(vP.xz*.4)-.5)*.6,1.,(vnoise(vP.xz*.4+vec2(9.,0.))-.5)*.6);corner(vP);gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}`,
-  fragment: `in vec3 vP,vN;${PIXEL}${HAND_OVER}void main(){if(handOver(vP)>.5)discard;vec2 p=vP.xz;float near=smoothstep(260.,40.,length(vP-cameraPosition));vec4 M=texture(tNoise,p*.013),N=texture(tNoise,p*.21);
-    float tuft=mix(.5,N.b*.6+N.r*.4,near);vec3 a=reedTone(M.a)*mix(.62,.30+.95*tuft,near)*mix(.25,1.,smoothstep(.5,1.25,vP.y));vec3 col=shadeFast(a,normalize(normalize(vN)+vec3(N.r-.5,0.,N.g-.5)*.8*near),vP,1.,vBase*standing(cameraPosition-vP,.85),.02);${FINISH}}`
+  fragment: `in vec3 vP,vN;${PIXEL}${HAND_OVER}
+  void main(){vec3 fn=normalize(cross(dFdx(vP),dFdy(vP)));fn*=fn.y<0.?-1.:1.;if(handOver(vP)>.5)discard;vec2 p=vP.xz;float l=length(vP-cameraPosition),near=smoothstep(260.,40.,l),steep=smoothstep(.985,.86,fn.y),by=smoothstep(30.,12.,l);vec4 M=texture(tNoise,p*.013),N=texture(tNoise,p*.21);
+    float tuft=mix(.5,N.b*.6+N.r*.4,near);vec3 a=reedTone(M.a)*mix(.62,.30+.95*tuft,near)*mix(.62,1.06,smoothstep(.06,1.47,vP.y+.52*(N.r-.5)+.24*(N.b-.5)));if(by>0.){float f=texture(tNoise,p*vec2(.83,.71)+vP.y*.2).r*.55+texture(tNoise,p*2.3+vP.y*.5).g*.45;a=mix(a,vec3(.150,.126,.088)*(.45+.55*smoothstep(0.,1.3,vP.y))*(.55+.9*f),.8*by*steep);}vec3 col=shadeFast(a,normalize(normalize(mix(normalize(vN),fn,.45*steep))+vec3(N.r-.5,0.,N.g-.5)*.8*near),vP,1.,vBase*standing(cameraPosition-vP,.85),.02);${FINISH}}`
 })
 const blockShape = () => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(8), 2)); g.setIndex([0, 2, 1, 1, 2, 3]); return g }
 /** A leaf or strip of bark on the ground. */

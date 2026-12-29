@@ -56,26 +56,46 @@ export function skeleton(kind, seed, shape = {}) {
     const base = [Math.cos(spin) * r * (stems > 1 ? 1.5 : 0), -.42, Math.sin(spin) * r * (stems > 1 ? 1.5 : 0)]
     const stem = limb(R, base, d, len, r, r * .5, {step: .42, wobble: gum ? .16 : .3, up: gum ? .035 : .028, snake: gum ? .03 : .2, pull: [bias * (gum ? .02 : .05), 0]})
     stem[0].r *= 1.6; stem[1].r *= 1.42; stem[2].r *= 1.12
-    wood.push({pts: stem, level: 0, seed: R() * 9})
+    const trunk = {pts: stem, level: 0, seed: R() * 9}; wood.push(trunk)
     const kids = 4 + Math.floor(R() * 3)
     for (let k = 0; k < kids; k++) {
       const f = k === kids - 1 ? 1 : lerp(gum ? .42 : .36, .95, (k + R() * .7) / kids), at = stem[Math.min(stem.length - 1, Math.round(f * (stem.length - 1)))]
       const l1 = (gum ? 2.9 : 2.5) * (.7 + R() * .6) * (1.15 - f * .35), dir = turn(at.d, f === 1 ? .15 : (gum ? .5 : .55) + R() * .45, R() * 6.283)
-      const b = limb(R, at.p, dir, l1, at.r * (f === 1 ? .95 : .62), at.r * .22, {step: .4, wobble: .36, up: .06, snake: .1}); wood.push({pts: b, level: 1, seed: R() * 9, lead: f === 1})
+      const b = limb(R, at.p, dir, l1, at.r * (f === 1 ? .95 : .62), at.r * .22, {step: .4, wobble: .36, up: .06, snake: .1}); const bough = {pts: b, level: 1, seed: R() * 9, lead: f === 1, up: trunk}; wood.push(bough)
       if (gum) lobes.push({p: add(b.at(-1).p, [0, .1, 0]), r: 1.0 + R() * .4}, ...(R() < .6 ? [{p: add(b[Math.floor(b.length * .55)].p, [R() - .5, .45, R() - .5]), r: .75 + R() * .35}] : []))
       const sub = (gum ? 4 : 3) + Math.floor(R() * 3)
       for (let j = 0; j < sub; j++) {
         const q = b[Math.min(b.length - 1, Math.round((j === sub - 1 ? 1 : .3 + R() * .65) * (b.length - 1)))]
-        const c = limb(R, q.p, turn(q.d, j === sub - 1 ? .1 : .5 + R() * .6, R() * 6.283), .8 + R() * 1.1, Math.max(.012, q.r * .7), .008, {step: .34, wobble: .5, up: .05}); wood.push({pts: c, level: 2, seed: R() * 9})
+        const c = limb(R, q.p, turn(q.d, j === sub - 1 ? .1 : .5 + R() * .6, R() * 6.283), .8 + R() * 1.1, Math.max(.012, q.r * .7), .008, {step: .34, wobble: .5, up: .05}); wood.push({pts: c, level: 2, seed: R() * 9, up: bough})
         if (gum) lobes.push({p: add(c.at(-1).p, [R() - .5, R() * .5 - .2, R() - .5], .7), r: .62 + R() * .4})
-        const e = c.at(-1); tips.push({p: e.p, d: e.d}, {p: c[Math.floor(c.length * .55)].p, d: c[1].d})
-        if (!gum && R() < .22) dead.push({p: c[1].p, d: turn(c[1].d, .7, R() * 6.283)})
+        const e = c.at(-1), w = wood.at(-1); tips.push({p: e.p, d: e.d, w}, {p: c[Math.floor(c.length * .55)].p, d: c[1].d, w})
+        if (!gum && R() < .22) dead.push({p: c[1].p, d: turn(c[1].d, .7, R() * 6.283), w})
       }
     }
-    if (!gum) for (let k = 0; k < 2; k++) { const q = stem[5 + Math.floor(R() * (stem.length - 7))]; const c = limb(R, q.p, turn(q.d, .9 + R() * .4, R() * 6.283), .5 + R() * 1.3, q.r * .3, .006, {step: .3, wobble: .6, up: 0}); wood.push({pts: c, level: 2, seed: 1}); dead.push({p: c.at(-1).p, d: c.at(-1).d}) }
+    if (!gum) for (let k = 0; k < 2; k++) { const q = stem[5 + Math.floor(R() * (stem.length - 7))]; const c = limb(R, q.p, turn(q.d, .9 + R() * .4, R() * 6.283), .5 + R() * 1.3, q.r * .3, .006, {step: .3, wobble: .6, up: 0}); wood.push({pts: c, level: 2, seed: 1, up: trunk}); dead.push({p: c.at(-1).p, d: c.at(-1).d, w: wood.at(-1)}) }
   }
   let c = [0, 0, 0]; for (const t of tips) c = add(c, t.p, 1 / tips.length)
-  return {kind, seed, wood, tips, dead, lobes, centre: c}
+  return prune({kind, seed, wood, tips, dead, lobes, centre: c})
+}
+
+/** On a paperbark a twig all on its own over the crown is left off, spray and all, and dead ones stay down where there is shade. */
+export function prune(sk) {
+  if (sk.kind !== 0 || !sk.tips.length) return sk
+  const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), alone = new Set(sk.tips.filter(t => sk.tips.filter(o => far(o.p, t.p) < 1.6).length < 4)), bare = new Set([...alone].map(t => t.w)), top = Math.max(...sk.tips.map(t => t.p[1]))
+  sk.tips = sk.tips.filter(t => !alone.has(t)); for (const t of sk.tips) bare.delete(t.w); for (const w of sk.wood) bare.delete(w.up); const leafy = new Set(sk.tips.map(t => t.w)); sk.dead = sk.dead.filter(t => { if (t.p[1] < top * .68 && !bare.has(t.w)) return true; if (!leafy.has(t.w)) bare.add(t.w); return false }); sk.wood = sk.wood.filter(w => w.stays || !w.level || !bare.has(w))
+  // What is left of a bough ends where its last twig or its last spray is, and one that carries nothing goes, from the thinnest up.
+  const ends = [...sk.tips, ...sk.dead].map(t => t.p)
+  for (const level of [2, 1]) sk.wood = sk.wood.filter((w, i, all) => {
+    if (w.level !== level) return true; const starts = all.filter(o => o !== w && o.level >= level).map(o => o.pts[0].p); let last = w.pts.length - 1; while (last > 0 && !ends.some(p => far(p, w.pts[last].p) < .8) && !starts.some(p => far(p, w.pts[last].p) < .05)) last--
+    if (last < 1) return false; if (last < w.pts.length - 2) { w.pts = w.pts.slice(0, last + 2); const e = w.pts.at(-1); w.pts[w.pts.length - 1] = {...e, r: e.r * .4} } return true
+  })
+  return sk
+}
+/** What comes along when a grown tree is cut off at 3 m and set on somewhere else: the limbs that begin above that, and the upper part of those that begin lower and carry one of them,
+ *  so that everything hangs on something. Its own stem is `crown`, from the cut up. */
+export function above(g, cut = 3) {
+  const kept = new Set(g.wood.filter(w => w.level > 0 && w.pts[0].p[1] > cut)), low = new Set(); for (const w of kept) if (w.up?.level > 0 && !kept.has(w.up)) low.add(w.up)
+  const rest = pts => pts.slice(Math.max(0, pts.findIndex(o => o.p[1] > cut))); return {kept, low: [...low].map(w => ({w, pts: rest(w.pts)})), crown: g.wood[0].pts.filter(o => o.p[1] > cut)}
 }
 
 /** Out in the open a paperbark or a wattle grows into a dome of leaves in billows, down to the grass (kind 2) or on a trunk you can see (kind 3). */
@@ -99,30 +119,33 @@ const FAR = {near: [10, 8, 3], sides: [5, 4, 3], skip: 2}
 export function meshes(sk, cut, solid) {
   const R = random(sk.seed * 31), near = new Mesh(), far = new Mesh(), leaf = new Mesh(), thin = new Mesh(), gum = sk.kind === 1, cards = []; near.r = []; far.r = []
   for (const w of sk.wood) {
-    const lump = w.level ? .06 : gum ? .07 : .17, simple = {sides: FAR.sides[w.level], skip: FAR.skip, lump: w.level ? .06 : .08, gone: w.level > 1 && R() < .5}
-    tube(near, w.pts, FAR.near[w.level], lump, w.seed, simple)
+    const lump = w.level ? .06 : gum ? .07 : .17, simple = {sides: FAR.sides[w.level], skip: FAR.skip, lump: w.level ? .06 : .08, gone: w.level > 1 && R() < .5 && !w.stays}
+    tube(near, w.pts, FAR.near[w.level], lump, w.seed, simple); w.gone = simple.gone
     if (!simple.gone) { const pts = w.pts.slice(); pts.only = k => k % FAR.skip === 0 || k === w.pts.length - 1; tube(far, pts, simple.sides, simple.lump, w.seed) }
     // Loose papery strips break up the outline of a paperbark at close range.
     if (!gum && !sk.lobes && w.level < 2) for (let k = 0; k < (w.level ? 5 : 22); k++) {
-      const q = w.pts[Math.floor(R() * (w.pts.length - 1))], side = turn(q.d, Math.PI / 2, R() * 6.283), t = cross(q.d, side), wd = .015 + R() * .035, l = .1 + R() * .26, lift = .015 + R() * .05, o = add(q.p, side, q.r * 1.04), rows = [], flat = add(q.p, side, q.r * .4)
+      const q = w.pts[Math.floor(R() * (w.pts.length - 1))], side = turn(q.d, Math.PI / 2, R() * 6.283), t = cross(q.d, side), wd = Math.min(.015 + R() * .035, q.r * .8), l = Math.min(.1 + R() * .26, q.r * 6), lift = .015 + R() * .05, o = add(q.p, side, q.r * 1.04), rows = [], flat = add(q.p, side, q.r * .4)
       for (let j = 0; j < 3; j++) { const c = add(add(o, q.d, -l * j / 2), side, lift * j * j / 2); rows.push([near.vertex(add(c, t, wd), side, 0, j * .2 + k, 1.25, flat), near.vertex(add(c, t, -wd), side, .12, j * .2 + k, 1.25, flat)]); near.r.push(-q.r, -q.r) }
       for (let j = 0; j < 2; j++) near.quad(rows[j][0], rows[j][1], rows[j + 1][1], rows[j + 1][0])
     }
   }
-  const card = (p, d, size, cell, shade, face) => {
+  const card = (p, d, size, cell, shade, face, late = false) => {
     const spin = R() * 6.283, x = turn(d, Math.PI / 2, spin), out = face ?? norm(add(p, sk.centre, -1)), n = norm(add(add(out, [0, .45, 0]), cross(d, x), .35)), u = cell % 2 * .5, v = (cell >> 1) * .5
     const c = add(p, d, size * .2), h = size * .5, o = (a, b) => add([0, 0, 0].map((_, i) => d[i] * a * h), x, b * h)
     const fit = rows => rows.flatMap(q => [q.a, q.b].map(x => [c, n, u + x * .5, v + q.v * .5, shade * lerp(1, .72, q.v), o(1 - 2 * q.v, 2 * x - 1)])), rows = cut[cell], lo = Math.min(...rows.map(q => q.a)), hi = Math.max(...rows.map(q => q.b))
-    cards.push([fit(rows), fit([{v: rows[0].v, a: lo, b: hi}, {v: rows.at(-1).v, a: cell ? lo : Math.max(lo, .15), b: hi}])])
+    cards.push([fit(rows), fit([{v: rows[0].v, a: lo, b: hi}, {v: rows.at(-1).v, a: cell ? lo : Math.max(lo, .15), b: hi}]), late])
   }
   const size = .76
+  const led = new Set()
   for (const t of sk.tips) {
-    if (R() < .16) continue
+    // Here and there a twig has lost its lower sprays, but none is bare to its end.
+    if (led.has(t.w) ? R() < .32 : !t.w && R() < .16) continue; led.add(t.w)
     // A twig that sticks out on its own carries smaller sprays, or it would stand over the crown like a flag.
     const far = Math.hypot(...add(t.p, sk.centre, -1)), shade = clamp(.55 + far * .17, .55, 1.05), lone = sk.tips.filter(o => Math.hypot(...add(o.p, t.p, -1)) < 1.25).length < 5
-    for (let k = 0; k < (!gum ? 3 : sk.lobes ? 0 : 3); k++) card(add(t.p, [R() - .5, R() - .5 - (gum ? .2 : 0), R() - .5], gum ? 1.25 : lone ? .7 : .5), norm(add(t.d, [(R() - .5) * 1.7, R() * .9 - (gum ? .55 : .1), (R() - .5) * 1.7])), size * (.75 + R() * .5) * (lone ? .62 : 1), gum ? 1 : 0, shade)
+    // A spray grows out of its twig: the foot of the stem painted on it stands on the last half metre of the twig, and from there it goes its own way.
+    for (let k = 0; k < (!gum ? 3 : sk.lobes ? 0 : 3); k++) { const j = [R() - .5, R() - .5 - (gum ? .2 : 0), R() - .5], d = norm(add(t.d, [(R() - .5) * 1.7, R() * .9 - (gum ? .55 : .1), (R() - .5) * 1.7])), sz = size * (.75 + R() * .5) * (lone ? .62 : 1), foot = add(add(t.p, t.d, -(j[0] + .5) * (gum ? .6 : .45)), j, .12); card(add(foot, d, sz * .24), d, sz, gum ? 1 : 0, shade, undefined, !!t.w?.gone) }
   }
-  for (const t of sk.dead) card(t.p, t.d, 1.05 + R() * .5, 2, .8)
+  for (const t of sk.dead) card(t.p, t.d, 1.05 + R() * .5, 2, .8, undefined, !!t.w?.gone)
   // Billows: leaves over the outside of each, where no other billow covers it, and a dark lumpy inside so that no sky shows through.
   // A gum holds its leaves in loose bunches at the ends of its limbs, hanging, with sky between.
   for (const l of sk.lobes ?? []) {
@@ -133,6 +156,7 @@ export function meshes(sk, cut, solid) {
     }
   }
   for (let i = cards.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [cards[i], cards[j]] = [cards[j], cards[i]] }
+  cards.sort((a, b) => (a[2] ? 1 : 0) - (b[2] ? 1 : 0)) // the sprays of a twig that is left out far off are the first to go, so none is left hanging in the air
   for (const [out, way] of [[leaf, 0], [thin, 1]]) {
     out.r = []
     if (!gum) for (const l of sk.lobes ?? []) { // first in the list, so they are drawn however thin the leaves get

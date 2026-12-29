@@ -57,24 +57,31 @@ export function recast(who, look) {
   wear(mesh, look)
 }
 /** Puts another look on a figure of the same body. */
-export function wear(mesh, look) { const u = mesh.material.uniforms; u.tint.value = LOOK(look); for (const [k, v] of Object.entries(extras(look))) u[k].value = v; mesh.geometry = geometry(look.body, look.head); mesh.shaven = !look.beard }
+export function wear(mesh, look) { const u = mesh.material.uniforms; u.tint.value = LOOK(look); for (const [k, v] of Object.entries(extras(look))) u[k].value = v; mesh.geometry = geometry(look.body, look.head); mesh.shaven = !look.beard; hang(mesh) }
+/** Tells the cloth where the shirt and the shorts of this body end: down there they hang free. */
+const hang = mesh => { const [a, b] = mesh.geometry.userData.hem, v = mesh.material.uniforms.loose.value; v.x = a; v.y = b }
 const FEWER = .0045 // once a pixel is as wide as this, in metres, nobody can tell the figure with fewer corners from the whole one
 /** The figure itself. From afar it goes without its whiskers and part of its hair, which nobody could see. */
 export function figure(bones, look, tex) {
-  const mesh = new THREE.Mesh(geometry(look.body, look.head), runnerMaterial(bones, look, tex)), at = new THREE.Vector3(); mesh.name = 'runner'; mesh.frustumCulled = false; mesh.shaven = !look.beard
+  const mesh = new THREE.Mesh(geometry(look.body, look.head), runnerMaterial(bones, look, tex)), at = new THREE.Vector3(); mesh.name = 'runner'; mesh.frustumCulled = false; mesh.shaven = !look.beard; hang(mesh)
   mesh.onBeforeRender = (r, s, camera) => {
     const g = mesh.geometry, {solid, hair, all, card, few} = g.userData, d = at.setFromMatrixPosition(mesh.material.uniforms.bones.value[bone.Head]).distanceTo(camera.position), k = clamp(1.25 - d / 34, .34, 1)
     if (d * U.pix.value > FEWER) g.setDrawRange(few.from, few.solid + Math.floor(few.locks * k * clamp(1.5 - d / 16, .5, 1)) * few.lock); else g.setDrawRange(0, k < 1 ? solid + Math.floor((hair - solid) / card * k) * card : mesh.shaven ? hair : all)
   }
   return mesh
 }
-const runnerMaterial = (bones, look, tex) => material({uniforms: {bones: {value: bones}, tint: {value: LOOK(look)}, sheet: {value: tex.people}, mood: {value: new THREE.Vector3()}, gaze: {value: new THREE.Vector2()}, ...Object.fromEntries(Object.entries(extras(look)).map(([k, value]) => [k, {value}]))}, side: THREE.DoubleSide, alphaToCoverage: true,
+const runnerMaterial = (bones, look, tex) => material({uniforms: {bones: {value: bones}, tint: {value: LOOK(look)}, sheet: {value: tex.people}, mood: {value: new THREE.Vector3()}, gaze: {value: new THREE.Vector2()}, loose: {value: new THREE.Vector4()}, ...Object.fromEntries(Object.entries(extras(look)).map(([k, value]) => [k, {value}]))}, side: THREE.DoubleSide, alphaToCoverage: true,
   // Kinds of surface: 0 skin, 1 top, 2 trim, 3 shorts, 4 shoes, 5 hair, 6 socks, 7 face, 8 eye, 9 lash, 10 brow, 11 inside of the mouth, 12 teeth, 13 whiskers.
-  vertex: /* glsl */`in vec4 bone,weight,open,blink,grin,jaw,way;in vec2 tone;uniform mat4 bones[${NB}];uniform float tint[21];uniform vec4 tile[14];uniform vec3 mood,steps;out vec3 vP,vN,vC,vD,vR,vT;out vec4 vO;out vec2 vUv,vK;flat out int vM;
+  vertex: /* glsl */`in vec4 bone,weight,open,blink,grin,jaw,way;in vec2 tone;uniform mat4 bones[${NB}];uniform float tint[21];uniform vec4 tile[14];uniform vec3 mood,steps;uniform vec4 loose;out vec3 vP,vN,vC,vD,vR,vT;out vec4 vO;out vec2 vUv,vK;flat out int vM;
   void main(){mat4 m=bones[int(bone.x)]*weight.x+bones[int(bone.y)]*weight.y+bones[int(bone.z)]*weight.z+bones[int(bone.w)]*weight.w;
-    vR=position*1e-4;vP=(m*vec4(vR+blink.xyz*steps.x*mood.x+grin.xyz*steps.y*mood.y+jaw.xyz*steps.z*mood.z,1.)).xyz;vN=mat3(m)*normal;vO=vec4(mat3(m)*open.xyz,open.w);vT=mat3(m)*way.xyz;vM=int(tone.x+.5);int k=vM==7?0:vM==10||vM==9||vM==13?5:min(vM,6);vC=vec3(tint[k*3],tint[k*3+1],tint[k*3+2]);
+    vR=position*1e-4;vM=int(tone.x+.5);vec3 free=vec3(0.);
+    // The last hand of a shirt and of shorts hangs free: it stands off the body, its edge is not quite level, and it comes after the legs and the wind of running.
+    if(vM==1||vM==3){float hem=vM==1?loose.x:loose.y,w=smoothstep(hem+(vM==1?.13:.10),hem,vR.y);if(w>0.){float turn=atan(vR.x,vR.z),beat=6.2832*loose.z,side=sign(vR.x),back=smoothstep(.2,-.8,normal.z);
+      float out_=.010+.004*sin(turn*5.+loose.x*90.)+loose.w*(vM==1?back*(.010+.007*sin(beat*2.+turn*2.)):.006+.006*sin(beat*2.+side));
+      free=w*(vec3(normal.x,0.,normal.z)*out_+vec3(loose.w*.006*sin(beat+.8),.006*sin(turn*3.+loose.y*70.)+loose.w*.006*sin(beat*2.+1.9),vM==3?loose.w*side*.012*sin(beat+1.2):0.));}}
+    vP=(m*vec4(vR+free+blink.xyz*steps.x*mood.x+grin.xyz*steps.y*mood.y+jaw.xyz*steps.z*mood.z,1.)).xyz;vN=mat3(m)*normal;vO=vec4(mat3(m)*open.xyz,open.w);vT=mat3(m)*way.xyz;int k=vM==7?0:vM==10||vM==9||vM==13?5:min(vM,6);vC=vec3(tint[k*3],tint[k*3+1],tint[k*3+2]);
     vD=vM==4?vec3(tint[18],tint[19],tint[20]):vM==7?vec3(tint[15],tint[16],tint[17]):vec3(tint[6],tint[7],tint[8]);vK=vec2(way.w,tone.y/255.);vec4 t=tile[vM];vUv=t.xy+uv*t.zw;gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}`,
-  fragment: /* glsl */`in vec3 vP,vN,vC,vD,vR,vT;in vec4 vO;in vec2 vUv,vK;flat in int vM;uniform sampler2D sheet;uniform vec4 beard,strap;uniform float grey,plain;uniform vec2 club,gaze;uniform vec3 headAt,wrist,along,iris,mood;
+  fragment: /* glsl */`in vec3 vP,vN,vC,vD,vR,vT;in vec4 vO;in vec2 vUv,vK;flat in int vM;uniform sampler2D sheet;uniform vec4 beard,strap;uniform float grey,plain;uniform vec2 club,gaze;uniform vec3 headAt,wrist,along,iris,mood;uniform vec4 loose;
   // Whether this point sees the sun past its own nose, brow, hair or cap: the sky it sees is a cone.
   float past(){return smoothstep(vO.w-.20,vO.w+.26,dot(normalize(vO.xyz),sun));}
   // A low sun turns skin to brass on a screen. An eye that is used to the light sees less of that.
@@ -106,7 +113,7 @@ const runnerMaterial = (bones, look, tex) => material({uniforms: {bones: {value:
     }else if(vM==9||vM==10){ // lashes and brows
       vec4 t=texture(sheet,vUv);a=vM==9?t.a*.95:smoothstep(.04,.62,t.a)*.92;if(a<.06)discard;vec3 c=vM==9?vec3(.018,.013,.011):mix(vC*.62,vec3(.10,.085,.075),.25+.35*grey);float s=sunlight(vP,n);col=c*(lightOn(n,v,skyShare(vP,n,max(ao,.5),0.),max(ao,.5),0.,0.)+sunOnSkin()*s*past()*max(dot(n,sun)*.7+.3,0.)*.34+lamps(vP,n,.3));
     }else if(vM==0||vM==7||vM==11||vM==12){
-      vec4 t=texture(sheet,vUv);vec3 c=t.rgb*t.rgb*vC*.80;float gloss=.55,thin=0.;
+      vec4 t=texture(sheet,vUv);vec3 c=t.rgb*t.rgb*vC*.80;float gloss=.55,thin=0.;if(vM==0)ao*=1.-.45*smoothstep(loose.y-.07,loose.y+.01,vR.y)*step(abs(vR.x),.25)*step(vR.y,loose.y+.2);
       if(vM==11){c=vec3(.16,.036,.032);gloss=1.2;ao=max(ao,.34);}else if(vM==12){c=max(t.rgb*t.rgb,vec3(.55))*vec3(.80,.74,.65);gloss=.5;ao=max(ao,.52);}
       if(vM==7){
         vec3 r=vR-headAt;float close=smoothstep(.00115,.00030,length(fwidth(vR)));
@@ -186,7 +193,7 @@ class Runner {
     this.yaw = this.yaw === null ? want : this.yaw + turn(want - this.yaw) * (1 - Math.exp(-dt * (3.2 + this.v * .5))); this.up = this.up === null ? ground : lerp(this.up, ground, 1 - Math.exp(-dt * (12 + this.v * 3)))
     const glad = pal && eye && noise(this.time * .23, this.phase0 * 17 + 5) > .6 ? Math.atan2(eye.x - X, eye.z - Z) : face; const chat = this.gap < 0 && this.pal?.x !== undefined && noise(this.time * .21, this.phase0 * 13 + 2) > .45 ? clamp(turn(Math.atan2(this.pal.x - X, this.pal.z - Z) - this.yaw), -.8, .8) : 0 // the two at the back are here to talk
     this.look = lerp(this.look, wait > .5 ? clamp(turn(glad - this.yaw), -.9, .9) : chat, 1 - Math.exp(-dt * 4))
-    this.rig.pose({t: this.phase, run, walk, reach: Math.min(1, reach), time: this.time, look: this.look, bend: this.rig.crouch(low * smooth(.05, .8, v)), tip: this.tip, lope, ahead: hop.n % 2 === 0, lean: lope * .10}); if (this.clap > .01) this.rig.clap(this.time * 1.9 + this.phase0, this.clap); this.rig.write(this.root.makeRotationY(this.yaw).setPosition(X, this.up + high, Z)); this.face.show(this.mesh, this.rig, dt, eye, {glad: wait * .7 + .12, puff: smooth(1.5, 3, v), beat: this.phase, talk: this.talks && voice.on ? 1 : 0})
+    this.rig.pose({t: this.phase, run, walk, reach: Math.min(1, reach), time: this.time, look: this.look, bend: this.rig.crouch(low * smooth(.05, .8, v)), tip: this.tip, lope, ahead: hop.n % 2 === 0, lean: lope * .10}); if (this.clap > .01) this.rig.clap(this.time * 1.9 + this.phase0, this.clap); { const c = this.mesh.material.uniforms.loose.value; c.z = this.phase % 1; c.w = run } this.rig.write(this.root.makeRotationY(this.yaw).setPosition(X, this.up + high, Z)); this.face.show(this.mesh, this.rig, dt, eye, {glad: wait * .7 + .12, puff: smooth(1.5, 3, v), beat: this.phase, talk: this.talks && voice.on ? 1 : 0})
     this.suit(eye)
   }
 }

@@ -74,16 +74,16 @@ export const leafMaterial = map => material({
     gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}`,
   fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vF;flat in float vIn;uniform sampler2D map;
   void main(){
-    vec4 t=texture(map,vUv);vec2 q=vUv*vec2(textureSize(map,0));float lod=max(0.,.5*log2(max(dot(dFdx(q),dFdx(q)),dot(dFdy(q),dFdy(q)))));
+    vec4 t=texture(map,vUv);vec2 q=vUv*vec2(textureSize(map,0));float soft=max(fwidth(t.a),.08),lod=max(0.,.5*log2(max(dot(dFdx(q),dFdx(q)),dot(dFdy(q),dFdy(q)))));vec3 g=cross(dFdx(vP),dFdy(vP));if(vIn<.5&&t.a<.02)discard; // more than half of a spray is air: be done with that first
     // Close leaves have crisp edges. Farther ones thin out into a veil, as needles do.
-    float a=clamp((t.a-.45)/max(fwidth(t.a),.08)+.5,0.,1.);a=mix(a,t.a*1.05,smoothstep(.6,2.4,lod));float leafy=1.;
+    float a=clamp((t.a-.45)/soft+.5,0.,1.);a=mix(a,t.a*1.05,smoothstep(.6,2.4,lod));if(vUv.x<.5&&vUv.y>.5)a*=smoothstep(2.6,1.4,lod);float leafy=1.;
     if(vIn>.5){vec3 w=abs(vN);vec2 c=w.y>.6?vP.xz:w.x>w.z?vP.zy:vP.xy;float q=texture(tNoise,c*1.9).b*.55+texture(tNoise,c*.61).g*.45,near=smoothstep(.10,.03,length(fwidth(c))),e=mix(q,texture(tNoise,c*4.3).r,.55*near);
       // Its edge is eaten away in clumps the size of leaves, or it would stand in the crown as a smooth black ball against the sky.
       float rim=smoothstep(.88,.30,abs(dot(normalize(vN),normalize(cameraPosition-vP))));a=clamp((e+vF*1.5-1.05-rim*1.02)/.12,0.,1.);leafy=mix(2.1,.2+6.5*e*e*e+2.*e*e,near);
       // From a few steps away it is leaves too: two layers of the same sprays that hang in front of it, the back one in the dark.
       float by=smoothstep(.022,.008,length(fwidth(c)));if(by>0.){vec2 g=c*1.15,h=c.yx*vec2(1.5,-1.5)+.37;vec4 s=textureGrad(map,fract(g)*.38+.06,dFdx(g)*.38,dFdy(g)*.38),r=textureGrad(map,fract(h)*.38+.06,dFdx(h)*.38,dFdy(h)*.38);t.rgb=mix(t.rgb,mix(mix(t.rgb*.16,r.rgb*.5,r.a),s.rgb*1.15,s.a),by);leafy=mix(leafy,1.25,by);}}
     // A spray is flat, and seen from its edge it would be one long smear. So it thins out as it turns its edge to you, and the ones behind it show.
-    if(vIn<.5){vec3 g=cross(dFdx(vP),dFdy(vP)),e=cameraPosition-vP;a*=smoothstep(.09,.34,abs(dot(g,e))/max(length(g)*length(e),1e-9));}
+    if(vIn<.5){vec3 e=cameraPosition-vP;a*=smoothstep(.09,.34,abs(dot(g,e))/max(length(g)*length(e),1e-9));}
     if(a<.12)discard;
     // The light and dark painted into a spray is sun on it. Before the sun is up leaves differ far less from one another.
     if(vIn<.5)t.rgb*=1.+max(.55*smoothstep(.035,-.02,sun.y),vUv.x>.5&&vUv.y<.5?.30:.12)*(.11/max(dot(t.rgb,vec3(.3,.6,.1)),.03)-1.);
@@ -199,10 +199,10 @@ const flatMaterial = ([A, B], edge, K) => material({
   fragment: /* glsl */`in vec3 vP;in vec4 vUv,vH;flat in vec3 vSun,vE;in vec3 vW,vLm;in float vSv,vSl;flat in float vT,vSee;uniform sampler2D A,B;
   void main(){
     // Most of the time one picture is enough. Two are mixed only while the angle passes from one to the next.
-    vec4 a=vUv.w<=0.?texture(A,vUv.xz):vUv.w>=1.?texture(A,vUv.yz):mix(texture(A,vUv.xz),texture(A,vUv.yz),vUv.w);
+    vec4 a=vUv.w<=0.?texture(A,vUv.xz):vUv.w>=1.?texture(A,vUv.yz):mix(texture(A,vUv.xz),texture(A,vUv.yz),vUv.w);float raw=a.a,soft=max(fwidth(raw),.16);if(raw<.02)discard;
     // One dot of the picture is as wide as a hand. Finer than that the edge is broken up into leaves, and light and dark among them, as fine as you can see from where you are.
-    vec2 g=vec2(fract(vUv.x*${VIEWS}.)*${(BOX.r * 2).toFixed(2)},vUv.z*${K}.*${(BOX.y1 - BOX.y0).toFixed(2)});vec4 N=texture(tNoise,g*.37);float bits=(N.b*.65+texture(tNoise,g.yx*.81+.3).g*.35-.5)*smoothstep(0.,.25,a.a);a.a=max(a.a,1e-3);float raw=a.a;
-    float cut=mix(1.05,.42,vSee),al=clamp((raw+bits*.62-cut)/max(fwidth(a.a),.16)+.5,0.,1.);if(al<.12||raw<.02)discard; // where the picture changes fast, in the mirror, even an empty dot can pass, and has no colour to give
+    vec2 g=vec2(fract(vUv.x*${VIEWS}.)*${(BOX.r * 2).toFixed(2)},vUv.z*${K}.*${(BOX.y1 - BOX.y0).toFixed(2)});vec4 N=texture(tNoise,g*.37);float bits=(N.b*.65+texture(tNoise,g.yx*.81+.3).g*.35-.5)*smoothstep(0.,.25,raw);
+    float cut=mix(1.05,.42,vSee),al=clamp((raw+bits*.62-cut)/soft+.5,0.,1.);if(al<.12)discard; // where the picture changes fast, in the mirror, even an empty dot can pass, and has no colour to give
     vec3 b=(vUv.w<=0.?texture(B,vUv.xz):vUv.w>=1.?texture(B,vUv.yz):mix(texture(B,vUv.xz),texture(B,vUv.yz),vUv.w)).rgb/raw,c=a.rgb/raw;c*=c*2.;c*=1.+bits*1.1*smoothstep(.1,.5,b.z);b.xy=b.xy*2.-1.;
     vec3 n=normalize(vec3(b.x,sqrt(max(0.,1.-dot(b.xy,b.xy)))*b.z,b.y));float thru=b.z*.75;
     c*=mix(vec3(.74+.52*vT),mix(vec3(.52,.62,.42),vec3(.86,.90,.56),vT),smoothstep(.1,.5,b.z));

@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import * as W from '../world.js'
 import {barkMaterial, Batch, Stand, geometry} from '../forest.js'
-import {meshes, skeleton} from '../grow.js'
+import {above, meshes, prune, skeleton} from '../grow.js'
 import {material, OUT} from '../light.js'
 import {flatDepth} from '../bridge.js'
 import {Solid, solidMaterial} from '../solid.js'
@@ -53,14 +53,16 @@ function old(seed, stems, size = .46, kind = 0) {
     const c = new THREE.CatmullRomCurve3(s.line.map(p => new THREE.Vector3(...p))), N = Math.max(4, Math.round(c.getLength() / .34)), pts = Array.from({length: N + 1}, (_, i) => ({p: c.getPointAt(i / N).toArray(), d: c.getTangentAt(i / N).toArray(), r: W.lerp(...s.r, Math.pow(i / N, .75)) * W.lerp(1, .45, W.smooth(.72, 1, i / N)), r0: s.r[0]}))
     if (s.line[0][1] < 0) { pts[0].r *= 1.7; pts[1].r *= 1.4; pts[2].r *= 1.14 } sk.wood.push({pts, level: s.level ?? 0, seed: n * 2.3 + seed})
     for (let k = 0; k < s.kids; k++) {
-      const at = pts[Math.round(W.lerp(s.from, 1, k / Math.max(1, s.kids - 1)) * N)], g = skeleton(kind, seed * 13 + n * 7 + k, {stems: 1}), f = size * (.85 + R() * .4), a = R() * 6.283, q = Math.cos(a), z = Math.sin(a), crown = g.wood[0].pts.filter(o => o.p[1] > 3), [bx, , bz] = crown[0]?.p ?? [0, 0, 0], tr = p => [at.p[0] + ((p[0] - bx) * q + (p[2] - bz) * z) * f, at.p[1] + Math.max(-.2, p[1] - 3) * f, at.p[2] + (-(p[0] - bx) * z + (p[2] - bz) * q) * f], td = p => [p[0] * q + p[2] * z, p[1], -p[0] * z + p[2] * q]
+      const at = pts[Math.round(W.lerp(s.from, 1, k / Math.max(1, s.kids - 1)) * N)], g = skeleton(kind, seed * 13 + n * 7 + k, {stems: 1}), f = size * (.85 + R() * .4), a = R() * 6.283, q = Math.cos(a), z = Math.sin(a), {kept, low, crown} = above(g), now = new Map(), [bx, , bz] = crown[0]?.p ?? [0, 0, 0], tr = p => [at.p[0] + ((p[0] - bx) * q + (p[2] - bz) * z) * f, at.p[1] + Math.max(-.2, p[1] - 3) * f, at.p[2] + (-(p[0] - bx) * z + (p[2] - bz) * q) * f], td = p => [p[0] * q + p[2] * z, p[1], -p[0] * z + p[2] * q]
       // The crown of that tree is set on where it starts, its own stem and all, and only what hangs on a branch that came along is kept.
-      const kept = g.wood.filter(w => w.level > 0 && w.pts[0].p[1] > 3), held = (p, r) => p[1] > 3 && kept.some(w => w.pts.some(o => Math.hypot(o.p[0] - p[0], o.p[1] - p[1], o.p[2] - p[2]) < r))
+      const held = (p, r) => p[1] > 3 && [...kept].some(w => w.pts.some(o => Math.hypot(o.p[0] - p[0], o.p[1] - p[1], o.p[2] - p[2]) < r)), set = (o, thick) => ({p: tr(o.p), d: td(o.d), r: Math.min(o.r * f, at.r * thick), r0: o.r0 * f})
       if (crown.length > 1) sk.wood.push({pts: [{p: at.p, d: td(crown[0].d), r: Math.min(at.r * .85, crown[0].r * f * 1.3), r0: crown[0].r0 * f}, ...crown.slice(1).map(o => ({p: tr(o.p), d: td(o.d), r: Math.min(o.r * f, at.r * .8), r0: o.r0 * f}))], level: 1, seed: k})
-      for (const w of kept) { const list = w.pts.map(o => ({p: tr(o.p), d: td(o.d), r: Math.min(o.r * f, at.r * .7), r0: o.r0 * f})); sk.wood.push({pts: list, level: 2, seed: k}) }
-      for (const t of g.tips) if (held(t.p, .4)) sk.tips.push({p: tr(t.p), d: td(t.d)}); for (const t of g.dead) if (t.p[1] > 4 && R() < .4 && held(t.p, .4)) sk.dead.push({p: tr(t.p), d: td(t.d)}); for (const l of g.lobes ?? []) if (held(l.p, 1.2)) sk.lobes.push({p: tr(l.p), r: l.r * .92})
+      for (const {w, pts} of low) sk.wood.push({pts: [{p: at.p, d: td(pts[0].d), r: Math.min(pts[0].r * f, at.r * .75), r0: pts[0].r0 * f}, ...pts.map(o => set(o, .7))], level: 2, seed: k, stays: true})
+      for (const w of kept) { const limb = {pts: w.pts.map(o => set(o, .7)), level: 2, seed: k, stays: w.level === 1}; now.set(w, limb); sk.wood.push(limb) }
+      for (const t of g.tips) if (now.has(t.w)) sk.tips.push({p: tr(t.p), d: td(t.d), w: now.get(t.w)}); for (const t of g.dead) if (t.p[1] > 4 && R() < .4 && now.has(t.w)) sk.dead.push({p: tr(t.p), d: td(t.d), w: now.get(t.w)}); for (const l of g.lobes ?? []) if (held(l.p, 1.2)) sk.lobes.push({p: tr(l.p), r: l.r * .92})
     }
   })
+  prune(sk)
   for (const t of sk.tips) for (let i = 0; i < 3; i++) sk.centre[i] += t.p[i] / sk.tips.length
   return sk
 }

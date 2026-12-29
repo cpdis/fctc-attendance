@@ -51,7 +51,7 @@ function groundMaterial(tex) {
       vec3 earth=mix(dot(s0,vec3(.35,.45,.2))*vec3(1.02,.80,.55)*(.70+.5*n2),turfTone(.92,T.g,.35)*sheen*.95,smoothstep(.30,.62,T.b*.6+n*.4+.06));earth=mix(earth,vec3(.46,.42,.35)*(.5+stone),step(.80,stone)*step(.45,T2.a)*near*smoothstep(2.4,1.3,d));
       float drop=smoothstep(.30,.62,shed*(.45+.75*n2)+(T2.b-.47)*.5);lit=mix(earth,lit,mix(1.,drop,turf));
       // Blade against blade shows at your feet. Farther off the eye takes a lawn as one even nap.
-      float even=max(.55*smoothstep(5.,30.,l),.36*lawn);vec3 g=turfTone(dryness,mix(T.g,.5,even),mix(.5,n2,.7*(1.-even)))*mix(sheen,1.,even);
+      float even=max(.55*smoothstep(5.,30.,l),.18*lawn);vec3 g=turfTone(dryness,mix(T.g,.5,even),mix(.5,n2,.7*(1.-even)))*mix(sheen,1.,even);
       float fall=smoothstep(.62,.80,N.b*.55+M.g*.55)*.55*shed;
       float grown=max(cov.r*(1.-(1.-turf)*.55*smoothstep(.44,.66,M.g*.45+N.g*.55)),lawn);grown=smoothstep(.34,.66,grown+high*.8+(n2-.5)*.25);
       vec3 a=mix(mix(lit,g,grown),mix(s,lit,fall*(1.-worn*.75)),path);
@@ -81,13 +81,20 @@ function groundMaterial(tex) {
         // A pale kerb along the edge of anything sealed.
         if(c<.5||brown>.5){float k=smoothstep(-.17,-.14,pv)*step(pv,.06)*step(old,mix(.13,.4,brown));q=mix(q,vec3(.36,.35,.32)*(.75+.4*n2),k);seal=.16;}
         a=mix(a,q,laid);mud*=1.-laid;}
-      vec3 m=mix(texture(litter_n,p*.62).xyz,texture(sand_n,p*.41).xyz,path)*2.-1.;
-      vec3 nn=normalize(normalize(vN)+vec3(m.x,0.,m.y)*mix(mix(mix(.95,.45,grown),.16,lawn),.5,path)*(.25+.75*near)+vec3(n2-.5,0.,n-.5)*.07*path*near);if(laid>0.)nn=normalize(mix(nn,normalize(vN)+vec3(n2-.5,0.,n-.5)*.10*near,laid*mix(.85,.25,soft)));
+      vec3 m=vec3(0.,1.,0.);if(l<40.)m=mix(m,mix(texture(litter_n,p*.62).xyz,texture(sand_n,p*.41).xyz,path)*2.-1.,smoothstep(40.,27.,l));
+      // Where the single blades end a lawn still has its nap: tufts and trodden places from half a metre to some metres across, that lie this way and that.
+      float field=lawn*(1.-path)*(1.-laid)*smoothstep(2.,14.,l)*(1.-smoothstep(95.,170.,l)),nap=.58*(2.*N.g-1.)+.42*(2.*M.r-1.);a*=(1.+field*.23*nap)*mix(vec3(1.),mix(vec3(1.10,1.02,.90),vec3(.92,1.02,1.02),smoothstep(-.35,.35,nap)),field*.8);
+      vec3 nn=normalize(normalize(vN)+vec3(m.x,0.,m.y)*mix(mix(mix(.95,.45,grown),.16,lawn),.5,path)*(.25+.75*near)+vec3(n2-.5,0.,n-.5)*.07*path*near+vec3(N.g-.5,0.,M.r-.5)*.09*field);if(laid>0.)nn=normalize(mix(nn,normalize(vN)+vec3(n2-.5,0.,n-.5)*.10*near,laid*mix(.85,.25,soft)));
       float pool=wetness>0.?smoothstep(.42,.56,place.a*(.55+.9*wetness)+(n-.5)*.5-(1.-wetness)*.25)*(1.-laid)*(1.-path):0.;a*=1.-.45*smoothstep(0.,.5,pool);
       vec2 low=lowSun();float lit_=sunlightG(vP,vBase,smoothstep(40.,30.,l),l);vec3 col=shadeFast(a,nn,vP,(1.-.35*cov.b)*low.x,lit_*low.y,mix(max(.02,seal*laid),.35,mud));
       col+=a*throughGrass(normalize(cameraPosition-vP),lit_)*(1.-vHaze.a)*max(grown,smoothstep(.1,.7,cov.a))*(1.-path)*(1.-laid);
+      // Grass stands up. A sun that only grazes the ground still meets every blade square on, so sunlit lawn glows while the sun is low, most when you look down the light,
+      // and every tuft throws a shadow some metres long: streaks that run away from the sun.
+      {float gr=max(grown,smoothstep(.1,.7,cov.a))*(1.-path)*(1.-laid),lowK=smoothstep(.21,.06,sun.y);if(gr>.01&&lowK>0.&&sunCol.r>0.){vec3 e=normalize(cameraPosition-vP);vec2 sd=normalize(sun.xz);
+        float rk=texture(tNoise,vec2(dot(p,sd)*.012,dot(p,vec2(-sd.y,sd.x))*.19)).r,rake=mix(1.,smoothstep(.28,.60,rk)*1.3,.8*smoothstep(3.,12.,l));
+        col+=a*mix(vec3(dot(sunCol,vec3(.3,.55,.15))),sunCol,.7)*lit_*.058*(.35+.65*max(dot(normalize(e.xz),sd),0.))*rake*lowK*gr*(1.-vHaze.a);}}
       // Looked at along the ground, grass shows the tops of its blades, wet with dew, and they hold the sky that stands low behind them.
-      float dew=max(grown,smoothstep(.1,.7,cov.a))*(1.-path)*(1.-laid)*smoothstep(8.,30.,l);if(dew>.01){vec3 e=normalize(vP-cameraPosition);float k=1.-max(-e.y,0.);col+=(horizon+glow*warm()*pow(max(dot(normalize(e.xz),normalize(sun.xz))*.5+.5,0.),4.))*k*k*k*.07*dew*vSky*(1.-vHaze.a);}
+      float dew=max(grown,smoothstep(.1,.7,cov.a))*(1.-path)*(1.-laid)*smoothstep(8.,30.,l);if(dew>.01){vec3 e=normalize(vP-cameraPosition);float k=1.-max(-e.y,0.);col+=a*(horizon+glow*warm()*pow(max(dot(normalize(e.xz),normalize(sun.xz))*.5+.5,0.),4.))*k*k*k*(.45+.25*nap*field)*dew*vSky*(1.-vHaze.a);}
       // Water under trees mirrors the crowns, and the sky where there are holes in them: the gaps are found where the look up passes 8 m.
       if(pool>.01){vec3 v=normalize(cameraPosition-vP),w=normalize(vec3((n2-.5)*.012,1.,(n-.5)*.012)),r=reflect(-v,w);r.y=abs(r.y);vec2 o=p+r.xz/max(r.y,.1)*8.;float f=.03+.97*pow(clamp(1.-dot(w,v),0.,1.),4.);col=mix(col,mix(col*.55,mix(horizon*vec3(.036,.038,.024)*(.6+.9*M.g),skyBase(r),smoothstep(-.10,.14,texture(tNoise,o*.031).b*.65+texture(tNoise,o*.12).g*.35-mix(.80,.30,vSky)-.25*smoothstep(.3,.1,r.y))),f),pool);}
       ${FINISH}}`
@@ -132,7 +139,8 @@ export function water(scene) {
       vec2 r=(wave(vP.xz*.9,time*.12)*.55+wave(vP.xz*vec2(3.6,2.9),-time*.21)*.45)*mix(.05,.13,open)*mix(1.,.45,smoothstep(20.,150.,l));
       vec3 n=normalize(vec3(r.x,1.,r.y));float f=.02+.98*pow(clamp(1.-dot(n,v),0.,1.),5.);
       vec3 rd=reflect(-v,n);rd.y=abs(rd.y);vec3 sky=vec3(0.);if(mirrorOn<1.)sky=skyBase(rd)*mix(1.,skyVis(vP+vec3(0.,.3,0.)),.85*(1.-open));
-      if(mirrorOn>0.){vec2 q=gl_FragCoord.xy/screen+r*vec2(.10,.34);sky=mix(sky,texture(mirror,clamp(q,.002,.998)).rgb,mirrorOn);}
+      // Close by a ripple is many dots wide, and may not throw the mirror farther than half its own width on the screen, or the picture in it is torn into teeth.
+      if(mirrorOn>0.){float fw=length(fwidth(vP.xz)),calm=mix(min(1.,.0039/max(fw,1e-4)),1.,smoothstep(15.,40.,l));vec2 q=gl_FragCoord.xy/screen+r*vec2(.10,.34)*calm;vec3 mr=texture(mirror,clamp(q,.002,.998)).rgb;sky=mix(sky,mr,mirrorOn);}
       float depth=smoothstep(.9,-1.6,w);vec3 body=mix(vec3(.040,.038,.027),vec3(.013,.014,.010),depth)*(.25+skyVis(vP+vec3(0.,.5,0.))*1.6);
       vec3 col=mix(body,sky,clamp(f*1.05,0.,1.));
       vec3 hv=normalize(v+sun);col+=sunCol*sunlight(vP,vec3(0,1,0))*pow(max(dot(n,hv),0.),420.)*.8;

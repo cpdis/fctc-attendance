@@ -142,9 +142,9 @@ vec3 throughGrass(vec3 v,float s){return vec3(.92,1.12,.62)*sunCol*s*.24*(.065+.
 vec4 hazeAt(vec3 p){
   vec3 d=p-cameraPosition;float l=length(d);d/=max(l,.001);
   // A thin layer of morning mist sits on the water and the reed beds, and clears within the trees.
-  float b=beyond(p),open=b<1.?1.-.75*smoothstep(3.,9.,texture(tPlace,mapUV(p)).g*25.5):1.;if(b>0.)open=mix(open,mix(1.-.75*smoothstep(.75,.3,farMap(p.xz).g),1.,smoothstep(230.,650.,l)),b); // from far off you look mostly through the air between, not through that under the trees
+  float b=beyond(p);vec2 at=b<1.?texture(tPlace,mapUV(p)).gb*25.5:vec2(0.,12.75);float open=b<1.?1.-.75*smoothstep(3.,9.,at.x):1.;if(b>0.)open=mix(open,mix(1.-.75*smoothstep(.75,.3,farMap(p.xz).g),1.,smoothstep(230.,650.,l)),b); // from far off you look mostly through the air between, not through that under the trees
   // It thins out over dry land, a few metres from the water.
-  float low=exp(-max(p.y,0.)*.28)*mist*open*(b<1.?mix(1.,.45,smoothstep(0.,10.,texture(tPlace,mapUV(p)).b*25.5-12.75)*(1.-b)*smoothstep(185.,100.,l)):1.);
+  float low=exp(-max(p.y,0.)*.28)*mist*open*(b<1.?mix(1.,.45,smoothstep(0.,10.,at.y-12.75)*(1.-b)*smoothstep(185.,100.,l)):1.);
   // The damp air of the morning lies over the lake. Past that the air is as clear as it is in spring, when you see some 35 km: the city, 7 km off, keeps half its contrast.
   float damp=170.*(1.-exp(-l/170.))*(l/(l+22.));float f=1.-exp(-damp*(haze+low*haze*3.2)-l*.00007);
   return vec4(skyBase(normalize(vec3(d.x,max(d.y,.015),d.z)))*mix(.30,.92,open),f);
