@@ -10,11 +10,10 @@
 <style>/* style */</style>
 <script>
 /* An iPhone's browser shows the page through its bar at the bottom, but only what is not position:fixed, and behind the clock it paints the page's own background. `glass` on the root turns on what src/style.css and src/dom.js do about that. Not in a frame, and not from the home screen, where the page has the whole screen anyway. */
-if (window.glass != null ? window.glass : window.CSS && CSS.supports('-webkit-touch-callout', 'none') && window === top && !navigator.standalone && !matchMedia('(display-mode:standalone)').matches) document.documentElement.classList.add('glass')
-/* The page is several megabytes of pictures and maps. Each piece reports here as it lands, so the line under the title counts what has really arrived. After that, src/main.js uses it to say what is being built. */
-function loaded(part, all) { loaded.show(part / 2, 'Loading ' + (part * all).toFixed(1) + ' of ' + all.toFixed(1) + ' MB') }
+if (window.glass != null ? window.glass : window.CSS && CSS.supports('-webkit-touch-callout', 'none') && window === top && !navigator.standalone && !matchMedia('(display-mode:standalone)').matches) document.documentElement.classList.add('glass'); // the script below begins with a bracket
+/* The page is several megabytes of pictures and maps. Each piece reports here as it lands (`loaded.page`), src/main.js goes on from there, and src/progress.js makes one bar of it all. */
+/* progress */
 loaded.part = {}
-loaded.show = function (f, text) { var e = document.getElementById('load'); e.setAttribute('aria-valuenow', Math.round(f * 100)); e.firstChild.firstChild.style.transform = 'scaleX(' + f.toFixed(3) + ')'; e.lastChild.textContent = text }
 /* The list of names fades out where there is more of it. */
 loaded.more = function () { var n = document.getElementById('names'), end = n.scrollHeight - n.clientHeight - n.scrollTop; n.classList.toggle('up', n.scrollTop > 6); n.classList.toggle('down', end > 6) }
 /* On a phone the names are a sheet. It begins at the bottom edge, so that the warehouse and whoever waits in it are seen first, and comes up as you scroll, under your finger. All of it is here and not in src/main.js, because it has to work while the rest is still on its way. */
@@ -62,7 +61,7 @@ loaded.drag = function () {
   <div class="mast">
     <h1 id="name">The Wednesday Lap</h1>
     <p>Herdsman Lake at half past five in the morning. Eight kilometres then a cold brew.</p>
-    <div id="load" role="progressbar" aria-label="Getting the lake ready" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i><i></i></i><span>Loading</span></div>
+    <div id="load" role="progressbar" aria-label="Getting the lake ready" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i><i></i></i><span>Loading 0%</span></div>
   </div>
   <div class="pick">
     <button id="lip" type="button" aria-expanded="false" aria-controls="names" aria-label="The names"><i></i></button>

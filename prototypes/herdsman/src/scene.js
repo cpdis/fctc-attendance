@@ -28,17 +28,19 @@ export async function createScene(canvas, {quality = 1, lap, get, at = 0, progre
   const renderer = new THREE.WebGLRenderer({canvas, context, antialias: false, stencil: false})
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.autoClear = true; renderer.info.autoReset = false
   const ms = {}, clock = {t: performance.now()}, lap_ = name => { const n = performance.now(); ms[name] = (ms[name] ?? 0) + n - clock.t; clock.t = n } // what the start goes to, for tools/load.mjs
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, .06, 9600), step = async (f, text) => { progress(f, text); await new Promise(r => setTimeout(r, 0)) }
+  // A `step` lets the page breathe. With a name it also says what is next: src/progress.js knows how long each takes.
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, .06, 9600), step = async name => { if (name) progress(name); await new Promise(r => setTimeout(r, 0)) }
 
-  W.setLap(lap); lap_('map'); U.tNoise.value = noiseTexture(); bindMaps(); mood(at); W.ground.start(renderer, lap, get); lap_('noise'); await step(.1, 'Unpacking the bark')
-  const tex = await loadTextures(), own = pictures(quality > .6 ? 1024 : 512); lap_('photographs'); await step(.2, 'Sowing the grass')
+  W.setLap(lap); lap_('map'); U.tNoise.value = noiseTexture(); bindMaps(); mood(at); W.ground.start(renderer, lap, get); lap_('noise'); await step('photographs')
+  const tex = await loadTextures(), own = pictures(quality > .6 ? 1024 : 512); lap_('photographs'); await step('painted pictures')
   for (const k of ['atlas', 'above', 'floor', 'track']) tex[k] = await own[k]; tex.strips = {lawn: await own.lawn, rough: await own.rough, long: await own.long}; lap_('painted pictures')
   const shadow = new Shadow(renderer, quality > .6 ? 4096 : 2048), rings = groundRings(tex, scene, MIRROR), lake = water(scene); sky(scene, MIRROR)
-  await step(.3, 'Reading the map'); const start = W.trail.at(at); await W.ground.settle(...start, f => progress(.3 + f * .1, 'Reading the map')); rings.follow(...start); lap_('ground')
+  await step('ground'); const start = W.trail.at(at); await W.ground.settle(...start); rings.follow(...start); lap_('ground')
 
   /** What every part gets, and where parts find each other: a part called forest is `stage.forest` for those built after it. */
   const stage = {renderer, scene, camera, tex, shadow, shade: shadow.scene, mirror: MIRROR, quality, step, W, U, targets: [], lamps: [], signs: []}, live = []
-  for (const [i, [name, build]] of PARTS.entries()) { await step(.4 + i / PARTS.length * .55, null); const part = stage[name] = await build(stage) ?? {}; lap_(name); live.push(part); if (part.targets) stage.targets.push(...part.targets); if (part.come || part.go) { W.followers.push(part); for (const n of W.ground.here) part.come?.(W.tile(n)) } }
+  for (const [name, build] of PARTS) { await step(name); const part = stage[name] = await build(stage) ?? {}; lap_(name); live.push(part); if (part.targets) stage.targets.push(...part.targets); if (part.come || part.go) { W.followers.push(part); for (const n of W.ground.here) part.come?.(W.tile(n)) }
+    if (name === 'plants' || name === 'signs') renderer.compile(scene, camera) } // the browser can make these programs off to the side, while the rest is built
   W.ground.free(); lap_('rest')
   // Whatever is solid all through goes first: a surface that is cut out has to be painted before the chip knows what it hides.
   scene.traverse(o => { const m = o.material; if (o.isMesh && !o.renderOrder && !m.transparent && (m.alphaToCoverage || /\bdiscard\b/.test(m.fragmentShader))) o.renderOrder = CUT_OUT })
@@ -95,10 +97,19 @@ export async function createScene(canvas, {quality = 1, lap, get, at = 0, progre
     if (far) steady.fresh = true; stats.missing = W.ground.roll(p.x, p.z, far ? 0 : vx, far ? 0 : vz); rings.follow(p.x, p.z); for (const part of live) part.update?.(camera, dt)
     exposure(dt); scene.updateMatrixWorld(); renderer.getDrawingBufferSize(size); if (steady.on) size.copy(steady.size); pixel(camera.fov, size.y); if (under) { steady.render(stage.dive.scene, camera); return } lists(); lake.uniforms.screen.value.copy(size); reflect(dt); pixel(camera.fov, size.y); steady.render(scene, camera); shows.update(Math.min(dt, .1))
   }
-  /** Draws everything there is once, in view or not, so that no texture or program is first prepared halfway round. */
-  function warm() { // from here on the places of things are worked out once a picture, and not once for each pass
-    const was = []; scene.traverse(o => { if (!o.isMesh) { if (!o.visible) { was.push([o, false]); o.visible = true } return } was.push([o, o.visible, o.frustumCulled, o.geometry.instanceCount]); o.visible = true; o.frustumCulled = false; if (o.geometry.instanceCount === 0) o.geometry.instanceCount = 1 })
-    scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld(); wetAhead = 1; reflect(0); steady.render(scene, camera); for (const [o, v, f, n] of was) { o.visible = v; if (!o.isMesh) continue; o.frustumCulled = f; if (n === 0) o.geometry.instanceCount = 0 }
+  /** Waits until the graphics chip has done all it was told, and lets the page go on meanwhile. */
+  const drained = async () => { const wait = context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0), t = performance.now(); context.flush(); do await new Promise(r => setTimeout(r, 2)); while (context.getSyncParameter(wait, context.SYNC_STATUS) !== context.SIGNALED && !context.isContextLost() && performance.now() - t < 9000); context.deleteSync(wait) }
+  /** Draws everything there is once, in view or not, so that no texture or program is first prepared halfway round. A little at a time, or the page would stand still for seconds. */
+  async function warm() { // from here on the places of things are worked out once a picture, and not once for each pass
+    const all = [], was = []; scene.traverse(o => { if (!o.isMesh) { if (!o.visible) { was.push([o, false]); o.visible = true } return } all.push(o); was.push([o, o.visible, o.frustumCulled, o.geometry.instanceCount, o.layers.mask]); o.visible = true; o.frustumCulled = false; if (o.geometry.instanceCount === 0) o.geometry.instanceCount = 1 })
+    scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld(); wetAhead = 1; const masks = all.map(o => o.layers.mask)
+    // The programs first. The browser makes them side by side, off to the side of the page.
+    await step('compile'); renderer.compile(scene, camera); for (let t = performance.now(), all = renderer.info.programs; performance.now() - t < 20000;) { const done = all.filter(p => p.isReady()).length; if (done === all.length) break; progress(null, done / all.length); await new Promise(r => setTimeout(r, 15)) }
+    // Then a few things at a time, as many as take about a twentieth of a second, in a small picture: that asks for the same programs and textures as a large one. What is on no layer is not drawn, and whatever hangs from it still is.
+    await step('warm'); steady.ease(.06); for (const o of all) o.layers.mask = 0; const least = Math.ceil(all.length / 60)
+    for (let i = 0, n = least; i < all.length;) { const t = performance.now(), from = i; i = Math.min(all.length, i + n); for (let k = from; k < i; k++) all[k].layers.mask = masks[k]; steady.fresh = true; reflect(0); steady.render(scene, camera); for (let k = from; k < i; k++) all[k].layers.mask = 0; await drained(); progress(null, i / all.length); n = Math.max(least, Math.round(W.clamp(50 / (performance.now() - t), .3, 2) * n)) }
+    steady.ease(eased.sharp)
+    for (const [o, v, f, n, mask] of was) { o.visible = v; if (!o.isMesh) continue; o.frustumCulled = f; o.layers.mask = mask; if (n === 0) o.geometry.instanceCount = 0 }
   }
   const stats = () => ({calls: renderer.info.render.calls, triangles: Math.round(renderer.info.render.triangles), missing: stats.missing})
   return {...stage, stage, ms, target, lake, aim, render, get yaw() { return yaw }, stats, warm, steady, shows,

@@ -3,7 +3,7 @@
 import * as THREE from 'three'
 import {createScene} from './scene.js'
 import {mood} from './light.js'
-import {get, lap as text} from './files.js'
+import {fetchOpening, get, lap as text, used} from './files.js'
 import {canopy, clamp, concrete, floor, grass, hollow, lap as lake, lapNear, lawn, lerp, mulch, onDeck, pathDistance, paving, reeds, smooth, trail} from './world.js'
 import {$, buzz, calm, el, figures, pause, press, touch, glass, win} from './dom.js'
 import {END, START, above, clock, covered, detours, done, hour, keep, km, metresAt, mine, minutes, outline, saved, seats, shift, stopAt, stops, store, sunny, take} from './lap.js'
@@ -173,9 +173,9 @@ const dressed = () => {
  * `name` and `under` say where you are going, because on a slow connection there is time to read them.
  */
 async function hop(name, under, x, z, act) {
-  if (busy) return false; busy = true; hush(); if (run.mode === 'title') $('title').classList.add('gone'); $('pop').hidden = true; radio.open = false; fold(); const F = $('fade'); F.querySelector('b').textContent = name; F.querySelector('span').textContent = under; told(ready ? 0 : told.f ?? 0, '')
+  if (busy) return false; busy = true; hush(); if (run.mode === 'title') $('title').classList.add('gone'); $('pop').hidden = true; radio.open = false; fold(); const F = $('fade'); F.querySelector('b').textContent = name; F.querySelector('span').textContent = under; const early = !ready; if (!early) told(0, '')
   F.classList.remove('off'); F.classList.toggle('slow', !ready); const late = setTimeout(() => F.classList.add('slow'), 900); await pause(calm ? 10 : 460); loading = true
-  try { if (!ready) await opening; await world.bring(x, z, f => told(f, 'Getting the ground ready')); act(); update(.016); world.settle() } catch (e) { clearTimeout(late); broken(e); return false }
+  try { if (!ready) await opening; await world.bring(x, z, f => { if (!early || f < 1) told(f, 'Getting the ground ready') }); act(); update(.016); world.settle() } catch (e) { clearTimeout(late); broken(e); return false }
   clearTimeout(late); loading = false; F.classList.add('off'); busy = false; prompts(); save(); const f = run.later; run.later = null; f?.(); return true
 }
 /** Goes to any place on the lap. You come out of it running if you went in running. */
@@ -657,8 +657,8 @@ addEventListener('storage', () => { if (run.mode === 'title' && me) choose(me) }
 on('start', () => begin(me, me && saved(me.name))); on('over', () => begin(me)); on('guest', () => choose(null, true)); on('roam', setOut); hands()
 
 // ---------------------------------------------------------------- start up
-/** Says how far along the building is: under the title while that shows, and on the dark in between if you are quicker than it is. It counts what is really done. */
-const told = (f, text) => { told.f = f; if (!ready) loaded.show(.5 + f / 2, text); const F = $('fade'); F.querySelector('i i').style.transform = `scaleX(${clamp(f)})`; if (text != null) F.querySelector('small').textContent = text }
+/** Says on the dark how far along the ground is on the way to another place. Until the lake is ready the bar there is the same as under the title: src/progress.js. */
+const told = (f, text) => { const F = $('fade'); F.querySelector('i i').style.transform = `scaleX(${clamp(f)})`; F.querySelector('small').textContent = text }
 const dpr = () => Math.min(devicePixelRatio || 1, touch ? 2 : 1.75); let last = 0
 function fit() { if (!$('log').hidden) places(); if (!world) return; world.resize(win.w, win.h, dpr(), win.under); zoom(run.zoom ?? 0) }
 addEventListener('resize', fit)
@@ -679,12 +679,12 @@ function broken(e) { console.error(e); $('fade').classList.add('off'); $('title'
 names()
 /** The whole lake goes up while you pick a name. */
 const opening = (async () => {
-  const quality = (navigator.deviceMemory ?? 8) < 4 ? .6 : 1; pictures(quality > .6 ? 1024 : 512)
+  const quality = (navigator.deviceMemory ?? 8) < 4 ? .6 : 1; loaded.step('ready'); fetchOpening(loaded.ground); pictures(quality > .6 ? 1024 : 512)
   await Promise.all(['500 20px "National Park"', '700 20px "National Park"', '400 20px "Reenie Beanie"', ...['Parkly C', 'Parkly', 'Parkly W', 'Parkly XW', 'Flyrail C', 'Flyrail', 'Flyrail W'].map(f => `20px "${f}"`)].map(f => document.fonts.load(f)).concat(pacer.probe())); if (store.get('lap-fast') === '1') fast(true)
-  world = await createScene(canvas, {lap: text, get, at: START, quality, progress: (f, t) => told(f, t ?? undefined)}); deal(me); seat(); body = new Body(solids, bunch().branches); splash = new Splash(world.scene)
+  world = await createScene(canvas, {lap: text, get, at: START, quality, progress: (name, share) => name ? loaded.step(name) : loaded.share(share)}); deal(me); seat(); body = new Body(solids, bunch().branches); splash = new Splash(world.scene)
   drawBook(part('hide')); dressed(); gather(false); run.head = trail.heading(START); fit()
-  update(.016); world.warm(); world.settle(); if (!world.steady.check()) world.settle(); ready = true; loaded.show(1, 'Ready'); $('load').classList.add('off'); if (!busy) loading = false
-  window.lap = {spaceman, above, run, body, who, script, nearSign, finale: lastWords, detour, arrived, atSign, world, sound, update, begin, club, travel, radio, pacer, meter, openSign, turnOff, arrive, photo, shutter, spot, page, skip, stops, seats, lastScene, places, hop, goTo, explore, rejoin, roam, swim, ride, throttle, setOut, detours, START, END, PACES, goal, clock: oclock, tick: dt => { update(dt); world.render(dt) }, get courses() { return courses }, get boards() { return boards }, get plan() { return plan }, get trip() { return trip }, get at() { return stopAt(run.s) }, get busy() { return busy }, get me() { return me }, get mate() { return mate }}
+  update(.016); await world.warm(); loaded.step('last'); await pause(0); world.settle(); if (!world.steady.check()) world.settle(); ready = true; loaded.done(); $('load').classList.add('off'); if (!busy) loading = false
+  window.lap = {used, spaceman, above, run, body, who, script, nearSign, finale: lastWords, detour, arrived, atSign, world, sound, update, begin, club, travel, radio, pacer, meter, openSign, turnOff, arrive, photo, shutter, spot, page, skip, stops, seats, lastScene, places, hop, goTo, explore, rejoin, roam, swim, ride, throttle, setOut, detours, START, END, PACES, goal, clock: oclock, tick: dt => { update(dt); world.render(dt) }, get courses() { return courses }, get boards() { return boards }, get plan() { return plan }, get trip() { return trip }, get at() { return stopAt(run.s) }, get busy() { return busy }, get me() { return me }, get mate() { return mate }}
   $('fade').classList.add('off'); requestAnimationFrame(frame); setTimeout(() => $('still').classList.add('off'), 120); setTimeout(() => $('still').remove(), 1600)
 })()
 opening.catch(broken)

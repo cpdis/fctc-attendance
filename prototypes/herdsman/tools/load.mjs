@@ -3,12 +3,12 @@
 //   node tools/load.mjs views [--half=1/3]    looks both ways every 100 m round the lap, and from places off it: calls, triangles, worst ten
 //   node tools/load.mjs paint [--half=1/2]    the same for how often each dot is worked out, at the worst places
 //   node tools/load.mjs run [--cars=0,200]     at 24 m/s through the woods and along the road: program time part by part, bytes, garbage
-//   node tools/load.mjs start                 what the time until the page is up goes to
+//   node tools/load.mjs start [--write]       what the time until the page is up goes to, and which squares of ground it needs (data/opening.json)
 //   node tools/load.mjs meter                 the readout, the speed test, and that no step of the pacer shows
 //   node tools/load.mjs split,look --at=320   what a view is made of, and a picture of it (`--out=FOLDER`). Several of these can go in one run: most of its time is the start
 // --page=FILE measures another build, --size=390x844 --dpr=2 another screen, --json=FILE keeps the numbers.
 import {createRequire} from 'node:module'
-import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs'
+import {existsSync, mkdirSync, readFileSync, statSync, writeFileSync} from 'node:fs'
 import {dirname, join, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {serve} from './serve.mjs'
@@ -42,6 +42,7 @@ function hook() {
 }
 const s = await serve(0, page), browser = await chromium.launch({args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-precise-memory-info', '--js-flags=--expose-gc']})
 const context = await browser.newContext({viewport: {width, height}, hasTouch: true, isMobile: true, deviceScaleFactor: dpr, reducedMotion: 'reduce'}), tab = await context.newPage(), wrong = []; tab.setDefaultTimeout(0)
+if (does('start')) await tab.addInitScript(() => { window.bar = []; const look = () => { const e = document.querySelector('#load i i'); if (e) bar.push(+new DOMMatrix(getComputedStyle(e).transform).a.toFixed(3)); if (!window.lap) requestAnimationFrame(look) }; requestAnimationFrame(look) })
 await tab.addInitScript(hook); await tab.addInitScript(c => { window.paused = true; window.counting = c; window.gpu.mode = 'start' }, +does('paint'))
 tab.on('console', m => { if (m.type() !== 'log' && !/GL Driver|GPU stall/.test(m.text())) { wrong.push(m.text().slice(0, 300)); console.log(m.text().slice(0, 300)) } }); tab.on('pageerror', e => { wrong.push(e.message); console.log(e.message, (e.stack ?? '').slice(0, 300)) })
 const cdp = await context.newCDPSession(tab); await cdp.send('Performance.enable', {timeDomain: 'threadTicks'}) // the time our program itself had, whatever else the machine is doing
@@ -82,6 +83,11 @@ if (does('paint')) for (const at of opt('at', '320,1290,3300,5620b,6420,7220,782
 }
 const spread = a => { const s = [...a].sort((p, q) => p - q); return [s[s.length >> 1], s[Math.floor(s.length * .95)], s.at(-1)].map(v => +v.toFixed(2)) }
 if (does('start')) { const v = await tab.evaluate(() => ({ms: lap.world.ms, all: performance.now(), warm: window.warmed, made: gpu.made})); table.start = v; console.log(Object.entries(v.ms).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n.toFixed(0)}`).join(', '), '\nmilliseconds in all', Object.values(v.ms).reduce((a, b) => a + b, 0).toFixed(0), 'by the clock;', early.toFixed(0), 'of processor on the thread of the page until it is up;', v.made, 'programs'); v.cpu = early }
+if (does('start')) { const seen = await tab.evaluate(() => bar), back = seen.findIndex((f, i) => i && f < seen[i - 1] - .002); console.log(`the bar in ${seen.length} pictures: ${seen.filter((_, i) => i % Math.ceil(seen.length / 14) === 0).map(f => Math.round(f * 100)).join(' ')}`); if (back > 0 || seen.length < 20) fails.push(`the bar goes back in picture ${back}: ${seen.slice(Math.max(0, back - 2), back + 2)}`) }
+if (does('start')) { // the squares it needs have to be the ones it asks for beforehand
+  const file = join(dirname(fileURLToPath(import.meta.url)), '../data/opening.json'), need = (await tab.evaluate(() => [...lap.used])).map(k => [...k.match(/\d+/g).map(Number), statSync(join(dirname(file), 'world', k)).size]), has = JSON.parse(readFileSync(file, 'utf8')), key = l => l.map(f => f.slice(0, 2).join()).sort().join(' ')
+  if (args.includes('--write')) { writeFileSync(file, `[${need.map(f => JSON.stringify(f)).join(',\n')}]\n`); console.log(`data/opening.json: ${need.length} squares, ${M(need.reduce((s, f) => s + f[2], 0))} million bytes. Build again.`) } else if (key(need) !== key(has)) fails.push('data/opening.json is out of date: node tools/load.mjs start --write')
+}
 if (does('run')) for (const cars of opt('cars', '0').split(',').map(Number)) for (const [name, at] of [['the woods', 5400], ['the road', 130], ['the reeds', 1290]].filter(mine)) {
   await tab.evaluate(at => stand(at), at); const who = args.includes('--who'); if (who) { await cdp.send('HeapProfiler.enable'); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', {interval: 500}); await cdp.send('HeapProfiler.startSampling', {samplingInterval: 4096, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true}); await cdp.send('Profiler.start') }
   const had = await cpu(), v = await tab.evaluate(async ([at, cars, n]) => {

@@ -71,6 +71,13 @@ node tools/room.mjs /tmp/room && RAYS=144 python3 tools/room.py /tmp/room .
 Everybody on the list needs a sign: `signs` in `data/lap.json` has to be at least as many as `node build.mjs --club` counts. Your own is the first one past the paperbark tunnel, and
 whoever tells the story has the last. A lap in progress is kept in the browser (`lap-progress`) and offered again next time. Nothing leaves the page.
 
+## The bar while it loads
+
+`src/progress.js` guesses at every moment how long the rest will take, from what still has to come down at the speed this connection shows and what still has to be built at the speed
+this phone shows, and moves the bar at the speed that ends just then. It keeps both speeds in the browser (`lap-load`) for the next visit. `STEPS` says what each part takes on a fast
+laptop. `data/opening.json` lists the ground that the start needs, so that all of it is asked for at once: after moving the start or changing what is seen from it, run
+`node tools/load.mjs start --write` and build again.
+
 ## How fast it goes by
 
 The pace on the button (5:30, 4:45 or 4:00 a kilometre) is how fast you really go wherever there is something to tap: a sign, an animal, a path that turns off. The ground eases off

@@ -19,7 +19,7 @@ const teller = process.argv.includes('--pop') || !existsSync(at('private/story.j
 const told = !teller ? asides : JSON.stringify((({early, people = {}}) => ({early, people: Object.fromEntries(Object.entries(people).filter(([, p]) => p.results).map(([n, {results}]) => [n, {results}]))}))(JSON.parse(asides)))
 const dev = process.argv.includes('--dev'), entry = dev ? 'dev' : 'main'
 // Pictures and maps are most of the page. In the real one each goes in a script of its own, ahead of the program, so that the page
-// can count them in as they arrive. `loaded` in index.html shows the count.
+// can count them in as they arrive. `loaded.page` in src/progress.js hears of it.
 const parts = [], part = (name, text) => { parts.push([name, text]); return `loaded.part[${JSON.stringify(name)}]` }
 // The signs on the buildings carry real business names, so their picture is private too. Without it the boards are blank: see src/sets/signs.js.
 const pictures = [...readdirSync(at('textures')).map(f => at('textures', f)), at('private/signs.webp')].filter(f => existsSync(f))
@@ -54,8 +54,10 @@ else {
   // What you see before the lake is up: the first picture of it, for a wide window and for a phone. The boards in it carry real names, so it is private as well.
   const stills = ['desk', 'phone', 'side'].map(n => at('private', `still-${n}.webp`)), still = stills.every(f => existsSync(f)) ? stills.map((f, i) => ['', '@media (max-width:819px) and (min-height:501px){', '@media (max-height:500px) and (orientation:landscape){'][i] + `#still{background-image:url(data:image/webp;base64,${readFileSync(f).toString('base64')})}` + (i ? '}' : '')).join('') : ''
   const names = club.people.map(p => `<button type="button" role="radio" aria-checked="false" onclick="loaded.pick=this.textContent;for(const b of this.parentNode.children)b.setAttribute('aria-checked',b===this)">${callOf(p.name)}</button>`).join('')
-  const css = (await transform(readFileSync(at('src/style.css'), 'utf8'), {loader: 'css', minify: true})).code, all = parts.reduce((s, p) => s + p[1].length, js.length); let sent = 0
-  const tags = parts.map(([name, text]) => { sent += text.length; return `<script>loaded.part[${JSON.stringify(name)}]=${quote(text)};loaded(${(sent / all).toFixed(3)},${(all / 1e6).toFixed(1)})</script>` }).join('\n')
-  writeFileSync(at('dist/index.html'), readFileSync(at('src/index.html'), 'utf8').replace('/* style */', () => css + still + fonts + lettering).replace('<!-- names -->', () => names).replace('<!-- script -->', () => `${tags}\n<script type="module">${js}</script>`))
+  const css = (await transform(readFileSync(at('src/style.css'), 'utf8'), {loader: 'css', minify: true})).code
+  const bar = (await build({stdin: {contents: "import {bar} from './progress.js'; window.loaded = bar()", resolveDir: at('src')}, bundle: true, write: false, minify: true, format: 'iife', target: 'es2020', logLevel: 'warning'})).outputFiles[0].text.trim()
+  const page = readFileSync(at('src/index.html'), 'utf8').replace('/* style */', () => css + still + fonts + lettering).replace('/* progress */', () => bar).replace('<!-- names -->', () => names), all = parts.reduce((s, p) => s + p[1].length, page.length + js.length); let sent = page.length
+  const tags = parts.map(([name, text]) => { sent += text.length; return `<script>loaded.part[${JSON.stringify(name)}]=${quote(text)};loaded.page(${sent},${all})</script>` }).join('\n')
+  writeFileSync(at('dist/index.html'), page.replace('<!-- script -->', () => `${tags}\n<script type="module">${js}</script>`))
 }
 console.log(entry, ((parts.reduce((s, p) => s + p[1].length, js.length)) / 1e6).toFixed(2), 'MB, of which the program', (js.length / 1e6).toFixed(2))

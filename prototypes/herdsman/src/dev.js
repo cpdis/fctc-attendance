@@ -6,7 +6,7 @@ import {get, lap} from './files.js'
 import {Sound} from './sound.js'
 window.THREE = THREE; window.mood = mood; window.sound = new Sound()
 const canvas = document.querySelector('canvas'), q = new URLSearchParams(location.search)
-window.ready = createScene(canvas, {lap, get, at: +(q.get('at') || window.at || 6356), quality: +(q.get('quality') ?? 1), progress: (f, t) => t && console.info('#', f.toFixed(2), t)}).then(w => { window.world = w; window.W = w.W
+window.ready = createScene(canvas, {lap, get, at: +(q.get('at') || window.at || 6356), quality: +(q.get('quality') ?? 1), progress: name => name && console.info('#', name)}).then(w => { window.world = w; window.W = w.W
   /** Looks from a place in the world, h metres above the ground. */
   window.look = async (x, z, yaw, pitch = 0, fov = 62, h = 1.64, when = w.W.lapNear(x, z)) => { await w.bring(x, z); mood(w.W.lapNear(x, z), when); w.camera.fov = fov; w.camera.position.set(x, w.W.floor(x, z) + h, z); w.aim(yaw * Math.PI / 180, pitch * Math.PI / 180); w.settle(); w.settle(); return w.stats() }
   /** Looks along the trail from some way round the lap. `turn` is degrees to the right of the way you run. */

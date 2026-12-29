@@ -11,7 +11,7 @@ import {B, MIDDLE, NEARER, SECTORS, atlas, block, columns, drop, known, lie, ton
 export async function far(stage) {
   await unfold(); const {scene, mirror} = stage, own = {}; shades()
   const add = (name, list) => { own[name] = list; for (const m of list) { m.matrixAutoUpdate = false; m.layers.enable(mirror); m.name = name; scene.add(m) } }
-  add('land', land()); await stage.step(null, null); add('crowns', crowns(stage.forest)); add('walls', walls()); add('poles', [poles()])
+  add('land', land()); await stage.step(); add('crowns', crowns(stage.forest)); add('walls', walls()); add('poles', [poles()])
   return {own, ground: (x, z) => lie(x, z) - drop(x, z)}
 }
 const sphere = (g, p, pick, more = 0) => { const b = new THREE.Box3(), v = new THREE.Vector3(); pick(i => b.expandByPoint(v.set(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]))); g.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); g.boundingSphere.radius += more; return g }
