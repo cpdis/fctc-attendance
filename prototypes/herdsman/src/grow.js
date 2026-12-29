@@ -119,7 +119,7 @@ const FAR = {near: [10, 8, 3], sides: [5, 4, 3], skip: 2}
 export function meshes(sk, cut, solid) {
   const R = random(sk.seed * 31), near = new Mesh(), far = new Mesh(), leaf = new Mesh(), thin = new Mesh(), gum = sk.kind === 1, cards = []; near.r = []; far.r = []
   for (const w of sk.wood) {
-    const lump = w.level ? .06 : gum ? .07 : .17, simple = {sides: FAR.sides[w.level], skip: FAR.skip, lump: w.level ? .06 : .08, gone: w.level > 1 && R() < .5 && !w.stays}
+    const lump = w.level ? .06 : gum ? .07 : .17, simple = {sides: FAR.sides[w.level], skip: FAR.skip, lump: w.level ? .06 : .08, gone: w.level > 1 && R() < .6 && !w.stays}
     tube(near, w.pts, FAR.near[w.level], lump, w.seed, simple); w.gone = simple.gone
     if (!simple.gone) { const pts = w.pts.slice(); pts.only = k => k % FAR.skip === 0 || k === w.pts.length - 1; tube(far, pts, simple.sides, simple.lump, w.seed) }
     // Loose papery strips break up the outline of a paperbark at close range.
