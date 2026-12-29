@@ -42,6 +42,7 @@ timber bridge (-31.914825, 115.811812), +x is east, +z is south, and y = 0 is th
 | `swarm.mjs`, `bots.mjs`, `still.mjs`, `rats.mjs` | Ten thousand bots that try to walk through walls, and a thousand laps by the worst players there are. What must always be so is in `tests/INVARIANTS.md` |
 | `moon.mjs` | Runs the lap in moon gravity, frame by frame: how long the bounds are, that no head gets into the branches, and that the view never jumps. `roof.mjs` measures how much room there is overhead; run it again after moving a tree or a beam |
 | `load.mjs views\|paint\|run\|start\|split\|look` | Strokes, triangles, how often each dot is painted, bytes and milliseconds. Fails past its budgets. `run --cars=200` puts two hundred cars on the roads round the start |
+| `eggs.mjs` | Goes to every egg on land: what it lies on, whether there is a place to stand beside it, and whether a tap takes it. About 20 s an egg; `--only=van,pony` for some |
 | `parked.mjs` | Whether every parked car stands clear |
 | `flicker.mjs` | Goes round the lap and paints each view three times with a hair's difference in depth: what changes by more than that hair is two surfaces in the same place. With `--sizzle` it looks for what does not come to rest from one picture to the next |
 | `views.mjs` | The same pictures of the lap every time, on a desk or a phone, without names: to compare a build with the one before, or to show to somebody who judges them |
@@ -120,6 +121,14 @@ Some way out from where you went in, wherever there are a hundred metres of open
 `src/deep.js` says where the hole is, how deep, and what a swimmer can bump into. `src/city.js` cuts the stone: one shape, with the kind of stone and its place on the block at every corner, and one
 program that paints it. It is built a few milliseconds at a time while somebody explores (`ready` in `src/dive.js`). The hole stays where it is while you are within 140 m of it, and turns up ahead of you again when you are not.
 The city has a shadow map of its own, painted again only when the sun or the city has moved. The runners down there are the ones from the lap, in stone, and nobody's likeness.
+
+## Small things to find
+
+- **Names with a start of their own** (`starts` in `story.js`, `src/pools.js`, `src/main.js`): late at the door, boots, a Snooze button, every puddle. Who has which is only in `private/story.js`.
+- **Marty's list** (`src/field.js`): the animals and birds of the lap on paper, from the map and from the end card. What you have spotted stays ticked from lap to lap (`lap-field` in the browser), and a tap plays the recording of that bird.
+- **Your own headstand** (`src/topple.js` balances, `src/upside.js` has the two who can): from the grass at the end of the lap. A finger holds the picture where it touches it and turns it. Whoever asked for less motion balances a spirit level.
+- **The year in thirty seconds** (`src/year.js`, `src/weeks.js`): in the bird hide, every Wednesday goes round the map as dots, without names. `tools/club.js` puts into the page which Wednesdays each person came.
+- **The egg hunt** (`src/eggs.js`): twelve foil eggs for whoever explores, ten on land and two in the lake. After the first, the map shows where to look. After the twelfth the bunch wears rabbit ears (`src/ears.js`, a switch behind the gear). `tools/eggs.mjs` goes to every egg on land and sees that it lies on something, that there is a place to stand and that a tap takes it.
 
 ## Sending a sign
 

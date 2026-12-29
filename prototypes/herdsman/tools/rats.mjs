@@ -78,6 +78,7 @@ async function inside() {
     if (radio.asked && !no.answer) { if (slow('asked', 1.5)) { off('asked'); H.press($('replies').children[Math.floor(N.R() * $('replies').children.length)]) } return }
     const q = prompt(/^Finish$/); if (q) { if (slow('finish', 3)) { off('finish'); H.press(q) } return }
     if (run.mode === 'finale' && run.hug && !run.hug.on && !no.hug) { const b = $('prompts').children[0]; if (b && !/speech/.test(b.textContent) && slow('hug', 1.5)) { off('hug'); H.press(b) } return }
+    if (run.mode === 'over') { if (run.over.done && slow('over', 3)) { off('over'); H.press([...$('prompts').children].at(-1)) } return } off('over') // their own headstand: up again, and on with the run
     if (run.mode === 'there') { if (slow('there', 3)) { off('there'); H.press([...$('prompts').children].at(-1)) } return } off('there')
     if (run.mode === 'run' && !run.go && !no.go) { if (slow('go', 1.6)) { off('go'); H.press(can($('watch')) ? 'watch' : 'run') } } else off('go')
   }
@@ -145,7 +146,7 @@ async function inside() {
     for (const k of LISTS) { if (new Set(t[k]).size !== t[k].length) wrong(`${k} counts something twice`); if (N.had?.t === t && t[k].length < N.had[k]) wrong(`${k} got shorter`, `${N.had[k]} to ${t[k].length}`) } N.had = {t, ...Object.fromEntries(LISTS.map(k => [k, t[k].length]))}
     for (const n of t.read) if (!t.passed.includes(n)) wrong('read a sign but never passed it', n); if (!N.odd && t.seen.some(k => !world.targets.some(q => q.id === k))) wrong('saw what is not there')
     if (!run.free && run.mode !== 'title' && !lap.busy) { const c = minutesOf($('time').textContent), d = parseFloat($('km').textContent.replace(/[^\d.]/g, '')) * 1000, want = minutesOf(lap.clock(d)); if (Math.abs(c - want) > 1) wrong('the clock and the distance do not agree', `${$('time').textContent} at ${$('km').textContent}`) }
-    if (!['run', 'there', 'sign', 'finale', 'end', 'free', 'title'].includes(run.mode)) wrong('mode ' + run.mode); if (run.mode === 'sign' && !run.sign) wrong('at a sign that is not there'); if (run.free !== (run.mode === 'free') && run.mode !== 'sign') wrong('free or not', `${run.free} in ${run.mode}`)
+    if (!['run', 'there', 'sign', 'over', 'finale', 'end', 'free', 'title'].includes(run.mode)) wrong('mode ' + run.mode); if (run.mode === 'over' && !run.over?.phase) wrong('upside down without a headstand'); if (run.mode === 'sign' && !run.sign) wrong('at a sign that is not there'); if (run.free !== (run.mode === 'free') && !['sign', 'over'].includes(run.mode)) wrong('free or not', `${run.free} in ${run.mode}`)
     if (N.k % 50) return; if (!lap.busy && ![...document.querySelectorAll('button')].some(can) && !N.log.slice(-3).some(a => /./.test(a[1]))) wrong('nothing left to press')
     const kept = N.time > (N.leapt ?? 0) + 4 ? R.kept() : null; if (kept && lap.me && !run.free && kept.s < (N.kept ?? 0) - 2) wrong('a save is worse than the one before', `${kept.s} after ${N.kept}`); if (kept) N.kept = kept.s
   }
@@ -170,7 +171,7 @@ async function inside() {
     },
     /** Somebody else picks up the same phone, runs a little and hands it back. */
     async other() {
-      const t = trip(), s = run.s, who = lap.me?.name, had = JSON.stringify(LISTS.map(k => t[k])); if (!who) return; const b = club.people[(club.people.findIndex(p => p.name === who) + 7) % club.people.length].name; N.log.push([N.k, 'other']); const lines = N.lines; N.lines = new Map(); await R.title(); await R.start(b); N.jumped = true; N.place = null; was = null; $('watch').click(); for (let k = 0; k < 200; k++) await R.step()
+      const t = trip(), s = run.s, who = lap.me?.name, had = JSON.stringify(LISTS.map(k => t[k])); if (!who) return; const b = club.people[(club.people.findIndex(p => p.name === who) + 7) % club.people.length].name; N.log.push([N.k, 'other']); const lines = N.lines; N.lines = new Map(); await R.title(); await R.start(b); N.jumped = true; N.place = null; was = null; $('watch').click(); for (let k = 0; k < 200; k++) { if (k < 100 && $('hud').classList.contains('first') && k % 20 === 19) $('watch').click(); await R.step() } // once is not enough for whoever snoozes first
       const at = run.s; await R.title(); N.lines = lines; const said = await R.start(who); N.jumped = true; N.place = null; was = null; N.wait = {}; const n = trip(); if (!/^Carry on/.test(said) || Math.abs(run.s - s) > 1.6 || JSON.stringify(LISTS.map(k => n[k])) !== had) wrong('somebody else took your lap', `${s.toFixed(0)} m, then “${said}” at ${run.s.toFixed(0)} m, while the other got to ${at.toFixed(0)}`); if (R.kept(b)?.s === undefined) wrong('the other one lost theirs')
     },
     /** `list`: do these presses, instead of playing. */

@@ -55,6 +55,18 @@ Each of these was false, and somebody who knows the place saw it.
 | Animals go over the stone, not through it | city | Tested, to 4 in 1,000 |
 | Under water it is never white, however high the sun | by eye at 5:35, 5:50 and 6:25 | Was false after sunrise: the beams were thirty times as bright as before it |
 
+## Small things to find (src/eggs.js, topple.js, field.js, weeks.js, pools.js)
+| | how it is checked | |
+|---|---|---|
+| Every egg lies on something, can be reached on foot (two of them swimming) and is taken once | `tools/eggs.mjs`, `tests/eggs.test.mjs`, `tools/play.mjs free --half=b` | Tested |
+| No egg shows, and none can be taken, on the lap itself | eggs.test, play | Proven: they are only there while `run.free` |
+| Whoever does nothing on their hands falls, and whoever holds the picture level stays up | `tests/topple.test.mjs`, 200 goes | Tested |
+| You always get back up from your own headstand, and the run goes on where it was | rats, `tools/play.mjs --half=c` | Tested |
+| The list has an animal once, and everything you can spot is on it | `tests/field.test.mjs`, `tools/play.mjs --half=b` | Tested |
+| Whichever way a page was put away, the next one is a page of its own | rats (seed 392790), `tools/play.mjs --half=b` | Proven: `showBook` alone says what comes back after it. Was false: the camera put the list away, and the next sign never closed |
+| The dots on the map of the year are the Wednesdays of the sheet | `tests/weeks.test.mjs`, `tests/signs.test.mjs` | Tested, against the second count |
+| Whoever starts late catches the bunch, and nobody else is late | `tests/starts.test.mjs`, `tools/play.mjs --name=` | Tested |
+
 ## The lap that is kept (src/lap.js, src/main.js)
 | | how it is checked | |
 |---|---|---|
