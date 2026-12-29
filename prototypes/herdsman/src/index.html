@@ -106,6 +106,12 @@ loaded.drag = function () {
   <p id="tally"></p><div class="row ways"><button id="other" class="main"></button><button id="b-list" class="plain"></button></div><div id="places"></div>
   <h2 class="heard">What you’ve heard</h2><div id="said"></div></aside>
 
+<aside id="year" hidden role="dialog" aria-labelledby="year-name"><div class="top"><h2 id="year-name">The year at the lake</h2><button class="close" aria-label="Close">Close</button></div>
+  <div class="said"><p id="year-head"><b id="year-day"></b><b id="year-n"></b><span id="year-word"></span></p><p id="year-sum" role="status" hidden></p></div>
+  <div id="lake" class="chart" role="img" aria-label="Map of the lake. A dot goes round it for everybody who came, week after week"></div>
+  <canvas id="weeks" role="img" aria-label="How many came each Wednesday of the year"></canvas>
+  <div class="foot"><span id="year-you"><i></i>You</span><span id="year-lead"><i></i><b></b></span><button id="year-again" class="plain">Again</button></div></aside>
+
 <aside id="set" hidden role="dialog" aria-labelledby="set-name"><div class="top"><h2 id="set-name">Settings</h2><button class="close" aria-label="Close">Close</button></div>
   <div class="row"><button id="anew" class="main">Start again</button><button id="change" class="plain">Change runner</button></div>
   <div id="how"><h3 id="how-fast">Pace</h3><div id="paces" class="row" role="radiogroup" aria-labelledby="how-fast"></div></div>

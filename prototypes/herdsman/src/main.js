@@ -21,6 +21,7 @@ import {Spotter} from './spotter.js'
 import {Chart} from './map.js'
 import {Go, STAY, board as times, said} from './topple.js'
 import {BESIDE} from './upside.js'
+import {Year} from './year.js'
 import {Wrist} from './watch.js'
 import {Pacer} from './pacer.js'
 import {Meter} from './meter.js'
@@ -170,7 +171,7 @@ function put(s, moving = false) {
   const b = bunch(); b.free(false); b.show(true); b.place(run.s, null, run.v, run.s < START + 2); body.rest(b.mine.side(run.s)); shown = ''; hud(); prompts(); tell(); wrist.lower(); wrist.note(); if (run.s > START + 2) underway()
 }
 const FAR = 3500 // metres round the lap from where the lane at the door is well out of sight
-function leave() { for (const id of ['book', 'log', 'set', 'end', 'hour']) $(id).hidden = true; run.over = null; if (run.mode === 'over') run.mode = run.free ? 'free' : 'run'; if (run.mode === 'sign') run.mode = run.free ? 'free' : 'run'; run.sign = null; run.ending = 0; run.resume = false; if (hint.about === 'go') hint(''); if (swim.on) { swim.on = false; part('dive').end() } }
+function leave() { for (const id of ['book', 'log', 'set', 'end', 'hour']) $(id).hidden = true; year.close(); run.over = null; if (run.mode === 'over') run.mode = run.free ? 'free' : 'run'; if (run.mode === 'sign') run.mode = run.free ? 'free' : 'run'; run.sign = null; run.ending = 0; run.resume = false; if (hint.about === 'go') hint(''); if (swim.on) { swim.on = false; part('dive').end() } }
 /** What there was to spot. The crates don't need pointing out. */
 const animals = () => { trip.animals = Object.create(null) /* a kept lap may name anything, also `constructor` */; for (const t of world.targets) if (t.id !== 'crates' && !t.person) trip.animals[t.id] = t.name }
 /** Gives whoever runs with you, and whoever waits at the end, their own clothes. */
@@ -348,7 +349,7 @@ function swimming(dt, want) {
 let shown = ''
 function prompts() {
   visor()
-  const p = [], late = 6 + run.v * LINGER, sign = g => p.push([g.person === me ? 'Read your sign' : `Read ${g.person.call}’s sign`, () => openSign(g), known.has('sign') && g.person !== me ? 'known' : '']), read = () => p.push(['Read the logbook', () => { go(false); logbook(); showBook('Close'); prompts() }])
+  const p = [], late = 6 + run.v * LINGER, sign = g => p.push([g.person === me ? 'Read your sign' : `Read ${g.person.call}’s sign`, () => openSign(g), known.has('sign') && g.person !== me ? 'known' : '']), read = () => p.push(['Read the logbook', () => { go(false); logbook(); showBook('Close'); prompts() }], ['Watch the year', watchYear])
   if (run.mode === 'run' && run.route === 'trail') {
     for (const g of boards) if (run.s > g.s - 32 && run.s < g.s + late) sign(g)
     for (const d of detours) if (run.s > d.junction - 40 && run.s < d.junction + late) p.push([(d.ask ?? 'Turn left to the bird hide') + (d.length > 120 ? `, ${Math.max(1, Math.round(d.length / sideSpeed(d) / 60))} min` : ''), () => turnOff(d)])
@@ -395,8 +396,11 @@ function places() {
 const left = () => store.get('lap-lever') !== 'right', hands = () => { $('hud').classList.toggle('right', !left()); $('hands').setAttribute('aria-checked', !left()) }
 
 /** The map and the settings lie over the lake one at a time, and whatever takes you somewhere puts both away. */
-function fold() { if (document.activeElement?.closest('#log,#set,#hour')) canvas.focus({preventScroll: true}); $('log').hidden = $('set').hidden = $('hour').hidden = true }
-const folded = () => $('log').hidden && $('set').hidden
+function fold() { if (document.activeElement?.closest('#log,#set,#hour,#year')) canvas.focus({preventScroll: true}); $('log').hidden = $('set').hidden = $('hour').hidden = true; year.close() }
+const folded = () => $('log').hidden && $('set').hidden && $('year').hidden
+/** The year on the map, in the hide where the book lies. */
+const year = new Year(n => { sound.start(); sound.tock(n) })
+function watchYear() { if (busy) return; if (!$('book').hidden) closeBook(); fold(); go(false); sound.start(); year.open(me); $('year').querySelector('.close').focus({preventScroll: true}); prompts() }
 /** Everything there is to set, behind the gear. A new setting is one more switch in #set with a line for what it does. You stand still meanwhile, and run on afterwards if you were running. */
 function openSet() {
   if (busy) { run.later = openSet; return } if (!$('set').hidden) return closeSet(); if (!$('book').hidden) closeBook(); run.then = {go: run.go && !run.free, moon: space.on}; fold(); go(false)
@@ -439,7 +443,7 @@ function headroom(t) {
   const yaw = run.free ? run.yaw + (run.dir2 ?? 0) : run.head, x = cam.p.x + Math.sin(yaw) * d, z = cam.p.z - Math.cos(yaw) * d; return canopy(x, z) > 1 ? .4 : 3
 }
 function update(dt) {
-  run.time += dt; const {camera} = world; let roll = 0
+  run.time += dt; year.step(dt); const {camera} = world; let roll = 0
   world.U.time.value = run.time; const [across, up] = look.step(dt); if (run.mode === 'free') run.yaw += across; else run.look += across; if (up) run.tilt = clamp(run.tilt + up, -1.15, 1.25)
   if (run.mode === 'title') { const t = run.time * .05; cam.p.set(...eye(START + .7 + Math.sin(t) * .6, 0)); cam.yaw = trail.heading(START + 6) + Math.sin(t * 1.3) * .08 - (!loaded.small.matches ? .34 : win.w < win.h ? .13 : .02); run.rise = calm ? 0 : lerp(run.rise ?? 0, loaded.up, 1 - Math.exp(-dt * 9)); cam.pitch = win.w < 820 && win.h > 500 ? lerp(-.05, -.22, run.rise) : loaded.small.matches ? lerp(-.05, -.16, run.rise) : .03 } // on a phone those who wait go up as the names come up from below, and on anything wider they stand beside them
   else {
@@ -480,7 +484,7 @@ function update(dt) {
   widen(dt); company(dt, p, yaw)
   if (run.mode !== 'title') {
     if (radio.asked && run.v > .5 && (radio.left -= dt) < 0) answer(null)
-    const flipped = run.mode === 'over' && !run.over.done; $('pop').classList.toggle('wait', !$('book').hidden || flipped); if (!flipped && !run.shooting && $('book').hidden && !busy) speak(dt)
+    const flipped = run.mode === 'over' && !run.over.done; const reads = !$('book').hidden || year.on; $('pop').classList.toggle('wait', reads || flipped); if (!flipped && !reads && !run.shooting && $('book').hidden && !busy) speak(dt)
     if (run.ending && !run.shooting && ((run.ending -= dt) <= 0 || quiet())) { run.ending = 0; if (!run.ended) { run.ended = true; done(me?.name) } endCard() }
     ring(p); aside(p, yaw); const still = run.free ? run.mode === 'free' && !run.freeHint : run.mode === 'run' && !run.go && !run.held && run.time > (run.stare ?? 0) && ($('hud').classList.contains('first') || run.time - run.touched > 3), free = $('book').hidden && folded() && !busy
     wrist.step(dt, free && (still || run.mode === 'over' || run.keys || !!run.twist), body.phase, Math.min(1, run.v / 3)); if (wrist.was !== wrist.up) { wrist.was = wrist.up; $('hud').classList.toggle('up', wrist.up); if (!wrist.up) $('hour').hidden = true }
@@ -615,7 +619,7 @@ function tap(x, y, since = run.time) {
   const b = $('pop').getBoundingClientRect(); if (!$('pop').hidden && !radio.asked && y > b.top && y < b.bottom && x > b.left && x < b.right) { radio.until = 0; return }
   if (!$('hour').hidden) { $('hour').hidden = true; return } if (busy) { if (run.mode === 'run') run.later = () => go(true); return } if (run.shooting || run.mode === 'title') return
   // Beside a page, the settings or the map, a tap on the lake puts them away. Not the second of two quick ones: that belongs to the sign you opened.
-  if (!$('book').hidden) { if (performance.now() - run.shown > DOUBLE) closeBook(); return } if (!$('set').hidden) { closeSet(); return } if (!$('log').hidden) { fold(); return }
+  if (!$('book').hidden) { if (performance.now() - run.shown > DOUBLE) closeBook(); return } if (!$('set').hidden) { closeSet(); return } if (!$('log').hidden || !$('year').hidden) { fold(); return }
   // Near enough is good enough for something that swims, hops or flies, and so is a moment ago.
   const near = (list, reach) => { let best = null, least = 0; for (const t of list) { const d = missed(t, x, y, since) - reach(t); if (d < least) { least = d; best = t } } return best }
   // What was pointed out to you a moment ago is easy to hit. What nobody pointed out you have to see for yourself, and a finger that drums on the glass has to be on it.
@@ -659,7 +663,7 @@ on('b-photo', () => { if (!busy) photo(true) }); for (const [id, act] of [['ring
   book.addEventListener('touchend', () => drop(hold?.on && (hold.by > book.offsetHeight * .3 || hold.by > 24 && hold.by / (performance.now() - hold.t) > .4))); book.addEventListener('touchcancel', () => drop(false))
 }
 addEventListener('touchstart', () => {}, {passive: true}) // without this an iPhone does not show that a button is being pressed
-$('book').querySelector('.close').addEventListener('click', closeBook); $('log').querySelector('.close').addEventListener('click', fold); $('set').querySelector('.close').addEventListener('click', closeSet)
+$('book').querySelector('.close').addEventListener('click', closeBook); for (const id of ['log', 'year']) $(id).querySelector('.close').addEventListener('click', fold); on('year-again', () => calm ? fold() : year.play()); $('set').querySelector('.close').addEventListener('click', closeSet)
 on('chart', e => { if (!run.free || busy || e.target.closest('button')) return; const r = $('chart').getBoundingClientRect(); goTo(...chart.find(e.clientX - r.left, e.clientY - r.top)) })
 /** Moon gravity, for you and for everybody who runs with you. Whoever is up in the air when it ends comes down as things do here. */
 function spaceman(to) {
@@ -740,13 +744,13 @@ on('start', () => begin(me, me && saved(me.name))); on('over', () => begin(me));
 /** Says on the dark how far along the ground is on the way to another place. Until the lake is ready the bar there is the same as under the title: src/progress.js. */
 const told = (f, text) => { const F = $('fade'); F.querySelector('i i').style.transform = `scaleX(${clamp(f)})`; F.querySelector('small').textContent = text }
 const dpr = () => Math.min(devicePixelRatio || 1, touch ? 2 : 1.75); let last = 0
-function fit() { if (!$('log').hidden) places(); if (!world) return; world.resize(win.w, win.h, dpr(), win.under); zoom(run.zoom ?? 0) }
+function fit() { if (!$('log').hidden) places(); if (year.on) { year.fit(); year.dots() } if (!world) return; world.resize(win.w, win.h, dpr(), win.under); zoom(run.zoom ?? 0) }
 addEventListener('resize', fit)
 const pacer = new Pacer(e => world.ease(e)), meter = new Meter({pacer, get world() { return world }, busy: () => busy || !ready, hop, back: () => { fold(); if (run.free) goTo(cam.p.x, cam.p.z); else travel(run.s) }, hold: on => { loading = on } })
 /** On a phone the map and the settings hide the lake altogether, and then nobody has to paint it. */
-const unseen = () => win.w <= Math.max($('log').offsetWidth, $('set').offsetWidth)
+const unseen = () => win.w <= Math.max($('log').offsetWidth, $('set').offsetWidth, $('year').offsetWidth)
 /** Behind the clock an iPhone paints the page's background and nothing else. So that is given the colour along the top of the picture, a little at a time, and the picture's own top edge runs out into it. Under anything dark that reaches the top it is dark too. */
-const NIGHT = [17, 20, 15], edge = {at: 0, ask: 0, now: NIGHT, to: NIGHT}, shades = () => run.mode === 'title' || !$('fade').classList.contains('off') || ['print', 'camera', 'set', 'log'].some(id => !$(id).hidden)
+const NIGHT = [17, 20, 15], edge = {at: 0, ask: 0, now: NIGHT, to: NIGHT}, shades = () => run.mode === 'title' || !$('fade').classList.contains('off') || ['print', 'camera', 'set', 'log', 'year'].some(id => !$(id).hidden)
 function brow(t) {
   const dark = shades(), c = dark ? NIGHT : unseen() || !world.steady.asked && t < edge.ask ? null : world.steady.brow(); if (c) { edge.to = c; edge.ask = t + 250 } // four times a second is plenty
   const past = t - edge.at; if (past < 150) return; edge.at = t; const k = 1 - Math.exp(-past / (dark ? 200 : 700)), was = edge.now.map(Math.round).join(); edge.now = edge.now.map((v, i) => lerp(v, edge.to[i], k)); const now = edge.now.map(Math.round).join(); if (now !== was) document.documentElement.style.backgroundColor = document.body.style.backgroundColor = $('brow').style.color = `rgb(${now})`

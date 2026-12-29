@@ -24,7 +24,7 @@ export function club(csv, year, morning, earlier = []) {
     let run = 0, wed = 0, end = 0; wednesday.forEach((r, i) => { run = r.attendance[name] ? run + 1 : 0; if (run > wed) { wed = run; end = i } })
     const passed = runs.map((r, i) => [(before[name] ?? 0) + i + 1, iso(r.parsedDate)]).filter(([n]) => n % 50 === 0)
     return {
-      name, passed, runs: s.totalRuns, km: Math.round(s.totalKm), lake: lake.filter(r => r.attendance[name]).length, mondays: on('Mon'), fridays: on('Fri'), away: on('Wed') - lake.filter(r => r.attendance[name]).length, weekend: on('Sat') + on('Sun'),
+      name, passed, runs: s.totalRuns, km: Math.round(s.totalKm), lake: lake.filter(r => r.attendance[name]).length, weds: wednesday.map(r => +!!r.attendance[name]).join(''), mondays: on('Mon'), fridays: on('Fri'), away: on('Wed') - lake.filter(r => r.attendance[name]).length, weekend: on('Sat') + on('Sun'),
       wed, wedFrom: wed ? iso(wednesday[end - wed + 1].parsedDate) : null, wedTo: wed ? iso(wednesday[end].parsedDate) : null, streak: c.best, from: c.bestFrom, to: c.bestTo, months, best: months.flatMap((n, m) => n === top ? [m] : []),
       types: Object.keys(kinds).filter(t => kinds[t] === s.favoriteRunType.count), typeRuns: s.favoriteRunType.count, with: mates(runs, name), met: s.uniqueCoRunners,
       first: iso(runs[0].parsedDate), last: iso(runs.at(-1).parsedDate), here: lake.some(r => iso(r.parsedDate) === morning && r.attendance[name])
@@ -32,7 +32,8 @@ export function club(csv, year, morning, earlier = []) {
   }).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name))
   const day = lake.find(r => iso(r.parsedDate) === morning), big = [...lake].sort((a, b) => b.totalAttendance - a.totalAttendance)[0]
   return {
-    people, morning, to: iso(data.runs.at(-1).parsedDate), runs: data.runs.length, km: Math.round(data.totalClubKm), wednesdays: lake.length, quiet: wednesday.filter(r => !lake.includes(r)).map(r => iso(r.parsedDate)), away: wednesday.filter(r => r.meet !== 'Filament').map(r => ({date: iso(r.parsedDate), count: r.totalAttendance})),
+    // Every Wednesday: when, how many, and where it met if that was not at the lake. `weds` of each person says which of them they came to.
+    weeks: wednesday.map(r => [iso(r.parsedDate), r.totalAttendance, ...lake.includes(r) ? [] : [r.meet]]), people, morning, to: iso(data.runs.at(-1).parsedDate), runs: data.runs.length, km: Math.round(data.totalClubKm), wednesdays: lake.length, quiet: wednesday.filter(r => !lake.includes(r)).map(r => iso(r.parsedDate)), away: wednesday.filter(r => r.meet !== 'Filament').map(r => ({date: iso(r.parsedDate), count: r.totalAttendance})),
     day: {type: day.runType, km: day.actualKm, count: day.totalAttendance, names: day.attendees},
     big: {date: iso(big.parsedDate), count: big.totalAttendance, type: big.runType}, first: {date: iso(lake[0].parsedDate), count: lake[0].totalAttendance}
   }

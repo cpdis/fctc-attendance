@@ -113,6 +113,8 @@ export class Sound {
   beep(n) { if (this.c && this.on) for (let i = 0; i < n; i++) this.tone(this.c.currentTime + .01 + i * .17, .085, 2730, 2725, .035, {type: 'square', pan: -.15, send: .12}) }
   /** An alarm clock on a phone: four and four. */
   alarm() { if (this.c && this.on) for (let k = 0; k < 2; k++) for (let i = 0; i < 4; i++) this.tone(this.c.currentTime + .02 + k * .8 + i * .13, .07, 2060, 2055, .030, {type: 'square', send: .1}) }
+  /** A knock on wood for a week that sets off, higher the more came. */
+  tock(n) { if (this.c && this.on) { const t = this.c.currentTime + .005, f = 300 + n * 26; this.tone(t, .06, f, f * .93, .055, {send: .2}); this.burst(t, .018, f * 3, 2, .05) } }
   page() { if (this.c && this.on) { const t = this.c.currentTime; this.burst(t, .22, 3400, .6, .05); this.burst(t + .09, .16, 5200, .7, .04) } }
   /** A bird takes up a perch somewhere ahead: in the trees, or where the reeds and the water are. It sings from there while you go past. */
   perch(kind, seen, at = seen?.(BIRDS[kind].seen ?? kind)) {

@@ -21,6 +21,10 @@ test('both counts agree on every number of every person', () => {
     assert.deepEqual(Object.fromEntries(p.with), Object.fromEntries(y.pals.filter(q => q[1] >= third)), p.name)
   }
 })
+test('every Wednesday on the map has the right number of dots, and yours among them where you came', () => {
+  const weds = now.runs.filter(r => r.weekday === 'Wed'); assert.deepEqual(club.weeks, weds.map(r => [r.date, r.who.length + r.guests, ...['Filament', 'Reverie'].includes(r.meet) ? [] : [r.meet]]))
+  for (const p of club.people) { assert.equal(p.weds, weds.map(r => +r.who.includes(p.name)).join(''), p.name); assert.equal([...p.weds].filter((c, i) => c === '1' && !club.weeks[i][2]).length, p.lake, p.name) }
+})
 test('and with the totals on the sheet itself', () => { for (const n of people) { const y = year(now, before, n); assert.deepEqual([y.runs, y.km, y.ever], [now.totals.runs[n], now.totals.km[n], now.totals.ever[n]], n) } })
 test('the days on a page add up to all the runs of that person', () => { for (const p of club.people) assert.equal(p.lake + p.mondays + p.fridays + p.away + p.weekend, p.runs, p.name) })
 test('the club as a whole', () => {
