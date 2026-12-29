@@ -78,16 +78,24 @@ export function skeleton(kind, seed, shape = {}) {
   return prune({kind, seed, wood, tips, dead, lobes, centre: c})
 }
 
-/** On a paperbark a twig all on its own over the crown is left off, spray and all, and dead ones stay down where there is shade. */
-export function prune(sk) {
+/** How many other twigs with leaves on them end near a place. */
+const company = (sk, p, w, r) => { const near = new Set(); for (const o of sk.tips) if (o.w !== w && Math.hypot(o.p[0] - p[0], o.p[1] - p[1], o.p[2] - p[2]) < r) near.add(o.w); return near.size }
+/** The sprays of small tufts that stand apart from the rest up in the sky, at the end of a long bare bough. */
+function strays(sk, r) {
+  const out = [], left = new Set(sk.tips), high = Math.max(...sk.tips.map(t => t.p[1])) * .6, least = Math.max(6, new Set(sk.tips.map(t => t.w)).size * .07)
+  for (const first of sk.tips) { if (!left.delete(first)) continue; const tuft = [first]; for (const t of tuft) for (const o of left) if (Math.hypot(o.p[0] - t.p[0], o.p[1] - t.p[1], o.p[2] - t.p[2]) < r) { left.delete(o); tuft.push(o) } if (tuft.some(t => t.p[1] > high) && new Set(tuft.map(t => t.w)).size < least) out.push(...tuft) }
+  return out
+}
+/** On a paperbark a twig all on its own over the crown is left off, spray and all, and dead ones stay down where there is shade. `reach` is how near the others have to be. */
+export function prune(sk, reach = 1.6) {
   if (sk.kind !== 0 || !sk.tips.length) return sk
-  const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), alone = new Set(sk.tips.filter(t => sk.tips.filter(o => far(o.p, t.p) < 1.6).length < 5)), bare = new Set([...alone].map(t => t.w)), top = Math.max(...sk.tips.map(t => t.p[1]))
+  const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), alone = new Set([...sk.tips.filter(t => company(sk, t.p, t.w, reach) < 2), ...strays(sk, reach * .7)]), bare = new Set([...alone].map(t => t.w)), top = Math.max(...sk.tips.map(t => t.p[1]))
   sk.tips = sk.tips.filter(t => !alone.has(t)); for (const t of sk.tips) bare.delete(t.w); for (const w of sk.wood) bare.delete(w.up); const leafy = new Set(sk.tips.map(t => t.w)); sk.dead = sk.dead.filter(t => { if (t.p[1] < top * .68 && !bare.has(t.w)) return true; if (!leafy.has(t.w)) bare.add(t.w); return false }); sk.wood = sk.wood.filter(w => w.stays || !w.level || !bare.has(w))
   // What is left of a bough ends where its last twig or its last spray is, and one that carries nothing goes, from the thinnest up.
   const ends = [...sk.tips, ...sk.dead].map(t => t.p)
-  for (const level of [2, 1]) sk.wood = sk.wood.filter((w, i, all) => {
-    if (w.level !== level) return true; const starts = all.filter(o => o !== w && o.level >= level).map(o => o.pts[0].p); let last = w.pts.length - 1; while (last > 0 && !ends.some(p => far(p, w.pts[last].p) < .8) && !starts.some(p => far(p, w.pts[last].p) < .05)) last--
-    if (last < 1) return false; if (last < w.pts.length - 2) { w.pts = w.pts.slice(0, last + 2); const e = w.pts.at(-1); w.pts[w.pts.length - 1] = {...e, r: e.r * .4} } return true
+  for (const level of [2, 1, 0]) sk.wood = sk.wood.filter((w, i, all) => {
+    if (w.level !== level) return true; const starts = all.filter(o => o !== w && o.level >= level).map(o => o.pts[0].p); let last = w.pts.length - 1; while (last > 0 && !ends.some(p => far(p, w.pts[last].p) < reach * .2) && !starts.some(p => far(p, w.pts[last].p) < .05)) last--
+    if (last < 1 && level) return false; if (last < w.pts.length - 2) { w.pts = w.pts.slice(0, Math.max(3, last + 2)); const e = w.pts.at(-1); w.pts[w.pts.length - 1] = {...e, r: e.r * .4} } return true
   })
   return sk
 }
@@ -118,8 +126,10 @@ const FAR = {near: [10, 8, 3], sides: [5, 4, 3], skip: 2}
 /** Two sets of limbs, near and far, and one set of leaf cards sorted so that any first part of the list is a fair thinning of the whole. */
 export function meshes(sk, cut, solid) {
   const R = random(sk.seed * 31), near = new Mesh(), far = new Mesh(), leaf = new Mesh(), thin = new Mesh(), gum = sk.kind === 1, cards = []; near.r = []; far.r = []
+  // Half of the twigs are not drawn far off. Those go that have the most others round them, and never one that stands out of the crown with its leaves.
+  const small = sk.wood.filter(w => w.level > 1 && !w.stays), ends = new Map(sk.tips.map(t => [t.w, t.p])); for (const w of small) w.lost = ends.has(w) ? company(sk, w.pts.at(-1).p, w, 1.6) + R() : R() * 12; const least = small.map(w => w.lost).sort((a, b) => a - b)[Math.floor(small.length * .42)] ?? 0
   for (const w of sk.wood) {
-    const lump = w.level ? .06 : gum ? .07 : .17, simple = {sides: FAR.sides[w.level], skip: FAR.skip, lump: w.level ? .06 : .08, gone: w.level > 1 && R() < .6 && !w.stays}
+    const lump = w.level ? .06 : gum ? .07 : .17, simple = {sides: FAR.sides[w.level], skip: FAR.skip, lump: w.level ? .06 : .08, gone: w.level > 1 && !w.stays && w.lost >= least}
     tube(near, w.pts, FAR.near[w.level], lump, w.seed, simple); w.gone = simple.gone
     if (!simple.gone) { const pts = w.pts.slice(); pts.only = k => k % FAR.skip === 0 || k === w.pts.length - 1; tube(far, pts, simple.sides, simple.lump, w.seed) }
     // Loose papery strips break up the outline of a paperbark at close range.
@@ -141,7 +151,7 @@ export function meshes(sk, cut, solid) {
     // Here and there a twig has lost its lower sprays, but none is bare to its end.
     if (led.has(t.w) ? R() < .25 : !t.w && R() < .16) continue
     // A twig that sticks out on its own carries smaller sprays, or it would stand over the crown like a flag.
-    const far = Math.hypot(...add(t.p, sk.centre, -1)), shade = clamp(.55 + far * .17, .55, 1.05), lone = sk.tips.filter(o => Math.hypot(...add(o.p, t.p, -1)) < 1.25).length < 5
+    const far = Math.hypot(...add(t.p, sk.centre, -1)), crowd = gum || !t.w ? 5 : company(sk, t.p, t.w, 1.25), shade = clamp(.55 + far * .17, .55, 1.05) * lerp(1.12, .94, clamp((crowd - 2) / 6, 0, 1)), lone = sk.tips.filter(o => Math.hypot(...add(o.p, t.p, -1)) < 1.25).length < 5
     // A spray grows out of its twig: the foot of the stem painted on it stands on the twig, all along it from a quarter of the way to its end, so that a twig is no bare pole with a ball on it.
     const first = !led.has(t.w) || !t.w; led.add(t.w)
     for (let k = 0; k < (!gum ? 3 : sk.lobes ? 0 : 3); k++) { const j = [R() - .5, R() - .5 - (gum ? .2 : 0), R() - .5], on = !gum && t.w && t.w.pts.length > 2 ? t.w.pts[Math.round((first ? 1 - k * .15 : .52 - k * .15) * (t.w.pts.length - 1))] : t, d = norm(add(on.d, [(R() - .5) * 1.7, R() * .9 - (gum ? .55 : .1), (R() - .5) * 1.7])), sz = size * (.75 + R() * .5) * (lone ? .62 : 1), foot = add(add(on.p, on.d, -(j[0] + .5) * (gum ? .6 : on === t ? .45 : .18)), j, .12); card(add(foot, d, sz * .24), d, sz, gum ? 1 : 0, shade, undefined, !!t.w?.gone) }

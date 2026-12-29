@@ -81,9 +81,9 @@ function groundMaterial(tex) {
         // A pale kerb along the edge of anything sealed.
         if(c<.5||brown>.5){float k=smoothstep(-.17,-.14,pv)*step(pv,.06)*step(old,mix(.13,.4,brown));q=mix(q,vec3(.36,.35,.32)*(.75+.4*n2),k);seal=.16;}
         a=mix(a,q,laid);mud*=1.-laid;}
-      vec3 m=vec3(0.,1.,0.);if(l<40.)m=mix(m,mix(texture(litter_n,p*.62).xyz,texture(sand_n,p*.41).xyz,path)*2.-1.,smoothstep(40.,27.,l));
+      vec3 m=vec3(0.,0.,1.);if(l<40.)m=mix(m,mix(texture(litter_n,p*.62).xyz,texture(sand_n,p*.41).xyz,path)*2.-1.,smoothstep(40.,27.,l));
       // Where the single blades end a lawn still has its nap: tufts and trodden places from half a metre to some metres across, that lie this way and that.
-      float field=lawn*(1.-path)*(1.-laid)*smoothstep(2.,14.,l)*(1.-smoothstep(95.,170.,l)),nap=.58*(2.*N.g-1.)+.42*(2.*M.r-1.);a*=(1.+field*.15*nap)*mix(vec3(1.),mix(vec3(1.10,1.02,.90),vec3(.92,1.02,1.02),smoothstep(-.35,.35,nap)),field*.8);
+      float field=lawn*(1.-path)*(1.-laid)*smoothstep(2.,14.,l)*(1.-smoothstep(95.,170.,l)),nap=.58*(2.*N.g-1.)+.42*(2.*M.r-1.);a*=(1.+field*.15*nap)*(1.+clamp(.28*high,-.075,.075)*lawn*(1.-path)*(1.-laid)*smoothstep(38.,18.,l))*mix(vec3(1.),mix(vec3(1.10,1.02,.90),vec3(.92,1.02,1.02),smoothstep(-.35,.35,nap)),field*.8);
       vec3 nn=normalize(normalize(vN)+vec3(m.x,0.,m.y)*mix(mix(mix(.95,.45,grown),.16,lawn),.5,path)*(.25+.75*near)+vec3(n2-.5,0.,n-.5)*.07*path*near+vec3(N.g-.5,0.,M.r-.5)*.09*field);if(laid>0.)nn=normalize(mix(nn,normalize(vN)+vec3(n2-.5,0.,n-.5)*.10*near,laid*mix(.85,.25,soft)));
       float pool=wetness>0.?smoothstep(.42,.56,place.a*(.55+.9*wetness)+(n-.5)*.5-(1.-wetness)*.25)*(1.-laid)*(1.-path):0.;a*=1.-.45*smoothstep(0.,.5,pool);
       vec2 low=lowSun();float lit_=sunlightG(vP,vBase,smoothstep(40.,30.,l),l);vec3 col=shadeFast(a,nn,vP,(1.-.35*cov.b)*low.x,lit_*low.y,mix(max(.02,seal*laid),.35,mud));

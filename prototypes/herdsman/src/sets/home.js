@@ -62,7 +62,7 @@ function old(seed, stems, size = .46, kind = 0) {
       for (const t of g.tips) if (now.has(t.w)) sk.tips.push({p: tr(t.p), d: td(t.d), w: now.get(t.w)}); for (const t of g.dead) if (t.p[1] > 4 && R() < .4 && now.has(t.w)) sk.dead.push({p: tr(t.p), d: td(t.d), w: now.get(t.w)}); for (const l of g.lobes ?? []) if (held(l.p, 1.2)) sk.lobes.push({p: tr(l.p), r: l.r * .92})
     }
   })
-  prune(sk)
+  prune(sk, 1.15)
   for (const t of sk.tips) for (let i = 0; i < 3; i++) sk.centre[i] += t.p[i] / sk.tips.length
   return sk
 }

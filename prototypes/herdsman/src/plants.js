@@ -59,13 +59,18 @@ const litterMaterial = () => here(material({
   fragment: `in vec3 vP,vN;in float vS,vT;void main(){vec3 alb=vT<.35?mix(vec3(.20,.115,.07),vec3(.33,.21,.14),vT*2.8):vT<.8?mix(vec3(.30,.25,.19),vec3(.52,.45,.36),vT):vec3(.17,.18,.09);vec3 col=shade(alb,normalize(vN+vec3(sin(vT*40.),0.,cos(vT*31.))*.35),vP,.9,.1,.25);${OUT}}`
 }))
 // Reed beds far off are pictures on crossed cards. They are in place before the real blades in front of them shrink away.
+const FOOT = /* glsl */`float landOf(ivec2 c){vec4 t=texelFetch(tLand,c&(CELLS-1),0);return (t.r*65280.+t.g*255.)*.002-4.;}
+  float landAt(vec2 p){vec2 q=p-.5,f=fract(q);ivec2 c=ivec2(floor(q));return mix(mix(landOf(c),landOf(c+ivec2(1,0)),f.x),mix(landOf(c+ivec2(0,1)),landOf(c+1),f.x),f.y);}`
 const bedMaterial = map => here(material({
   lit: true, uniforms: {map: {value: map}}, side: THREE.DoubleSide, alphaToCoverage: true,
-  vertex: `${PLANT}out vec2 vUv;out vec3 vL;out vec4 vH;out float vD;void main(){float d=distance(iA.xz,cameraPosition.xz),k=reflecting>.5?1.:smoothstep(3.,6.,d),keep=45./max(45.,d*sparse),rank=fract(iB.y*7.77);
+  vertex: `${PLANT}${FOOT}out vec2 vUv;out vec3 vL;out vec4 vH;out float vD;void main(){float d=distance(iA.xz,cameraPosition.xz),k=reflecting>.5?1.:smoothstep(3.,6.,d),keep=45./max(45.,d*sparse),rank=fract(iB.y*7.77);
     // Farther off fewer stand, each of them wider.
     k*=reflecting>.5?1.:smoothstep(rank,rank+.12,keep*1.12);k*=smoothstep(${SINK[1]}.,${SINK[0]}.,d);float w=reflecting>.5?1.5:min(1.9,inversesqrt(keep))*smoothstep(-6.,13.,d);if(k<=.002){gl_Position=vec4(2.,2.,2.,1.);return;}
-    stand(position*iB.x*vec3(w,k*(.82+.36*fract(iB.y*3.3)),w));vUv=uv;vD=iB.z;vec3 n=normalize(vN);vec3 v=normalize(cameraPosition-vP);vL=lightOn(n,v,skyShare(vP,n,vS,.75),vS,sunlight1(vP)*standing(v,vS*.9),.75)+lamps(vP,n,.4)*vS;vH=hazeAt(vP);gl_Position=k<=0.?vec4(2.,2.,2.,1.):projectionMatrix*(viewMatrix*vec4(vP,1.));}`,
-  fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vD;uniform sampler2D map;void main(){float e=abs(vUv.x*4.-3.),f=vUv.x*2.+vT*9.,up=(2.-vUv.y*2.)/(1.-.55*e*e*e*e-.13*(.5+.5*sin(f*7.3))-.09*(.5+.5*sin(f*17.+vT*5.)));if(up>1.||up<.10*(.5+.5*sin(f*43.)*sin(f*17.+1.)))discard; // lower toward both ends, so that a clump on its own is no box, and its stalks don't all start on one line
+    stand(position*iB.x*vec3(w,k*(.82+.36*fract(iB.y*3.3)),w));
+    // Near you each end of a picture stands on the ground that is there, and not all of it at one height.
+    if(position.y<.01&&d<24.&&reflecting<.5)vP.y+=clamp(max(landAt(vP.xz),-.30)-.05-vP.y,-.35,.35)*smoothstep(24.,14.,d);
+    vUv=uv;vD=iB.z;vec3 n=normalize(vN);vec3 v=normalize(cameraPosition-vP);vL=lightOn(n,v,skyShare(vP,n,vS,.75),vS,sunlight1(vP)*standing(v,vS*.9),.75)+lamps(vP,n,.4)*vS;vH=hazeAt(vP);gl_Position=k<=0.?vec4(2.,2.,2.,1.):projectionMatrix*(viewMatrix*vec4(vP,1.));}`,
+  fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vD;uniform sampler2D map;void main(){float e=abs(vUv.x*4.-3.),f=vUv.x*2.+vT*9.,low=2.-vUv.y*2.,up=low/(1.-.55*e*e*e*e-.13*(.5+.5*sin(f*7.3))-.09*(.5+.5*sin(f*17.+vT*5.)));if(up>1.||low<(.04+.17*e*e*e*e)*(.62+.38*sin(f*61.)*sin(f*17.+1.)))discard; // lower toward both ends, so that a clump on its own is no box, and its stalks don't all start on one line
     vec4 t=texture(map,vec2(vUv.x,1.-up*.5));float a=clamp((t.a-.40)/max(fwidth(t.a),.12)+.5,0.,1.);if(a<.12)discard;
     vec3 alb=mix(vec3(dot(t.rgb,vec3(.3,.5,.2))),t.rgb,.3)*4.9*reedTone(vD+(vT-.5)*.35);outColor=vec4(film(mix(alb*vL,vH.rgb,vH.a)),a);}`
 }))
