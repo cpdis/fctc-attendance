@@ -128,7 +128,12 @@ export class Sound {
     // Air and leaves take the top off a song, and the woods answer it, more so from further off.
     h.type = 'lowpass'; h.frequency.value = Math.max(2600, 15000 * Math.exp(-d / 62)) * (1 - .72 * wood); h.Q.value = .4; g.gain.value = B.loud * BIRDSONG * near; dry.gain.value = 1 - Math.min(.65, d / 85); far.gain.value = (.22 + Math.min(1.1, d / 45)) * (1 - .9 * (this.inside ?? 0)); p.pan.value = pan
     if (B.up) { const len = long, side = Math.random() < .5 ? -1 : 1; g.gain.value = 0; g.gain.setValueAtTime(.004, t); g.gain.exponentialRampToValueAtTime(B.loud * BIRDSONG * .5, t + len * .5); g.gain.exponentialRampToValueAtTime(.002, t + len); p.pan.setValueAtTime(-side * .9, t); p.pan.linearRampToValueAtTime(side * .9, t + len); s.playbackRate.setValueAtTime(1.05, t); s.playbackRate.linearRampToValueAtTime(.95, t + len) }
-    s.connect(h).connect(g).connect(p); p.connect(dry).connect(this.open); p.connect(far).connect(this.wood); s.start(t, from, long); return long
+    if (b.alone) this.alone = s; else if (d < 42) this.told?.(b.kind); s.connect(h).connect(g).connect(p); p.connect(dry).connect(this.open); p.connect(far).connect(this.wood); s.start(t, from, long); return long
+  }
+  /** One bird, close by, for somebody who asks for it. Gives how many seconds it sings. */
+  async solo(kind) {
+    this.start(); if (!this.c || !this.on) return 0; const n = this.asked = (this.asked ?? 0) + 1; try { this.songs[kind] ??= await songs(kind, this.c) } catch { return 0 } if (n !== this.asked) return 0
+    const {me} = this; try { this.alone?.stop() } catch { /* it had sung to the end */ } return this.sing({kind, x: me.x + Math.sin(me.yaw) * 3, z: me.z - Math.cos(me.yaw) * 3, own: 1, close: true, alone: true}, me)
   }
   /** The one you have just spotted says something. */
   answer(id, at, me) { if (!this.c || !this.on) return; const kind = id.split('-')[0], k = Object.keys(BIRDS).find(b => (BIRDS[b].seen ?? b) === kind); if (!k) return; this.sing({kind: k, x: at.x, z: at.z, own: 1, close: true}, me) }
