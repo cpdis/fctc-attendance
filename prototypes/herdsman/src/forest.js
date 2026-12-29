@@ -82,8 +82,8 @@ export const leafMaterial = map => material({
       float rim=smoothstep(.88,.30,abs(dot(normalize(vN),normalize(cameraPosition-vP))));a=clamp((e+vF*1.5-1.05-rim*1.02)/.12,0.,1.);leafy=mix(2.1,.2+6.5*e*e*e+2.*e*e,near);
       // From a few steps away it is leaves too: two layers of the same sprays that hang in front of it, the back one in the dark.
       float by=smoothstep(.022,.008,length(fwidth(c)));if(by>0.){vec2 g=c*1.15,h=c.yx*vec2(1.5,-1.5)+.37;vec4 s=textureGrad(map,fract(g)*.38+.06,dFdx(g)*.38,dFdy(g)*.38),r=textureGrad(map,fract(h)*.38+.06,dFdx(h)*.38,dFdy(h)*.38);t.rgb=mix(t.rgb,mix(mix(t.rgb*.16,r.rgb*.5,r.a),s.rgb*1.15,s.a),by);leafy=mix(leafy,1.25,by);}}
-    // A spray is flat, and seen from its edge it would be one long smear. So it thins out as it turns its edge to you, and the ones behind it show.
-    if(vIn<.5){vec3 e=cameraPosition-vP;a*=smoothstep(.09,.34,abs(dot(g,e))/max(length(g)*length(e),1e-9));}
+    // A spray is flat, and seen from its edge it would be one long smear. So as it turns its edge to you only its thick parts stay, down to nothing, and the ones behind it show. It never turns to glass.
+    if(vIn<.5){vec3 e=cameraPosition-vP;float f=smoothstep(.09,.34,abs(dot(g,e))/max(length(g)*length(e),1e-9));a=clamp((a-1.+f)/max(f,.25),0.,1.);}
     // Far off a spray is a veil, and a veil hides nothing: every spray behind it is painted too, in full, though little of it shows. So the thick of a spray is closed, and hides what is behind it. Its feathered edge stays as it was, and no dot is lost.
     if(vIn<.5)a=mix(a,max(a,smoothstep(.45,.7,a)),smoothstep(.6,2.4,lod));
     if(a<.12)discard;

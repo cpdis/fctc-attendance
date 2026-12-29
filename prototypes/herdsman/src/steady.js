@@ -17,7 +17,7 @@ vec3 recall(vec2 uv){
   return max(s.rgb/s.a,0.);
 }
 void main(){
-  ivec2 q=ivec2(gl_FragCoord.xy),top=ivec2(size)-1;vec3 c=texelFetch(now,q,0).rgb;if(fresh>.5){o=vec4(c,1.);return;}
+  ivec2 q=ivec2(gl_FragCoord.xy),top=ivec2(size)-1;if(fresh>.5){o=vec4(texelFetch(now,q,0).rgb,1.);return;}
   vec3 sum=vec3(0.),sq=vec3(0.),mid=vec3(0.);float d=1.;
   for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ivec2 k=clamp(q+ivec2(i,j),ivec2(0),top);vec3 a=yc(texelFetch(now,k,0).rgb);sum+=a;sq+=a*a;mid+=a*near[j*3+i+4];if((i==0)==(j==0))d=min(d,texelFetch(deep,k,0).r);}
   vec2 uv=gl_FragCoord.xy/size;vec4 w=back*vec4(uv*2.-1.,d*2.-1.,1.);vec2 was=w.xy/w.w*.5+.5;

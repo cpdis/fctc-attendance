@@ -5,7 +5,7 @@ import {material, sunAt} from './light.js'
 import {SHADOWS, clamp, floor, smooth} from './world.js'
 import {at as bone} from './people.js'
 
-const RAD = Math.PI / 180, ax = -Math.sin(SHADOWS.az * RAD), az = Math.cos(SHADOWS.az * RAD), tan = Math.tan(SHADOWS.alt * RAD) // the way the shadows of the trees lie, too
+const RAD = Math.PI / 180, ax = -Math.sin(SHADOWS.az * RAD), az = Math.cos(SHADOWS.az * RAD), tan = Math.tan(SHADOWS.alt * RAD), TO_SUN = Math.sin(SHADOWS.alt * RAD) // the way the shadows of the trees lie, too
 const MOST = 14, W = 22, STEPS = 9, LONG = 20, FAR = 46 // how many bodies, numbers for each, pieces along a shadow, and metres: the longest shadow, and from where on nobody can see one
 const LIMBS = [['LeftUpLeg', 'LeftLeg', .078], ['RightUpLeg', 'RightLeg', .078], ['LeftLeg', 'LeftFoot', .052], ['RightLeg', 'RightFoot', .052], ['LeftFoot', 'LeftToe', .042], ['RightFoot', 'RightToe', .042], ['Hips', 'Spine2', .150], ['Neck', 'Head', .062],
   ['LeftArm', 'LeftForeArm', .046], ['RightArm', 'RightForeArm', .046], ['LeftForeArm', 'LeftHand', .036], ['RightForeArm', 'RightHand', .036]]
@@ -18,10 +18,11 @@ export class Cast {
     this.n = 0; this.table = new THREE.DataTexture(new Float32Array(W * MOST * 4), W, MOST, THREE.RGBAFormat, THREE.FloatType); this.table.needsUpdate = true
     this.mesh = new THREE.Mesh(g, material({...COLOUR, side: THREE.DoubleSide, lit: true, uniforms: {table: {value: this.table}},
       vertex: /* glsl */`uniform highp sampler2D table;out vec3 vP,vDim;out vec2 vQ;flat out int vRow;flat out float vSun;
-        void main(){vRow=gl_InstanceID>>1;vSun=float(gl_InstanceID&1);vec4 at=texelFetch(table,ivec2(0,vRow),0),k=texelFetch(table,ivec2(3,vRow),0);vP=at.xyz;vQ=vec2(0.);vDim=vec3(1.);
+        void main(){vRow=gl_InstanceID>>1;vSun=float(gl_InstanceID&1);vec4 at=texelFetch(table,ivec2(0,vRow),0),k=texelFetch(table,ivec2(3,vRow),0);if(vSun<.5&&at.w<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}vP=at.xyz;vQ=vec2(0.);vDim=vec3(1.);
           if(vSun<.5){vQ=vec2(position.x,position.z*2.-1.)*.8;vP+=vec3(vQ.x,.012,vQ.y);}
           else{vec2 away=-normalize(shSun.xz);float t=position.z,a=-.45+(k.z+.45)*t*sqrt(t);int i=int(position.z*${STEPS}.+.5);vec4 h=texelFetch(table,ivec2(${4 + LIMBS.length}+i/2,vRow),0);vec2 y=(i&1)==0?h.xy:h.zw;
-            vQ=vec2(position.x*.95,a);vP=vec3(at.x+away.x*a-away.y*vQ.x,(position.x<0.?y.x:y.y)+.014,at.z+away.y*a+away.x*vQ.x);
+            // The strip is only as wide as the body in it, with room for the soft edge.
+            vec4 e=texelFetch(table,ivec2(${W - 1},vRow),0);vQ=vec2(mix(e.x,e.y,position.x*.5+.5),a);vP=vec3(at.x+away.x*a-away.y*vQ.x,mix(y.x,y.y,vQ.x/1.9+.5)+.014,at.z+away.y*a+away.x*vQ.x);
             // How much of the light there comes straight from the sun: that share is what a body can take away. The ground is rough, so a low sun finds more of it than a flat floor would show.
             vec3 n=normalize(vec3(sun.x*.10,1.,sun.z*.10)),v=normalize(cameraPosition-vP);float sv=skyShare(vP,n,1.,0.);vec3 c0=lightOn(n,v,sv,1.,0.,0.),c1=lightOn(n,v,sv,1.,1.,0.);vDim=(c1-c0)/max(c0,vec3(1e-4))*(1.-hazeAt(vP).a)*k.w;}
           gl_Position=k.z<=0.&&vSun>.5?vec4(2.,2.,2.,1.):projectionMatrix*(viewMatrix*vec4(vP,1.));}`,
@@ -48,7 +49,9 @@ export class Cast {
     touch.forEach(([a, b], i) => { const p = at(a), q = at(b); t.set([p[0], p[2], q[0], q[2]], o + 4 + i * 4); low.push(Math.max(0, Math.min(p[1] - .075, q[1] - .025))) })
     const lit = much * smooth(.25, 1.3, sunAt.alt) * smooth(FAR, FAR * .7, d), long = lit > .01 ? Math.min(LONG, 2 / tan + .5) : 0
     t.set([X, y, Z, under * (1 - .5 * clamp(m[13] - y))], o); if (!under) low.fill(9); t.set([low[0], low[1], long, lit], o + 12); if (!long) return
-    LIMBS.forEach(([a, b], i) => { const p = at(a), q = at(b), f = v => [-az * v[0] + ax * v[2], v[1] + (ax * v[0] + az * v[2]) * tan]; t.set([...f(p), ...f(q)], o + 16 + i * 4) })
+    let x0 = 0, x1 = 0; const f = v => [-az * v[0] + ax * v[2], v[1] + (ax * v[0] + az * v[2]) * tan]
+    LIMBS.forEach(([a, b, r], i) => { const p = f(at(a)), q = f(at(b)); t.set([...p, ...q], o + 16 + i * 4); r = Math.max(r, .11); x0 = Math.min(x0, p[0] - r, q[0] - r); x1 = Math.max(x1, p[0] + r, q[0] + r) })
+    const soft = .03 + .0047 * 2 / TO_SUN + d * .001; t.set([Math.max(-.95, x0 - soft), Math.min(.95, x1 + soft)], o + (W - 1) * 4)
     for (let i = 0; i <= STEPS; i++) { const k = i / STEPS, a = -.45 + (long + .45) * k * Math.sqrt(k), x = X + ax * a, z = Z + az * a; for (const j of [0, 1]) t[o + (4 + LIMBS.length) * 4 + i * 2 + j] = floor(x - az * .95 * (j ? 1 : -1), z + ax * .95 * (j ? 1 : -1)) }
   }
   end() { const {geometry} = this.mesh; geometry.instanceCount = this.n * 2; if (this.n) this.table.needsUpdate = true }

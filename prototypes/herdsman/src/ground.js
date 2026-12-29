@@ -49,6 +49,8 @@ function groundMaterial(tex) {
       float strewn=0.;if(K.a>.1025&&pv>-2.){vec2 f=fract(p-.5);for(int k=0;k<4;k++){vec2 o=vec2(k&1,k>>1),w=mix(1.-f,f,o);strewn+=w.x*w.y*step(abs(texelFetch(tKind,cellOf(p+o-.5),0).a*255.-254.),.5);}}
       vec3 under=mix(mix(lit,chips,.35),vec3(.40,.365,.30)*(.62+.34*n2+.22*big)*mix(1.,.75+.55*stone,near),smoothstep(.535,.66,M.r*.42+N.r*.30+n2*.28-(stone-.45)*.30*near-high*.25*near+.03));
       vec3 earth=mix(dot(s0,vec3(.35,.45,.2))*vec3(1.02,.80,.55)*(.70+.5*n2),turfTone(.92,T.g,.35)*sheen*.95,smoothstep(.30,.62,T.b*.6+n*.4+.06));earth=mix(earth,vec3(.46,.42,.35)*(.5+stone),step(.80,stone)*step(.45,T2.a)*near*smoothstep(2.4,1.3,d));
+      // Beside the sandy path the bare part of the shoulder is the same pale stone, trodden out over the grass.
+      earth=mix(earth,s*vec3(.80,.76,.68),.75*turf*smoothstep(2.6,1.2,d));
       float drop=smoothstep(.30,.62,shed*(.45+.75*n2)+(T2.b-.47)*.5);lit=mix(earth,lit,mix(1.,drop,turf));
       // Blade against blade shows at your feet. Farther off the eye takes a lawn as one even nap.
       float even=max(.55*smoothstep(5.,30.,l),.18*lawn);vec3 g=turfTone(dryness,mix(T.g,.5,even),mix(.5,n2,.7*(1.-even)))*mix(sheen,1.,even);
@@ -90,7 +92,7 @@ function groundMaterial(tex) {
       col+=a*throughGrass(normalize(cameraPosition-vP),lit_)*(1.-vHaze.a)*max(grown,smoothstep(.1,.7,cov.a))*(1.-path)*(1.-laid);
       // Grass stands up. A sun that only grazes the ground still meets every blade square on, so sunlit lawn glows while the sun is low, most when you look down the light,
       // and every tuft throws a shadow some metres long: streaks that run away from the sun.
-      {float gr=max(grown,smoothstep(.1,.7,cov.a))*(1.-path)*(1.-laid),lowK=smoothstep(.21,.06,sun.y);if(gr>.01&&lowK>0.&&sunCol.r>0.){vec3 e=normalize(cameraPosition-vP);vec2 sd=normalize(sun.xz);
+      {float gr=max(grown,smoothstep(.1,.7,cov.a))*(1.-path)*(1.-laid),lowK=smoothstep(.21,.06,sun.y);if(gr>.01&&lowK>0.&&sunCol.r>0.&&lit_>.003){vec3 e=normalize(cameraPosition-vP);vec2 sd=normalize(sun.xz);
         float rk=texture(tNoise,vec2(dot(p,sd)*.012,dot(p,vec2(-sd.y,sd.x))*.19)).r,rake=mix(1.,smoothstep(.28,.60,rk)*1.3,.6*smoothstep(3.,12.,l));
         col+=a*mix(vec3(dot(sunCol,vec3(.3,.55,.15))),sunCol,.7)*lit_*.058*(.35+.65*max(dot(normalize(e.xz),sd),0.))*rake*lowK*gr*(1.-vHaze.a);}}
       // Looked at along the ground, grass shows the tops of its blades, wet with dew, and they hold the sky that stands low behind them.
