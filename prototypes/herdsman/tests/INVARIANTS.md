@@ -2,7 +2,7 @@
 
 **Proven**: follows from the few lines of code named, by the argument given. **Tested**: no counterexample found, no more than that. **False**: here is the counterexample.
 The judge (`tools/bots.mjs`) finds walls, water and height in its own way and shares no code with `src/free.js`, but it reads the same shapes and the same ground. That node walks like the page is meant to be shown by `node tools/swarm.mjs page`; it has not been seen to finish yet.
-"Swarm" is `node tools/swarm.mjs`, "walk", "lap", "swim" and "way" are `tests/walk.test.mjs`, `tests/lap.test.mjs`, `tests/swim.test.mjs` and `tests/way.test.mjs`.
+"Swarm" is `node tools/swarm.mjs`, "walk", "lap", "swim" and "way" are `tests/walk.test.mjs`, `tests/lap.test.mjs`, `tests/swim.test.mjs` and `tests/way.test.mjs`, "city" is `tests/city.test.mjs`.
 "Rats" is `node tools/rats.mjs`: a thousand laps in the real page by 27 kinds of player and every name on the list, on a phone, on a phone that asks for less motion and at a desk. The failures it found are in `tests/laps`, and `tests/rats.test.mjs` does them again with every `npm test`, press by press, if there is a build and Playwright.
 
 ## On foot (src/free.js)
@@ -49,6 +49,11 @@ Each of these was false, and somebody who knows the place saw it.
 | Whoever makes for the shore gets out within two minutes | swim, from every such place; `tools/play.mjs` | Tested |
 | Every animal stays in the water and off the bottom | swim: 100 s at every third place | Tested. Was false: the shark ended up under the bank, and the crocodile was pushed there |
 | The shark comes past, now and then, and never through you | swim: .3 to 3 times a minute, and .75 m clear of the middle of its body | Tested. Was false: it swam through you when you crossed its way |
+| The hole with the lost city lies wholly in open water, and never under somebody who is just going in | city, from every place with room for it (more than half of all) | Tested |
+| Down there nobody gets into the stone, the ground or a wall, however they swim | city: 150 s of any swimming at every fourth place, every step | Proven for walls: `step` takes no place that `bumps`. Tested for the rest |
+| From anywhere in the city you come up by looking up, and get back to where you went in | city, 400 places; `tools/play.mjs free` | Tested |
+| Animals go over the stone, not through it | city | Tested, to 4 in 1,000 |
+| Under water it is never white, however high the sun | by eye at 5:35, 5:50 and 6:25 | Was false after sunrise: the beams were thirty times as bright as before it |
 
 ## The lap that is kept (src/lap.js, src/main.js)
 | | how it is checked | |

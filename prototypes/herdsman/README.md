@@ -116,6 +116,11 @@ perch, nightfish, cobbler, oblong turtle and tiger snakes belong to the fresh wa
 What the creatures and plants keep off the bottom is drawn once a picture from straight up the beams (`shade` in `src/dive.js`), with smaller copies for the soft edges. `src/undersound.js`
 is what you hear down there: nothing is recorded, all of it is worked out from what makes the sound, such as the size of a bubble.
 
+Some way out from where you went in, wherever there are a hundred metres of open water, the bottom drops from 4.5 to 20 m and there is a city down there. It is the one thing round this lake that is not real.
+`src/deep.js` says where the hole is, how deep, and what a swimmer can bump into. `src/city.js` cuts the stone: one shape, with the kind of stone and its place on the block at every corner, and one
+program that paints it. It is built a few milliseconds at a time while somebody explores (`ready` in `src/dive.js`). The hole stays where it is while you are within 140 m of it, and turns up ahead of you again when you are not.
+The city has a shadow map of its own, painted again only when the sun or the city has moved. The runners down there are the ones from the lap, in stone, and nobody's likeness.
+
 ## Sending a sign
 
 "Send your sign" on somebody's page makes a picture of their board out on the trail (`src/send.js`) and a link that ends in their name. Whoever opens that link sees the sign in the chat and is put down in front

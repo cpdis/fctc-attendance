@@ -140,7 +140,7 @@ function go(on) {
 const wrist = new Wrist()
 /** What the watch reads. When you go where you like, its ring is the hour, and turning it turns the morning. */
 const tell = () => {
-  const {free} = run, now = free ? clock(roam.when) : oclock(run.s); figures($('time'), now); figures($('km'), km(free ? roam.gone : run.s)); figures($('rate'), !free ? rate(run.pace) : swim.on ? run.v > .25 ? per100(run.v) : 'Floating' : ride.v || run.v > .5 ? paceOf(Math.max(run.v, 1)) : 'Standing'); wrist.place(cam.p.x, cam.p.z, free ? (minutes(roam.when) - 320) / 65 : run.s / goal())
+  const {free} = run, now = free ? clock(roam.when) : oclock(run.s); figures($('time'), now); figures($('km'), km(free ? roam.gone : run.s)); figures($('rate'), !free ? rate(run.pace) : swim.on ? swim.y < -5.5 ? `${Math.round(-swim.y)} m deep` : run.v > .25 ? per100(run.v) : 'Floating' : ride.v || run.v > .5 ? paceOf(Math.max(run.v, 1)) : 'Standing'); wrist.place(cam.p.x, cam.p.z, free ? (minutes(roam.when) - 320) / 65 : run.s / goal())
   const label = `${$('hud').classList.contains('first') ? 'Start running' : run.mode === 'run' && !run.go ? 'Go on running' : 'Your watch. Open the map'}. ${now}, ${km(free ? roam.gone : run.s)}`; if (label !== tell.label) $('watch').setAttribute('aria-label', tell.label = label)
 }
 /** What somebody has done once, they know: it is not explained again, today or next week. */
