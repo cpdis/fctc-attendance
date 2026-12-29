@@ -314,11 +314,11 @@ function prompts() {
     for (const g of boards) if (run.s > g.s - 32 && run.s < g.s + late) sign(g)
     for (const d of detours) if (run.s > d.junction - 40 && run.s < d.junction + late) p.push([(d.ask ?? 'Turn left to the bird hide') + (d.length > 120 ? `, ${Math.max(1, Math.round(d.length / sideSpeed(d) / 60))} min` : ''), () => turnOff(d)])
   }
-  // At the door, before you set off, and never again: from there on it is on the map.
-  if (run.mode === 'run' && run.route === 'trail' && $('hud').classList.contains('first') && run.s < START + 2 && mySign()) p.push([`Straight to your sign, ${km(mySign().s)}`, toMySign])
   const lost = () => { if (run.slip && run.time < run.slip.until) p.push(['Back to where you were', () => { if (busy || !run.slip) return; const {s, leap, was} = run.slip, back = run.slip; run.slip = null; if (was) return begin(me, was).then(() => go(back.go)); trip.skipped = trip.skipped.filter(q => q !== leap); travel(s, {back}) }]) }
   if (run.mode === 'run' && run.visit && run.route === 'trail') p.push(['Find your own sign', () => { run.visit = false; title() }])
   if (run.mode === 'run' && !p.length) lost()
+  // At the door, before you set off, and never again: from there on it is on the map. The way back from starting over comes first.
+  if (run.mode === 'run' && !p.length && run.route === 'trail' && $('hud').classList.contains('first') && run.s < START + 2 && mySign()) p.push([`Straight to your sign, ${km(mySign().s)}`, toMySign])
   if (run.mode === 'free' && !swim.on) {
     let near = null, far = 7; for (const g of boards) { const d = Math.hypot(g.x - roam.x, g.z - roam.z); if (d < far) far = d, near = g } if (near) sign(near)
     const e = part('hide').eye; if (Math.hypot(e.x - roam.x, e.z - roam.z) < 3.2 && $('book').hidden) read()
