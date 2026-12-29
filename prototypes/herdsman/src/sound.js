@@ -115,6 +115,9 @@ export class Sound {
   alarm() { if (this.c && this.on) for (let k = 0; k < 2; k++) for (let i = 0; i < 4; i++) this.tone(this.c.currentTime + .02 + k * .8 + i * .13, .07, 2060, 2055, .030, {type: 'square', send: .1}) }
   /** A knock on wood for a week that sets off, higher the more came. */
   tock(n) { if (this.c && this.on) { const t = this.c.currentTime + .005, f = 300 + n * 26; this.tone(t, .06, f, f * .93, .055, {send: .2}); this.burst(t, .018, f * 3, 2, .05) } }
+  /** An egg taken: foil under your thumb, and a small bell that climbs with every one. */
+  foil(n) { if (!this.c || !this.on) return; const t = this.c.currentTime + .01; for (let i = 0; i < 7; i++) this.burst(t + i * .045 + Math.random() * .025, .03 + Math.random() * .03, 4200 + Math.random() * 4200, 1.2, .05 * (1 - i * .09)); const f = 523.25 * 2 ** ([0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19][Math.min(n, 12) - 1] / 12); for (const [d, k] of n >= 12 ? [[.12, 1], [.26, 1.26], [.40, 1.5], [.56, 2]] : [[.12, 1], [.24, 1.5]]) this.tone(t + d, .55, f * k, f * k, .05, {send: .4}) }
+  glint() { if (this.c && this.on) { const t = this.c.currentTime + .01; this.tone(t, .30, 2349, 2349, .012, {send: .5}); this.tone(t + .09, .42, 3136, 3136, .010, {send: .5}) } }
   page() { if (this.c && this.on) { const t = this.c.currentTime; this.burst(t, .22, 3400, .6, .05); this.burst(t + .09, .16, 5200, .7, .04) } }
   /** A bird takes up a perch somewhere ahead: in the trees, or where the reeds and the water are. It sings from there while you go past. */
   perch(kind, seen, at = seen?.(BIRDS[kind].seen ?? kind)) {

@@ -7,6 +7,7 @@ import {FLOOR, Walls, inside, near as within, outside, rim, settle, site} from '
 import {artAt, drawings, grain, raise, road, stone} from './city.js'
 import {Life, bed} from './swim.js'
 import {random, reeds, smooth} from './world.js'
+import {EGGS, Nest} from './eggs.js'
 
 const {sin, cos, PI, floor, max, min, hypot} = Math
 const material = o => plain({...o, uniforms: {...o.uniforms, ...lid}})
@@ -221,8 +222,8 @@ const STILL = ['snag', 'mussel'], OUTSIDE = ['shark', 'crocodile', 'snake'] // w
 export function dive(stage) {
   let made = null, job = null; const known = new Set(), old = new THREE.Color(), WHITE = new THREE.Color()
   function* make() {
-    const scene = new THREE.Scene(), rough = yield* grain(), mud = mudMaterial(stage.tex, rough), ground = bottom(mud), hollow = basin(mud), plants = weed(), forest = weed(), dust = motes(), air = bubbles(), feather = feathers(), kinds = {}, above = [], dark = new THREE.Scene(); scene.matrixWorldAutoUpdate = dark.matrixWorldAutoUpdate = false
-    scene.add(deepness(), ground, hollow, ceiling(), plants.mesh, forest.mesh, feather.mesh, dust.mesh, shafts().mesh, air.mesh); dark.add(plants.shade, feather.shade)
+    const scene = new THREE.Scene(), rough = yield* grain(), mud = mudMaterial(stage.tex, rough), ground = bottom(mud), hollow = basin(mud), plants = weed(), forest = weed(), dust = motes(), air = bubbles(), feather = feathers(), kinds = {}, above = [], nest = new Nest(2, {head: WATER, end: BELOW}), dark = new THREE.Scene(); scene.matrixWorldAutoUpdate = dark.matrixWorldAutoUpdate = false
+    scene.add(nest.mesh, nest.glint, deepness(), ground, hollow, ceiling(), plants.mesh, forest.mesh, feather.mesh, dust.mesh, shafts().mesh, air.mesh); dark.add(plants.shade, feather.shade)
     const t = LID.target = new THREE.WebGLRenderTarget(LID.n, LID.n, {type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, stencilBuffer: false}); lid.tLid.value = t.texture
     // The city, and the road to it. Both are one shape each. How deep they lie, seen from up the beams, is what their shadows are made of.
     yield; const m = yield* raise(); yield; const sheet = new THREE.CanvasTexture(drawings()); sheet.flipY = false; sheet.anisotropy = 8; const look = material({side: THREE.DoubleSide, uniforms: {arts: {value: sheet}, grain: {value: rough}, artAt: {value: artAt()}}, ...stone(WATER, BELOW)}), down = 'uniform vec4 cityAt,lidAt;uniform vec3 sun;out vec3 vP;vec3 beam(){vec3 s=normalize(vec3(sun.x,max(sun.y,.18),sun.z));s.xz*=.752;return vec3(s.x,sqrt(1.-dot(s.xz,s.xz)),s.z);}'
@@ -233,7 +234,7 @@ export function dive(stage) {
       yield; const shape = B.shape(), k = kinds[id] = many(shape, material({side: THREE.DoubleSide, vertex: swims(B), fragment: skin(B, `col=lightUnder(a,n,vP,gloss);${BELOW}`)}), B.most, {iA: 4, iB: 4, iC: 2}, swims(B)); k.count = 0; scene.add(k.mesh); dark.add(k.shade)
       if (OUTSIDE.includes(id)) { const m = new THREE.Mesh(k.mesh.geometry, material({side: THREE.DoubleSide, vertex: swims(B), fragment: skin(B, `col=shade(a*.55,n,vP,1.,0.,.3);${OUT}`)})); m.frustumCulled = false; m.visible = false; m.layers.enable(stage.mirror); stage.scene.add(m); above.push(m) }
     }
-    return {scene, dark, tall, ground, hollow, plants, forest, feather, air, kinds, above, city, way, cityShade, wayShade, ledges: m.ledges, x: 1e9, z: 1e9}
+    EGGS.filter(e => !e.at).forEach((e, i) => nest.paint(i, e.tones)); return {scene, dark, tall, ground, hollow, plants, forest, feather, air, nest, kinds, above, city, way, cityShade, wayShade, ledges: m.ledges, x: 1e9, z: 1e9}
   }
   /** Puts the hole, the city, its weed and the road to it where somebody has gone in. */
   function lay(me) {
@@ -273,7 +274,7 @@ export function dive(stage) {
   }
   function blow(n, x, y, z, wide, size = .006) { const {list} = made.air; for (let i = 0; i < n && list.length < made.air.n; i++) list.push({x: x + (Math.random() - .5) * wide, y: y + (Math.random() - .5) * wide, z: z + (Math.random() - .5) * wide, r: size * (.35 + Math.random() ** 2 * 1.6), s: Math.random() * 9, v: 0}) }
   const out = {
-    on: false, life: null, after: 0, me: null, seen: known, site,
+    eggs: EGGS.filter(e => !e.at).map(e => ({...e, at: null})), on: false, life: null, after: 0, me: null, seen: known, site,
     get scene() { return made.scene },
     /** Whether the picture is one from under water. */
     down: p => out.on && p.y < 0,
@@ -284,7 +285,7 @@ export function dive(stage) {
       if (made) return; job ??= make(); const from = performance.now(); let r; do r = job.next(); while (!r.done && (now || performance.now() - from < 3)); if (!r.done) return void setTimeout(out.ready, 30)
       made = r.value; for (const k in made.kinds) made.kinds[k].mesh.geometry.instanceCount = 1; const {renderer, camera} = stage; for (const o of [made.scene, ...made.above]) renderer.compileAsync(o, camera, stage.scene).catch(() => {})
     },
-    begin(me, dir) { out.ready(true); settle(me.x, me.z, dir); lay(me); out.on = true; out.look = 0; out.life ??= new Life(); out.life.begin(me, dir); made.x = 1e9; made.ground.userData.follow(me.x, me.z, true); made.air.list.length = 0 },
+    begin(me, dir) { out.ready(true); out.eggs[0].at = null; settle(me.x, me.z, dir); lay(me); out.on = true; out.look = 0; out.life ??= new Life(); out.life.begin(me, dir); made.x = 1e9; made.ground.userData.follow(me.x, me.z, true); made.air.list.length = 0 },
     /** Out of the water again. The shark makes off, for whoever looks back. */
     end() { if (!out.on) return; const {shark: s} = out.life; out.on = false; out.after = 6; Object.assign(s, {state: 'goes', until: 1e9, tx: s.x + sin(s.h) * 30, tz: s.z - cos(s.h) * 30}) },
     blow: (n, wide = .5, size) => { const p = stage.camera.position, e = stage.camera.matrixWorld.elements; if (made) blow(n, p.x - e[8] * .5, p.y - e[9] * .5 - .1, p.z - e[10] * .5, wide, size) },
@@ -304,6 +305,10 @@ export function dive(stage) {
         put(kinds.bream, x, Y, z, .24 + .11 * e, PI - h, .06 * sin(t * .7 + i), .05 * way, t * (7 + 2 * g) + i * 2, 0, g); if (!known.has('bream') && i % 9 === 0 && sees(x, Y, z, MEETS.bream[2])) news.met = 'bream' } }
       for (const id in kinds) if (!STILL.includes(id)) send(kinds[id])
       if (!news.met && !known.has('city') && site.on && !me.up) { const [u, v] = inside(me.x, me.z), r = hypot(u, v); if (r < rim(Math.atan2(u, v)) - 3 && ((site.x - me.x) * S + (site.z - me.z) * C) > r * .5) news.met = 'city' }
+      // The egg by the crocodile lies on the side you come from. It stays there when the crocodile goes, until you are too far off to see it. The other is in the temple, whenever there is one.
+      const [e, f] = out.eggs, c = life.croc; if (c.on && c.state === 'lies' && (!e.at || hypot(e.at.x - me.x, e.at.z - me.z) > 45)) { const s = Math.sign((me.x - c.x) * cos(c.h) + (me.z - c.z) * sin(c.h)) || 1, x = c.x + cos(c.h) * .95 * s + sin(c.h) * .5, z = c.z + sin(c.h) * .95 * s - cos(c.h) * .5; e.at = new THREE.Vector3(x, bed(x, z) - .008, z) }
+      if (!site.on) f.at = null; else { const [x, z] = outside(1.30, -18.48); (f.at ??= new THREE.Vector3()).set(x, FLOOR + 1.735, z) }
+      made.nest.show(true); out.eggs.forEach((q, i) => { if (q.at) stage.eggs.draw(made.nest, i, q, q.at, me, dt); else made.nest.set(i, 0, -99, 0, 0, 0, 0, 0, 0) })
       let n = 0; for (const b of air.list) { b.v += (.16 + min(.22, b.r * 14) - b.v) * min(1, dt * 5); b.y += b.v * dt; b.x += sin(life.time * 5 + b.s) * .05 * dt; b.z += cos(life.time * 4.3 + b.s) * .05 * dt; if (b.y < -b.r) { air.iA.array.set([b.x, b.y, b.z, b.r], n * 4); air.list[n++] = b } } air.list.length = air.mesh.geometry.instanceCount = n; air.iA.needsUpdate = true; air.mesh.visible = n > 0
       return news
     },

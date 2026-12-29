@@ -6,6 +6,7 @@ import {Face, NB, SHEET, voice, Rig, at as bone, geometry, marks, paint} from '.
 import {Branches} from './branches.js'
 import {Hop, space} from './hop.js'
 import {Helmet} from './helmet.js'
+import {Ears, ears} from './ears.js'
 import {above} from './lap.js'
 import {Act, EDGE, PLACES} from './upside.js'
 import {Cast} from './cast.js'
@@ -172,7 +173,7 @@ class Runner {
   }
   /** Puts the helmet on them, or takes it off. From afar nobody can see it. */
   suit(eye) {
-    const on = space.on && this.mesh.visible && !!eye && Math.hypot(this.x - eye.x, this.z - eye.z) < 70; if (!on) { if (this.helmet) this.helmet.visible = false; return }
+    const near = this.mesh.visible && !!eye && Math.hypot(this.x - eye.x, this.z - eye.z) < 70, on = space.on && near, rabbit = ears.on && near && !on; if (rabbit && (this.ears ??= Ears.next(this.rig, this.body, this.head, this.mesh.parent))) this.ears.sit(this.phase, this.v); if (this.ears) this.ears.visible = rabbit; if (!on) { if (this.helmet) this.helmet.visible = false; return }
     this.helmet ??= new Helmet(this.rig, this.body, this.head, this.mesh.parent); this.helmet.visible = true; this.helmet.sit()
   }
   pose(dt, s, eye) {
@@ -244,7 +245,7 @@ export class Bunch {
     const dx = a.x - p.x, dz = a.z - p.z, D = Math.hypot(dx, dz) || 1
     return this.list.some(r => { if (!r.mesh.visible || r.x === undefined || who && r === this.acts.find(q => q.how === who)?.r) return false; const u = ((r.x - p.x) * dx + (r.z - p.z) * dz) / D; if (u < .3 || u > D - .3) return false; const off = Math.abs((r.x - p.x) * dz - (r.z - p.z) * dx) / D, y = p.y + (a.y - p.y) * u / D; return off < .34 && y < r.up + 1.9 })
   }
-  see(r, on) { if (r.mesh.visible !== on) r.mesh.visible = on; if (!on && r.helmet) r.helmet.visible = false }
+  see(r, on) { if (r.mesh.visible !== on) r.mesh.visible = on; if (!on && r.helmet) r.helmet.visible = false; if (!on && r.ears) r.ears.visible = false }
   /** Lights the torches while the sun is below the horizon. You carry one too: `me` is where your eyes are and `yaw` where you run. */
   light(me, yaw) {
     const dark = sunAt.alt < -.4 && !this.off

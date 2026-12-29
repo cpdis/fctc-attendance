@@ -5,7 +5,7 @@
 // are kept for the next visit. build.mjs lays this file into the head of the page, because the first bytes count already.
 
 /** What is built, in order, and how many milliseconds it takes on a fast laptop. The third number: 1 may have to wait for ground that is still on its way, 2 counts how far it is. */
-export const STEPS = [['ready', 200], ['noise', 20], ['photographs', 150], ['painted pictures', 250], ['ground', 600, 1], ['forest', 200], ['far', 540], ['town', 230], ['plants', 20], ['bridge', 100, 1], ['hide', 10, 1], ['sets', 1000, 1], ['along', 40, 1], ['signs', 150, 1], ['lamps', 20], ['creatures', 10], ['dive', 5], ['bunch', 400], ['compile', 100, 2], ['warm', 300, 2], ['last', 60]]
+export const STEPS = [['ready', 200], ['noise', 20], ['photographs', 150], ['painted pictures', 250], ['ground', 600, 1], ['forest', 200], ['far', 540], ['town', 230], ['plants', 20], ['bridge', 100, 1], ['hide', 10, 1], ['sets', 1000, 1], ['along', 40, 1], ['signs', 150, 1], ['lamps', 20], ['creatures', 10], ['dive', 5], ['eggs', 5], ['bunch', 400], ['compile', 100, 2], ['warm', 300, 2], ['last', 60]]
 const KEY = 'lap-load', SPEED = 1500, PAGE = 11.5e6, GROUND = 5.9e6 // SPEED in bytes a millisecond, before anything is known of the connection
 const WAITS = STEPS.findLastIndex(s => s[2] === 1), clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 

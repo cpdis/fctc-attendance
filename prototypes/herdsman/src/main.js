@@ -27,6 +27,8 @@ import {Pacer} from './pacer.js'
 import {Meter} from './meter.js'
 import {drawBook, logbook, page} from './page.js'
 import {Field} from './field.js'
+import {EGGS, FOILS, Hunt} from './eggs.js'
+import {ears} from './ears.js'
 import {asked, canSend, file, linkTo, portrait, postcard, send, slug} from './send.js'
 import {pictures} from './pictures.js'
 import {voice} from './people.js'
@@ -215,10 +217,11 @@ function openSign(g) {
   if (!g.person || busy) return; if (!$('set').hidden) closeSet(); fold(); learn('sign'); buzz(25); wrist.lower(); const running = run.free ? ride.v > 0 : run.go || run.v > 1; blendFrom(1.1); run.kept = running ? run.v : 0; run.v = run.a = 0; run.mode = 'sign'; run.sign = g; go(false); run.resume = running; const mine = g.person === me, note = atSign(g.person, mine, me); page(g.person, note, mine ? () => sendSign(g, note) : null); showBook(running ? 'Keep running' : 'Close')
   mark(trip.passed, g.person.name); const first = mark(trip.read, g.person.name); ease(); if (first && !run.free) { radio.said.push(...note.map(t => [t, false])); crackle(true) } prompts()
 }
-function showBook(close) { run.shown = performance.now(); $('book').querySelector('.close').textContent = close; $('book').hidden = false; $('book').scrollTop = 0; $('book').querySelector('.close').focus({preventScroll: true}); sound.page() }
+/** Opens the page. `leaf`: it is the list, and this comes back when it closes. Anything else on the page forgets a list that was put away in another way, by the camera for instance. */
+function showBook(close, leaf) { run.leaf = leaf; run.shown = performance.now(); $('book').querySelector('.close').textContent = close; $('book').hidden = false; $('book').scrollTop = 0; $('book').querySelector('.close').focus({preventScroll: true}); sound.page() }
 /** Marty's list, on paper. It lies over whatever you came from, and that is there again when you close it. */
 function openList(back) {
-  if (busy) return; fold(); $('end').hidden = true; sound.start(); field.draw(sound.c && $('b-sound').getAttribute('aria-checked') === 'true' ? k => sound.solo(k) : null); run.resume = false; run.leaf = back; showBook(back ? 'Back' : 'Close'); prompts()
+  if (busy) return; fold(); $('end').hidden = true; sound.start(); field.draw(sound.c && $('b-sound').getAttribute('aria-checked') === 'true' ? k => sound.solo(k) : null); run.resume = false; showBook(back ? 'Back' : 'Close', back); prompts()
 }
 function closeBook() {
   if (run.leaf !== undefined) { const {leaf} = run; run.leaf = undefined; $('book').hidden = true; sound.page(); prompts(); if (leaf) leaf(); else canvas.focus({preventScroll: true}); return }
@@ -289,7 +292,7 @@ function throttle(v) {
   ;[$('gait').firstChild.textContent, $('gait').lastChild.textContent] = named(v); awake(v > 0); if (v) wrist.lower(); else wrist.raise(); if (v && hint.about === 'go') hint(''); if (v && !run.freeHint) { run.freeHint = true; hint(touch ? 'You go where you look.' : 'You go where you look. Shift goes faster.', 6000) }
 }
 /** Which controls are up: those of the lap, or those of going anywhere. */
-function hud() { $('hud').hidden = run.mode === 'title'; $('hud').classList.toggle('free', run.free); $('ride').hidden = $('b-hour').hidden = !run.free; $('b-log').setAttribute('aria-label', run.free ? 'Map' : 'Map and places'); if (!run.free) $('hour').hidden = true; else underway() }
+function hud() { part('eggs').look(hunt.got, run.free); $('hud').hidden = run.mode === 'title'; $('hud').classList.toggle('free', run.free); $('ride').hidden = $('b-hour').hidden = !run.free; $('b-log').setAttribute('aria-label', run.free ? 'Map' : 'Map and places'); if (!run.free) $('hour').hidden = true; else underway() }
 /** Lets go of the lap, or starts without one. `when` is the hour, as metres round the lap at which it would be that time. */
 function wander(x, z, yaw, when) {
   leave(); hush(); $('pop').hidden = true; radio.open = false; go(false); run.free = true; run.mode = 'free'; run.yaw = yaw; run.tilt = -.03; run.look = 0; run.blend = run.seek = run.glance = null; run.v = 0; run.met = run.sent = run.due = run.time; roam.place(x, z); roam.when = when; roam.near = lapNear(roam.x, roam.z)
@@ -322,7 +325,7 @@ function wandering(dt) {
 }
 
 /** The hour goes on by itself. The mist and the haze belong to the nearest part of the lap and change little by little as you cross the lake. */
-function goesOn(dt) { roam.when += dt / 60 / 6.182 * 1000; const L = trail.length; let d = lapNear(roam.x, roam.z) - roam.near; d -= Math.round(d / L) * L; roam.near = (roam.near + d * (1 - Math.exp(-dt * .7)) + L) % L }
+function goesOn(dt) { glints(); roam.when += dt / 60 / 6.182 * 1000; const L = trail.length; let d = lapNear(roam.x, roam.z) - roam.near; d -= Math.round(d / L) * L; roam.near = (roam.near + d * (1 - Math.exp(-dt * .7)) + L) % L }
 
 // ---------------------------------------------------------------- in the lake
 /** Whoever keeps going into open water goes in head first. */
@@ -383,6 +386,7 @@ function places() {
   for (const g of boards) chart.pin(g.s, el('i', null, 'tag' + (trip.passed.includes(g.person.name) ? ' been' : '') + (g.person === me ? ' me' : '')))
   for (const t of stops) { const b = press(String(t.i + 1), () => visit(door(t), t.name), 'post tap' + (t === at && !run.free ? ' on' : '')); b.setAttribute('aria-label', t.name); chart.pin((t.from + t.to) / 2, b, 21) }
   const dot = el('i', null, 'dot'); dot.append(el('i')); dot.firstChild.style.transform = `rotate(${(cam.yaw * 57.2958).toFixed(0)}deg)`; chart.put(cam.p.x, cam.p.z, dot)
+  $('eggs').hidden = !run.free || !hunt.count; $('eggs').textContent = hunt.line; if (!$('eggs').hidden) for (const e of EGGS) if (e.at) { const i = el('i', null, 'egg' + (hunt.got.has(e.id) ? ' got' : '')); i.style.setProperty('--a', FOILS[e.tones[0]]); i.style.setProperty('--b', FOILS[e.tones[1]]); const at = chart.at(e.at.x, e.at.z); for (const t of stops) { const [x, y] = chart.beside((t.from + t.to) / 2, 21), dx = at[0] - x, dy = at[1] - y, d = Math.hypot(dx, dy); if (d < 23) { at[0] = x + (d ? dx / d : 1) * 23; at[1] = y + (d ? dy / d : 0) * 23 } } chart.set(at, i) }
   for (const t of stops) {
     const box = el('section'), h = el('h3'), b = press('', () => visit(door(t), t.name)); b.append(el('b', `${t.i + 1}. ${t.name}`), el('small', run.free ? km(t.from) : `${km(t.from)}, ${oclock(t.from)}`)); if (t === at && !run.free) b.classList.add('on'); h.append(b); box.append(h); const row = el('div', null, 'chips')
     for (const g of boards) if (g.stop === t) { const {name, call} = g.person, c = press(g.person === me ? 'You' : call, () => visit(before(g), g.person === me ? 'Your sign' : `${call}’s sign`), (trip.passed.includes(name) ? 'been' : '') + (g.person === me ? ' me' : '')); c.setAttribute('aria-label', (g.person === me ? 'Your sign' : `${call}’s sign`) + (trip.passed.includes(name) ? ', passed' : '')); row.append(c) }
@@ -538,7 +542,7 @@ function aside(p, yaw) {
 const onPage = v => { v.project(world.camera); v.y = 1 - (1 - v.y) * (win.h + win.under) / win.h; return v } // from -1 to 1 over the page, though the picture goes on below it
 const LATE = .25, follows = (t, a) => { onPage(v3.copy(a)); const q = t.past ??= []; while (q.length && q[0][0] < run.time - .7) q.shift(); if (v3.z < 1) q.push([run.time, (v3.x + 1) / 2 * win.w, (1 - v3.y) / 2 * win.h]) }
 const missed = (t, x, y, since) => Math.min(...(t.past ?? []).filter(q => q[0] >= since - LATE).map(q => Math.hypot(q[1] - x, q[2] - y)), 1e9)
-const field = new Field(store), spotter = new Spotter(), view = {known: t => trip.seen.includes(t.id)}
+const field = new Field(store), hunt = new Hunt(store), spotter = new Spotter(), view = {known: t => trip.seen.includes(t.id)}
 const inView = a => { onPage(v3.copy(a)); return v3.z < 1 && Math.abs(v3.x) < .95 && Math.abs(v3.y) < .9 }
 /** Once something is pointed out it may go behind a runner for a moment, but not for good. */
 view.lost = t => inView(t.at()) && (world.shows.ask(t, cam.p), world.shows.lost(t) > .9)
@@ -551,6 +555,7 @@ function ring(p) { // a circle round an animal you have not spotted yet, or an a
   spotter.wide = free ? 1.6 : 1; view.x = p.x; view.y = p.y; view.z = p.z; view.v = run.v; view.way = free || run.mode === 'there' ? cam.yaw : run.head; view.slow = run.mode === 'run' && run.route === 'trail' ? courses[run.pace].see : 0; view.quiet = quiet() && !shut; view.now = run.time
   for (const t of world.targets) { const a = t.at(); if (Math.abs(a.x - p.x) + Math.abs(a.z - p.z) < 160 && !view.known(t) && t.live() && a.distanceTo(p) < spotter.reach(t, run.v) * 1.15) follows(t, a) }
   for (const g of boards) if (Math.abs(g.x - p.x) < 30 && Math.abs(g.z - p.z) < 30) follows(g, v3.set(g.x, floor(g.x, g.z) + 1.24, g.z))
+  for (const e of part('eggs').near(p, 42)) follows(e, v3.copy(e.at).setY(e.at.y + .07))
   const was = spotter.now, now = spotter.update(run.time - (ring.t ?? run.time), view, world.targets); ring.t = run.time; if (now && now !== was && (now.person || !known.has('bird')) && !run.drag) run.seek = {t: now, until: run.time + (now.person ? 10 : SEEK), from: run.time} // your eyes go to the first one by themselves, which shows what the rest is about, and to whoever is on their head
   const put = t => { v3.copy(t.at()); v3.y += t.tall ? t.tall * .6 : .06; onPage(v3); const x = (v3.x + 1) / 2 * win.w, y = (1 - v3.y) / 2 * win.h; r.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; r.classList.toggle('edge', x > win.w - 90); r.classList.toggle('left', x < 90); return v3.z < 1 && Math.abs(v3.x) < .92 && Math.abs(v3.y) < .8 }
   const seen = now && !shut && put(now); run.off = now && !seen && !shut && !run.seek && (run.mode === 'run' || free) && !run.drag ? now : null; o.hidden = !run.off
@@ -565,6 +570,21 @@ function spot(t = run.target) {
   if (!t || trip.seen.includes(t.id)) return; mark(trip.seen, t.id); ease(); learn('bird'); const fresh = field.found(t.id); run.target = null; run.got = {t, until: run.time + .9}; $('ring').classList.add('got'); $('ring').lastChild.textContent = ''; buzz(35, 40, 35); sound.page(); sound.answer(t.id, t.at(), {x: cam.p.x, z: cam.p.z, yaw: cam.yaw}); const n = trip.seen.filter(id => trip.animals[id]).length, tag = t.id in trip.animals ? fresh ? 'New on Marty’s list' : `${n} spotted` : t.tag ?? ''
   // The narrator has one line for each kind. After that, or while there is more to say already, your watch says what it was: nobody is cut short for a duck.
   const line = spotLine(spotted, t.id); if (t.person || run.free || pending() > 6 || !mark(trip.said, 'spot ' + line)) { wrist.note(t.name, tag, 3.5); wrist.raise(3.5) } else say({text: line, tag})
+}
+
+/** One of Grant's eggs. From further off than an arm and a few steps you only see that something shines there. */
+function collect(e) {
+  if (e.at.distanceTo(cam.p) > 9) { wrist.note('Something shiny', 'Go closer', 3); wrist.raise(3); return } if (!hunt.take(e.id)) return
+  const n = hunt.count; part('eggs').take(e); learn('egg'); hint(''); sound.foil(n); buzz(30, 40, 60); wrist.note(hunt.done ? 'All twelve eggs' : `Egg ${n} of ${hunt.all}`, e.name, hunt.done ? 7 : 4); wrist.raise(hunt.done ? 7 : 4)
+  if (hunt.done) { rabbits(true); setTimeout(() => { if (run.free && !busy) hint('That’s all twelve. From now on the bunch wears rabbit ears. The switch is behind the gear.', 10000) }, 2600) }
+  if (n === 1) setTimeout(() => { if (run.free && !busy) hint('Grant hid twelve of them round the lake. The map shows where to look.', 8000) }, 2600)
+}
+/** Whoever has all twelve gets a bunch with rabbit ears, until the switch says otherwise. */
+function rabbits(to) { if (to !== undefined) store.set('lap-ears', to ? '1' : '0'); ears.on = hunt.done && store.get('lap-ears') !== '0'; $('b-ears').hidden = !hunt.done; $('b-ears').setAttribute('aria-checked', ears.on) }
+/** Foil catches the light when you come near. The first time you are told what to do about it. */
+function glints() {
+  const e = part('eggs').near(cam.p, 24)[0]; if (!e) { run.glint = null; return } if (e.id === run.glint || run.blend || !inView(v3.copy(e.at))) return
+  run.glint = e.id; sound.glint(); if (!known.has('egg')) hint('Something glints there. Go closer and tap it.', 7000)
 }
 
 // ---------------------------------------------------------------- photographs
@@ -624,6 +644,7 @@ function tap(x, y, since = run.time) {
   const near = (list, reach) => { let best = null, least = 0; for (const t of list) { const d = missed(t, x, y, since) - reach(t); if (d < least) { least = d; best = t } } return best }
   // What was pointed out to you a moment ago is easy to hit. What nobody pointed out you have to see for yourself, and a finger that drums on the glass has to be on it.
   const drums = run.time - (tap.last ?? -9) < .6, told = t => run.time - (t.told ?? -99) < 20; tap.last = run.time
+  if (run.mode === 'free') { const lie = part('eggs').near(cam.p, 42), e = near(lie, e => e.at.distanceTo(cam.p) < 9 ? drums ? 34 : 60 : 30); if (e) { collect(e); return } }
   if (run.mode !== 'finale' && run.mode !== 'sign') { const t = near(world.targets.filter(t => t.id !== 'crates' && !trip.seen.includes(t.id) && t.live() && t.at().distanceTo(cam.p) < (told(t) ? spotter.reach(t, run.v) : t.range) * 1.15 && (told(t) || view.open(t))), t => told(t) ? drums ? 60 : 96 : drums ? 26 : 64); if (t) { spot(t); return } }
   const far = g => Math.hypot(g.x - cam.p.x, g.z - cam.p.z), g = near(boards.filter(g => far(g) < 32), g => Math.max(56, 1.1 / Math.max(1, far(g)) / Math.tan(world.camera.fov * Math.PI / 360) * win.h / 2)); if (g && (run.mode === 'run' || run.mode === 'free')) { openSign(g); return }
   if (!wrist.up) { learn('watch'); wrist.raise() } else if (run.free ? !ride.v : run.mode === 'run' && !run.go) go(true); else if (run.mode === 'run') go(false); else wrist.lower()
@@ -674,7 +695,7 @@ const visor = () => { $('visor').hidden = !space.on || run.mode === 'title' || r
 for (const b of document.querySelectorAll('.space')) b.onclick = () => { sound.start(); spaceman(!space.on) }
 /** How often a new picture is painted: 60 a second, or all the screen can show for whoever wants that. */
 function fast(to) { store.set('lap-fast', to ? '1' : null); pacer.hurry(to); $('b-fast').setAttribute('aria-checked', to) }
-on('b-fast', () => fast(!pacer.fast)); on('b-rush', () => { thrill = !thrill; store.set('lap-rush', thrill ? '1' : '0'); $('b-rush').setAttribute('aria-checked', thrill) }); $('b-rush').setAttribute('aria-checked', thrill); spaceman(store.get('lap-space') === '1'); on('anew', afresh); on('other', () => { fold(); if (run.free) rejoin(); else explore() }); on('hands', () => { store.set('lap-lever', left() ? 'right' : 'left'); hands() })
+on('b-fast', () => fast(!pacer.fast)); on('b-rush', () => { thrill = !thrill; store.set('lap-rush', thrill ? '1' : '0'); $('b-rush').setAttribute('aria-checked', thrill) }); on('b-ears', () => rabbits(!ears.on)); rabbits(); $('b-rush').setAttribute('aria-checked', thrill); spaceman(store.get('lap-space') === '1'); on('anew', afresh); on('other', () => { fold(); if (run.free) rejoin(); else explore() }); on('hands', () => { store.set('lap-lever', left() ? 'right' : 'left'); hands() })
 $('when').addEventListener('input', e => { roam.when = metresAt(+e.target.value); tell() })
 const title = () => { if (busy) return; leave(); go(false); hush(); fold(); $('pop').hidden = true; radio.open = false; save(); hop('The warehouse', '', ...trail.at(START), () => { run.free = false; run.side = null; run.route = 'trail'; run.mode = 'title'; run.s = START; run.v = 0; gather(false); const b = bunch(); b.free(false); b.show(true); hud(); loaded.sheet(true); $('title').classList.remove('gone') }); choose(me) }
 on('change', title)
@@ -768,7 +789,7 @@ const opening = (async () => {
   world = await createScene(canvas, {lap: text, get, at: START, quality, progress: (name, share) => name ? loaded.step(name) : loaded.share(share)}); deal(me); seat(); body = new Body(solids, bunch().branches); splash = new Splash(world.scene); pools = new Pools(world.scene); rush = new Rush(world.scene)
   drawBook(part('hide')); sound.told = k => field.hears(k); dressed(); gather(false); run.head = trail.heading(START); fit()
   update(.016); await world.warm(); loaded.step('last'); await pause(0); world.settle(); if (!world.steady.check()) world.settle(); ready = true; loaded.done(); $('load').classList.add('off'); if (!busy) loading = false
-  window.lap = {used, get pools() { return pools }, portrait: (g, w, h, o) => portrait(world, g.board, w, h, o), slug, spaceman, above, run, body, who, script, nearSign, finale: lastWords, detour, arrived, atSign, world, sound, update, begin, club, travel, radio, pacer, meter, openSign, turnOff, arrive, photo, shutter, spot, page, skip, stops, seats, lastScene, places, hop, goTo, explore, rejoin, roam, swim, ride, throttle, setOut, detours, START, END, PACES, goal, clock: oclock, tick: dt => { update(dt); world.render(dt) }, get courses() { return courses }, get boards() { return boards }, get plan() { return plan }, get trip() { return trip }, get at() { return stopAt(run.s) }, get busy() { return busy }, get me() { return me }, get mate() { return mate }}
+  window.lap = {used, solids, hunt, wrist, get pools() { return pools }, portrait: (g, w, h, o) => portrait(world, g.board, w, h, o), slug, spaceman, above, run, body, who, script, nearSign, finale: lastWords, detour, arrived, atSign, world, sound, update, begin, club, travel, radio, pacer, meter, openSign, turnOff, arrive, photo, shutter, spot, page, skip, stops, seats, lastScene, places, hop, goTo, explore, rejoin, roam, swim, ride, throttle, setOut, detours, START, END, PACES, goal, clock: oclock, tick: dt => { update(dt); world.render(dt) }, get courses() { return courses }, get boards() { return boards }, get plan() { return plan }, get trip() { return trip }, get at() { return stopAt(run.s) }, get busy() { return busy }, get me() { return me }, get mate() { return mate }}
   $('fade').classList.add('off'); requestAnimationFrame(frame); setTimeout(() => $('still').classList.add('off'), 120); setTimeout(() => $('still').remove(), 1600)
 })()
 opening.catch(broken)

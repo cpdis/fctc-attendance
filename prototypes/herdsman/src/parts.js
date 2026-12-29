@@ -14,6 +14,7 @@ import {signs} from './sign.js'
 import {Lamps} from './lamps.js'
 import {Creatures} from './creatures.js'
 import {dive} from './dive.js'
+import {eggs} from './eggs.js'
 import {Bunch} from './runners.js'
 import {inPerson} from './story.js'
 
@@ -38,5 +39,6 @@ export const PARTS = [
   ['lamps', stage => new Lamps(stage)], // after everything that brings a lamp
   ['creatures', ({scene, mirror}) => new Creatures(scene, mirror)],
   ['dive', dive],
+  ['eggs', eggs],
   ['bunch', bunch] // last, because the runners learn their way round all that stands here
 ]
