@@ -44,6 +44,7 @@ timber bridge (-31.914825, 115.811812), +x is east, +z is south, and y = 0 is th
 | `load.mjs views\|paint\|run\|start\|split\|look` | Strokes, triangles, how often each dot is painted, bytes and milliseconds. Fails past its budgets. `run --cars=200` puts two hundred cars on the roads round the start |
 | `parked.mjs` | Whether every parked car stands clear |
 | `flicker.mjs` | Goes round the lap and paints each view three times with a hair's difference in depth: what changes by more than that hair is two surfaces in the same place. With `--sizzle` it looks for what does not come to rest from one picture to the next |
+| `views.mjs` | The same pictures of the lap every time, on a desk or a phone, without names: to compare a build with the one before, or to show to somebody who judges them |
 | `heat.mjs` | On a Mac with Chrome: how hard the page works the graphics card, and what each thing in the picture costs it. This is the one that says why a fan comes on |
 
 | Tools that make something | |
@@ -87,6 +88,9 @@ of an hour.
 `src/director.js` works that out before you set off, and `src/spotter.js` slows it down for an animal that nobody planned. `data/sights.json` says which animals show from the path.
 The watch gives your own time: metres times pace.
 
+What makes it feel fast there is borrowed from racing games, and all of it grows with the speed and goes again when the ground eases off: the view opens a little, your eyes sink, midges and
+dust streak past (`src/rush.js`), and trees and posts close to the path whoosh. "Rush of speed" behind the gear turns it on and off, and on a device set to show less motion it is off to begin with.
+
 ## The settings, and the moon
 
 Everything there is to set is behind the gear beside the map pin: `#set` in `src/index.html`, opened by `openSet` in `src/main.js`. A new setting is one more switch there and one
@@ -115,6 +119,9 @@ Nothing may appear, vanish or change shape while you run. So:
 - Everything that stands still is on the graphics card before the run starts, and every shader is warmed up while the title shows. Only the ground, and what grows on it, comes and goes.
 - Detail fades as a smooth function of distance, inside the shader. Moving something in or out of a draw list must never show.
 - Shadows of trees are drawn as you come near, well before you can see them. Far trees are pictures of the near ones, taken at load from eight sides.
+- The leaves near you are painted in the order of their distance, and the thick of a far spray is closed, so that it hides what is behind it. Most of what a wood costs is leaves painted
+  over leaves; look at `tools/load.mjs look` and at a real graphics chip before and after any change to `src/forest.js`, `src/grow.js` or the leaves in `src/paint.js`.
+- The long shadow of somebody running is one flat stroke for everybody (`src/cast.js`), worked out from the bones, and not a second drawing of the runner.
 - `src/pacer.js` times the screen's own rate (60, 90, 120 or 144) and holds it: when frames come late the picture gives up sharpness, then plants far off, then
   every other picture in the lake's mirror, in twenty steps too small to see, and takes them back slowly. A phone that saves power shows 30 a second whatever we do; that is noticed too.
 - `src/meter.js` is the readout in the settings (or `f`), and the speed test next to it: ten heavy places in half a minute, and a text to copy and send.
