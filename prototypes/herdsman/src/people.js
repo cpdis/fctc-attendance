@@ -182,6 +182,13 @@ export class Rig {
       this.q[A].slerp(Q().setFromUnitVectors(this.dir[A], up), k); tmp1.setFromUnitVectors(this.dir[F], fore); this.q[F].slerp(tmp1, k); this.q[H].slerp(tmp1, k)
     }
   }
+  /** The left wrist up in front of the chest and the eyes down to the watch on it, `k` of the way. */
+  check(k) {
+    this.place(); const {q, pos, rest} = this, A = at.LeftArm, F = at.LeftForeArm, H = at.LeftHand, turn = this.flat(q[at.Hips]).clone(), hand = V(-.02, this.height * .715, .27).applyQuaternion(turn), a = rest[A].distanceTo(rest[F]), b = rest[F].distanceTo(rest[H])
+    const [up, fore] = elbow(hand.clone().sub(pos[A]), a, b, V(1, -.55, .15).applyQuaternion(turn), .99); q[A].slerp(Q().setFromUnitVectors(this.dir[A], up), k)
+    tmp1.setFromUnitVectors(this.dir[F], fore).premultiply(Q().setFromAxisAngle(fore, -1.1)); q[F].slerp(tmp1, k); q[H].slerp(tmp1, k)
+    v.copy(hand).sub(pos[at.Head]); const down = Math.atan2(-v.y, Math.hypot(v.x, v.z)); tmp1.setFromEuler(E0.set(down * .30, 0, 0, 'YXZ')).premultiply(turn); q[at.Neck].slerp(tmp1, k * .8); tmp1.setFromEuler(E0.set(down * .72, Math.atan2(v.x, v.z) * .6, 0, 'YXZ')).premultiply(turn); q[at.Head].slerp(tmp1, k)
+  }
   flat(q) { return pose.c.set(0, q.y, 0, q.w).normalize() }
   place() { const {q, pos, rest} = this; for (const i of ORDER) { const p = parent[i]; if (p >= 0) pos[i].copy(rest[i]).sub(rest[p]).applyQuaternion(q[p]).add(pos[p]) } }
   /** Writes the skin matrices for a body standing at `root`. */

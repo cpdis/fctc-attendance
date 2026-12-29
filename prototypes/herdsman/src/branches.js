@@ -45,6 +45,10 @@ export class Branches {
     const n = this.count, rows = PIECE + AHEAD + CHUNK, l = {lane, t, raw: new Float32Array(n).fill(lane), low: new Float32Array(n), U: new Float32Array(n).fill(lane), D: new Float32Array(n), from: new Int8Array(rows * COLS), cost: new Float64Array(COLS), next: new Float64Array(COLS)}
     const read = a => s => { let t = s / STEP % n; if (t < 0) t += n; const i = Math.min(t | 0, n - 1); return lerp(a[i], a[i + 1 < n ? i + 1 : 0], t - i) }; l.side = read(l.U); l.drop = read(l.D); this.lines.push(l); this.done.fill(0); this.job = null; return l
   }
+  /** Puddles, as src/pools.js lays them. The first line asked for, yours, goes through every one of them. All the others go round where there is room. */
+  puddles(list) {
+    this.pools = new Map(); for (const p of list) for (let i = Math.floor((p.s - p.l) / STEP) - 4; i <= Math.ceil((p.s + p.l) / STEP) + 4; i++) this.pools.set(this.wrap(i), p); this.done.fill(0); this.job = null
+  }
   /** How far you must come down at a place on or beside the trail, in metres: more than anybody can where there is no way under. The first line asked for is yours. */
   least(s, u) { return this.kept[this.wrap(Math.round(s / STEP)) * COLS + clamp(Math.round((u + WIDE) / SIDE), 0, COLS - 1)] / 100 }
   /** Whether the way round here is worked out. */
@@ -92,8 +96,8 @@ export class Branches {
       for (let t = 0; t < talls.length; t++) { const w = wide[t], N = J.need[t]; w.set(N[J.on]); for (let k = -KEEP; k <= KEEP; k++) if (k && J.on + k >= 0) { const n = N[J.on + k]; for (let j = 0; j < COLS; j++) if (n[j] > w[j]) w[j] = n[j] } }
       for (const l of this.lines) {
         // Long, easy bends rather than side steps, for the trail may go by fast: they move over once a metre, five centimetres or more.
-        const need = wide[l.t], {cost, next, from, lane} = l, reach = J.on & 1 ? 0 : REACH
-        for (let j = 0; j < COLS; j++) { const u = across(j), n = need[j], here = (u - lane) ** 2 * .35 + (n === Infinity ? 400 : n * 9 + (n > 0 ? .5 : 0)) + bad[j]; let best = 1e13, q = 0; for (let k = -reach; k <= reach; k++) { const p = cost[j + k]; if (p === undefined) continue; const v = p + k * k * .11; if (v < best) { best = v; q = k } } next[j] = best + here; from[J.on * COLS + j] = q }
+        const need = wide[l.t], {cost, next, from, lane} = l, reach = J.on & 1 ? 0 : REACH, pool = this.pools?.get(this.wrap(J.from + J.on)), mine = l === this.lines[0]
+        for (let j = 0; j < COLS; j++) { const u = across(j), n = need[j], here = (pool ? mine ? (u - pool.u) ** 2 * 7 : (u - lane) ** 2 * .35 + 9 * clamp(1.6 - Math.abs(u - pool.u) / (pool.w + .1)) : (u - lane) ** 2 * .35) + (n === Infinity ? 400 : n * 9 + (n > 0 ? .5 : 0)) + bad[j]; let best = 1e13, q = 0; for (let k = -reach; k <= reach; k++) { const p = cost[j + k]; if (p === undefined) continue; const v = p + k * k * .11; if (v < best) { best = v; q = k } } next[j] = best + here; from[J.on * COLS + j] = q }
         l.cost = next; l.next = cost
       }
     }

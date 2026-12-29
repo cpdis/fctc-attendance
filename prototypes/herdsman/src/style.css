@@ -58,7 +58,7 @@ h2,#watch b,#gait b{font-family:var(--rail);letter-spacing:0}#run{font-family:va
 .go{display:flex;gap:10px;margin-top:14px;flex:none;flex-wrap:wrap}.go button{flex:1 1 130px;white-space:nowrap;padding:0 10px}.go .plain{border-color:rgba(241,232,212,.42)}.go:has(#over:not([hidden])) .main{flex-basis:100%}
 
 #hud{--rise:clamp(14px,3vh,26px);--mm:3.7px;--wx:50vw;--wy:178px;--tilt:-4deg;--lift:0px;position:absolute;inset:0;overflow:hidden;pointer-events:none;transition:opacity .3s}.glass #hud{overflow:visible;clip-path:inset(0 0 calc(var(--under,0px)*-1))}
-#hud.up{--lift:calc(var(--wy) + 31*var(--mm))}
+#hud.up{--lift:calc(var(--wy) + 31*var(--mm))}#hud.asleep{opacity:0}#hud.asleep *{pointer-events:none}
 #hud button{pointer-events:auto}
 /* your left wrist: --k is 0 while it is out of sight and 1 while it is up, --mm is one millimetre of it, and all of it hangs from the middle of the watch */
 #wrist{position:absolute;left:var(--wx);bottom:var(--wy);width:0;height:0;will-change:transform;--k:0;--bob:0px;transform:translate(calc((1 - var(--k))*-26px),calc((1 - var(--k))*(var(--wy) + 74*var(--mm)) + var(--bob))) rotate(calc(var(--tilt) + (1 - var(--k))*11deg))}
@@ -75,7 +75,7 @@ h2,#watch b,#gait b{font-family:var(--rail);letter-spacing:0}#run{font-family:va
 /* what you can press lies round the watch and comes and goes with it. It can always be reached with the keys, and then it shows. */
 #deck{position:absolute;left:var(--wx);bottom:var(--safe-b);width:min(392px,100vw);height:calc(var(--wy) + 40px);transform:translateX(-50%);opacity:0;transition:opacity .1s}#hud:not(.up) #deck button{pointer-events:none}
 .up #deck{opacity:1;transition:opacity .25s .1s}#hud.first #deck,#hud.first :is(#aside,#ring){visibility:hidden}
-#deck #run,#deck #pace{position:absolute;bottom:calc(var(--wy) - var(--safe-b) - 42px);width:84px;height:84px;min-height:0;padding:0;border-radius:50%;line-height:1.1;box-shadow:0 2px 12px rgba(0,0,0,.35)}#run{left:10px;font-size:18px}#pace{right:10px;background:var(--glass)}
+#deck #run,#deck #pace{position:absolute;bottom:calc(var(--wy) - var(--safe-b) - 42px);width:84px;height:84px;min-height:0;padding:0;border-radius:50%;line-height:1.1;box-shadow:0 2px 12px rgba(0,0,0,.35)}#run{left:10px;font-size:18px}#deck #run.long{font-size:14px}#pace{right:10px;background:var(--glass)}
 #run[aria-pressed=true]{background:var(--glass);color:var(--paper);box-shadow:inset 0 0 0 2px var(--pink)}
 #deck b,#pace span,#skip span{display:block}#pace b{font-size:16px}#pace span,#skip span{font-size:14px;opacity:.9;margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap}
 nav{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:8px}

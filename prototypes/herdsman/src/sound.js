@@ -82,13 +82,20 @@ export class Sound {
   tiptoe(f) { const {out, wood} = this; this.out = this.tread; this.wood = this.echo; try { f() } finally { this.out = out; this.wood = wood } }
   step(kind, foot, speed) { this.ground = kind; if (this.c && this.on) this.tiptoe(() => this.fall(kind, foot, speed)) }
   fall(kind, foot, speed) {
-    const t = this.c.currentTime + .005, v = .5 + Math.min(1, Math.min(speed, 3.6) / 5) * .5, pan = foot ? .16 : -.16, r = () => .88 + Math.random() * .24
+    const t = this.c.currentTime + .005, v = (.5 + Math.min(1, Math.min(speed, 3.6) / 5) * .5) * (this.boots ? .8 : 1), pan = foot ? .16 : -.16, r = () => .88 + Math.random() * .24
+    if (this.boots) this.clomp(kind, t, v, pan, r) // on top of what the ground says to any shoe
     if (kind === 'road') { this.burst(t, .055, 900 * r(), .7, .22 * v, 'lowpass', pan); this.tone(t, .05, 150 * r(), 90, .10 * v, {pan, send: .1}); this.burst(t + .03, .04, 3200 * r(), .9, .035 * v, 'bandpass', pan) }
     else if (kind === 'concrete') { this.burst(t, .035, 1700 * r(), .8, .15 * v, 'bandpass', pan, .12); this.burst(t, .05, 620 * r(), .7, .20 * v, 'lowpass', pan); this.tone(t, .04, 175 * r(), 110, .08 * v, {pan, send: .25}) }
     else if (kind === 'grass') { this.burst(t, .12, 380 * r(), .6, .24 * v, 'lowpass', pan); this.burst(t + .02, .13, 3300 * r(), .7, .045 * v, 'bandpass', pan) }
     else if (kind === 'puddle') { this.burst(t, .09, 480 * r(), .7, .22 * v, 'lowpass', pan); this.burst(t + .015, .19, 1250 * r(), .9, .16 * v, 'bandpass', pan, .15); for (let i = 0; i < 3; i++) { const f = 900 + Math.random() * 1500; this.ping(t + .05 + Math.random() * .16, .05, f, .012 * v, pan * (1 + i * 2)) } }
     else if (kind === 'deck') { this.tone(t, .13, 118 * r(), 62, .19 * v, {pan, send: .35}); this.tone(t, .05, 290 * r(), 190, .10 * v, {type: 'triangle', pan, send: .3}); this.burst(t, .05, 1500 * r(), .7, .10 * v, 'bandpass', pan, .2) }
     else { this.burst(t, .10, 520 * r(), .6, .30 * v, 'lowpass', pan); this.burst(t + .012, .085, 2500 * r(), .8, .085 * v, 'bandpass', pan); this.burst(t + .05, .07, 4200 * r(), 1, .028 * v, 'bandpass', pan) }
+  }
+  /** Leather boots with a hard heel: the heel knocks, and the sole comes down after it as one stiff piece. On the soft it is more of a thud. */
+  clomp(kind, t, v, pan, r) {
+    const hard = kind === 'road' || kind === 'concrete' ? 1 : kind === 'deck' ? .8 : .35
+    this.tone(t, .075, 122 * r(), 58, (.15 + .07 * hard) * v, {pan, send: .12}); this.burst(t, .022, 2300 * r(), 1.6, .15 * hard * v, 'bandpass', pan, .06); this.tone(t, .03, 410 * r(), 250, .07 * hard * v, {type: 'triangle', pan, send: .1})
+    this.burst(t + .075, .055, 760 * r(), .7, .17 * v, 'lowpass', pan); this.burst(t + .078, .03, 1700 * r(), 1.1, .06 * hard * v, 'bandpass', pan)
   }
   /** Your own breath, close and soft: in through the nose, out through the mouth. */
   air(out, much, speed) {
@@ -104,6 +111,8 @@ export class Sound {
   click() { if (this.c && this.on) { const t = this.c.currentTime; this.burst(t, .02, 3200, 2, .16); this.burst(t + .06, .03, 2100, 2, .13) } }
   /** The watch: `n` short beeps, small and thin, as from a wrist. */
   beep(n) { if (this.c && this.on) for (let i = 0; i < n; i++) this.tone(this.c.currentTime + .01 + i * .17, .085, 2730, 2725, .035, {type: 'square', pan: -.15, send: .12}) }
+  /** An alarm clock on a phone: four and four. */
+  alarm() { if (this.c && this.on) for (let k = 0; k < 2; k++) for (let i = 0; i < 4; i++) this.tone(this.c.currentTime + .02 + k * .8 + i * .13, .07, 2060, 2055, .030, {type: 'square', send: .1}) }
   page() { if (this.c && this.on) { const t = this.c.currentTime; this.burst(t, .22, 3400, .6, .05); this.burst(t + .09, .16, 5200, .7, .04) } }
   /** A bird takes up a perch somewhere ahead: in the trees, or where the reeds and the water are. It sings from there while you go past. */
   perch(kind, seen, at = seen?.(BIRDS[kind].seen ?? kind)) {

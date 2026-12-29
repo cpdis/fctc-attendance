@@ -13,6 +13,7 @@ import {Swimmer, per100, strokes} from './swim.js'
 import {MEETS} from './dive.js'
 import {Body, LATE as LINGER, going} from './body.js'
 import {Splash} from './splash.js'
+import {Pools} from './pools.js'
 import {Rush} from './rush.js'
 import {MOON, space} from './hop.js'
 import {Look, drift} from './look.js'
@@ -27,7 +28,7 @@ import {pictures} from './pictures.js'
 import {voice} from './people.js'
 import {Sound} from './sound.js'
 import recordings from '../data/recordings.json'
-import {afterBook, along, arrived, atSign, callOf, club, detour, finale as lastWords, inPerson, leftBook, looks, nearSign, script, spotLine, spotted, upside, who} from './story.js'
+import {afterBook, along, arrived, atSign, callOf, club, detour, finale as lastWords, inPerson, leftBook, looks, nearSign, script, spotLine, spotted, starts, upside, who} from './story.js'
 
 const turn = (a, b) => { let d = (b - a) % 6.28319; if (d > 3.14159) d -= 6.28319; if (d < -3.14159) d += 6.28319; return d }
 
@@ -58,7 +59,7 @@ const goal = () => finale().at
 const gather = on => { const f = finale(); if (f.shown !== on) { f.show(on); f.set(0) } }
 const solids = () => ['town', 'forest', 'bridge', 'hide', 'sets', 'signs', 'along'].map(part)
 /** The body you run with, once the lake is there. */
-let body = null, splash = null, rush = null
+let body = null, splash = null, rush = null, pools = null
 
 // ---------------------------------------------------------------- the one who talks, on the radio or running with you
 const radio = {queue: [], until: 0, open: false, asked: null, said: []}
@@ -121,6 +122,7 @@ const blendFrom = T => { run.blend = {p: world.camera.position.clone(), yaw: cam
 const face2 = (from, to) => { const d = to.clone().sub(from); return [Math.atan2(d.x, -d.z), Math.atan2(d.y, Math.hypot(d.x, d.z))] }
 /** What you are running on. The puddles are the ones you see: this is how src/ground.js draws them. */
 const underfoot = (x, z) => {
+  if (pools.at(x, z, x === cam.p.x ? .16 : 0)) return 'puddle'
   if (onDeck(x, z)) return 'deck'; const laid = paving(x, z)
   if (laid < 0 && !mulch(x, z)) return concrete(x, z) ? 'concrete' : 'road'
   const wetness = world.U.wetness.value; if (wetness > 0) { const {data, width: w} = world.U.tNoise.value.image, at = v => ((Math.floor(v * .10625 * w) % w) + w) % w, n = data[(at(z) * w + at(x)) * 4] / 255; if (hollow(x, z) * (.55 + .9 * wetness) + (n - .5) * .5 - (1 - wetness) * .25 > .46) return 'puddle' }
@@ -132,10 +134,15 @@ async function awake(on) { try { if (on && !lock) lock = await navigator.wakeLoc
 function hint(text, ms = 5000) { if (hint.now === text && hint.t) return; hint.about = ''; hint.now = text; $('hint').textContent = text; clearTimeout(hint.t); hint.t = ms ? setTimeout(() => { $('hint').textContent = hint.now = ''; hint.t = 0 }, ms) : 0 }
 /** Off you go: from here on there is more to press than Start. */
 function underway() { $('hud').classList.remove('first'); $('watch').classList.remove('set') }
+/** Nine more minutes, for whoever is known for that. After those the button says what it says to everybody. */
+async function snooze() {
+  if (busy || run.snoring) return; run.snoring = true; run.snooze = false; const F = $('fade'); F.querySelector('b').textContent = 'Nine minutes later'; F.querySelector('span').textContent = ''; F.classList.remove('slow', 'off'); $('hud').classList.add('asleep'); buzz(60); await pause(calm ? 1600 : 2300)
+  run.snoring = false; $('hud').classList.remove('asleep'); if (busy || run.mode !== 'run') return; F.classList.add('off'); wrist.note(); go(false); sound.alarm(); buzz(200, 120, 200); await pause(calm ? 200 : 900); satellites()
+}
 function go(on) {
-  if (run.free) { throttle(on ? ride.last : 0); return }
+  if (run.free) { throttle(on ? ride.last : 0); return } if (on && (run.snooze || run.snoring)) { snooze(); return }
   if (on && !run.go && run.v < 1) run.a = 3.4 // the first push comes with the press, not after it
-  if (on && $('hud').classList.contains('first')) { underway(); sound.beep(2); buzz(70, 60, 70) } run.go = on; run.turned = performance.now(); $('run').setAttribute('aria-pressed', on); $('run').firstChild.textContent = on ? 'Stop' : 'Run'; awake(on); if (on) { wrist.note(); wrist.lower() } else if (run.ended) wrist.note('Done', `${km(run.s)} in ${Math.round(spent(run.s) - spent(START))} min`); else if (run.s > run.from + 2) wrist.note('Paused', touch ? 'Tap to go on' : 'Space goes on')
+  if (on && $('hud').classList.contains('first')) { underway(); sound.beep(2); buzz(70, 60, 70) } run.go = on; run.turned = performance.now(); $('run').setAttribute('aria-pressed', on); $('run').firstChild.textContent = on ? 'Stop' : run.snooze ? 'Snooze' : 'Run'; $('run').classList.toggle('long', !on && !!run.snooze); awake(on); if (on) { wrist.note(); wrist.lower() } else if (run.ended) wrist.note('Done', `${km(run.s)} in ${Math.round(spent(run.s) - spent(START))} min`); else if (run.s > run.from + 2) wrist.note('Paused', touch ? 'Tap to go on' : 'Space goes on')
 }
 const wrist = new Wrist()
 /** What the watch reads. When you go where you like, its ring is the hour, and turning it turns the morning. */
@@ -156,7 +163,7 @@ const splits = (was, now) => { if (Math.floor(now / 1000) > Math.floor(was / 100
 function split() { if (!run.split || !quiet() || run.mode !== 'run' && !run.free) return; if (run.free || run.s - run.split * 1000 < 400) { wrist.note(`${run.split} km`, run.free ? clock(roam.when) : rate(run.pace), 3.4); wrist.raise(4); sound.beep(1); buzz(180, 90, 180) } run.split = 0 }
 /** Puts you somewhere on the lap. */
 function put(s, moving = false) {
-  leave(); run.free = false; run.route = 'trail'; run.side = null; run.mode = 'run'; run.s = clamp(s, START, goal() - .5); run.entered = run.s - 12; run.from = run.s; run.split = 0; run.a = 0; run.v = moving ? speed(courses[run.pace], run.s) : 0; run.head = trail.heading(run.s + 3); run.look = 0; run.tilt = -.03; run.blend = null; run.glance = null; run.seek = null; hush(); gather(run.s > FAR)
+  leave(); run.free = false; run.route = 'trail'; run.side = null; run.mode = 'run'; run.s = clamp(s, START, goal() - .5); if (run.s > START + 2) run.snooze = false; run.entered = run.s - 12; run.from = run.s; run.split = 0; run.a = 0; run.v = moving ? speed(courses[run.pace], run.s) : 0; run.head = trail.heading(run.s + 3); run.look = 0; run.tilt = -.03; run.blend = null; run.glance = null; run.seek = null; hush(); gather(run.s > FAR)
   const b = bunch(); b.free(false); b.show(true); b.place(run.s, null, run.v, run.s < START + 2); body.rest(b.mine.side(run.s)); shown = ''; hud(); prompts(); tell(); wrist.lower(); wrist.note(); if (run.s > START + 2) underway()
 }
 const FAR = 3500 // metres round the lap from where the lane at the door is well out of sight
@@ -167,7 +174,7 @@ const animals = () => { trip.animals = Object.create(null) /* a kept lap may nam
 const dressed = () => {
   const host = lastWords(me).who, mate = looks[who(me)] ?? {}, others = Object.entries(looks).filter(([n, l]) => l.pack && n !== me?.name && n !== who(me) && club.day.names.includes(n)).map(([, l]) => l)
   const acts = upside.filter(a => a.who !== me?.name && (a.how !== 'head' || a.who === who(me))), b = bunch() // whoever does the headstand is the one who runs beside you
-  finale().dress(looks[host] ?? host, others); b.cast({...mate, ...mate.run}, others, acts.map(a => a.how)); for (const t of b.targets) Object.assign(t, acts.find(a => a.how === t.how))
+  sound.boots = !!starts[me?.name]?.boots; pools.show(!!starts[me?.name]?.puddles, b.branches); finale().dress(looks[host] ?? host, others); b.cast({...mate, ...mate.run}, others, acts.map(a => a.how)); for (const t of b.targets) Object.assign(t, acts.find(a => a.how === t.how))
 }
 
 /**
@@ -192,7 +199,7 @@ const door = t => doorOf(t, courses[run.pace]?.beats ?? [], trip.said, 'sign ' +
 /** Straight to your own sign, for whoever has five minutes: a few strides before the line that is said there, with the last stretch, the crates and the hug still to come. */
 const mySign = () => boards.find(g => g.person === me)
 const before = g => g.person === me ? Math.min(g.s - 30, (ownBeat()?.place ?? g.s) - 6) : g.s - 26
-function toMySign() { const g = mySign(); if (!g || busy) return; go(true); travel(before(g), {skipping: true, name: 'Your sign'}) }
+function toMySign() { const g = mySign(); if (!g || busy || run.snoring) return; run.snooze = false; go(true); travel(before(g), {skipping: true, name: 'Your sign'}) }
 const next = () => stops.find(t => t.from > run.s + 70) // not the one you are nearly at: Skip puts you down up to 66 m before a place, and from there it goes on to the one after
 /** On to the next named place, or to the last scene. */
 function skip() {
@@ -318,7 +325,7 @@ function prompts() {
   if (run.mode === 'run' && run.visit && run.route === 'trail') p.push(['Find your own sign', () => { run.visit = false; title() }])
   if (run.mode === 'run' && !p.length) lost()
   // At the door, before you set off, and never again: from there on it is on the map. The way back from starting over comes first.
-  if (run.mode === 'run' && !p.length && run.route === 'trail' && $('hud').classList.contains('first') && run.s < START + 2 && mySign()) p.push([`Straight to your sign, ${km(mySign().s)}`, toMySign])
+  if (run.mode === 'run' && !p.length && run.route === 'trail' && $('hud').classList.contains('first') && run.s < START + 2 && mySign() && run.time > (run.stare ?? 0)) p.push([`Straight to your sign, ${km(mySign().s)}`, toMySign])
   if (run.mode === 'free' && !swim.on) {
     let near = null, far = 7; for (const g of boards) { const d = Math.hypot(g.x - roam.x, g.z - roam.z); if (d < far) far = d, near = g } if (near) sign(near)
     const e = part('hide').eye; if (Math.hypot(e.x - roam.x, e.z - roam.z) < 3.2 && $('book').hidden) read()
@@ -406,7 +413,9 @@ function update(dt) {
     // Feet, breath and eyes go together. No steps at all once it is a ride.
     const legs = swim.on ? 0 : run.mode === 'free' && !space.on ? 1 - smooth(6.4, 8, run.v) : 1, fell = !swim.on && (space.on ? body.bound(dt, run.mode === 'run' || run.mode === 'free' ? run.v : 0, run.mode === 'free' ? roam.y : run.floor ?? cam.p.y - 1.64, headroom) : body.feet(dt, run.v) && run.v > .5 && legs > .5), step = body.eyes(run.v, calm ? 0 : legs); if (run.flip) { run.high = run.lift - step.y; run.fall = -run.climb; run.flip = false } if (run.high || run.fall) { run.fall += (run.high > 0 ? 9.8 : 23 * run.high - 9.6 * run.fall) * dt; run.high -= run.fall * dt; if (Math.abs(run.high) + Math.abs(run.fall) < .004) run.high = run.fall = 0; step.y += run.high } if (dt > 0) { run.climb = (step.y - (run.lift ?? step.y)) / dt; run.lift = step.y } // when gravity changes you go on from where you are: down you come, into the knees and up again
     if (fell || run.v < .1) body.ground = underfoot(cam.p.x, cam.p.z)
-    if (fell) {
+    // Where a stride would have gone right over a puddle on the trail, it doesn't.
+    const pool = pools.on && run.v > 1 ? pools.at(cam.p.x, cam.p.z, .16) : null, over = pool && !fell && !space.on && run.pool !== pool && (cam.p.x - pool.x) * pool.q - (cam.p.z - pool.z) * pool.c > 0; if (over) body.ground = 'puddle'; if (pool && (fell || over)) run.pool = pool; if (!pool && pools.on && run.pool && !pools.near(run.pool, cam.p)) run.pool = null
+    if (fell || over) {
       run.foot ^= 1; sound.step(body.ground, run.foot, Math.min(run.v, 5) * (1 - .25 * body.good)); if (body.ground === 'puddle') { const h = run.free ? run.yaw : run.head, f = run.foot ? .13 : -.13; splash.hit(cam.p.x + Math.cos(h) * f + Math.sin(h) * 1.6, cam.p.z + Math.sin(h) * f - Math.cos(h) * 1.6, h, run.v, true); if (run.wet !== 'puddle') buzz(8) } run.wet = body.ground; if (space.on && !['puddle', 'deck'].includes(body.ground)) { const h = run.free ? run.yaw : run.head; splash.dust(cam.p.x + Math.sin(h) * 1.5, cam.p.z - Math.cos(h) * 1.5, h, run.v, true) }
       if (run.mode === 'run') { const h = run.head, c = Math.cos(h), q = Math.sin(h); for (const side of [-1, 1]) { const near = Math.max(...[.7, 1.3].map(d => smooth(-.6, .4, reeds(cam.p.x + c * d * side, cam.p.z + q * d * side)))); if (near > .1) sound.past(side, near * smooth(1, 6, run.v), run.v, true) } }
     }
@@ -438,7 +447,7 @@ function update(dt) {
     if (radio.asked && run.v > .5 && (radio.left -= dt) < 0) answer(null)
     $('pop').classList.toggle('wait', !$('book').hidden); if (!run.shooting && $('book').hidden && !busy) speak(dt)
     if (run.ending && !run.shooting && ((run.ending -= dt) <= 0 || quiet())) { run.ending = 0; if (!run.ended) { run.ended = true; done(me?.name) } endCard() }
-    ring(p); aside(p, yaw); const still = run.free ? run.mode === 'free' && !run.freeHint : run.mode === 'run' && !run.go && !run.held && ($('hud').classList.contains('first') || run.time - run.touched > 3), free = $('book').hidden && folded() && !busy
+    ring(p); aside(p, yaw); const still = run.free ? run.mode === 'free' && !run.freeHint : run.mode === 'run' && !run.go && !run.held && run.time > (run.stare ?? 0) && ($('hud').classList.contains('first') || run.time - run.touched > 3), free = $('book').hidden && folded() && !busy
     wrist.step(dt, free && (still || run.keys || !!run.twist), body.phase, Math.min(1, run.v / 3)); if (wrist.was !== wrist.up) { wrist.was = wrist.up; $('hud').classList.toggle('up', wrist.up); if (!wrist.up) $('hour').hidden = true }
     wrist.light(world.U, smooth(7, 2, canopy(p.x, p.z)) * smooth(-.8, .3, Math.cos(yaw - Math.atan2(world.U.sun.value.x, -world.U.sun.value.z))), world.U.sun.value.y < -.007 ? 1 : 0, dt)
     if ((run.tick = (run.tick ?? 0) - dt) < 0 && !busy) { run.tick = .15; prompts(); tell(); split(); if (!run.free) teach(); const lap = run.s; if (run.v > .5 && run.mode === 'run' && run.route === 'trail') { const r = trip.ran.at(-1); if (r && lap >= r[0] && lap - r[1] < 24) r[1] = Math.max(r[1], Math.round(lap)); else trip.ran.push([Math.round(lap), Math.round(lap)]) } if ((run.save = (run.save ?? 0) - 1) < 0) { run.save = 14; save() } }
@@ -468,7 +477,7 @@ function company(dt, p, yaw) {
   const b = bunch(), going = run.mode === 'title' ? 'title' : run.free ? 'free' : run.mode === 'finale' ? 'finale' : run.route === 'side' || run.mode === 'there' ? 'side' : 'run'
   b.home = goal(); b.tell({dt, how: going, s: run.side ? run.side.junction : run.s, v: going === 'run' ? run.v : 0, eye: p, yaw, way: run.free ? run.yaw : run.head, mine: run.mode === 'run' || run.mode === 'free' && !swim.on ? {phase: body.phase, v: run.v, high: space.on ? Math.max(0, p.y - 1.64 - floor(p.x, p.z)) : 0} : null})
   // The others throw up water as well, one foot after the other, and on the moon dust.
-  if (space.on || world.U.wetness.value > .1) for (const r of b.list) { const beat = Math.floor(r.phase * 2 + .1); if (beat === r.wet) continue; r.wet = beat; if (r.mesh.visible && r.legs > 1.5 && Math.hypot(r.x - p.x, r.z - p.z) < 16) { const on = underfoot(r.x, r.z); if (on === 'puddle') splash.hit(r.x, r.z, Math.PI - r.yaw, r.legs); else if (space.on && on !== 'deck') splash.dust(r.x, r.z, Math.PI - r.yaw, r.legs) } }
+  pools.step(p.x, p.z); if (space.on || pools.on || world.U.wetness.value > .1) for (const r of b.list) { const beat = Math.floor(r.phase * 2 + .1); if (beat === r.wet) continue; r.wet = beat; if (r.mesh.visible && r.legs > 1.5 && Math.hypot(r.x - p.x, r.z - p.z) < 16) { const on = underfoot(r.x, r.z); if (on === 'puddle') splash.hit(r.x, r.z, Math.PI - r.yaw, r.legs); else if (space.on && on !== 'deck') splash.dust(r.x, r.z, Math.PI - r.yaw, r.legs) } }
   splash.step(dt)
 }
 function noises(dt, p, yaw, place) {
@@ -643,6 +652,7 @@ addEventListener('keydown', e => {
   if (run.free && e.code === 'Space' && !typing) { if (!e.repeat && run.mode === 'free') throttle(ride.v ? 0 : ride.last); e.preventDefault(); return }
   if (run.free && e.code === 'KeyT') { wrist.raise(6); return } if (run.free && e.code === 'KeyM') { openMap(); return }
   if (run.free && /^Digit[1-5]$/.test(e.code)) { if (run.mode === 'free') { const v = GAITS[+e.code[5] - 1][1]; if (ride.v) throttle(v); else { ride.last = v; hint(`${gait(v)}, ${paceOf(v)}`, 2500) } } return }
+  if (run.snooze && (RUN.has(e.code) || e.code === 'Space')) { if (!e.repeat && !typing) go(true); if (!typing) e.preventDefault(); return } if (run.snoring && RUN.has(e.code)) return
   if (RUN.has(e.code)) { if (!run.held && !run.go && run.v < 1) run.a = 3.4; run.held = true; e.preventDefault() } else if (e.code === 'Space' && !typing) { if (!e.repeat && run.mode === 'run') go(!run.go); e.preventDefault() } else if (e.code === 'KeyA' || e.code === 'KeyD') { ride.keys[KEYS[e.code]] = true; learn('steer') } else if (e.code === 'ArrowLeft') { run.look -= .09; run.touched = run.time; learn('look') } else if (e.code === 'ArrowRight') { run.look += .09; run.touched = run.time; learn('look') } else if (/^Digit[123]$/.test(e.code)) pace(+e.code[5] - 1); else if ((e.code === 'KeyE' || e.code === 'Enter' && !typing) && run.prompt) run.prompt(); else if (e.code === 'KeyM') openMap(); else if (e.code === 'KeyT') { if (wrist.up) wrist.lower(); else { learn('watch'); wrist.raise(6) } } else if (e.code === 'KeyQ') lookThere(); else if (e.code === 'KeyF') run.target ? spot() : meter.show(!meter.live); else if (e.code === 'KeyN' && !radio.asked) radio.until = 0
 })
 addEventListener('keyup', e => { if (RUN.has(e.code)) run.held = false; if (KEYS[e.code]) ride.keys[KEYS[e.code]] = false }); addEventListener('blur', () => { run.held = false; ride.keys = {} })
@@ -665,15 +675,16 @@ function meet(p) {
 }
 /** Starts a lap, or carries on with the one that was put down. */
 async function begin(p, was = null) {
-  if (busy) return; run.visit = false; meet(p); take(p?.name, !was); trip = fresh(); if (was) { for (const k in trip) trip[k] = was[k] ?? trip[k]; for (const k of ['passed', 'read']) trip[k] = trip[k].filter(n => plan.some(q => q.person.name === n)) } run.pace = was?.pace ?? run.pace; pace(); const s = was?.s ?? START
-  const set = moving => { $('hud').classList.toggle('first', s === START); seat(); animals(); dressed(); direct(); gather(s > FAR); put(s, moving); if (was) run.entered = Math.min(run.entered, (trip.ran.at(-1)?.[0] ?? s) - 12) /* the lines find new places when a lap is taken up again, and one may now lie behind you */; $('title').classList.add('gone') }
-  if (ready && run.mode === 'title' && s === START) { set(); blendFrom(1.4) } else if (!await hop(was ? stopAt(s).name : 'The warehouse', `${km(s)}, ${oclock(s)}`, ...trail.at(s), () => set())) return
+  if (busy) return; run.visit = false; meet(p); take(p?.name, !was); trip = fresh(); if (was) { for (const k in trip) trip[k] = was[k] ?? trip[k]; for (const k of ['passed', 'read']) trip[k] = trip[k].filter(n => plan.some(q => q.person.name === n)) } run.pace = was?.pace ?? run.pace; pace(); const s = was?.s ?? START, own = s === START && !was && starts[p?.name] || {}; run.snooze = !!own.snooze; run.snoring = false; run.stare = 0
+  const set = moving => { $('hud').classList.toggle('first', s === START); seat(); animals(); dressed(); direct(); gather(s > FAR); bunch().leave(!!own.late); if (own.late) run.stare = run.time + STARE; put(s, moving); if (was) run.entered = Math.min(run.entered, (trip.ran.at(-1)?.[0] ?? s) - 12) /* the lines find new places when a lap is taken up again, and one may now lie behind you */; $('title').classList.add('gone') }
+  if (ready && run.mode === 'title' && s === START && !own.late) { set(); blendFrom(1.4) } else if (!await hop(was ? stopAt(s).name : 'The warehouse', `${km(s)}, ${oclock(s)}`, ...trail.at(s), () => set())) return
   if (!run.go) go(false); hint(''); if (s === START) satellites(); canvas.focus({preventScroll: true})
 }
 /** Starts over, from the map. The button sits beside the one that closes it, so for a while there is a way back to the lap you were on. */
 async function afresh() { const old = trip, was = {...trip, waits: null, s: Math.floor(run.s), pace: run.pace}, moving = run.then.go; await begin(me); if (trip !== old) run.slip = {was, go: moving, until: run.time + 30} }
+const STARE = 5.2 // seconds in which nothing stands between you and the one who has waited for you
 /** Everybody stands at the door until the watches have found their satellites. */
-async function satellites() { wrist.note('GPS', 'Finding satellites'); await pause(calm ? 300 : 1700); if (!$('hud').classList.contains('first') || busy) return; wrist.note('Start', touch ? 'Tap to run' : 'Space, or click'); $('watch').classList.add('set'); sound.beep(1); buzz(120); await pause(9000); if ($('hud').classList.contains('first') && !busy) { sound.beep(1); buzz(120) } }
+async function satellites() { if (run.snooze) { wrist.note('Snooze', 'Nine more minutes'); await pause(calm ? 200 : 900); if (run.snooze && !busy) sound.alarm(); return } if (run.stare) { await pause(STARE * 1000); if (!$('hud').classList.contains('first') || busy) return } wrist.note('GPS', 'Finding satellites'); await pause(calm ? 300 : 1700); if (!$('hud').classList.contains('first') || busy) return; wrist.note('Start', touch ? 'Tap to run' : 'Space, or click'); $('watch').classList.add('set'); sound.beep(1); buzz(120); await pause(9000); if ($('hud').classList.contains('first') && !busy) { sound.beep(1); buzz(120) } }
 /** Goes to the lake without a lap to run. */
 async function setOut() {
   if (busy) return; run.visit = false; const p = me; meet(p); trip = fresh(); pace(); const [x, z] = trail.at(FIRST)
@@ -714,10 +725,10 @@ names(); callers()
 const opening = (async () => {
   const quality = (navigator.deviceMemory ?? 8) < 4 ? .6 : 1; loaded.step('ready'); fetchOpening(loaded.ground); pictures(quality > .6 ? 1024 : 512)
   await Promise.all(['500 20px "National Park"', '700 20px "National Park"', '400 20px "Reenie Beanie"', ...['Parkly C', 'Parkly', 'Parkly W', 'Parkly XW', 'Flyrail C', 'Flyrail', 'Flyrail W'].map(f => `20px "${f}"`)].map(f => document.fonts.load(f)).concat(pacer.probe())); if (store.get('lap-fast') === '1') fast(true)
-  world = await createScene(canvas, {lap: text, get, at: START, quality, progress: (name, share) => name ? loaded.step(name) : loaded.share(share)}); deal(me); seat(); body = new Body(solids, bunch().branches); splash = new Splash(world.scene); rush = new Rush(world.scene)
+  world = await createScene(canvas, {lap: text, get, at: START, quality, progress: (name, share) => name ? loaded.step(name) : loaded.share(share)}); deal(me); seat(); body = new Body(solids, bunch().branches); splash = new Splash(world.scene); pools = new Pools(world.scene); rush = new Rush(world.scene)
   drawBook(part('hide')); dressed(); gather(false); run.head = trail.heading(START); fit()
   update(.016); await world.warm(); loaded.step('last'); await pause(0); world.settle(); if (!world.steady.check()) world.settle(); ready = true; loaded.done(); $('load').classList.add('off'); if (!busy) loading = false
-  window.lap = {used, portrait: (g, w, h, o) => portrait(world, g.board, w, h, o), slug, spaceman, above, run, body, who, script, nearSign, finale: lastWords, detour, arrived, atSign, world, sound, update, begin, club, travel, radio, pacer, meter, openSign, turnOff, arrive, photo, shutter, spot, page, skip, stops, seats, lastScene, places, hop, goTo, explore, rejoin, roam, swim, ride, throttle, setOut, detours, START, END, PACES, goal, clock: oclock, tick: dt => { update(dt); world.render(dt) }, get courses() { return courses }, get boards() { return boards }, get plan() { return plan }, get trip() { return trip }, get at() { return stopAt(run.s) }, get busy() { return busy }, get me() { return me }, get mate() { return mate }}
+  window.lap = {used, get pools() { return pools }, portrait: (g, w, h, o) => portrait(world, g.board, w, h, o), slug, spaceman, above, run, body, who, script, nearSign, finale: lastWords, detour, arrived, atSign, world, sound, update, begin, club, travel, radio, pacer, meter, openSign, turnOff, arrive, photo, shutter, spot, page, skip, stops, seats, lastScene, places, hop, goTo, explore, rejoin, roam, swim, ride, throttle, setOut, detours, START, END, PACES, goal, clock: oclock, tick: dt => { update(dt); world.render(dt) }, get courses() { return courses }, get boards() { return boards }, get plan() { return plan }, get trip() { return trip }, get at() { return stopAt(run.s) }, get busy() { return busy }, get me() { return me }, get mate() { return mate }}
   $('fade').classList.add('off'); requestAnimationFrame(frame); setTimeout(() => $('still').classList.add('off'), 120); setTimeout(() => $('still').remove(), 1600)
 })()
 opening.catch(broken)

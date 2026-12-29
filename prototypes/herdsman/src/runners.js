@@ -167,7 +167,7 @@ class Torch {
 }
 class Runner {
   constructor(look, tex, scene, phase, lane, gap) {
-    this.body = look.body; this.head = look.head; this.face = new Face(phase * 97 + gap); this.phase = this.phase0 = phase; this.lane = lane; this.gap = gap; this.v = 0; this.yaw = null; this.look = this.out = this.clap = 0; this.time = phase * 7; this.legs = 0; this.at = this.duck = null; this.yield = this.over = 0; this.hop = new Hop(.86 + (phase * 7.3 + .4) % 1 * .3); this.root = new THREE.Matrix4(); this.up = null
+    this.body = look.body; this.head = look.head; this.face = new Face(phase * 97 + gap); this.phase = this.phase0 = phase; this.lane = lane; this.gap = gap; this.v = 0; this.yaw = null; this.look = this.out = this.clap = this.check = 0; this.time = phase * 7; this.legs = 0; this.at = this.duck = null; this.yield = this.over = 0; this.hop = new Hop(.86 + (phase * 7.3 + .4) % 1 * .3); this.root = new THREE.Matrix4(); this.up = null
     this.rig = new Rig(look.body, look.style, look.head); this.pace = look.pace; this.mesh = figure(this.rig.mats, look, tex); scene.add(this.mesh)
   }
   /** Puts the helmet on them, or takes it off. From afar nobody can see it. */
@@ -192,8 +192,8 @@ class Runner {
     const wait = smooth(.5, .05, v), way = Math.PI - h - Math.atan(slope), face = to ? Math.atan2(to.x - X, to.z - Z) + (pal ? (pal.x + pal.z > X + Z ? .5 : -.5) : 0) : way, turn = a => Math.atan2(Math.sin(a), Math.cos(a)), want = way + turn(face - way) * wait
     this.yaw = this.yaw === null ? want : this.yaw + turn(want - this.yaw) * (1 - Math.exp(-dt * (3.2 + this.v * .5))); this.up = this.up === null ? ground : lerp(this.up, ground, 1 - Math.exp(-dt * (12 + this.v * 3)))
     const glad = pal && eye && noise(this.time * .23, this.phase0 * 17 + 5) > .6 ? Math.atan2(eye.x - X, eye.z - Z) : face; const chat = this.gap < 0 && this.pal?.x !== undefined && noise(this.time * .21, this.phase0 * 13 + 2) > .45 ? clamp(turn(Math.atan2(this.pal.x - X, this.pal.z - Z) - this.yaw), -.8, .8) : 0 // the two at the back are here to talk
-    this.look = lerp(this.look, wait > .5 ? clamp(turn(glad - this.yaw), -.9, .9) : chat, 1 - Math.exp(-dt * 4))
-    this.rig.pose({t: this.phase, run, walk, reach: Math.min(1, reach), time: this.time, look: this.look, bend: this.rig.crouch(low * smooth(.05, .8, v)), tip: this.tip, lope, ahead: hop.n % 2 === 0, lean: lope * .10}); if (this.clap > .01) this.rig.clap(this.time * 1.9 + this.phase0, this.clap); { const c = this.mesh.material.uniforms.loose.value; c.z = this.phase % 1; c.w = run } this.rig.write(this.root.makeRotationY(this.yaw).setPosition(X, this.up + high, Z)); this.face.show(this.mesh, this.rig, dt, eye, {glad: wait * .7 + .12, puff: smooth(1.5, 3, v), beat: this.phase, talk: this.talks && voice.on ? 1 : 0})
+    this.look = lerp(this.look, this.check > .3 ? 0 : wait > .5 ? clamp(turn(glad - this.yaw), -.9, .9) : chat, 1 - Math.exp(-dt * 4))
+    this.rig.pose({t: this.phase, run, walk, reach: Math.min(1, reach), time: this.time, look: this.look, bend: this.rig.crouch(low * smooth(.05, .8, v)), tip: this.tip, lope, ahead: hop.n % 2 === 0, lean: lope * .10}); if (this.clap > .01) this.rig.clap(this.time * 1.9 + this.phase0, this.clap); if (this.check > .01) this.rig.check(smooth(0, 1, this.check)); { const c = this.mesh.material.uniforms.loose.value; c.z = this.phase % 1; c.w = run } this.rig.write(this.root.makeRotationY(this.yaw).setPosition(X, this.up + high, Z)); this.face.show(this.mesh, this.rig, dt, this.check > .5 ? null : eye, {glad: (wait * .7 + .12) * (1 - this.check), puff: smooth(1.5, 3, v), beat: this.phase, talk: this.talks && voice.on ? 1 : 0})
     this.suit(eye)
   }
 }
@@ -205,8 +205,11 @@ const SECOND = 4 // which of the bunch tries a handstand at the end: 24 metres a
 const RACE = 150, STAY = 4 // metres from the end where they start to race, and how many run in just ahead of you and see you home
 /** Whoever runs with you, for src/sound.js: it wants to know whose feet are near. */
 export const company = {list: []}, NOWHERE = new THREE.Vector3(1e6, 0, 1e6)
+const LEFT = 190, GAIN = .18 // metres of a start they get on somebody who sleeps in, and how much slower than you they go until you have them: by then you have run a kilometre
 export class Bunch {
   home = 1e9
+  /** How many metres further ahead than usual they all are, but for the one beside you. */
+  ahead = 0
   constructor(tex, scene, mate, limbs = null) {
     this.acts = []; this.targets = PLACES.map(({how}) => ({id: 'upside ' + how, how, person: true, name: '', tag: '', range: 26, most: 46, time: 2, after: '', at: () => this.acts.find(a => a.how === how)?.middle ?? NOWHERE, live: () => !!this.acts.find(a => a.how === how)?.shows})); this.seats = mate ? [...PACK, [MATE, BESIDE, .72]] : PACK; this.list = this.seats.map(([look, gap, lane], i) => Object.assign(new Runner(look, tex, scene, i * .37 % 1, lane, gap), {i}))
     this.list.forEach((r, i) => { r.pal = this.list[i ^ 1] ?? this.list[i - 1] })
@@ -215,7 +218,7 @@ export class Bunch {
     this.cast_ = new Cast(scene); this.branches = new Branches(limbs); this.mine = this.branches.line(0, 1.78); this.ways(); this.me = 0; company.list = this.list; this.s = this.list.map(r => r.gap); this.roam = false
   }
   /** While you wander off on your own, they run on along the trail at their own pace, round and round. You meet them now and then, and they give way. */
-  free(on) { if (this.roam === on) return; this.roam = on; this.huddle = null; if (on) { this.lead = this.me; for (const r of this.list) r.gone = false } }
+  free(on) { if (this.roam === on) return; this.roam = on; this.huddle = null; this.ahead = 0; if (on) { this.lead = this.me; for (const r of this.list) r.gone = false } }
   /**
    * The one call the game makes for every picture. `how`: title (they stand about at `s`), run (with you, at `v` metres a second), side (they wait while you
    * are off at a detour), free (they go their own way) or finale (they are out of the picture). `way` is where you run, `yaw` where you look.
@@ -258,6 +261,8 @@ export class Bunch {
   }
   /** Each of them has a line of their own past the branches, posts and rails, by where they like to run and how tall they are. */
   ways() { for (const r of this.list) { r.way = this.branches.line(r.lane, r.rig.tall); if (r.talks) r.way = between(r, r.way, this.branches.line(OVER, r.rig.tall)); if (r.act) r.act.way = this.branches.line(EDGE, r.rig.tall) } }
+  /** They have left without you, or not. Only one has waited at the door, and he keeps looking at his watch. */
+  leave(on) { this.ahead = on ? LEFT : 0; this.kept_ = 0; this.huddle = null; for (const r of this.list) r.check = 0 }
   /** Whether the next sign stands on the right, so that whoever runs beside you is better off on the left: 0 or 1. */
   hides(me) { return !this.roam && this.signs?.find(g => g.s > me + PASSED)?.side > 0 ? 1 : 0 }
   /** Off to the finish: the narrator and those in front, once the end is near. The last few keep you company. */
@@ -268,11 +273,14 @@ export class Bunch {
   run(dt, me, speed, eye, yaw) {
     const {roam} = this, n = trail.length; if (roam) { this.lead += PACE * dt; if (this.lead > n) { this.lead -= n; for (let i = 0; i < this.s.length; i++) this.s[i] -= n } me = this.lead; speed = PACE } else if (Math.abs(me - this.me) > n / 2) for (let i = 0; i < this.s.length; i++) this.s[i] += me - this.me // past the start again
     // They set off and pick up speed as you do, or you would run up their backs.
-    const was = this.last ?? speed, more = speed - was, push = more * (more < 0 ? smooth(2.2, 4, was) : roam ? 0 : smooth(.1, 1.2, speed)); this.last = speed; this.me = me; if (this.off) return; if (speed > .3) this.huddle = null; const {list, s} = this, sx = Math.sin(yaw), sz = -Math.cos(yaw)
+    const was = this.last ?? speed, more = speed - was, push = more * (more < 0 ? smooth(2.2, 4, was) : roam ? 0 : smooth(.1, 1.2, speed)); this.last = speed; this.me = me; if (this.off) return; this.ahead = Math.max(0, this.ahead - speed * GAIN * dt); if (speed > .3) this.huddle = null; const {list, s} = this, sx = Math.sin(yaw), sz = -Math.cos(yaw)
     // Where the picture opens up for speed everybody in it would get smaller. So those ahead come nearer by as much as it takes to keep the first of them the size they were. That is a trick of the lens and not of their legs.
     const nearer = roam ? 0 : 1 - (this.near ?? 1), more_ = nearer - (this.drawn ?? 0); this.drawn = nearer; if (more_) for (const r of list) if (r.gap > 0 && !r.act?.on && s[r.i] > me) s[r.i] = Math.max(Math.min(s[r.i], me + 2.4), s[r.i] - more_ * (r.talks ? BESIDE : PACK[0][1]))
     for (const a of this.acts) { const back = a.think(dt, roam ? null : me, eye); if (back !== undefined) { s[a.r.i] = back; a.r.v = speed + 3 } }
     for (const r of list) {
+      // Those who are always behind you can't be passed on a path this wide. They come up from behind once you have the others, and nobody sees where from.
+      if (r.gap < 0) { if (this.ahead > 0) { s[r.i] = me - 34; r.gone = true } else if (r.gone && !roam) { const p = onWay(s[r.i] = me - 34); if ((p.x - eye.x) * sx + (p.z - eye.z) * sz < -6) r.gone = false } }
+      r.check = lerp(r.check, this.ahead && this.huddle != null && r.talks && ((this.kept_ += dt) - .8) % 6 < 2.9 ? 1 : 0, 1 - Math.exp(-dt * 5))
       if (r.act?.on) { const {act} = r, dx = act.x - eye.x, dz = act.z - eye.z, d = Math.hypot(dx, dz), seen = d < 130 && (d < 1.6 || dx * sx + dz * sz > -.6 - d * .1); if (roam) s[r.i] = me + r.gap; this.see(r, seen); act.play(dt, eye, seen, this.acts.find(a => a !== act && a.on)); continue }
       if (r.talks) r.over += clamp(this.hides(me) - r.over, -dt * .5, dt * .5)
       const i = r.i, gap = s[i] - me + (r.gap > 0 ? nearer * (r.talks ? BESIDE : PACK[0][1]) : 0), act = !roam && r.act?.state !== 'off' ? r.act : null, race = !act && this.races(r, me); let want
@@ -282,7 +290,8 @@ export class Bunch {
       if (act) want = act.want(me, speed, s[i])
       else if (s[i] > post - 9) want = s[i] < post ? Math.max(1.2, Math.min(speed + 1, (post - s[i]) * .8)) : 0
       else if (race) want = Math.max(speed, 2.6) + 2.2 + r.pace * .8 + (r.gap < 10 ? .5 : 0)
-      else if (r.gap < 0) { const d = r.gap - gap; want = speed > .3 ? Math.max(0, speed + d * .35) : d > .6 ? 1.5 : 0 } // behind you: they never run up your back
+      else if (r.gap < 0) { const d = r.gap - gap; want = speed > .3 ? clamp(speed + d * .35, 0, speed + 3) : d > .6 ? 1.5 : 0 } // behind you: they never run up your back
+      else if (this.ahead && !r.talks) want = speed > .3 ? Math.max(0, speed * (1 - GAIN) + (r.gap + this.ahead - gap) * .3) : 0
       else want = gap < r.gap * .55 ? Math.max(speed + 1.1, 3) : gap > r.gap * 1.9 ? 0 : speed > .3 ? Math.max(0, speed + (keep - gap) * .12) : gap < r.gap * 1.5 ? 2.6 : r.way.drop(s[i]) > .01 ? 1.6 : 0 // nobody stops halfway under a branch
       // Whoever is a little behind gives way where two would share the same bit of trail.
       if (want && !act) for (const o of list) { const d = s[o.i] - s[i]; if (o !== r && !o.act?.on && (d > 0 || d === 0 && o.i < i) && d < 1.9 && !o.gone) { const ahead = s[i] + 1.5, w = Math.abs(o.way.side(ahead) - r.way.side(ahead)); if (w < .62) { want = Math.min(want, Math.max(0, o.v - (1.9 - d) * .9)); break } } }
@@ -307,8 +316,9 @@ export class Bunch {
    *  stand about in a huddle instead. */
   place(me, eye, speed = 0, huddle = false) {
     if (huddle && this.huddle === me && !speed) return; this.huddle = huddle ? me : null; this.me = me; this.last = speed; this.drawn = 0; this.roam = false; for (const r of this.list) r.over = this.hides(me); const acts = new Map(this.acts.map(a => [a.r, huddle ? a.leave('off') : a.place(me)])); if (!this.branches.ready(me) || !this.branches.ready(me + 60)) this.branches.finish(me)
-    this.s = this.list.map(r => { if (acts.get(r) !== undefined) return acts.get(r); let s = me + (huddle && r.gap > 6 ? 5 + (r.gap - 10) * .42 : r.gap); if (r.gap > 0) while (r.way.drop(s) > .01 && s < me + r.gap + 12) s += .5; return s })
-    for (const r of this.list) { r.v = speed; r.legs = legsAt(speed); r.yaw = r.up = r.at = r.duck = null; r.out = r.clap = r.yield = 0; r.hop.rest(); r.stuck = false; r.x = undefined; r.gone = this.races(r, me) && me > this.home - RACE + 60; const on = !this.off && !r.gone; this.see(r, on); if (on) if (r.act?.on) r.act.play(.001, eye, on); else r.pose(.001, this.s[r.i], eye) }
+    if (!huddle) this.ahead = 0; const {ahead} = this
+    this.s = this.list.map(r => { if (acts.get(r) !== undefined) return acts.get(r); if (ahead && !r.talks) return me + r.gap + ahead; let s = me + (huddle && r.gap > 6 ? 5 + (r.gap - 10) * .42 : r.gap); if (r.gap > 0) while (r.way.drop(s) > .01 && s < me + r.gap + 12) s += .5; return s })
+    for (const r of this.list) { r.v = speed; r.legs = legsAt(speed); r.yaw = r.up = r.at = r.duck = null; r.out = r.clap = r.yield = 0; r.hop.rest(); r.stuck = false; r.x = undefined; r.gone = this.races(r, me) && me > this.home - RACE + 60; r.check = 0; const on = !this.off && !r.gone && (!ahead || r.talks); this.see(r, on); if (on) if (r.act?.on) r.act.play(.001, eye, on); else r.pose(.001, this.s[r.i], eye) }
   }
   /** Standing about before the start, behind the title. */
   wait(dt, me, eye) { this.place(me, eye, 0, true); for (const r of this.list) if (r.mesh.visible) r.pose(dt, this.s[r.i], eye) }

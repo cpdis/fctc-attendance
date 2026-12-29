@@ -17,6 +17,10 @@ export const who = () => 'Pop', inPerson = false
 /** What somebody in the story wears, by the name they go by, in the terms of runners.js. The real ones are kept with the private words. */
 export const looks = {}
 
+/** Whose lap begins or runs in its own way, by the name on the sheet: `late` finds that everybody has left, `snooze` has to get up first, `boots` is what
+ *  they run in, and `puddles` lie on their way and nobody else's. Who that is, is kept with the private words. */
+export const starts = {}
+
 export const NTH = {50: 'Fiftieth', 100: 'Hundredth', 150: 'Hundred and fiftieth', 200: 'Two hundredth'}
 const people = asides.people ?? {}
 const fill = (text, me) => text.replace(/\{(.+?)\}/g, (_, n) => n === me?.name ? 'you' : callOf(n))

@@ -5,6 +5,7 @@
 //   node tools/play.mjs free               going where you like; add `desk` for a mouse and keys, --half=a or --half=b for one half of it
 //                                          (a lap has three: a without a stop, b and c stopping for everything)
 //   node tools/play.mjs narrow             does every line and every panel fit a phone 320 dots wide?
+// --name=Somebody plays the lap of that person: a few laps begin in their own way (see `starts` in src/story.js).
 // With --blind it plays without drawing a thing, for a machine that is busy with something else.
 // The page is served with the ground beside it. The test turns the clock itself and hardly draws, because here pictures are slow to make: a lap of
 // a quarter of an hour goes by in a minute or two. Needs Playwright with Chromium. It is not in package.json because nothing else here uses it.
@@ -66,7 +67,7 @@ let n = 0; const look = async name => { faults.push(...await p.evaluate(w => T.f
 const check = (ok, what) => { if (!ok) faults.push(what) }, run = (f, a) => p.evaluate(f, a)
 
 const open = async () => { await p.goto(site.url); await p.waitForFunction(() => window.lap) }
-await open(); const name = await run(kind => { const boss = lap.who(null); return (kind === 'guest' || kind === 'desk' ? null : kind === 'narrator' ? lap.club.people.find(q => q.name === boss) : [...lap.club.people].sort((a, b) => b.runs - a.runs).find(q => q.name !== boss))?.name ?? '' }, kind)
+await open(); const asked = process.argv.find(a => a.startsWith('--name='))?.slice(7), name = asked ?? await run(kind => { const boss = lap.who(null); return (kind === 'guest' || kind === 'desk' ? null : kind === 'narrator' ? lap.club.people.find(q => q.name === boss) : [...lap.club.people].sort((a, b) => b.runs - a.runs).find(q => q.name !== boss))?.name ?? '' }, kind)
 const finish = async () => { const {slow} = await run(() => T).catch(() => ({slow: {}})); if (slow.steps) notes.push(`${slow.n} steps of ${slow.steps} took over 8 ms${slow.n ? ` (worst ${Math.round(slow.worst)} ms, ${slow.at})` : ''}, ${(slow.all / slow.steps).toFixed(2)} ms each`); await browser.close(); site.close(); console.log(`${faults.length ? '✗' : '✓'} ${what === 'narrow' ? what : `${what} ${kind}`}: ${notes.join(', ')} (${Math.round((Date.now() - t0) / 1000)} s)`); for (const f of new Set(faults)) console.log('   ' + f); process.exit(faults.length ? 1 : 0) }
 try {
   if (kind === 'narrator' && !name) { notes.push('nobody on the list tells this story, so nothing to play'); await finish() }
@@ -77,6 +78,11 @@ await finish()
 async function pick() { await p.evaluate(() => loaded.sheet(true)); if (name) await p.click(`#names button[data-name="${name}"]`); else await p.click('#guest') }
 async function start() { await pick(); await look('title'); await p.click('#start'); await run(async () => { await T.nap(50); await T.free(); T.step() }) }
 
+/** Until the watch says Start. Somebody sleeps nine more minutes first, and somebody else sees who has waited for them before anything else. */
+async function atDoor() {
+  const says = text => p.waitForFunction(text => { for (let k = 0; k < 4; k++) if (!lap.busy) T.step(); return T.$('#note b').textContent === text }, text, {polling: 100, timeout: 20000})
+  if (await run(() => lap.run.snooze)) { await says('Snooze'); check(await run(() => T.$('#run').textContent === 'Snooze'), 'the button does not say Snooze'); await p.click('#watch'); check(await run(() => !lap.run.go), 'you run in your sleep'); notes.push('snoozed') } await says('Start')
+}
 async function wholeLap() {
   check(await run(() => document.querySelectorAll('#names button').length === lap.club.people.length), 'a name is missing from the list'); await start(); await standIn()
   const plan = await run(() => lap.plan.length), people = await run(() => lap.club.people.length), end = await run(() => lap.goal()); let read = 0
@@ -84,7 +90,7 @@ async function wholeLap() {
   if (name) check(await run(() => lap.plan.some(q => q.person === lap.me)), 'you have no sign of your own')
   if (!half || half === 'a') {
   // First without a stop, to see how long it takes and that everything that has a place is said there.
-  await p.waitForFunction(() => T.$('#note b').textContent === 'Start'); check(await run(() => { T.step(); return T.$('#watch').getAttribute('aria-label').startsWith('Start') }), 'the watch does not say how to start'); await p.click('#watch'); check(await run(() => lap.run.go), 'a press on the watch does not start the lap')
+  await atDoor(); check(await run(() => { T.step(); return T.$('#watch').getAttribute('aria-label').startsWith('Start') }), 'the watch does not say how to start'); await p.click('#watch'); check(await run(() => lap.run.go), 'a press on the watch does not start the lap')
   // Start again, from the settings: at the door, with nothing of the lap before.
   await run(() => T.till(() => lap.run.s > 700, 'the first water')); await run(() => T.wake()); await p.click('#b-set'); check(await run(() => T.seen(T.$('#anew'))), 'the settings have no way to start again'); await run(() => T.nap(400)); await look('settings');
   // Every switch turns, and the lap goes on by itself when you close them, on the moon if you want.
@@ -95,7 +101,7 @@ async function wholeLap() {
   await run(async () => { await T.nap(20); await T.free(); T.step() }); const again = await run(() => ({s: lap.run.s, go: lap.run.go, left: lap.trip.passed.length + lap.trip.read.length, map: !T.$('#set').hidden, start: lap.START}))
   check(again.s === again.start && !again.go && !again.left && !again.map, `starting again leaves you at ${JSON.stringify(again)}`); await run(() => T.till(() => T.prompt('Back to where you were'), 'a way back to the lap')); await look('door again')
   await run(async () => { T.prompt('Back to where you were').click(); await T.nap(20); await T.free(); T.step() }); const back = await run(() => ({s: Math.floor(lap.run.s), passed: lap.trip.passed.length, said: lap.trip.said.length})); check(Math.abs(back.s - before.s) < 3 && back.passed === before.passed && back.said >= before.said, `the way back to the lap leads to ${JSON.stringify(back)}, not ${JSON.stringify(before)}`)
-  await run(() => T.wake()); await p.click('#b-set'); await p.click('#anew'); await run(async () => { await T.nap(20); await T.free(); T.step() }); notes.push('started again'); await p.waitForFunction(() => T.$('#note b').textContent === 'Start'); await p.click('#watch'); check(await run(() => lap.run.go), 'the second start does not go')
+  await run(() => T.wake()); await p.click('#b-set'); await p.click('#anew'); await run(async () => { await T.nap(20); await T.free(); T.step() }); notes.push('started again'); await atDoor(); await p.click('#watch'); check(await run(() => lap.run.go), 'the second start does not go')
   await run(() => { T.clock = 0; T.told = []; T.ups = 0; T.bare = 0; let was = false; const tick = lap.sound.update; lap.sound.update = function (dt, ...a) { const up = T.$('#hud').classList.contains('up'); if (up && !was) T.ups++; was = up; if (!up && lap.radio.open === false) T.bare += dt; return tick.call(this, dt, ...a) }; const {said} = lap.trip; said.push = function (k) { T.told.push([k, lap.run.s]); return Array.prototype.push.call(this, k) } }); await run(() => T.till(() => lap.run.mode === 'finale' || lap.run.ended, 'the end of the lap'))
   const whole = await run(() => { const c = lap.courses[lap.run.pace], heard = new Map(T.told); return {seconds: T.clock, planned: c.seconds, unsaid: c.beats.filter(b => !b.small && !heard.has(b.key)).map(b => b.key), far: Math.max(...c.beats.filter(b => heard.has(b.key) && !b.small).map(b => Math.abs(heard.get(b.key) - b.at))), passed: lap.trip.passed.length} })
   const wrist = await run(() => ({ups: T.ups, bare: Math.round(T.bare / T.clock * 100)})); check(wrist.ups >= 6 && wrist.ups <= 9, `your wrist came up ${wrist.ups} times on a lap of eight kilometres`); notes.push(`nothing on the screen for ${wrist.bare}% of it, your wrist up ${wrist.ups} times`)
