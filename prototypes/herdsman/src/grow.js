@@ -62,12 +62,12 @@ export function skeleton(kind, seed, shape = {}) {
       const f = k === kids - 1 ? 1 : lerp(gum ? .42 : .36, .95, (k + R() * .7) / kids), at = stem[Math.min(stem.length - 1, Math.round(f * (stem.length - 1)))]
       const l1 = (gum ? 2.9 : 2.5) * (.7 + R() * .6) * (1.15 - f * .35), dir = turn(at.d, f === 1 ? .15 : (gum ? .5 : .55) + R() * .45, R() * 6.283)
       const b = limb(R, at.p, dir, l1, at.r * (f === 1 ? .95 : .62), at.r * .22, {step: .4, wobble: .36, up: .06, snake: .1}); const bough = {pts: b, level: 1, seed: R() * 9, lead: f === 1, up: trunk}; wood.push(bough)
-      if (gum) lobes.push({p: add(b.at(-1).p, [0, .1, 0]), r: 1.0 + R() * .4}, ...(R() < .6 ? [{p: add(b[Math.floor(b.length * .55)].p, [R() - .5, .45, R() - .5]), r: .75 + R() * .35}] : []))
+      if (gum) lobes.push({p: add(b.at(-1).p, [0, .1, 0]), r: 1.0 + R() * .4, end: b.at(-1).p}, ...(R() < .6 ? [{p: add(b[Math.floor(b.length * .55)].p, [R() - .5, .45, R() - .5]), r: .75 + R() * .35}] : []))
       const sub = (gum ? 4 : 3) + Math.floor(R() * 3)
       for (let j = 0; j < sub; j++) {
         const q = b[Math.min(b.length - 1, Math.round((j === sub - 1 ? 1 : .3 + R() * .65) * (b.length - 1)))]
         const c = limb(R, q.p, turn(q.d, j === sub - 1 ? .1 : .5 + R() * .6, R() * 6.283), .8 + R() * 1.1, Math.max(.012, q.r * .7), .008, {step: .34, wobble: .5, up: .05}); wood.push({pts: c, level: 2, seed: R() * 9, up: bough})
-        if (gum) lobes.push({p: add(c.at(-1).p, [R() - .5, R() * .5 - .2, R() - .5], .7), r: .62 + R() * .4})
+        if (gum) lobes.push({p: add(c.at(-1).p, [R() - .5, R() * .5 - .2, R() - .5], .7), r: .62 + R() * .4, end: c.at(-1).p})
         const e = c.at(-1), w = wood.at(-1); tips.push({p: e.p, d: e.d, w}, {p: c[Math.floor(c.length * .55)].p, d: c[1].d, w})
         if (!gum && R() < .22) dead.push({p: c[1].p, d: turn(c[1].d, .7, R() * 6.283), w})
       }
@@ -160,10 +160,13 @@ export function meshes(sk, cut, solid) {
   for (const t of sk.dead) card(t.p, t.d, 1.05 + R() * .5, 2, .8, undefined, !!t.w?.gone)
   // Billows: leaves over the outside of each, where no other billow covers it, and a dark lumpy inside so that no sky shows through.
   // A gum holds its leaves in loose bunches at the ends of its limbs, hanging, with sky between.
+  const top = Math.max(...sk.wood.map(w => w.pts.at(-1).p[1]))
   for (const l of sk.lobes ?? []) {
     const N = l.core ? 0 : Math.round((gum ? 15 : 32) * l.r); for (let i = 0; i < N; i++) {
-      const y = 1 - 2 * (i + .5) / N, a = i * 2.39996 + R() * .7, q = Math.sqrt(1 - y * y), d = [Math.cos(a) * q, y, Math.sin(a) * q], p = add(l.p, d, l.r * (.62 + R() * .32)); if (y < -.92 || sk.lobes.some(o => o !== l && Math.hypot(...add(p, o.p, -1)) < o.r * .72)) continue
-      if (gum) { card(p, norm(add(d, [(R() - .5) * 1.6, .1 - R() * 1.1, (R() - .5) * 1.6], .8)), .70 + R() * .4, 1, lerp(.55, 1.08, clamp(y * .4 + .5 + (p[1] - sk.centre[1]) * .08)), norm(add(d, norm(add(p, sk.centre, -1)), .6))); continue }
+      const y = 1 - 2 * (i + .5) / N, a = i * 2.39996 + R() * .7, q = Math.sqrt(1 - y * y), d = [Math.cos(a) * q, y, Math.sin(a) * q]; let p = add(l.p, d, l.r * (.62 + R() * .32)); if (y < -.92 || sk.lobes.some(o => o !== l && Math.hypot(...add(p, o.p, -1)) < o.r * .72)) continue
+      // One that would stand clear over the highest twig of all, with nothing but sky under it, sits down on the end of its own.
+      if (gum) { const h = norm(add(d, [(R() - .5) * 1.6, .1 - R() * 1.1, (R() - .5) * 1.6], .8)), sz = .70 + R() * .4, low = p[1] + h[1] * sz * .2 - sz * .5 * (Math.abs(h[1]) + Math.sqrt(1 - h[1] * h[1])); if (l.end && low > top - .05) p = add(l.end, add(p, l.end, -1), .42)
+        card(p, h, sz, 1, lerp(.55, 1.08, clamp(y * .4 + .5 + (p[1] - sk.centre[1]) * .08)), norm(add(d, norm(add(p, sk.centre, -1)), .6))); continue }
       card(p, norm(add(add(d, [(R() - .5) * 1.5, .25 + R() * .5, (R() - .5) * 1.5]), d, .2)), 1.25 + R() * .45, 0, lerp(.55, 1.08, clamp(y * .5 + .5 + (p[1] - sk.centre[1]) * .06)), norm(add(d, norm(add(p, sk.centre, -1)), .6)))
     }
   }

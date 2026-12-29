@@ -120,6 +120,8 @@ Nothing may appear, vanish or change shape while you run. So:
 - Everything that stands still is on the graphics card before the run starts, and every shader is warmed up while the title shows. Only the ground, and what grows on it, comes and goes.
 - Detail fades as a smooth function of distance, inside the shader. Moving something in or out of a draw list must never show.
 - Shadows of trees are drawn as you come near, well before you can see them. Far trees are pictures of the near ones, taken at load from eight sides.
+- What stands near you is painted first: runners, reeds, leaves, houses, then the ground, the far shore and the sky (the numbers are at the top of `src/light.js`). A chip that sorts things out by itself
+  stops doing so for anything with holes in it, which is most of a wood, so the order is what keeps hidden dots from being painted. For the same reason the cards of the grass are cut close to the tuft.
 - The leaves near you are painted in the order of their distance, and the thick of a far spray is closed, so that it hides what is behind it. Most of what a wood costs is leaves painted
   over leaves; look at `tools/load.mjs look` and at a real graphics chip before and after any change to `src/forest.js`, `src/grow.js` or the leaves in `src/paint.js`.
 - The long shadow of somebody running is one flat stroke for everybody (`src/cast.js`), worked out from the bones, and not a second drawing of the runner.

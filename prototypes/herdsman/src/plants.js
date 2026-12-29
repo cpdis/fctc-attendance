@@ -70,7 +70,7 @@ const bedMaterial = map => here(material({
     // Near you each end of a picture stands on the ground that is there, and not all of it at one height. So its foot is hardly cut there: cut high it ends in teeth over the mud.
     if(position.y<.01&&d<24.&&reflecting<.5)vP.y+=clamp(max(landAt(vP.xz),-.30)-.05-vP.y,-.35,.35)*smoothstep(24.,14.,d);
     vUv=uv;vD=iB.z;vFoot=reflecting>.5?0.:smoothstep(24.,14.,d);vec3 n=normalize(vN);vec3 v=normalize(cameraPosition-vP);vL=lightOn(n,v,skyShare(vP,n,vS,.75),vS,sunlight1(vP)*standing(v,vS*.9),.75)+lamps(vP,n,.4)*vS;vH=hazeAt(vP);gl_Position=k<=0.?vec4(2.,2.,2.,1.):projectionMatrix*(viewMatrix*vec4(vP,1.));}`,
-  fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vD,vFoot;uniform sampler2D map;void main(){float e=abs(vUv.x*4.-3.),e4=e*e*e*e,f=vUv.x*2.+vT*9.,low=2.-vUv.y*2.,up=low/(1.-.55*e*e*e*e-.13*(.5+.5*sin(f*7.3))-.09*(.5+.5*sin(f*17.+vT*5.)));if(up>1.||low<mix(.04+.17*e4,.012+.018*e4,vFoot)*(.62+.38*sin(f*61.)*sin(f*17.+1.)))discard; // lower toward both ends, so that a clump on its own is no box, and its stalks don't all start on one line
+  fragment: `in vec3 vP,vN,vL;in vec4 vH;in vec2 vUv;in float vS,vT,vD,vFoot;uniform sampler2D map;void main(){float e=abs(vUv.x*4.-3.),e4=e*e*e*e,f=vUv.x*2.+vT*9.,low=2.-vUv.y*2.,up=low/(1.-.55*e*e*e*e-.13*(.5+.5*sin(f*7.3))-.09*(.5+.5*sin(f*17.+vT*5.)));float foot=mix(.04+.17*e4,.012+.018*e4,vFoot);if(up>1.||low<=foot+1e-5&&low<foot*(.62+.38*sin(f*61.)*sin(f*17.+1.)))discard; // lower toward both ends, so that a clump on its own is no box, and its stalks don't all start on one line
     vec4 t=texture(map,vec2(vUv.x,1.-up*.5));float a=clamp((t.a-.40)/max(fwidth(t.a),.12)+.5,0.,1.);if(a<.12)discard;
     vec3 alb=mix(vec3(dot(t.rgb,vec3(.3,.5,.2))),t.rgb,.3)*4.9*reedTone(vD+(vT-.5)*.35);outColor=vec4(film(mix(alb*vL,vH.rgb,vH.a)),a);}`
 }))
@@ -159,13 +159,13 @@ const limbMaterial = tex => here(material({
     vec3 col=shadeFast(c,n,vP,min(vS,1.),sunlight4(vP,normalize(vN),vBase,1.),.05);col=mix(col,dot(col,vec3(.25,.6,.15))*vec3(1.05,1.,.92),.38);${FINISH}}`
 }))
 /** The inside of the reed beds: a solid block a little lower than the reeds that stand singly in front of it and stick out of its top. One square of 4 m is one instance, with a height for each corner. */
-const blockMaterial = () => material({
+const blockMaterial = (inner = false) => material({
   lit: true, uniforms: {eye},
   vertex: `in vec4 iP;uniform vec3 eye;out vec3 vP,vN;${CORNER}void main(){vec2 o=iP.xy/128.,g=position.xz;o+=${SIZE}.*floor((eye.xz-o)/${SIZE}.+.5);vec2 a=vec2(floor(iP.z/256.),mod(iP.z,256.)),b=vec2(floor(iP.w/256.),mod(iP.w,256.)),h=(g.y<.5?a:b)/110.-.4;
     vP=vec3(o.x+g.x*4.,g.x<.5?h.x:h.y,o.y+g.y*4.);vN=vec3((vnoise(vP.xz*.4)-.5)*.6,1.,(vnoise(vP.xz*.4+vec2(9.,0.))-.5)*.6);corner(vP);gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}`,
   fragment: `in vec3 vP,vN;${PIXEL}${HAND_OVER}
-  void main(){vec3 fn=normalize(cross(dFdx(vP),dFdy(vP)));fn*=fn.y<0.?-1.:1.;if(handOver(vP)>.5)discard;vec2 p=vP.xz;float l=length(vP-cameraPosition),near=smoothstep(260.,40.,l),steep=smoothstep(.985,.86,fn.y),by=smoothstep(30.,12.,l);vec4 M=texture(tNoise,p*.013),N=texture(tNoise,p*.21);
-    float tuft=mix(.5,N.b*.6+N.r*.4,near);vec3 a=reedTone(M.a)*mix(.62,.30+.95*tuft,near)*mix(.62,1.06,smoothstep(.06,1.47,vP.y+.52*(N.r-.5)+.24*(N.b-.5)));if(by>0.){float f=texture(tNoise,p*vec2(.83,.71)+vP.y*.2).r*.55+texture(tNoise,p*2.3+vP.y*.5).g*.45;a=mix(a,vec3(.150,.126,.088)*(.70+.30*smoothstep(0.,1.3,vP.y))*(.55+.9*f),.8*by*steep);}vec3 col=shadeFast(a,normalize(normalize(mix(normalize(vN),fn,.45*steep))+vec3(N.r-.5,0.,N.g-.5)*.8*near),vP,1.,vBase*standing(cameraPosition-vP,.85),.02);
+  void main(){vec3 fn=normalize(cross(dFdx(vP),dFdy(vP)));fn*=fn.y<0.?-1.:1.;${inner ? '' : 'if(handOver(vP)>.5)discard;'}vec2 p=vP.xz;float l=length(vP-cameraPosition),near=smoothstep(260.,40.,l),steep=smoothstep(.985,.86,fn.y),by=smoothstep(30.,12.,l);vec4 M=texture(tNoise,p*.013),N=texture(tNoise,p*.21);
+    float tuft=mix(.5,N.b*.6+N.r*.4,near);vec3 a=reedTone(M.a)*mix(.62,.30+.95*tuft,near)*mix(.62,1.06,smoothstep(.06,1.47,vP.y+.52*(N.r-.5)+.24*(N.b-.5)));if(by>0.&&steep>0.){float f=texture(tNoise,p*vec2(.83,.71)+vP.y*.2).r*.55+texture(tNoise,p*2.3+vP.y*.5).g*.45;a=mix(a,vec3(.150,.126,.088)*(.70+.30*smoothstep(0.,1.3,vP.y))*(.55+.9*f),.8*by*steep);}vec3 col=shadeFast(a,normalize(normalize(mix(normalize(vN),fn,.45*steep))+vec3(N.r-.5,0.,N.g-.5)*.8*near),vP,1.,vBase*standing(cameraPosition-vP,.85),.02);
     // Between the stalks in front of you it is the brown shade inside the bed that shows, never the blue of the sky.
     by=smoothstep(22.,9.,l);col=mix(col,dot(col,vec3(.3,.5,.2))*vec3(.92,.74,.50),.85*by);${FINISH}}`
 })
@@ -217,7 +217,7 @@ export async function plants({tex, scene, shade, mirror, step, W}) {
   const bed = bedMaterial(tex.atlas), cards = wall(), bush = shrubMaterial(tex.atlas)
   swarm('reed', [{geo: cards, mat: bed, to: END, max: 12000}], {tall: 3, slack: 3, near: true, keep: d => 1.12 * 45 / Math.max(45, d * U.sparse.value)})
   swarm('shrub', [{geo: shrubShape(S, 1, false, true), mat: bush, to: 6, max: 500}, {geo: shrubShape(S, 1, true), mat: bush, to: 21, max: 900}, {geo: shrubShape(S, .62, true), mat: bush, to: 36, max: 900}, {geo: shrubShape(S, .36, true), mat: bush, to: 66, max: 1400}, {geo: shrubShape(S, .20, true), mat: bush, to: 105, max: 2500}, {geo: shrubShape(S, .123, true), mat: bush, to: END, max: 4000}], {tall: 1.2, slack: 2, near: true})
-  swarm('block', [{geo: blockShape(), mat: blockMaterial(), to: END + 2, max: 7000}], {tall: 4, slack: 3, mirror})
+  swarm('block', [{geo: blockShape(), mat: blockMaterial(true), to: NEAR[0] - 36, max: 7000}, {geo: blockShape(), mat: blockMaterial(), to: END + 2, max: 7000}], {tall: 4, slack: 3, mirror})
   // The lake mirrors only what stands along its edge, and its ripples hide that fewer of them do.
   swarm('reedMirror', [{geo: cards, mat: bed, to: END, max: 5000}], {tall: 3, slack: 3, mirror, only: true})
   swarm('shrubMirror', [{geo: shrubShape(S, .3, true), mat: bush, to: 160, max: 1200}], {tall: 1.2, slack: 3, mirror, only: true})

@@ -9,6 +9,7 @@ import {LOW_SUN, material} from './light.js'
 export const TONE = /* glsl */`
 // How dry the grass is at a spot, from 0 to 1. Patches a few metres wide, and a dry line along the worn edge of the path.
 float dryAt(vec2 p,float d,float lawn){return clamp(dry+(texture(tNoise,p*.0171+.2).a-.42)*1.1+(texture(tNoise,p*.061).g-.5)*.34+.22*smoothstep(2.3,1.1,d)-.10*(1.-lawn),0.,1.);}
+float dryAt(vec2 p,float d,float lawn,vec2 gx,vec2 gy){return clamp(dry+(textureGrad(tNoise,p*.0171+.2,gx*.0171,gy*.0171).a-.42)*1.1+(textureGrad(tNoise,p*.061,gx*.061,gy*.061).g-.5)*.34+.22*smoothstep(2.3,1.1,d)-.10*(1.-lawn),0.,1.);} // where not every dot asks
 vec3 turfTone(float dryness,float blade,float k){return mix(mix(vec3(.078,.104,.026),vec3(.142,.168,.044),k),mix(vec3(.225,.185,.092),vec3(.330,.285,.170),k),clamp((blade-1.+dryness)/.7+.5,0.,1.));}
 `
 export const TILE = 1.28
