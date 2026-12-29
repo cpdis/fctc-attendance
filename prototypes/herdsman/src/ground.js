@@ -36,17 +36,21 @@ function groundMaterial(tex) {
       float edge=d+(n-.5)*.50+(n2-.5)*.24,path=smoothstep(-.10,.42,(1.36-edge)/.5+(stone-.45)*.35*near-high*.75);if(vP.x<deck.x-.35&&vP.x>deck.y+.35&&abs(vP.z-deck.z)<2.2)path=0.;path*=(1.-laid)*(1.-lawn);
       float worn=smoothstep(.58,.12,abs(d-.50-.16*(M.g-.5))+(n-.5)*.34)*mix(1.,.55+.6*big,turf);
       // Two wheel-wide lines are worn paler by feet and bikes. Litter collects between and beside them.
-      vec3 s0=sq(texture(sand,p*.41).rgb),s=mix(s0,dot(s0,vec3(.35,.45,.2))*vec3(1.66,1.42,1.00),turf*.92)*mix(mix(vec3(.90,.80,.70),vec3(1.02,.98,.90),turf),vec3(1.18,1.13,1.02),worn)*mix(.82+.36*big,.93+.14*big,turf);
+      vec3 s0=sq(texture(sand,p*.41).rgb),chips=vec3(0.),a=vec3(0.);float mud=0.,grown=max(cov.r*(1.-(1.-turf)*.55*smoothstep(.44,.66,M.g*.45+N.g*.55)),lawn);grown=smoothstep(.34,.66,grown+high*.8+(n2-.5)*.25);
+      // Round the car park bark and dead leaves lie thick right up to the seal, and between them the pale sand shows.
+      float strewn=0.;if(K.a>.1025&&pv>-2.){vec2 f=fract(p-.5);for(int k=0;k<4;k++){vec2 o=vec2(k&1,k>>1),w=mix(1.-f,f,o);strewn+=w.x*w.y*step(abs(texelFetch(tKind,cellOf(p+o-.5),0).a*255.-254.),.5);}}
+      // Under a road or the red path there is no earth to see, so it is not worked out. Bark mulch is paving too, but made of the same litter.
+      float cl=texelFetch(tKind,cellOf(p),0).a*255.;vec2 gx=dFdx(p),gy=dFdy(p);
+      if(laid<1.||cl>223.&&cl<253.){
+      vec3 s=mix(s0,dot(s0,vec3(.35,.45,.2))*vec3(1.66,1.42,1.00),turf*.92)*mix(mix(vec3(.90,.80,.70),vec3(1.02,.98,.90),turf),vec3(1.18,1.13,1.02),worn)*mix(.82+.36*big,.93+.14*big,turf);
       // Loose grit, and here and there a bigger stone.
       s*=(1.+(stone-.42)*mix(.75,.35,worn)*near)*(1.+(T2.a-.42)*.30*near)*(.90+.20*n2);
       // The painted litter is laid twice, turned, so its repeat does not show.
-      vec2 q=mat2(.79,.61,-.61,.79)*p*.71;vec3 lit=sq(mix(texture(floor_,p/2.6).rgb,texture(floor_,q/2.6+.31).rgb,smoothstep(.40,.60,M.r)));lit=mix(lit,lit*vec3(1.08,.96,.86),big)*(.67+.73*n);lit=mix(dot(lit,vec3(.33))*vec3(1.16,1.,.80),lit,.55);
+      mat2 R=mat2(.79,.61,-.61,.79)*(.71/2.6);vec3 lit=sq(mix(textureGrad(floor_,p/2.6,gx/2.6,gy/2.6).rgb,textureGrad(floor_,R*p+.31,R*gx,R*gy).rgb,smoothstep(.40,.60,M.r)));lit=mix(lit,lit*vec3(1.08,.96,.86),big)*(.67+.73*n);lit=mix(dot(lit,vec3(.33))*vec3(1.16,1.,.80),lit,.55);
       // Bark mulch: chips and strips lying every way, dark in the hollows between them, with dust and fine stuff where it has rotted down.
-      vec3 chips=lit*vec3(.98,.80,.63)*mix(1.,.50+1.05*stone,.55*near)*(.72+.60*n2)*mix(1.18,.82,smoothstep(.35,.65,M.g));lit*=mix(1.,T2.r*T2.r*2.,.30);
+      chips=lit*vec3(.98,.80,.63)*mix(1.,.50+1.05*stone,.55*near)*(.72+.60*n2)*mix(1.18,.82,smoothstep(.35,.65,M.g));lit*=mix(1.,T2.r*T2.r*2.,.30);
       // The shoulder: trodden earth and flattened grass, with stones kicked out of the path. Litter lies only where there are trees to drop it.
       float shed=mix(1.,smoothstep(2.,7.5,crown)*smoothstep(1.2,2.4,d+(n2-.5)*1.2),turf);
-      // Round the car park bark and dead leaves lie thick right up to the seal, and between them the pale sand shows.
-      float strewn=0.;if(K.a>.1025&&pv>-2.){vec2 f=fract(p-.5);for(int k=0;k<4;k++){vec2 o=vec2(k&1,k>>1),w=mix(1.-f,f,o);strewn+=w.x*w.y*step(abs(texelFetch(tKind,cellOf(p+o-.5),0).a*255.-254.),.5);}}
       vec3 under=mix(mix(lit,chips,.35),vec3(.40,.365,.30)*(.62+.34*n2+.22*big)*mix(1.,.75+.55*stone,near),smoothstep(.535,.66,M.r*.42+N.r*.30+n2*.28-(stone-.45)*.30*near-high*.25*near+.03));
       vec3 earth=mix(dot(s0,vec3(.35,.45,.2))*vec3(1.02,.80,.55)*(.70+.5*n2),turfTone(.92,T.g,.35)*sheen*.95,smoothstep(.30,.62,T.b*.6+n*.4+.06));earth=mix(earth,vec3(.46,.42,.35)*(.5+stone),step(.80,stone)*step(.45,T2.a)*near*smoothstep(2.4,1.3,d));
       // Beside the sandy path the bare part of the shoulder is the same pale stone, trodden out over the grass.
@@ -55,10 +59,9 @@ function groundMaterial(tex) {
       // Blade against blade shows at your feet. Farther off the eye takes a lawn as one even nap.
       float even=max(.55*smoothstep(5.,30.,l),.18*lawn);vec3 g=turfTone(dryness,mix(T.g,.5,even),mix(.5,n2,.7*(1.-even)))*mix(sheen,1.,even);
       float fall=smoothstep(.62,.80,N.b*.55+M.g*.55)*.55*shed;
-      float grown=max(cov.r*(1.-(1.-turf)*.55*smoothstep(.44,.66,M.g*.45+N.g*.55)),lawn);grown=smoothstep(.34,.66,grown+high*.8+(n2-.5)*.25);
-      vec3 a=mix(mix(lit,g,grown),mix(s,lit,fall*(1.-worn*.75)),path);
+      a=mix(mix(lit,g,grown),mix(s,lit,fall*(1.-worn*.75)),path);
       a=mix(a,under,smoothstep(.05,.55,strewn+(n2-.5)*.3));
-      float mud=cov.g*(1.-path);a=mix(a,mix(vec3(.050,.046,.037)*(.6+.8*n2)*(.75+.5*T2.b),turfTone(.75,T.g,n2)*.42,smoothstep(.42,.66,T.b*.5+n*.3+N.g*.3)*.8),mud*.9);
+      mud=cov.g*(1.-path);a=mix(a,mix(vec3(.050,.046,.037)*(.6+.8*n2)*(.75+.5*T2.b),turfTone(.75,T.g,n2)*.42,smoothstep(.42,.66,T.b*.5+n*.3+N.g*.3)*.8),mud*.9);
       a*=1.-.55*cov.b*(1.-path*.6);
       // Open, sandy land dries off in patches as summer comes, and where it is steep the sand slides through.
       if(bare>0.){float up=smoothstep(1.,3.,vP.y)*bare*(1.-lawn),steep=smoothstep(.90,.74,normalize(vN).y+(n-.5)*.12),t=M.r*.55+n*.3+N.g*.15-high*.30;vec3 grit=vec3(dot(s0,vec3(.33)))*vec3(1.30,1.08,.76)*1.15*(1.+(stone-.42)*.35*near);
@@ -66,8 +69,8 @@ function groundMaterial(tex) {
         a=mix(a,grit*mix(.72,1.,n2),up*max(path,smoothstep(.50,.62,t+steep*.10)*(.35+.60*steep)));}
       a=mix(a,vec3(.050,.045,.028)*(.6+.8*n2),smoothstep(-.8,.5,bed));
       // Long grass seen from above, or from too far off for its blades.
-      if(cov.a>.02){vec3 q=turfTone(dryness*.9,T2.g,mix(M.g,N.g,.4))*mix(1.,T2.r*T2.r*2.,.7)*(.62+.5*n2);a=mix(a,mix(q*.62,q*1.05,smoothstep(12.,45.,l)),smoothstep(.1,.7,cov.a)*(1.-path));}
-      float seal=0.,brown=0.,soft=0.;if(laid>0.){float cl=texelFetch(tKind,cellOf(p),0).a*255.,seam=0.;if(abs(cl-254.)<.5)cl=26.;
+      if(cov.a>.02){vec3 q=turfTone(dryness*.9,T2.g,mix(M.g,N.g,.4))*mix(1.,T2.r*T2.r*2.,.7)*(.62+.5*n2);a=mix(a,mix(q*.62,q*1.05,smoothstep(12.,45.,l)),smoothstep(.1,.7,cov.a)*(1.-path));}}
+      float seal=0.,brown=0.,soft=0.;if(laid>0.){float seam=0.;if(abs(cl-254.)<.5)cl=26.;
         // Two kinds of paving side by side are only known by the metre, so where the red path lies against John Sanders Drive or a street of red-brown bitumen the seam is drawn by how far the middle of the path is.
         if(d<4.){float red=0.,road=0.;for(int k=0;k<4;k++){float o=texelFetch(tKind,cellOf(p+vec2(k&1,k>>1)-.5),0).a*255.;if(abs(o-64.)<1.)red=1.;else if(abs(o-4.)<1.||abs(o-72.)<1.){road=1.;cl=o;}}if(abs(cl-72.)<1.&&d<2.05)red=1.;if(red>.5){seam=road;if(d<1.72||road<.5)cl=64.;}}
         float drive=step(abs(cl-4.),.5),c=floor(cl/64.+.5),old=fract(cl/32.),grain=mix(1.,.45+1.25*stone,near*.8+.1);vec3 q;
@@ -136,16 +139,23 @@ export function water(scene) {
     uniforms: u, transparent: true, depthWrite: true, vertex: 'out vec3 vP;void main(){vP=position+vec3(cameraPosition.x,0.,cameraPosition.z);gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.));}',
     fragment: /* glsl */`in vec3 vP;uniform sampler2D mirror;uniform float mirrorOn;uniform vec2 screen;
     vec2 wave(vec2 p,float t){float e=.0136;vec2 q=p*.125+vec2(t,t*.6)*.125;float a=texture(tNoise,q).a;return vec2(a-texture(tNoise,q+vec2(e,0.)).a,a-texture(tNoise,q+vec2(0.,e)).a)*9.;}
+    // One dot of the mirror is some five wide on the screen. Read as it is, a patch of sky between dark trees has steps like a staircase, so it is drawn with round corners,
+    // and bright and dark are mixed as the eye does it.
+    vec3 soft(vec2 q){vec3 c=texture(mirror,q).rgb;return c/(1.+max(c.r,max(c.g,c.b)));}
+    vec3 mirrored(vec2 q){vec2 s=vec2(textureSize(mirror,0)),t=q*s-.5,i=floor(t),f=t-i,g=1.-f,w0=g*g*g/6.,w3=f*f*f/6.,w1=(4.-6.*f*f+3.*f*f*f)/6.,a=w0+w1,b=1.-a,h=(i-.5+w1/a)/s,k=(i+1.5+w3/b)/s;
+      vec3 c=a.y*(a.x*soft(h)+b.x*soft(vec2(k.x,h.y)))+b.y*(a.x*soft(vec2(h.x,k.y))+b.x*soft(k));return c/max(1.-max(c.r,max(c.g,c.b)),.02);}
     void main(){
-      vec3 v=normalize(cameraPosition-vP);float l=length(cameraPosition-vP),w=mix(texture(tPlace,mapUV(vP)).b*25.5-12.75,-9.,beyond(vP)),open=smoothstep(-1.5,-9.,w);
+      vec3 v=normalize(cameraPosition-vP);float l=length(cameraPosition-vP),b=beyond(vP),w=mix(texture(tPlace,mapUV(vP)).b*25.5-12.75,-9.,b),open=smoothstep(-1.5,-9.,w);
+      // How much sky this place sees. On the water that comes down to two looks at most, so it is asked once here and not three times through skyVis.
+      float sv=b<1.?texture(tLand,mapUV(vP)).b:1.;if(b>0.)sv=mix(sv,mix(.34,1.,farMap(vP.xz).g),b);
       vec2 r=(wave(vP.xz*.9,time*.12)*.55+wave(vP.xz*vec2(3.6,2.9),-time*.21)*.45)*mix(.05,.13,open)*mix(1.,.45,smoothstep(20.,150.,l));
       vec3 n=normalize(vec3(r.x,1.,r.y));float f=.02+.98*pow(clamp(1.-dot(n,v),0.,1.),5.);
-      vec3 rd=reflect(-v,n);rd.y=abs(rd.y);vec3 sky=vec3(0.);if(mirrorOn<1.)sky=skyBase(rd)*mix(1.,skyVis(vP+vec3(0.,.3,0.)),.85*(1.-open));
+      vec3 rd=reflect(-v,n);rd.y=abs(rd.y);vec3 sky=vec3(0.);if(mirrorOn<1.)sky=skyBase(rd)*mix(1.,sv,.85*(1.-open));
       // Close by a ripple is many dots wide, and may not throw the mirror farther than half its own width on the screen, or the picture in it is torn into teeth.
-      if(mirrorOn>0.){float fw=length(fwidth(vP.xz)),calm=mix(min(1.,.0039/max(fw,1e-4)),1.,smoothstep(15.,40.,l));vec2 q=gl_FragCoord.xy/screen+r*vec2(.10,.34)*calm;vec3 mr=texture(mirror,clamp(q,.002,.998)).rgb;sky=mix(sky,mr,mirrorOn);}
-      float depth=smoothstep(.9,-1.6,w);vec3 body=mix(vec3(.040,.038,.027),vec3(.013,.014,.010),depth)*(.25+skyVis(vP+vec3(0.,.5,0.))*1.6);
+      if(mirrorOn>0.){float fw=length(fwidth(vP.xz)),calm=mix(min(1.,.0039/max(fw,1e-4)),1.,smoothstep(15.,40.,l));vec2 q=gl_FragCoord.xy/screen+r*vec2(.10,.34)*calm;sky=mix(sky,mirrored(clamp(q,.002,.998)),mirrorOn);}
+      float depth=smoothstep(.9,-1.6,w);vec3 body=mix(vec3(.040,.038,.027),vec3(.013,.014,.010),depth)*(.25+sv*1.6);
       vec3 col=mix(body,sky,clamp(f*1.05,0.,1.));
-      vec3 hv=normalize(v+sun);col+=sunCol*sunlight(vP,vec3(0,1,0))*pow(max(dot(n,hv),0.),420.)*.8;
+      float glint=pow(max(dot(n,normalize(v+sun)),0.),420.)*.8;if(glint>.0004&&sunCol.r>0.)col+=sunCol*sunlight(vP,vec3(0,1,0))*glint;
       ${OUT}outColor.a=mix(.86,1.,depth);}`
   }))
   m.position.y = 0; m.frustumCulled = false; scene.add(m); return {mesh: m, uniforms: u}

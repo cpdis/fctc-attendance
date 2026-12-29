@@ -48,7 +48,7 @@ export const barkMaterial = (map, normal, tint, sat = 1, gloss = .05, distant = 
     vec3 n=normalize(vN),t=normalize(cross(vec3(0,1,0)+n.yzx*.01,n)),b=cross(n,t);
     vec3 m=texture(nmap,vUv*vec2(1.,1.35)).xyz*2.-1.;n=normalize(n+(t*m.x+b*m.y)*(pale>0.?mix(.9,.18,smoothstep(2.6,4.2,vUp)):.9));
     vec3 alb=barkTone(vUv*vec2(1.,1.35),vUp)*(.74+.52*vT);
-    alb=mix(alb*vec3(.42,.38,.33),alb,smoothstep(-.05,.9,vP.y));
+    alb=mix(alb*vec3(.42,.38,.33),alb,smoothstep(-.05,.9,min(vUp,vP.y))); // darker down at the foot, or where it stands in the water
     vec3 col=shadeFast(alb,n,vP,min(vS,1.),${distant ? 'sunlight1(vP)' : 'vNear>=1.?sunlight4(vP,normalize(vN),vBase,1.):vNear>0.?mix(sunlight1(vP),sunlight4(vP,normalize(vN),vBase,1.),vNear):sunlight1(vP)'},${gloss.toFixed(2)});col=mix(col,dot(col,vec3(.25,.6,.15))*vec3(1.05,1.,.92),.38);${FINISH}outColor.a=vA;}`
 })
 // How fast leaves thin out with distance. A wood hides it, a tree on its own does not, so every tree knows how many stand round it.
@@ -83,7 +83,7 @@ export const leafMaterial = map => material({
       // From a few steps away it is leaves too: two layers of the same sprays that hang in front of it, the back one in the dark.
       float by=smoothstep(.022,.008,length(fwidth(c)));if(by>0.){vec2 g=c*1.15,h=c.yx*vec2(1.5,-1.5)+.37;vec4 s=textureGrad(map,fract(g)*.38+.06,dFdx(g)*.38,dFdy(g)*.38),r=textureGrad(map,fract(h)*.38+.06,dFdx(h)*.38,dFdy(h)*.38);t.rgb=mix(t.rgb,mix(mix(t.rgb*.16,r.rgb*.5,r.a),s.rgb*1.15,s.a),by);leafy=mix(leafy,1.25,by);}}
     // A spray is flat, and seen from its edge it would be one long smear. So as it turns its edge to you only its thick parts stay, down to nothing, and the ones behind it show. It never turns to glass.
-    if(vIn<.5){vec3 e=cameraPosition-vP;float f=smoothstep(.09,.34,abs(dot(g,e))/max(length(g)*length(e),1e-9));a=clamp((a-1.+f)/max(f,.25),0.,1.);}
+    if(vIn<.5){vec3 e=cameraPosition-vP;float f=smoothstep(.09,.34,abs(dot(g,e))/max(length(g)*length(e),1e-9));a=clamp((a-1.+.5*f)/mix(.12,1.,smoothstep(.55,1.,f))+.5,0.,1.);}
     // Far off a spray is a veil, and a veil hides nothing: every spray behind it is painted too, in full, though little of it shows. So the thick of a spray is closed, and hides what is behind it. Its feathered edge stays as it was, and no dot is lost.
     if(vIn<.5)a=mix(a,max(a,smoothstep(.45,.7,a)),smoothstep(.6,2.4,lod));
     if(a<.12)discard;
@@ -142,17 +142,23 @@ const fresh = (t, n) => { if (!t.updateRanges.length) t.addUpdateRange(0, 0); t.
 
 // ---------------------------------------------------------------- pictures of whole trees, for the distance
 const VIEWS = 8, CELL = [176, 224], BOX = {r: 5.6, y0: -.45, y1: 10.2}, BANDS = 8, FEW = 2 // bands from the foot to the top of a picture, and of one far away
-const KEEP = 1 / Math.pow(1 + (FLAT[2] - 10) * THIN[0], 1.1), GROW = Math.min(2.15, 1 / Math.sqrt(KEEP))
+/** How much room the picture of one tree needs: every tree has its own frame, so none loses its top and no small one wastes the sheet. In steps of 10 cm, which is how the frame is kept. */
+function frame(leaf, wood) {
+  let r = 0, y1 = 0; const p = leaf.attributes.position.array, q = leaf.attributes.far.array, w = wood.attributes.position.array
+  for (let i = 0; i < p.length; i += 3) { r = Math.max(r, Math.hypot(p[i] + q[i], p[i + 2] + q[i + 2])); y1 = Math.max(y1, p[i + 1] + q[i + 1]) }
+  for (let i = 0; i < w.length; i += 3) { r = Math.max(r, Math.hypot(w[i], w[i + 2])); y1 = Math.max(y1, w[i + 1]) }
+  return {r: Math.ceil((r + .12) * 10) / 10, y1: Math.ceil((y1 + .12) * 10) / 10}
+}
 /** How far each tree reaches to either side, height by height and view by view, so its picture is cut close and little empty air is painted. The rows for near pictures come first, then those for far ones. */
 function outlines(geos) {
-  const K = geos.length, px = new Uint8Array(VIEWS * K * (BANDS + FEW + 2) * 4), step = (BOX.y1 - BOX.y0) / BANDS
+  const K = geos.length, px = new Uint8Array(VIEWS * K * (BANDS + FEW + 2) * 4)
   geos.forEach((g, k) => {
-    const lo = Array.from({length: VIEWS}, () => new Float32Array(BANDS).fill(9)), hi = Array.from({length: VIEWS}, () => new Float32Array(BANDS).fill(-9))
-    const add = (g, move) => { const p = g.attributes.position.array, q = g.attributes.far.array, r = g.attributes.rad.array, ix = g.index.array; for (let i = 0; i < ix.length; i += 3) for (let v = 0; v < VIEWS; v++) { const a = v / VIEWS * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); let x0 = 9, x1 = -9, y0 = 99, y1 = -99; for (let j = 0; j < 3; j++) { const n = ix[i + j], m = move ? GROW * smooth(r[n], r[n] + .12, KEEP * 1.12) : 0, x = (p[n * 3] + q[n * 3] * m) * c + (p[n * 3 + 2] + q[n * 3 + 2] * m) * s, y = p[n * 3 + 1] + q[n * 3 + 1] * m; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) } if (x1 - x0 < 1e-4 && y1 - y0 < 1e-4) continue; for (let b = Math.max(0, Math.floor((y0 - BOX.y0) / step - .05)); b <= Math.min(BANDS - 1, Math.floor((y1 - BOX.y0) / step + .05)); b++) { lo[v][b] = Math.min(lo[v][b], x0); hi[v][b] = Math.max(hi[v][b], x1) } } }
+    const step = (g.box.y1 - BOX.y0) / BANDS, lo = Array.from({length: VIEWS}, () => new Float32Array(BANDS).fill(9)), hi = Array.from({length: VIEWS}, () => new Float32Array(BANDS).fill(-9))
+    const add = (g, move) => { const p = g.attributes.position.array, q = g.attributes.far.array, ix = g.index.array; for (let i = 0; i < ix.length; i += 3) for (let v = 0; v < VIEWS; v++) { const a = v / VIEWS * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); let x0 = 9, x1 = -9, y0 = 99, y1 = -99; for (let j = 0; j < 3; j++) { const n = ix[i + j], m = move ? 1 : 0, x = (p[n * 3] + q[n * 3] * m) * c + (p[n * 3 + 2] + q[n * 3 + 2] * m) * s, y = p[n * 3 + 1] + q[n * 3 + 1] * m; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) } if (x1 - x0 < 1e-4 && y1 - y0 < 1e-4) continue; for (let b = Math.max(0, Math.floor((y0 - BOX.y0) / step - .05)); b <= Math.min(BANDS - 1, Math.floor((y1 - BOX.y0) / step + .05)); b++) { lo[v][b] = Math.min(lo[v][b], x0); hi[v][b] = Math.max(hi[v][b], x1) } } }
     add(g.far, false); add(g.leaf, true)
     for (const [first, count] of [[k * (BANDS + 1), BANDS], [K * (BANDS + 1) + k * (FEW + 1), FEW]]) for (let v = 0; v < VIEWS; v++) for (let j = 0; j <= count; j++) {
       let a = 9, b = -9; const m = BANDS / count; for (const u of [v, (v + 1) % VIEWS]) for (let n = Math.max(0, (j - 1) * m); n < Math.min(BANDS, (j + 1) * m); n++) { a = Math.min(a, lo[u][n]); b = Math.max(b, hi[u][n]) } if (a > b) a = b = 0; else { a -= .1; b += .1 }
-      const o = ((first + j) * VIEWS + v) * 4; px[o] = Math.floor(clamp(a / BOX.r * .5 + .5) * 255); px[o + 1] = Math.ceil(clamp(b / BOX.r * .5 + .5) * 255)
+      const o = ((first + j) * VIEWS + v) * 4; px[o] = Math.floor(clamp(a / g.box.r * .5 + .5) * 255); px[o + 1] = Math.ceil(clamp(b / g.box.r * .5 + .5) * 255); px[o + 2] = Math.round(g.box.r * 10); px[o + 3] = Math.round(g.box.y1 * 10)
     }
   })
   const t = new THREE.DataTexture(px, VIEWS, K * (BANDS + FEW + 2), THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t
@@ -173,7 +179,7 @@ function portraits(renderer, geos, tex, barks) {
   const tri = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), copy), sheet = new THREE.Scene(); tri.frustumCulled = false; sheet.add(tri)
   const old = renderer.getRenderTarget(), auto = renderer.autoClear, col = renderer.getClearColor(new THREE.Color()), al = renderer.getClearAlpha(); renderer.setClearColor(0, 0); renderer.autoClear = false; row.scissorTest = t.scissorTest = true
   geos.forEach((g, k) => {
-    a.geometry = g.far; a.material = wood[g.kind]; b.geometry = g.leaf; b.material = leaf; row.scissor.set(0, 0, row.width, row.height); renderer.setRenderTarget(row); renderer.clear()
+    cam.left = -g.box.r; cam.right = g.box.r; cam.top = g.box.y1; cam.updateProjectionMatrix(); a.geometry = g.far; a.material = wood[g.kind]; b.geometry = g.leaf; b.material = leaf; row.scissor.set(0, 0, row.width, row.height); renderer.setRenderTarget(row); renderer.clear()
     for (let v = 0; v < VIEWS; v++) { a.material.uniforms.turn.value = leaf.uniforms.turn.value = v / VIEWS * Math.PI * 2; row.viewport.set(v * CELL[0] * BIG, 0, CELL[0] * BIG, CELL[1] * BIG); row.scissor.copy(row.viewport); renderer.setRenderTarget(row); renderer.render(s, cam) }
     copy.uniforms.y.value = k * CELL[1]; t.viewport.set(0, k * CELL[1], t.width, CELL[1]); t.scissor.copy(t.viewport); renderer.setRenderTarget(t); renderer.render(sheet, cam)
   })
@@ -181,7 +187,7 @@ function portraits(renderer, geos, tex, barks) {
 }
 const flatMaterial = ([A, B], edge, K) => material({
   lit: true, uniforms: {A: {value: A}, B: {value: B}, edge: {value: edge}}, side: THREE.DoubleSide, alphaToCoverage: true,
-  vertex: /* glsl */`in vec4 iA;in vec3 iB;uniform sampler2D edge;out vec3 vP;out vec4 vUv;out vec4 vH;flat out vec3 vSun,vE;out vec3 vW,vLm;out float vSv,vSl;flat out float vT,vSee;
+  vertex: /* glsl */`in vec4 iA;in vec3 iB;uniform sampler2D edge;out vec3 vP;out vec4 vUv;out vec4 vH;flat out vec3 vSun,vE;out vec3 vW,vLm;out float vSv,vSl;flat out float vT,vSee;flat out vec2 vG;
   ${HOLD}
   ${WIND}
   void main(){
@@ -190,20 +196,20 @@ const flatMaterial = ([A, B], edge, K) => material({
     float see=reflecting>.5?1.:smoothstep(FLAT.x,FLAT.y,d);
     float a=atan(to.x,to.y)-iA.w,i=a/6.2831853*${VIEWS}.+${VIEWS}.,k=floor(i),f=i-k;
     // The whole part of iB.z is which tree this is, and the rest is how closed the wood is round it.
-    float kind=floor(iB.z),crowd=iB.z-kind;vec2 e2=texelFetch(edge,ivec2(int(mod(k,${VIEWS}.)),int(normal.x+kind*normal.y+position.z)),0).rg*2.-1.;float x=mix(e2.x,e2.y,position.x);
-    vec3 p=vec3(to.y*x,0.,-to.x*x)*${BOX.r.toFixed(2)};p.y=position.y;vP=iA.xyz+p*iB.x+breeze(vec3(0.,p.y,0.),abs(x)*3.);
+    float kind=floor(iB.z),crowd=iB.z-kind;vec4 cut=texelFetch(edge,ivec2(int(mod(k,${VIEWS}.)),int(normal.x+kind*normal.y+position.z)),0);vec2 e2=cut.rg*2.-1.,box=cut.ba*25.5;float x=mix(e2.x,e2.y,position.x),h=position.z/(normal.y-1.);
+    vec3 p=vec3(to.y*x*box.x,mix(${BOX.y0.toFixed(2)},box.y,h),-to.x*x*box.x);vG=vec2(box.x*2.,box.y-(${BOX.y0.toFixed(2)}));vP=iA.xyz+p*iB.x+breeze(vec3(0.,p.y,0.),abs(x)*3.);
     vec2 c=vec2(clamp(x*.5+.5,.004,.996),(kind+uv.y)/${K}.);vUv=vec4((mod(k,${VIEWS}.)+c.x)/${VIEWS}.,(mod(k+1.,${VIEWS}.)+c.x)/${VIEWS}.,c.y,smoothstep(.32,.68,f));
     float q=cos(iA.w),s=sin(iA.w);vSun=vec3(sun.x*q-sun.z*s,sun.y,sun.x*s+sun.z*q);vec3 e=normalize(vec3(sun.x,0.,sun.z));vE=vec3(e.x*q-e.z*s,0.,e.x*s+e.z*q);
     vW=normalize(cameraPosition-vP);vec3 out_=normalize(vec3(p.x,1.2,p.z));
     // The maps end some 200 m from you. Past that a wood is dark low down and light on top, by how close its trees stand.
     float b=beyond(vP),up=p.y/9.6;vSv=mix(skyVis(vP),mix(1.-crowd*.85,1.,smoothstep(.25,1.,up)),b);vSv=pow(vSv,.72)*(b<1.?mix(openSide(vP,out_),1.,b):1.);vSl=mix(sunlight1(vP),mix(1.-crowd*1.05,1.,smoothstep(.55,1.,up)),b);vH=hazeAt(vP);vLm=lamps(vP,out_,.6);vT=iB.y;vSee=see;
     gl_Position=see<=0.?vec4(2.,2.,2.,1.):projectionMatrix*(viewMatrix*vec4(vP,1.));}`,
-  fragment: /* glsl */`in vec3 vP;in vec4 vUv,vH;flat in vec3 vSun,vE;in vec3 vW,vLm;in float vSv,vSl;flat in float vT,vSee;uniform sampler2D A,B;
+  fragment: /* glsl */`in vec3 vP;in vec4 vUv,vH;flat in vec3 vSun,vE;in vec3 vW,vLm;in float vSv,vSl;flat in float vT,vSee;flat in vec2 vG;uniform sampler2D A,B;
   void main(){
     // Most of the time one picture is enough. Two are mixed only while the angle passes from one to the next.
     vec4 a=vUv.w<=0.?texture(A,vUv.xz):vUv.w>=1.?texture(A,vUv.yz):mix(texture(A,vUv.xz),texture(A,vUv.yz),vUv.w);float raw=a.a,soft=max(fwidth(raw),.2);if(raw<.02)discard;
     // One dot of the picture is as wide as a hand. Finer than that the edge is broken up into leaves, and light and dark among them, as fine as you can see from where you are.
-    vec2 g=vec2(fract(vUv.x*${VIEWS}.)*${(BOX.r * 2).toFixed(2)},vUv.z*${K}.*${(BOX.y1 - BOX.y0).toFixed(2)});vec4 N=texture(tNoise,g*vec2(.62,.33));float bits=(N.b*.6+N.g*.4-.5)*smoothstep(0.,.25,raw); // the leaves of all these trees hang, so the noise does
+    vec2 g=vec2(fract(vUv.x*${VIEWS}.),fract(vUv.z*${K}.))*vG;vec4 N=texture(tNoise,g*vec2(.62,.33));float bits=(N.b*.6+N.g*.4-.5)*smoothstep(0.,.25,raw); // the leaves of all these trees hang, so the noise does
     float cut=mix(1.05,.42,vSee),al=clamp((raw+bits*1.1-cut)/soft+.5,0.,1.);if(al<.12)discard; // where the picture changes fast, in the mirror, even an empty dot can pass, and has no colour to give
     vec3 b=(vUv.w<=0.?texture(B,vUv.xz):vUv.w>=1.?texture(B,vUv.yz):mix(texture(B,vUv.xz),texture(B,vUv.yz),vUv.w)).rgb/raw,c=a.rgb/raw;c*=c*2.;c*=1.+bits*1.1*smoothstep(.1,.5,b.z);b.xy=b.xy*2.-1.;
     vec3 n=normalize(vec3(b.x,sqrt(max(0.,1.-dot(b.xy,b.xy)))*b.z,b.y));float thru=b.z*.75;
@@ -249,7 +255,7 @@ export class Forest {
     this.shadow = shadow; this.trees = []; this.extra = []; this.close = NEAR; shadow.casters.push(this)
     const look = [{map: tex.paperbark, tint: [1.30, 1.27, 1.17], sat: .12}, {map: tex.gumbark, tint: [6.35, 6.3, 5.85], sat: .08, pale: 1}, {map: tex.paperbark, tint: [.86, .82, .74], sat: .18}]; look.push(look[2])
     const bark = look.map(b => barkMaterial(b.map, tex.bark_n, b.tint, b.sat, .05, false, b.pale)), thin = look.map(b => barkMaterial(b.map, tex.bark_n, b.tint, b.sat, .05, true, b.pale)), leaves = leafMaterial(tex.atlas), dw = depthMaterial(), dl = depthMaterial(tex.atlas)
-    const geos = this.geos = Array.from({length: PAPER + GUM + ROUND + CLEAR}, (_, k) => { const kind = k < PAPER ? 0 : k < PAPER + GUM ? 1 : k < PAPER + GUM + ROUND ? 2 : 3, sk = skeleton(kind, k + 1, k === PAPER + GUM - 1 ? {stems: 4, tilt: .26, r: .15} : {}), m = meshes(sk, tex.atlas.userData.cut, tex.atlas.userData.solid); return {kind, wood: sk.wood, near: geometry(m.near), far: geometry(m.far), leaf: geometry(m.leaf), thin: geometry(m.thin)} })
+    const geos = this.geos = Array.from({length: PAPER + GUM + ROUND + CLEAR}, (_, k) => { const kind = k < PAPER ? 0 : k < PAPER + GUM ? 1 : k < PAPER + GUM + ROUND ? 2 : 3, sk = skeleton(kind, k + 1, k === PAPER + GUM - 1 ? {stems: 4, tilt: .26, r: .15} : {}), m = meshes(sk, tex.atlas.userData.cut, tex.atlas.userData.solid); return {kind, wood: sk.wood, near: geometry(m.near), far: geometry(m.far), leaf: geometry(m.leaf), thin: geometry(m.thin)} }); for (const g of geos) g.box = frame(g.leaf, g.far)
     this.kinds = geos.map(g => {
       const k = g.kind > 1, near = new Batch(g.near, bark[g.kind], 80, 1, k), sw = new Batch(g.far, dw, 320, 1, k), o = {near, full: new Batch(g.leaf, leaves, 80, 1, k), far: new Batch(g.far, thin[g.kind], 160, 1, k), some: new Batch(g.thin, leaves, 130, 1, k), few: new Batch(g.thin, leaves, 120, 1, k), sw, sl: new Batch(g.thin, dl, 320, .35, k, sw)}
       o.full.mesh.renderOrder = .5; o.some.mesh.renderOrder = .51; o.few.mesh.renderOrder = .52 // the leaves of every kind of tree near you are painted before any further off, so they can hide them

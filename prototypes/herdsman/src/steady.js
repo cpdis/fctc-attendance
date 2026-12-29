@@ -29,8 +29,15 @@ void main(){
 const SHOW = /* glsl */`precision highp float;uniform sampler2D past;uniform vec2 size,full,screen;out vec4 o;
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 void main(){vec2 q=gl_FragCoord.xy*size/screen;
-  #define T(x,y) texture(past,clamp(q+vec2(x,y),vec2(.5),size-.5)/full).rgb
-  vec3 c=T(0,0),n=T(0,1),s=T(0,-1),e=T(1,0),w=T(-1,0),lo=min(c,min(min(n,s),min(e,w))),hi=max(c,max(max(n,s),max(e,w)));
+  vec3 c,n,s,e,w;
+  if(size==screen){ivec2 i=ivec2(gl_FragCoord.xy),m=ivec2(size)-1;
+    #define R(x,y) texelFetch(past,clamp(i+ivec2(x,y),ivec2(0),m),0).rgb
+    c=R(0,0);n=R(0,1);s=R(0,-1);e=R(1,0);w=R(-1,0);
+  }else{
+    #define T(x,y) texture(past,clamp(q+vec2(x,y),vec2(.5),size-.5)/full).rgb
+    c=T(0,0);n=T(0,1);s=T(0,-1);e=T(1,0);w=T(-1,0);
+  }
+  vec3 lo=min(c,min(min(n,s),min(e,w))),hi=max(c,max(max(n,s),max(e,w)));
   o=vec4(clamp(c+(c*4.-n-s-e-w)*.08,lo,hi)+(hash(gl_FragCoord.xy)-.5)*.004,1.);}`
 
 export class Steady {
