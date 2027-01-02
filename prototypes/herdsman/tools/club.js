@@ -35,6 +35,7 @@ export function club(csv, year, morning, earlier = []) {
     // Every Wednesday: when, how many, and where it met if that was not at the lake. `weds` of each person says which of them they came to.
     weeks: wednesday.map(r => [iso(r.parsedDate), r.totalAttendance, ...lake.includes(r) ? [] : [r.meet]]), people, morning, to: iso(data.runs.at(-1).parsedDate), runs: data.runs.length, km: Math.round(data.totalClubKm), wednesdays: lake.length, quiet: wednesday.filter(r => !lake.includes(r)).map(r => iso(r.parsedDate)), away: wednesday.filter(r => r.meet !== 'Filament').map(r => ({date: iso(r.parsedDate), count: r.totalAttendance})),
     day: {type: day.runType, km: day.actualKm, count: day.totalAttendance, names: day.attendees},
-    big: {date: iso(big.parsedDate), count: big.totalAttendance, type: big.runType}, first: {date: iso(lake[0].parsedDate), count: lake[0].totalAttendance}
+    big: {date: iso(big.parsedDate), count: big.totalAttendance, type: big.runType}, first: {date: iso(lake[0].parsedDate), count: lake[0].totalAttendance},
+    end: {date: iso(lake.at(-1).parsedDate), count: lake.at(-1).totalAttendance, names: lake.at(-1).attendees}
   }
 }

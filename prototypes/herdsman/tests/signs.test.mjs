@@ -31,5 +31,5 @@ test('the club as a whole', () => {
   const laps = now.runs.filter(r => r.weekday === 'Wed' && ['Filament', 'Reverie'].includes(r.meet)), all = r => r.who.length + r.guests, big = laps.reduce((a, b) => all(b) > all(a) ? b : a), away = now.runs.filter(r => r.weekday === 'Wed' && r.meet !== 'Filament')
   assert.deepEqual([club.runs, club.km, club.wednesdays, club.to, club.big.date, club.big.count, club.first.count], [now.runs.length, Math.round(now.runs.reduce((n, r) => n + r.km * r.who.length, 0)), laps.length, now.runs.at(-1).date, big.date, all(big), all(laps[0])])
   assert.deepEqual(club.away, away.map(r => ({date: r.date, count: all(r)}))); assert.ok(away.every(r => !r.who.includes('Aaron')), 'Aaron was there after all')
-  const day = now.runs.find(r => r.date === club.morning); assert.deepEqual([club.day.names, club.day.count, club.day.km], [day.who, all(day), day.km])
+  const day = now.runs.find(r => r.date === club.morning); assert.deepEqual([club.day.names, club.day.count, club.day.km], [day.who, all(day), day.km]); assert.deepEqual(club.end, {date: laps.at(-1).date, count: all(laps.at(-1)), names: laps.at(-1).who})
 })
